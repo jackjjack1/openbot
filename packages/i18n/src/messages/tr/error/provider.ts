@@ -508,6 +508,10 @@ export const messages = {
     "Claude, CLAUDE_CODE_OAUTH_TOKEN içindeki oturum açma belirtecini reddetti. Yeniden oturum açmak onun yerine geçmez. Değişkeni OpenBot'u çalıştıran bilgisayarın ortamında veya Claude Code ayarlarında kaldırın ya da değiştirin, sonra OpenBot'u yeniden başlatın.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude, Claude ayarlarının Ortam bölümündeki CLAUDE_CODE_OAUTH_TOKEN oturum açma belirtecini reddetti. Yeniden oturum açmak onun yerine geçmez. Değişkeni orada kaldırın ya da değiştirin, sonra mesajınızı yeniden gönderin.",
+  "error.provider.codexWorkspaceNoCredit":
+    "ChatGPT çalışma alanınızın kredisi bitti. Bunlar OpenBot kredisi değil, ChatGPT kredisidir. ChatGPT hesabınızda çalışma alanına kredi ekleyin veya aracının model menüsünden başka bir model seçin.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "ChatGPT çalışma alanınızın kredisi bitti. Bunlar OpenBot kredisi değil, ChatGPT kredisidir. ChatGPT çalışma alanının sahibinden kredi eklemesini isteyin veya aracının model menüsünden başka bir model seçin.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code, Claude planınız yerine geçerli olmayan bir Anthropic API anahtarı kullanıyor. Anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.claudeCustomEndpointBilling":

@@ -445,6 +445,10 @@ export const messages = {
     "Claude 拒绝了 CLAUDE_CODE_OAUTH_TOKEN 中的登录令牌。重新登录不会替换它。请在运行 OpenBot 的电脑的环境或 Claude Code 设置中删除或替换该变量，然后重启 OpenBot。",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude 拒绝了 Claude 设置“环境”部分中 CLAUDE_CODE_OAUTH_TOKEN 的登录令牌。重新登录不会替换它。请在那里删除或替换该变量，然后重新发送消息。",
+  "error.provider.codexWorkspaceNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请在你的 ChatGPT 账户中为工作区添加额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请让 ChatGPT 工作区的所有者添加额度，或在智能体的模型菜单中选择其他模型。",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code 正在使用一个无效的 Anthropic API 密钥，而不是你的 Claude 套餐。请从 Claude Code 设置或环境变量中移除该密钥，然后重启 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":

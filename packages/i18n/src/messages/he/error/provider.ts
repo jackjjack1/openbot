@@ -478,6 +478,10 @@ export const messages = {
     "Claude דחה את אסימון ההתחברות ב-CLAUDE_CODE_OAUTH_TOKEN. התחברות מחדש לא מחליפה אותו. הסר או החלף את המשתנה בסביבה או בהגדרות Claude Code של המחשב שמריץ את OpenBot, ואז הפעל מחדש את OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude דחה את אסימון ההתחברות ב-CLAUDE_CODE_OAUTH_TOKEN, בקטע הסביבה של הגדרות Claude. התחברות מחדש לא מחליפה אותו. הסר או החלף שם את המשתנה, ואז שלח את ההודעה שוב.",
+  "error.provider.codexWorkspaceNoCredit":
+    "נגמרו הקרדיטים בסביבת העבודה שלך ב-ChatGPT. אלה קרדיטים של ChatGPT, לא קרדיטים של OpenBot. הוסף קרדיטים לסביבת העבודה בחשבון ChatGPT שלך, או בחר מודל אחר בתפריט המודלים של הסוכן.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "נגמרו הקרדיטים בסביבת העבודה שלך ב-ChatGPT. אלה קרדיטים של ChatGPT, לא קרדיטים של OpenBot. בקש מהבעלים של סביבת העבודה ב-ChatGPT להוסיף קרדיטים, או בחר מודל אחר בתפריט המודלים של הסוכן.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code משתמש במפתח API של Anthropic שאינו תקף במקום בתוכנית Claude שלך. הסר את המפתח מההגדרות של Claude Code או ממשתני הסביבה, ואז הפעל מחדש את OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

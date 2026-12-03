@@ -476,6 +476,10 @@ export const messages = {
     "رفض Claude رمز تسجيل الدخول في CLAUDE_CODE_OAUTH_TOKEN. تسجيل الدخول مرة أخرى لا يحل محله. احذف المتغير أو استبدله في البيئة أو في إعدادات Claude Code على الكمبيوتر الذي يشغّل OpenBot، ثم أعد تشغيل OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "رفض Claude رمز تسجيل الدخول في CLAUDE_CODE_OAUTH_TOKEN، في قسم البيئة في إعدادات Claude. تسجيل الدخول مرة أخرى لا يحل محله. احذف المتغير أو استبدله هناك، ثم أرسل رسالتك مرة أخرى.",
+  "error.provider.codexWorkspaceNoCredit":
+    "نفدت أرصدة مساحة عمل ChatGPT الخاصة بك. هذه أرصدة ChatGPT وليست أرصدة OpenBot. أضف أرصدة إلى مساحة العمل في حسابك على ChatGPT، أو اختر نموذجًا آخر من قائمة نماذج الوكيل.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "نفدت أرصدة مساحة عمل ChatGPT الخاصة بك. هذه أرصدة ChatGPT وليست أرصدة OpenBot. اطلب من مالك مساحة عمل ChatGPT إضافة أرصدة، أو اختر نموذجًا آخر من قائمة نماذج الوكيل.",
   "error.provider.claudeExternalApiKeyRefused":
     "يستخدم Claude Code مفتاح Anthropic API غير صالح بدلًا من خطة Claude الخاصة بك. أزل المفتاح من إعدادات Claude Code أو من متغيرات البيئة، ثم أعد تشغيل OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

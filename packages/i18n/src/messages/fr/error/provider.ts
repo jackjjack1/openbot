@@ -527,6 +527,10 @@ export const messages = {
     "Claude a refusé le jeton de connexion de CLAUDE_CODE_OAUTH_TOKEN. Une nouvelle connexion ne le remplace pas. Supprimez ou remplacez la variable dans l’environnement ou les réglages de Claude Code de l’ordinateur qui exécute OpenBot, puis redémarrez OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude a refusé le jeton de connexion de CLAUDE_CODE_OAUTH_TOKEN, dans la section Environnement des réglages de Claude. Une nouvelle connexion ne le remplace pas. Supprimez ou remplacez la variable à cet endroit, puis renvoyez votre message.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Votre espace de travail ChatGPT n'a plus de crédits. Ce sont des crédits ChatGPT, pas des crédits OpenBot. Ajoutez des crédits à l'espace de travail dans votre compte ChatGPT, ou sélectionnez un autre modèle dans le menu des modèles de l'agent.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Votre espace de travail ChatGPT n'a plus de crédits. Ce sont des crédits ChatGPT, pas des crédits OpenBot. Demandez au propriétaire de l'espace de travail ChatGPT d'ajouter des crédits, ou sélectionnez un autre modèle dans le menu des modèles de l'agent.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code utilise une clé API Anthropic non valide à la place de votre forfait Claude. Retirez la clé des paramètres de Claude Code ou des variables d'environnement, puis redémarrez OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

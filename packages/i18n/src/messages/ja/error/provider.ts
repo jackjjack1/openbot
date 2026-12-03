@@ -521,6 +521,10 @@ export const messages = {
     "Claude は CLAUDE_CODE_OAUTH_TOKEN のサインイントークンを拒否しました。サインインし直してもこのトークンは置き換わりません。OpenBot を実行しているコンピューターの環境または Claude Code の設定で変数を削除するか置き換え、OpenBot を再起動してください。",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude は、Claude 設定の「環境」セクションにある CLAUDE_CODE_OAUTH_TOKEN のサインイントークンを拒否しました。サインインし直してもこのトークンは置き換わりません。そこで変数を削除するか置き換え、メッセージをもう一度送信してください。",
+  "error.provider.codexWorkspaceNoCredit":
+    "ChatGPT ワークスペースのクレジットがなくなりました。これは OpenBot のクレジットではなく、ChatGPT のクレジットです。ChatGPT アカウントでワークスペースにクレジットを追加するか、エージェントのモデルメニューで別のモデルを選択してください。",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "ChatGPT ワークスペースのクレジットがなくなりました。これは OpenBot のクレジットではなく、ChatGPT のクレジットです。ChatGPT ワークスペースのオーナーにクレジットの追加を依頼するか、エージェントのモデルメニューで別のモデルを選択してください。",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code は Claude プランの代わりに、無効な Anthropic API キーを使っています。Claude Code の設定または環境変数からキーを削除し、OpenBot を再起動してください。",
   "error.provider.claudeCustomEndpointBilling":

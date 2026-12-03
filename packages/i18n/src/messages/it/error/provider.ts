@@ -519,6 +519,10 @@ export const messages = {
     "Claude ha rifiutato il token di accesso in CLAUDE_CODE_OAUTH_TOKEN. Un nuovo accesso non lo sostituisce. Rimuovi o sostituisci la variabile nell’ambiente o nelle impostazioni di Claude Code del computer che esegue OpenBot, poi riavvia OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude ha rifiutato il token di accesso in CLAUDE_CODE_OAUTH_TOKEN, nella sezione Ambiente delle impostazioni di Claude. Un nuovo accesso non lo sostituisce. Rimuovi o sostituisci lì la variabile, poi invia di nuovo il messaggio.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Lo spazio di lavoro ChatGPT ha esaurito i crediti. Sono crediti ChatGPT, non crediti OpenBot. Aggiungi crediti allo spazio di lavoro nel tuo account ChatGPT, oppure seleziona un altro modello nel menu dei modelli dell'agente.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Lo spazio di lavoro ChatGPT ha esaurito i crediti. Sono crediti ChatGPT, non crediti OpenBot. Chiedi al proprietario dello spazio di lavoro ChatGPT di aggiungere crediti, oppure seleziona un altro modello nel menu dei modelli dell'agente.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code usa una chiave API di Anthropic non valida al posto del tuo piano Claude. Rimuovi la chiave dalle impostazioni di Claude Code o dalle variabili d'ambiente, poi riavvia OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

@@ -506,6 +506,10 @@ export const messages = {
     "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele in de omgeving of de Claude Code-instellingen van de computer waarop OpenBot draait, en start OpenBot opnieuw.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN, in de sectie Omgeving van de Claude-instellingen, geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele daar en stuur je bericht opnieuw.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Je ChatGPT-werkruimte heeft geen tegoed meer. Dit is ChatGPT-tegoed, geen OpenBot-tegoed. Voeg tegoed toe aan de werkruimte in je ChatGPT-account, of kies een ander model in het modelmenu van de agent.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Je ChatGPT-werkruimte heeft geen tegoed meer. Dit is ChatGPT-tegoed, geen OpenBot-tegoed. Vraag de eigenaar van de ChatGPT-werkruimte om tegoed toe te voegen, of kies een ander model in het modelmenu van de agent.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
   "error.provider.claudeCustomEndpointBilling":

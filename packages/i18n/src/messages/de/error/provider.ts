@@ -522,6 +522,10 @@ export const messages = {
     "Claude hat das Anmelde-Token in CLAUDE_CODE_OAUTH_TOKEN abgelehnt. Eine neue Anmeldung ersetzt es nicht. Entferne oder ersetze die Variable in der Umgebung oder den Claude Code-Einstellungen des Computers, auf dem OpenBot läuft, und starte OpenBot neu.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude hat das Anmelde-Token in CLAUDE_CODE_OAUTH_TOKEN im Bereich „Umgebung“ der Claude-Einstellungen abgelehnt. Eine neue Anmeldung ersetzt es nicht. Entferne oder ersetze die Variable dort und sende deine Nachricht erneut.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Dein ChatGPT-Workspace hat kein Guthaben mehr. Das ist ChatGPT-Guthaben, kein OpenBot-Guthaben. Lade Guthaben für den Workspace in deinem ChatGPT-Konto auf, oder wähle ein anderes Modell im Modellmenü des Agenten.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Dein ChatGPT-Workspace hat kein Guthaben mehr. Das ist ChatGPT-Guthaben, kein OpenBot-Guthaben. Bitte den Inhaber des ChatGPT-Workspace, Guthaben aufzuladen, oder wähle ein anderes Modell im Modellmenü des Agenten.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code nutzt statt deines Claude-Plans einen Anthropic-API-Schlüssel, der nicht gültig ist. Entferne den Schlüssel aus den Claude Code-Einstellungen oder den Umgebungsvariablen und starte OpenBot dann neu.",
   "error.provider.claudeCustomEndpointBilling":

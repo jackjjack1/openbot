@@ -449,6 +449,10 @@ export const messages = {
     "Claude ปฏิเสธโทเค็นลงชื่อเข้าใช้ใน CLAUDE_CODE_OAUTH_TOKEN การลงชื่อเข้าใช้ใหม่จะไม่แทนที่โทเค็นนี้ นำตัวแปรออกหรือแทนที่ในสภาพแวดล้อมหรือการตั้งค่า Claude Code ของคอมพิวเตอร์ที่เรียกใช้ OpenBot แล้วรีสตาร์ท OpenBot",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude ปฏิเสธโทเค็นลงชื่อเข้าใช้ใน CLAUDE_CODE_OAUTH_TOKEN ในส่วนสภาพแวดล้อมของการตั้งค่า Claude การลงชื่อเข้าใช้ใหม่จะไม่แทนที่โทเค็นนี้ นำตัวแปรออกหรือแทนที่ที่นั่น แล้วส่งข้อความอีกครั้ง",
+  "error.provider.codexWorkspaceNoCredit":
+    "เครดิตของเวิร์กสเปซ ChatGPT ของคุณหมดแล้ว นี่คือเครดิตของ ChatGPT ไม่ใช่เครดิตของ OpenBot เพิ่มเครดิตให้เวิร์กสเปซในบัญชี ChatGPT ของคุณ หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "เครดิตของเวิร์กสเปซ ChatGPT ของคุณหมดแล้ว นี่คือเครดิตของ ChatGPT ไม่ใช่เครดิตของ OpenBot ขอให้เจ้าของเวิร์กสเปซ ChatGPT เพิ่มเครดิต หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code ใช้คีย์ API ของ Anthropic ที่ไม่ถูกต้องแทนแพ็กเกจ Claude ของคุณ ลบคีย์นี้ออกจากการตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อม แล้วรีสตาร์ต OpenBot",
   "error.provider.claudeCustomEndpointBilling":
