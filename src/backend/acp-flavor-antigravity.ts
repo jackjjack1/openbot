@@ -6,7 +6,7 @@ import { RequestError } from "@agentclientprotocol/sdk";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import type { CauseCode } from "@openbot/telemetry";
-import { type AcpFlavor, shownFailureDetail } from "./acp-flavor";
+import { type AcpFlavor, ANTIGRAVITY_GOAL_MARKERS, shownFailureDetail } from "./acp-flavor";
 import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import { stepListPlan } from "./agent/plan-updates";
 import {
@@ -631,5 +631,6 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   keepModelsOnRefreshFailure: true,
   modelHearsAudio: (modelId) => modelId.startsWith("gemini-"),
   quietAnswerMarker: true,
+  trailingAnswerMarkers: ANTIGRAVITY_GOAL_MARKERS,
   noModelsAfterRetry: antigravityNoModels,
 };
