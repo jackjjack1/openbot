@@ -64,11 +64,22 @@ serveFakeAcpAgent({
       return;
     } else if (text.includes("limit-quote-case")) {
       peer.say(sessionId, `Cursor said: Error: ${MODEL_LIMITED}`);
+    } else if (text.includes("noise-only-case")) {
+      peer.say(sessionId, "\n\nError: RetriableError: WritableIterable is closed");
+    } else if (text.includes("tool-only-case")) {
+      peer.update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "read-1",
+        title: "Read file",
+        kind: "read",
+        status: "in_progress",
+      });
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "read-1", status: "completed" });
     } else if (text.includes("internal-case")) {
       peer.say(sessionId, INTERNAL_FAILURE);
     } else if (text.includes("quote-case")) {
       peer.say(sessionId, QUOTED_ANSWER);
-    } else {
+    } else if (!text.includes("empty-case")) {
       peer.say(sessionId, "Pong.");
       peer.say(sessionId, "\n\nError: RetriableError: WritableIterable is closed");
     }

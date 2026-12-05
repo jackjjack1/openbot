@@ -690,6 +690,7 @@ export const CURSOR_ACP_FLAVOR: AcpFlavor = {
   modelLimitChunk: /^\s*Error: RetriableError: \[resource_exhausted\] [^\n]*\s*$/u,
   turnFailure: cursorTurnFailure,
   failureCause: cursorFailureCause,
+  emptyAnswerFailure: noAnswerUnlessPlanOrCompaction,
   processWideModel: true,
   mcpServersLoadWithSession: true,
   enableMcpServers: enableCursorMcpServers,
