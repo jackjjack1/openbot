@@ -203,9 +203,10 @@ function skillRules(automatic: boolean, canCreate: boolean): string[] {
     "- The work steps list the agent's tool calls in these turns, with the error of each failed one. Failed steps and the step that then worked show a lesson.",
     "- A fact about the user or their environment goes to memory. How to do a class of task goes to a skill. A preference for one class of task belongs in its skill; a preference for every answer belongs in memory.",
     "- When a signal is in the chat, suggest the skill, also when it is short. Do not add a memory with the same procedure, format or rule instead: the skill holds it.",
+    "- A listed skill covers the lesson only when its name and description are about the same class of task as the lesson. A skill about another task does not cover it, also when the agent used that skill in this chat.",
     canCreate
-      ? '- Prefer "update" of a listed skill whose canUpdate is true and that covers the class of task, also when someone else wrote it. Use "create" only when no listed skill covers it.'
-      : '- The agent has the most skills that it can have, so it cannot get a new skill. Never use "create". Use "update" of a listed skill whose canUpdate is true and that covers the class of task, also when someone else wrote it. When no such skill covers it, answer null.',
+      ? '- Prefer "update" of a listed skill whose canUpdate is true and that covers the lesson, also when someone else wrote it. Use "create" only when no listed skill covers it.'
+      : '- The agent has the most skills that it can have, so it cannot get a new skill. Never use "create". Use "update" of a listed skill whose canUpdate is true and that covers the lesson, also when someone else wrote it. When no such skill covers it, answer null: never put the lesson in a skill about another task.',
     '- Give a new skill a class-level name of two to five words, such as "Cloudflare Worker deploys". Never a PR or issue number, an error message, a code name, a date, a library name alone, or a name that fits only today\'s task.',
     '- Do not suggest: failures that depend on the environment and the user can fix, such as a missing program, package, sign-in or setting; claims that a tool or feature does not work; errors that went away in the chat (a retry that worked is the lesson, not the error); a task done once, such as "summarize this page"; and attempts that never worked. Never present failed attempts as a method.',
     `- Do not ${automatic ? "save" : "ask"} again ${automatic ? "a lesson that an earlier skill line holds" : "about a lesson that an earlier skill question asked about"}, also with another skill name or a new example of the same lesson. ${automatic ? "Save" : "Ask"} only a different lesson. Do not suggest what a listed skill already says.`,
@@ -213,6 +214,7 @@ function skillRules(automatic: boolean, canCreate: boolean): string[] {
     automatic
       ? "- The message is the lesson, in one to three concrete sentences: what to do in this class of task, and why. Another step writes the skill from it and the chat. Use no headings and no lists."
       : "- Write the message to the user as the agent, in one to three sentences: the lesson in one concrete sentence, then the question whether to save it as the new skill or to add it to the named skill. Speak to the user as 'you' and of the agent as 'I'; never write 'the user'. Use no headings and no lists.",
+    "- The user can see the name and the message on a card and may not be technical. Write them in plain words: no commands, code, file paths, tool names or other details of the work steps. The skill gets those details from the chat and the work steps.",
   ];
 }
 
