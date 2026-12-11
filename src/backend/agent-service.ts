@@ -2578,7 +2578,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         isStopping: () => this.#stopping,
         isDeleting: (agentId) => this.#removal.deleting().has(agentId),
         servesModel: (model, provider, configRevision) => this.#endpoints.servesClient(model, provider, configRevision),
-        requeueChannelDelivery: (deliveryId, continueWork) => this.channels.requeueForLimit(deliveryId, continueWork),
+        requeueChannelDelivery: (deliveryId, continueWork, backupWait) =>
+          this.channels.requeueForLimit(deliveryId, continueWork, backupWait),
+        blockedBackups: (agentId) => this.#blockedBackups(agentId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         turnEndState: (turnId) =>
           this.#turn.isCompleting(turnId) ? "completing" : this.#turn.hasEnded(turnId) ? "ended" : null,
