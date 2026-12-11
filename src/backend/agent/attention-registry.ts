@@ -746,6 +746,10 @@ function heldTakeoverKey(tabId: string, threadId: string): string {
   return JSON.stringify([tabId, threadId]);
 }
 
+function declinedTurnKey(agentId: string, turnId: string): string {
+  return JSON.stringify([agentId, turnId]);
+}
+
 interface HeldTakeoverResult {
   tabId: string;
   threadId: string;
@@ -894,6 +898,7 @@ export class AttentionRegistry {
   readonly #approvals = new Map<RequestId, PendingApproval>();
   readonly #requestAllowances = new Set<string>();
   readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
+  readonly #userDeclinedTurns = new Set<string>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #recoveringTakeovers = new Map<
@@ -1131,6 +1136,10 @@ export class AttentionRegistry {
           pending.subagent !== true,
       )
     );
+  }
+
+  takeUserDecline(agentId: string, turnId: string): boolean {
+    return this.#userDeclinedTurns.delete(declinedTurnKey(agentId, turnId));
   }
 
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
@@ -1615,9 +1624,16 @@ export class AttentionRegistry {
       }
       pending.client.respond(
         pending.id,
-        approvalReply(pending.method, pending.params, input.decision, "The user declined this action."),
+        approvalReply(
+          pending.method,
+          pending.params,
+          input.decision,
+          "The user declined this action. Do not try it again or in another way.",
+        ),
       );
     }
+    if (input.decision === "decline")
+      this.#userDeclinedTurns.add(declinedTurnKey(pending.approval.agentId, pending.approval.turnId));
     this.#approvals.delete(input.requestId);
     this.#emitInputResolved("approval", input.requestId, pending.approval.agentId);
     this.#emitRuntimeSnapshot();

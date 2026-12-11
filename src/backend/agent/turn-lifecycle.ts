@@ -4187,6 +4187,7 @@ export class TurnLifecycle {
       this.#markEnded(turnId);
       this.#completingTurns.add(turnId);
       this.#keepStopNote(agentId, threadId, turnId, status);
+      const userDeclined = this.#attention.takeUserDecline(agentId, turnId);
       const toolOutcomes = this.#traces.toolOutcomes(turnId);
       const trace = this.#finishTrace(
         agentId,
@@ -4754,6 +4755,7 @@ export class TurnLifecycle {
       const requestTurns = turnIdsOfRequest(turnId, deliveries);
       const planMode: FinishCheckMode =
         outcome === "completed" &&
+        !userDeclined &&
         reportedFailure === undefined &&
         running !== undefined &&
         !silentUpdate &&
