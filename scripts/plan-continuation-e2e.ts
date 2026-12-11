@@ -4025,7 +4025,7 @@ try {
       const nextMark = loggedTurns().length;
       const next = await send(
         agent.id,
-        `Build it. ${plan(
+        `Build it. ${verdicts({ verdict: "done" })} ${plan(
           {
             steps: [
               ["Write the code", "completed"],

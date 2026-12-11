@@ -746,8 +746,8 @@ function heldTakeoverKey(tabId: string, threadId: string): string {
   return JSON.stringify([tabId, threadId]);
 }
 
-function declinedTurnKey(agentId: string, turnId: string): string {
-  return JSON.stringify([agentId, turnId]);
+function declinedThreadKey(agentId: string, threadId: string): string {
+  return JSON.stringify([agentId, threadId]);
 }
 
 interface HeldTakeoverResult {
@@ -898,7 +898,7 @@ export class AttentionRegistry {
   readonly #approvals = new Map<RequestId, PendingApproval>();
   readonly #requestAllowances = new Set<string>();
   readonly #fileChangeTargets = new WeakMap<AgentClient, FileChangeTargets>();
-  readonly #userDeclinedTurns = new Set<string>();
+  readonly #userDeclinedThreads = new Set<string>();
   readonly #takeovers = new Map<RequestId, PendingBrowserTakeover>();
   readonly #heldTakeoverResults = new Map<string, HeldTakeoverResult>();
   readonly #recoveringTakeovers = new Map<
@@ -1138,8 +1138,8 @@ export class AttentionRegistry {
     );
   }
 
-  takeUserDecline(agentId: string, turnId: string): boolean {
-    return this.#userDeclinedTurns.delete(declinedTurnKey(agentId, turnId));
+  takeUserDecline(agentId: string, threadId: string): boolean {
+    return this.#userDeclinedThreads.delete(declinedThreadKey(agentId, threadId));
   }
 
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
@@ -1632,8 +1632,9 @@ export class AttentionRegistry {
         ),
       );
     }
-    if (input.decision === "decline")
-      this.#userDeclinedTurns.add(declinedTurnKey(pending.approval.agentId, pending.approval.turnId));
+    const declinedThreadId = getString(pending.params, "threadId") ?? getString(pending.params, "conversationId");
+    if (input.decision === "decline" && declinedThreadId)
+      this.#userDeclinedThreads.add(declinedThreadKey(pending.approval.agentId, declinedThreadId));
     this.#approvals.delete(input.requestId);
     this.#emitInputResolved("approval", input.requestId, pending.approval.agentId);
     this.#emitRuntimeSnapshot();
