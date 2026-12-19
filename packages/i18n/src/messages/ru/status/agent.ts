@@ -178,6 +178,10 @@ export const messages = {
   "status.agent.planContinues": "В плане есть незавершённые шаги. Агент продолжает ({current} из {limit}).",
   "status.agent.planStopped":
     "Агент остановился, в плане остались незавершённые шаги. Отправьте сообщение, чтобы продолжить.",
+  "status.agent.stalledAfterReply": "Ответ доставлен. Затем сервис {provider} перестал отвечать.",
+  "status.agent.connectionLostAfterReply": "Ответ доставлен. Затем соединение с сервисом {provider} прервалось.",
+  "status.agent.failedAfterReply": "Ответ доставлен. Затем сервису {provider} не удалось завершить ход.",
+  "status.agent.errorAfterReply": "Ответ доставлен. Затем ход завершился с ошибкой. {reason}",
   "status.agent.turnStopped": "Агент остановился.",
   "status.agent.restartStopped":
     "OpenBot перезапустился до того, как агент закончил. Отправьте сообщение, чтобы продолжить.",

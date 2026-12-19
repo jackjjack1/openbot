@@ -180,6 +180,10 @@ export const messages = {
   "status.agent.planContinues": "Le plan a des étapes en cours. L’agent continue ({current} sur {limit}).",
   "status.agent.planStopped":
     "L’agent s’est arrêté avec des étapes en cours dans son plan. Envoyez un message pour continuer.",
+  "status.agent.stalledAfterReply": "La réponse a été remise. Ensuite, {provider} a cessé de répondre.",
+  "status.agent.connectionLostAfterReply": "La réponse a été remise. La connexion à {provider} a ensuite été coupée.",
+  "status.agent.failedAfterReply": "La réponse a été remise. Ensuite, {provider} n’a pas pu terminer le tour.",
+  "status.agent.errorAfterReply": "La réponse a été remise. Le tour a ensuite échoué. {reason}",
   "status.agent.turnStopped": "L’agent s’est arrêté.",
   "status.agent.restartStopped":
     "OpenBot a redémarré avant que l’agent ait terminé. Envoyez un message pour continuer.",

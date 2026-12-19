@@ -3258,7 +3258,13 @@ export class MailboxStore {
     });
   }
 
-  hasReplyFromTurn(agentId: string, turnId: string, requestId: string, recipientAgentId: string): boolean {
+  hasReplyFromTurn(
+    agentId: string,
+    turnId: string,
+    requestId: string,
+    recipientAgentId: string,
+    kind: "any" | "answer" = "any",
+  ): boolean {
     const turnIds = this.#sourceTurnIds();
     return this.#state.messages.some(
       (message) =>
@@ -3266,7 +3272,11 @@ export class MailboxStore {
         message.sender.agentId === agentId &&
         message.replyToMessageId === requestId &&
         turnIds.get(message.id) === turnId &&
-        this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === recipientAgentId),
+        (kind === "any" || isAnswer(message)) &&
+        this.#deliveriesOfMessage(message.id).some(
+          (delivery) =>
+            delivery.recipientAgentId === recipientAgentId && (kind === "any" || delivery.status !== "cancelled"),
+        ),
     );
   }
 

@@ -374,7 +374,14 @@ export interface AgentBrowserHost extends AttentionBrowserHost, BrowserUploadTar
 export interface TurnHooks {
   emitFailure?(failure: FailureSignal): void;
   emit(event: AgentEvent): void;
-  emitError(code: string, error: unknown, agentId?: string, context?: FailureContext, link?: string): void;
+  emitError(
+    code: string,
+    error: unknown,
+    agentId?: string,
+    context?: FailureContext,
+    link?: string,
+    displayMessage?: string,
+  ): void;
   emitRuntimeSnapshot(): void;
   scheduleDrain(agentId: string): void;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<void>;
@@ -1607,14 +1614,40 @@ export class TurnLifecycle {
     this.#turnCauses.set(turnId, context.causeCode);
   }
 
-  #showFailoverError(agentId: string, threadId: string, failover: HeldProviderError, showQuiet = false): void {
+  #showFailoverError(agentId: string, threadId: string, failover: HeldProviderError, finalFailure = false): void {
     const taskId = this.#taskForThread(agentId, threadId);
-    if (taskId === null && (!failover.quiet || showQuiet)) {
-      this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
+    if (taskId === null && (!failover.quiet || finalFailure)) {
+      if (finalFailure) this.#emitProviderError(agentId, threadId, failover.message, failover.context, failover.link);
+      else this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
       return;
     }
     this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
     if (taskId !== null) this.#hooks.taskFailed(taskId, failover.message);
+  }
+
+  #emitProviderError(agentId: string, threadId: string, message: string, context: FailureContext, link?: string): void {
+    const { turnId, provider, causeCode } = context;
+    let displayMessage: string | undefined;
+    if (
+      provider &&
+      turnId &&
+      !this.#limitedTurns.has(turnId) &&
+      !this.#conversation.isRoutineSession(threadId) &&
+      this.#sentAnswers(agentId, turnId, this.#mailbox.findDeliveriesByTurn(agentId, turnId))
+    ) {
+      const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
+      const snapshot = this.#conversation.ensureSnapshot(agentId, publicThreadId);
+      const answer = latestTurnAnswer(this.#turnAnswers(snapshot, turnId), turnId);
+      if (
+        !this.#conversation.isExecutionThread(publicThreadId) &&
+        !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
+        answer &&
+        isReplyAnswer(answer) &&
+        message !== sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) })
+      )
+        displayMessage = failureAfterReply(provider, causeCode, this.#hooks.redactMcp(message));
+    }
+    this.#hooks.emitError("agent_error", message, agentId, context, link, displayMessage);
   }
 
   #showsRefusedCredential(agentId: string, threadId: string, failover: HeldProviderError): boolean {
@@ -1970,6 +2003,19 @@ export class TurnLifecycle {
     return (
       delivery.sender.kind === "agent" &&
       this.#mailbox.hasReplyFromTurn(agentId, turnId, delivery.messageId, delivery.sender.agentId)
+    );
+  }
+
+  #sentAnswers(agentId: string, turnId: string, deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      deliveries.length > 0 &&
+      deliveries.every(
+        ({ delivery, channelId }) =>
+          channelId === undefined &&
+          teammateRequest(delivery) &&
+          delivery.sender.kind === "agent" &&
+          this.#mailbox.hasReplyFromTurn(agentId, turnId, delivery.messageId, delivery.sender.agentId, "answer"),
+      )
     );
   }
 
@@ -3064,7 +3110,15 @@ export class TurnLifecycle {
         if (taskId !== null) {
           this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
           this.#hooks.taskFailed(taskId, shown);
-        } else this.#hooks.emitError(`agent_${notification.method}`, shown, agentId, context, link);
+        } else if (
+          notification.method === "error" &&
+          agentId &&
+          threadId &&
+          errorTurnId &&
+          this.#runningTurns.has(errorTurnId)
+        )
+          this.#emitProviderError(agentId, threadId, shown, context, link);
+        else this.#hooks.emitError(`agent_${notification.method}`, shown, agentId, context, link);
       }
     }
   }).bind(this);
@@ -3943,7 +3997,7 @@ export class TurnLifecycle {
       if (compactionFailure && compactionContinuation)
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)
-        this.#showFailoverError(agentId, threadId, compactionFailure);
+        this.#showFailoverError(agentId, threadId, compactionFailure, !limited);
       if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model, run);
       else if (status === "completed")
         yield* this.#usageLimits.completed(
@@ -4355,30 +4409,39 @@ export class TurnLifecycle {
       const signInExpired =
         provider !== undefined &&
         failure === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) });
-      const userTurnFailed =
+      const showFailure =
         ownLane &&
         outcome === "failed" &&
         !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
         !transientRoutine &&
         !continuation &&
         !limited &&
-        !answerText?.trim() &&
-        deliveries.length > 0 &&
-        deliveries.every(({ delivery }) => delivery.sender.kind === "user");
+        deliveries.length > 0;
+      const userTurnFailed =
+        showFailure && !answerText?.trim() && deliveries.every(({ delivery }) => delivery.sender.kind === "user");
       const failedReminder =
         userTurnFailed && deliveries.length === 1 && deliveries[0]
           ? this.#mailbox.reminderReference(deliveries[0].delivery.id)
           : undefined;
       if (failedReminder) this.#hooks.reminderFailed(failedReminder);
       const failedProvider = provider ?? this.#store.get(agentId)?.provider;
-      if (userTurnFailed && !failedReminder && !signInExpired && failedProvider !== undefined)
-        snapshot.messages.push(
-          turnFailureNotice(
-            turnId,
-            this.#hooks.redactMcp(failover?.message ?? compactionFailure?.message ?? failure ?? ""),
-            failedProvider,
-          ),
-        );
+      if (showFailure && !failedReminder && !signInExpired && failedProvider !== undefined) {
+        const error = this.#hooks.redactMcp(failover?.message ?? compactionFailure?.message ?? failure ?? "");
+        if (userTurnFailed) {
+          const fallback = sourceText("error.provider.acpRefusedNoReason", {
+            provider: agentProviderDescriptor(failedProvider).displayName,
+          });
+          snapshot.messages.push(turnFailureNotice(turnId, userErrorMessage(error, fallback)));
+        } else if (
+          latestAssistant &&
+          isReplyAnswer(latestAssistant) &&
+          this.#sentAnswers(agentId, turnId, deliveries)
+        ) {
+          const cause = failover?.context.causeCode ?? compactionFailure?.context.causeCode ?? failureCause;
+          const text = failureAfterReply(failedProvider, cause, error);
+          snapshot.messages.push(turnFailureNotice(turnId, text));
+        }
+      }
       if (ownLane && outcome === "failed" && !this.#hooks.inMessagingLane(agentId, publicThreadId) && signInExpired)
         snapshot.messages.push({
           id: `${turnId}:sign-in-failure`,
@@ -5693,10 +5756,20 @@ export function turnStoppedNotice(turnId: string): ConversationMessage {
   };
 }
 
-function turnFailureNotice(turnId: string, failure: string, provider: AgentProviderId): ConversationMessage {
-  const fallback = sourceText("error.provider.acpRefusedNoReason", {
-    provider: agentProviderDescriptor(provider).displayName,
-  });
+function failureAfterReply(providerId: AgentProviderId, cause: CauseCode | undefined, failure: string): string {
+  const provider = agentProviderName(providerId);
+  const kind = classifyUserError(failure);
+  if (kind === "interrupted" || kind === "network" || cause === "network")
+    return sourceText("status.agent.connectionLostAfterReply", { provider });
+  if (cause === "stalled" || cause === "timeout" || kind === "timeout")
+    return sourceText("status.agent.stalledAfterReply", { provider });
+  const reason = userErrorMessage(failure, "");
+  if (!reason || /\b(?:again|re-?send|retry)\b/iu.test(reason))
+    return sourceText("status.agent.failedAfterReply", { provider });
+  return sourceText("status.agent.errorAfterReply", { reason: redactText(reason) });
+}
+
+function turnFailureNotice(turnId: string, text: string): ConversationMessage {
   return {
     id: `${turnId}:turn-failure`,
     author: "system",
@@ -5704,7 +5777,7 @@ function turnFailureNotice(turnId: string, failure: string, provider: AgentProvi
     status: "completed",
     createdAt: new Date().toISOString(),
     itemType: TURN_FAILURE_NOTICE_ITEM_TYPE,
-    text: redactText(userErrorMessage(failure, fallback)),
+    text: redactText(text),
   };
 }
 

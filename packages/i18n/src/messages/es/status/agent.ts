@@ -176,6 +176,10 @@ export const messages = {
   "status.agent.nextStepContinues": "El agente se detuvo antes del siguiente paso. Continúa ({current} de {limit}).",
   "status.agent.planContinues": "El plan tiene pasos pendientes. El agente continúa ({current} de {limit}).",
   "status.agent.planStopped": "El agente se detuvo con pasos pendientes en su plan. Envía un mensaje para continuar.",
+  "status.agent.stalledAfterReply": "Se entregó la respuesta. Después, {provider} dejó de responder.",
+  "status.agent.connectionLostAfterReply": "Se entregó la respuesta. Después se cerró la conexión con {provider}.",
+  "status.agent.failedAfterReply": "Se entregó la respuesta. Después, {provider} no pudo terminar el turno.",
+  "status.agent.errorAfterReply": "Se entregó la respuesta. Después falló el turno. {reason}",
   "status.agent.turnStopped": "El agente se detuvo.",
   "status.agent.restartStopped":
     "OpenBot se reinició antes de que el agente terminara. Envía un mensaje para continuar.",

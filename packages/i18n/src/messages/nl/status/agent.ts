@@ -210,6 +210,11 @@ export const messages = {
   "status.agent.nextStepContinues": "De agent stopte vóór de volgende stap en gaat verder ({current} van {limit}).",
   "status.agent.planContinues": "Het plan heeft open stappen. De agent gaat verder ({current} van {limit}).",
   "status.agent.planStopped": "De agent is gestopt met open stappen in het plan. Stuur een bericht om verder te gaan.",
+  "status.agent.stalledAfterReply": "Het antwoord is afgeleverd. Daarna reageerde {provider} niet meer.",
+  "status.agent.connectionLostAfterReply":
+    "Het antwoord is afgeleverd. Daarna is de verbinding met {provider} verbroken.",
+  "status.agent.failedAfterReply": "Het antwoord is afgeleverd. Daarna kon {provider} de beurt niet afronden.",
+  "status.agent.errorAfterReply": "Het antwoord is afgeleverd. Daarna is de beurt mislukt. {reason}",
   "status.agent.turnStopped": "De agent is gestopt.",
   "status.agent.restartStopped":
     "OpenBot is opnieuw gestart voordat de agent klaar was. Stuur een bericht om verder te gaan.",

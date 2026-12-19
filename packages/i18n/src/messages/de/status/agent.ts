@@ -180,6 +180,12 @@ export const messages = {
   "status.agent.planContinues": "Der Plan hat offene Schritte. Der Agent macht weiter ({current} von {limit}).",
   "status.agent.planStopped":
     "Der Agent hat mit offenen Schritten im Plan aufgehört. Sende eine Nachricht, damit er weitermacht.",
+  "status.agent.stalledAfterReply": "Die Antwort wurde zugestellt. Danach reagierte {provider} nicht mehr.",
+  "status.agent.connectionLostAfterReply":
+    "Die Antwort wurde zugestellt. Danach wurde die Verbindung zu {provider} getrennt.",
+  "status.agent.failedAfterReply":
+    "Die Antwort wurde zugestellt. Danach konnte {provider} den Vorgang nicht abschließen.",
+  "status.agent.errorAfterReply": "Die Antwort wurde zugestellt. Danach ist der Vorgang fehlgeschlagen. {reason}",
   "status.agent.turnStopped": "Der Agent hat aufgehört.",
   "status.agent.restartStopped":
     "OpenBot wurde neu gestartet, bevor der Agent fertig war. Sende eine Nachricht, damit er weitermacht.",

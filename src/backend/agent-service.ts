@@ -2612,8 +2612,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emitFailure: (failure) => this.emit("failure", failure),
         emit: (event) => this.#emit(event),
-        emitError: (code, error, agentId, context, link) =>
-          this.#emitError(code, error, agentId, context, link, this.#retryOffer(agentId, context?.turnId)),
+        emitError: (code, error, agentId, context, link, displayMessage) =>
+          this.#emitError(
+            code,
+            error,
+            agentId,
+            context,
+            link,
+            displayMessage ? undefined : this.#retryOffer(agentId, context?.turnId),
+            displayMessage,
+          ),
         emitRuntimeSnapshot: () => this.#emitRuntimeSnapshot(),
         scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
         steerAgentMessage: (recipientAgentId, deliveryId) =>
@@ -10126,8 +10134,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     context?: FailureContext,
     link?: string,
     retry?: TurnRetryOffer,
+    displayMessage?: string,
   ): void {
-    const message = this.#reportFailure(code, error, agentId, context);
+    const diagnostic = this.#reportFailure(code, error, agentId, context);
+    const message = displayMessage ?? diagnostic;
     this.#emit({
       type: "error",
       ...(agentId !== undefined ? { agentId } : {}),

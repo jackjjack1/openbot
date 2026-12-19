@@ -176,6 +176,10 @@ export const messages = {
   "status.agent.planContinues": "プランに未完了のステップがあります。エージェントが続けます（{current}/{limit}）。",
   "status.agent.planStopped":
     "プランに未完了のステップを残してエージェントが停止しました。続けるにはメッセージを送信してください。",
+  "status.agent.stalledAfterReply": "返信が届いた後、{provider} が応答しなくなりました。",
+  "status.agent.connectionLostAfterReply": "返信が届いた後、{provider} との接続が切れました。",
+  "status.agent.failedAfterReply": "返信が届いた後、{provider} はターンを完了できませんでした。",
+  "status.agent.errorAfterReply": "返信が届いた後、ターンが失敗しました。{reason}",
   "status.agent.turnStopped": "エージェントが停止しました。",
   "status.agent.restartStopped":
     "エージェントが終わる前に OpenBot が再起動しました。続けるにはメッセージを送信してください。",

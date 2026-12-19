@@ -192,6 +192,11 @@ export const messages = {
   "status.agent.nextStepContinues": "Agent zatrzymał się przed następnym krokiem. Kontynuuje ({current} z {limit}).",
   "status.agent.planContinues": "Plan ma otwarte kroki. Agent kontynuuje ({current} z {limit}).",
   "status.agent.planStopped": "Agent zatrzymał się z otwartymi krokami w planie. Wyślij wiadomość, aby kontynuować.",
+  "status.agent.stalledAfterReply": "Dostarczono odpowiedź. Następnie usługa {provider} przestała odpowiadać.",
+  "status.agent.connectionLostAfterReply":
+    "Dostarczono odpowiedź. Następnie połączenie z usługą {provider} zostało przerwane.",
+  "status.agent.failedAfterReply": "Dostarczono odpowiedź. Następnie usługa {provider} nie mogła zakończyć tury.",
+  "status.agent.errorAfterReply": "Dostarczono odpowiedź. Następnie tura zakończyła się błędem. {reason}",
   "status.agent.turnStopped": "Agent się zatrzymał.",
   "status.agent.restartStopped":
     "OpenBot uruchomił się ponownie, zanim agent skończył. Wyślij wiadomość, aby kontynuować.",
