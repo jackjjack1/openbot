@@ -667,7 +667,7 @@ try {
   const receiptFor = (activity: EventActivity[], deliveryId: string) =>
     activity.find((item) => item.deliveryId === deliveryId);
   const listedWebhook = async (name: string) =>
-    (await callTool(name, agent.id, { __tool: "list_routines", routineId: result.routineId })).body
+    (await callTool(name, agent.id, { __tool: "list_routines", routineId: webhookRoutineId })).body
       ?.webhookRoutines?.[0];
   const beforeOutside = await listedWebhook("list before ignored");
   pass(
