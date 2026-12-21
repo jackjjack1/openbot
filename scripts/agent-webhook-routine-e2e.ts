@@ -43,6 +43,7 @@ const { agentWebhookRoutineWriter, HostEventsService, hostAgentWebhookKeys } = a
   "../src/main/host-events-service"
 );
 const { AgentApiKeys } = await import("../src/backend/agent-api-keys");
+const { insertWebhookReceipt } = await import("../src/backend/webhook-route-store");
 const { VaultService } = await import("../src/main/vault-service");
 const { VaultStore } = await import("../src/main/vault-store");
 
@@ -720,6 +721,29 @@ try {
       afterPaused.lastEvent.reason === "inactive" &&
       JSON.stringify(afterPaused.lastRun) === JSON.stringify(beforeOutside?.lastRun),
     JSON.stringify(afterPaused),
+  );
+  const sameMillisecond = new Date().toISOString();
+  const tiedReasons = ["filter", "filter", "filter", "filter", "filter", "event-type"] as const;
+  for (const reason of tiedReasons)
+    insertWebhookReceipt(database.connection, {
+      ownerKind: "agent",
+      routineId: webhookRoutineId,
+      deliveryId: randomUUID(),
+      eventType: "build.tied",
+      status: "ignored",
+      reason,
+      runId: null,
+      receivedAt: sameMillisecond,
+    });
+  const afterTie = await listedWebhook("list same millisecond");
+  const tiedHistory = await Effect.runPromise(events.listActivity({ owner, routineId: webhookRoutineId }));
+  pass(
+    "The newest of events in the same millisecond is lastEvent and the first history row",
+    afterTie?.lastEvent?.at === sameMillisecond &&
+      afterTie.lastEvent.reason === "event-type" &&
+      tiedHistory[0]?.occurredAt === sameMillisecond &&
+      tiedHistory[0].reason === "event-type",
+    JSON.stringify(afterTie),
   );
 
   const refusal = (secretValue: string, id: string) =>

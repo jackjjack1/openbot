@@ -52,7 +52,7 @@ const RECEIPT_SELECT = `SELECT 'received' AS kind, receipt_id AS id, delivery_id
                                status, reason, run_id AS runId, received_at AS occurredAt
                         FROM projection_webhook_receipts`;
 
-const RECEIPT_ORDER = "ORDER BY received_at DESC, receipt_id";
+const RECEIPT_ORDER = "ORDER BY received_at DESC, rowid DESC";
 
 const ROUTE_TABLES = [
   ...Object.values(ROUTINE_TABLES).map(({ webhookTable }) => webhookTable),
