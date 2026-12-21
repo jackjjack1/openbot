@@ -164,7 +164,14 @@ interface WebhookToolArgs {
 interface WebhookToolBody {
   error?: string;
   deleted?: boolean;
-  webhookRoutines?: { routineId: string; eventType: string | null; filters: unknown[]; instruction?: string }[];
+  webhookRoutines?: {
+    routineId: string;
+    eventType: string | null;
+    filters: unknown[];
+    instruction?: string;
+    lastRun?: { status: string; at: string } | null;
+    lastEvent?: { at: string; eventType: string; status: string; reason: string | null } | null;
+  }[];
   routines?: { id: string; instruction: string; instructionTruncated?: boolean; instructionLength?: number }[];
   truncatedInstructions?: string;
   eventType?: string | null;
@@ -604,6 +611,11 @@ try {
     schedule: { kind: "daily", time: "08:00" },
   });
   const listedAll = (await callTool("list long", agent.id, { __tool: "list_routines" })).body;
+  const pendingListed = listedAll?.webhookRoutines?.find((item) => item.routineId === pending.body?.routineId);
+  pass(
+    "list_routines gives no lastEvent for a webhook routine with no event",
+    pendingListed !== undefined && pendingListed.lastEvent === null,
+  );
   const listedLong = listedAll?.routines?.find((item) => item.id === longRoutine.id);
   pass(
     "list_routines cuts a long instruction and marks it",
@@ -654,6 +666,18 @@ try {
   );
   const receiptFor = (activity: EventActivity[], deliveryId: string) =>
     activity.find((item) => item.deliveryId === deliveryId);
+  const listedWebhook = async (name: string) =>
+    (await callTool(name, agent.id, { __tool: "list_routines", routineId: result.routineId })).body
+      ?.webhookRoutines?.[0];
+  const beforeOutside = await listedWebhook("list before ignored");
+  pass(
+    "list_routines gives the newest started event as lastEvent",
+    beforeOutside?.lastEvent?.status === "started" &&
+      beforeOutside.lastEvent.reason === null &&
+      beforeOutside.lastEvent.eventType === "build.failed" &&
+      beforeOutside.lastRun !== null,
+    JSON.stringify(beforeOutside),
+  );
   const outsideId = randomUUID();
   const outside = await deliver(secret, outsideId);
   const latest = await Effect.runPromise(events.listActivity({ owner, routineId: result.routineId }));
@@ -661,6 +685,41 @@ try {
   pass(
     "The same secret still signs, and a request outside the new filter is ignored",
     outside.status === 202 && outsideReceipt?.status === "ignored" && outsideReceipt.reason === "filter",
+  );
+  const afterOutside = await listedWebhook("list after ignored");
+  pass(
+    "list_routines shows the ignored event with its reason and keeps lastRun",
+    afterOutside?.lastEvent?.status === "ignored" &&
+      afterOutside.lastEvent.reason === "filter" &&
+      afterOutside.lastEvent.at === outsideReceipt?.occurredAt &&
+      JSON.stringify(afterOutside.lastRun) === JSON.stringify(beforeOutside?.lastRun),
+    JSON.stringify(afterOutside),
+  );
+  const setActive = (active: boolean) => {
+    assert.ok(afterUpdate?.trigger.kind === "webhook");
+    return Effect.runPromise(
+      events.saveRoutine({
+        id: afterUpdate.id,
+        owner,
+        name: afterUpdate.name,
+        instruction: afterUpdate.instruction,
+        active,
+        timezone: afterUpdate.timezone,
+        trigger: { kind: "webhook", eventType: afterUpdate.trigger.eventType, filters: afterUpdate.trigger.filters },
+      }),
+    );
+  };
+  await setActive(false);
+  const pausedDelivery = await deliver(secret);
+  const afterPaused = await listedWebhook("list paused");
+  await setActive(true);
+  pass(
+    "list_routines shows an event that a paused routine ignored",
+    pausedDelivery.status === 202 &&
+      afterPaused?.lastEvent?.status === "ignored" &&
+      afterPaused.lastEvent.reason === "inactive" &&
+      JSON.stringify(afterPaused.lastRun) === JSON.stringify(beforeOutside?.lastRun),
+    JSON.stringify(afterPaused),
   );
 
   const refusal = (secretValue: string, id: string) =>

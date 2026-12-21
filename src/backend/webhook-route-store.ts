@@ -146,6 +146,23 @@ export class WebhookRouteStore {
   }
 }
 
+export function latestWebhookReceipt(
+  db: OpenBotDatabase["connection"],
+  ownerKind: EventRoutineOwner["kind"],
+  routineId: string,
+  now = new Date(),
+): EventActivity | null {
+  const row = db
+    .prepare(
+      `SELECT 'received' AS kind, receipt_id AS id, delivery_id AS deliveryId, event_type AS eventType, status,
+              reason, run_id AS runId, received_at AS occurredAt
+       FROM projection_webhook_receipts WHERE owner_kind = ? AND routine_id = ? AND received_at >= ?
+       ORDER BY received_at DESC, receipt_id LIMIT 1`,
+    )
+    .get(ownerKind, routineId, webhookReceiptCutoff(now.toISOString()));
+  return isEventActivity(row) ? row : null;
+}
+
 export function hasWebhookReceipt(
   db: OpenBotDatabase["connection"],
   receipt: Pick<WebhookReceipt, "ownerKind" | "routineId" | "deliveryId" | "receivedAt">,

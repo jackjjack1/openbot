@@ -19,6 +19,7 @@ import {
   type WebhookReceiveResult,
 } from "./routine-store";
 import { ROUTINE_TABLES } from "./routine-tables";
+import { latestWebhookReceipt } from "./webhook-route-store";
 
 const HIDDEN_AGENT_ROUTINE_PAUSE_COMMAND_ID = "routine:hidden-agent-pause:v1";
 
@@ -51,6 +52,10 @@ export class AgentRoutineStore extends RoutineStore {
       )
       .all(agentId, routineId ?? null, routineId ?? null);
     return new Set(databaseRows(rows).map((row) => requiredStringColumn(row, "routine_id")));
+  }
+
+  lastWebhookEvent(routineId: string) {
+    return latestWebhookReceipt(this.database.connection, "agent", routineId);
   }
 
   get(agentId: string, routineId: string): Routine | null {
