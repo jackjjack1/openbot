@@ -148,8 +148,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.info.skillsUnsupported": "This host does not support skills. Update OpenBot on the host.",
   "mobile.agent.info.noSkills": "No skills yet.",
   "mobile.agent.info.skillsManaged": "Skills for this agent are managed on the host.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Use + to create a skill with this agent. Add marketplace skills in OpenBot on a computer or in the web app.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Use + to create a skill with this agent. Add other skills from the Marketplace.",
   "mobile.agent.info.filesUnsupported": "This host does not support file management. Update OpenBot on the host.",
   "mobile.agent.info.memoryGone": "This memory is no longer available.",
   "mobile.agent.info.routineGone": "This routine is no longer available.",

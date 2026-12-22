@@ -26,6 +26,7 @@
     "./image-size": "./src/image-size.ts",
     "./billing": "./src/billing.ts",
     "./billing-details": "./src/billing-details.ts",
+    "./cancel-feedback": "./src/cancel-feedback.ts",
     "./cli-version": "./src/cli-version.ts",
     "./credits": "./src/credits.ts",
     "./credit-media": "./src/credit-media.ts",

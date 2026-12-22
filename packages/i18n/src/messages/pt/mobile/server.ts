@@ -1580,6 +1580,33 @@ export const messages = {
   "mobile.server.mcp.signInHere": "Este servidor MCP pede que você entre. Toque em Entrar e teste de novo.",
   "mobile.server.mcp.signInNotOffered":
     "Este servidor não permite que o OpenBot entre. Um servidor que aceita uma chave no endereço ou nos cabeçalhos não precisa de login: toque em Testar conexão para ver se ele encontra as ferramentas. Se ele não encontrar nenhuma, conecte de outra forma, como com um servidor MCP local.",
+  "mobile.server.mcp.signInApp.needed":
+    "O servidor de login não consegue registrar o OpenBot como aplicativo. Sua conta não é a causa. Abra App de login nesta página, adicione seu próprio app e toque em Entrar.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "O servidor de login não consegue registrar o OpenBot como aplicativo. Sua conta não é a causa. Primeiro salve este servidor. Depois abra-o de novo, toque em Testar conexão e adicione um app de login.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "O servidor de login não consegue registrar o OpenBot como aplicativo. Sua conta não é a causa. No OpenBot em um computador, abra este servidor na Loja, Apps, clique em Testar conexão e adicione um app de login. Depois, entre por aqui.",
+  "mobile.server.mcp.signInApp.title": "App de login",
+  "mobile.server.mcp.signInApp.description":
+    "Use um app OAuth que você registrou no provedor do servidor. O OpenBot usa esse app quando o servidor não consegue registrar o OpenBot sozinho. Deixe em branco para o OpenBot se registrar.",
+  "mobile.server.mcp.signInApp.loadFailed": "Não foi possível ler o app de login.",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL de retorno",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Adicione exatamente esta URL às URLs de redirecionamento permitidas do app.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "Nenhuma URL de retorno disponível.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Copiar URL de retorno",
+  "mobile.server.mcp.signInApp.clientId": "ID do cliente",
+  "mobile.server.mcp.signInApp.clientSecret": "Segredo do cliente",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Opcional. Apenas para um app que tem segredo.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Segredo salvo. Digite um novo segredo para substituí-lo.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "O segredo é removido quando você salva o app.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Remover segredo",
+  "mobile.server.mcp.signInApp.scopes": "Escopos",
+  "mobile.server.mcp.signInApp.scopesHint": "Opcional. Separe os escopos com espaços.",
+  "mobile.server.mcp.signInApp.save": "Salvar app",
+  "mobile.server.mcp.signInApp.remove": "Remover app",
+  "mobile.server.mcp.signInApp.removeTitle": "Remover o app de login?",
+  "mobile.server.mcp.signInApp.removeBody": "Isso também desconecta o OpenBot deste servidor MCP.",
   "mobile.server.mcp.signedInDescription": "{server} está conectado a este servidor MCP.",
   "mobile.server.mcp.signOut": "Sair",
   "mobile.server.mcp.saveFailed": "Não foi possível salvar a alteração. Tente de novo.",

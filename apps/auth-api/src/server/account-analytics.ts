@@ -7,6 +7,7 @@ import {
   type BillingPlanId,
   isBillingAmount,
 } from "@openbot/contracts/billing";
+import { CANCEL_REASONS, type CancelFeedback } from "@openbot/contracts/cancel-feedback";
 import {
   CREDIT_MEDIA_KINDS,
   CREDIT_MEDIA_WALLETS,
@@ -49,7 +50,7 @@ import {
 } from "./observed-objects";
 
 const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
-export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 31;
+export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 32;
 const SEND_TIMEOUT_MS = 5_000;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACTIVITY_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -63,6 +64,7 @@ const BILLING_ACTIONS = [
   "payment_failed",
   "plan_changed",
   "cancel_scheduled",
+  "cancel_reason_given",
   "cancel_withdrawn",
   "plan_ended",
   "portal_opened",
@@ -209,6 +211,7 @@ export type AccountAnalyticsEvent =
       flow?: (typeof PORTAL_FLOWS)[number];
       reactivated?: boolean;
       endReason?: PlanEndReason;
+      cancelFeedback?: CancelFeedback | null;
     }
   | { name: "account_created"; surface: AccountSurface; firstTouch: FirstTouch | null }
   | { name: "account_attributed"; via: AttributionSource; firstTouch: FirstTouch }
@@ -395,6 +398,11 @@ function accountEventProperties(event: AccountAnalyticsEvent): AnalyticsProperti
       properties.reactivated = event.reactivated;
     if (event.action === "plan_ended" && isOneOf(PLAN_END_REASONS, event.endReason))
       properties.end_reason = event.endReason;
+    if (event.action === "cancel_scheduled" || event.action === "cancel_reason_given") {
+      const reason = event.cancelFeedback?.reason;
+      properties.cancel_reason = isOneOf(CANCEL_REASONS, reason) ? reason : "not_given";
+      properties.cancel_comment = Boolean(event.cancelFeedback?.comment);
+    }
     return properties;
   }
   if (event.name === "account_created") {

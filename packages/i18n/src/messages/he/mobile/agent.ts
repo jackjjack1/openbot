@@ -148,8 +148,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "המארח הזה לא תומך במיומנויות. יש לעדכן את OpenBot במארח.",
   "mobile.agent.info.noSkills": "אין מיומנויות עדיין.",
   "mobile.agent.info.skillsManaged": "המיומנויות של הסוכן הזה מנוהלות במארח.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "אפשר ללחוץ על + כדי ליצור מיומנות עם הסוכן הזה. מיומנויות מהחנות מוסיפים ב-OpenBot במחשב או באפליקציית האינטרנט.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "אפשר ללחוץ על + כדי ליצור מיומנות עם הסוכן הזה. מיומנויות אחרות מוסיפים מהחנות.",
   "mobile.agent.info.filesUnsupported": "המארח הזה לא תומך בניהול קבצים. יש לעדכן את OpenBot במארח.",
   "mobile.agent.info.memoryGone": "הזיכרון הזה כבר לא זמין.",
   "mobile.agent.info.routineGone": "השגרה הזאת כבר לא זמינה.",

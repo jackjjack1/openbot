@@ -39,6 +39,7 @@ import {
 
 const OVERVIEW_ROWS = 8;
 const OVERVIEW_APPS = 8;
+const LIBRARY_ROWS = 6;
 
 export function MarketplaceScreen() {
   const { t } = useText();
@@ -61,6 +62,13 @@ export function MarketplaceScreen() {
     }
     if (item.kind === "app" && item.source === "custom") {
       router.push({ pathname: "/server-settings/mcp-server", params: { serverId, mcpServerId: item.server.id } });
+      return;
+    }
+    if (item.kind === "skill" && item.source === "library") {
+      router.push({
+        pathname: "/marketplace-listing/agents",
+        params: { serverId, skillId: item.id, source: "library" },
+      });
       return;
     }
     router.push({
@@ -90,6 +98,7 @@ export function MarketplaceScreen() {
     content = (
       <FilteredList
         listings={catalog.listings.filter((item) => matchesFilter(item, filter, installed.installed))}
+        librarySkills={catalog.librarySkills.filter((item) => matchesFilter(item, filter, installed.installed))}
         filter={filter}
         pending={catalog.pending}
         more={catalog}
@@ -261,8 +270,50 @@ function Overview({
   );
 }
 
+function LibrarySkills({
+  listings,
+  installed,
+  showKind,
+  onOpen,
+}: {
+  listings: MarketplaceListing[];
+  installed: MarketplaceInstalled;
+  showKind: boolean;
+  onOpen: (listing: MarketplaceListing) => void;
+}) {
+  const { t } = useText();
+  const [expanded, setExpanded] = useState(false);
+  const title = t("mobile.marketplace.library.title");
+  return (
+    <SettingsSection title={title}>
+      {(expanded ? listings : listings.slice(0, LIBRARY_ROWS)).map((item) => (
+        <ListingRow
+          key={item.id}
+          listing={item}
+          installed={installed.installed(item)}
+          showKind={showKind}
+          onPress={() => onOpen(item)}
+        />
+      ))}
+      {!expanded && listings.length > LIBRARY_ROWS ? (
+        <SettingsRow
+          disclosure={false}
+          accessibilityLabel={t("mobile.marketplace.overview.seeAllOf", { name: title })}
+          onPress={() => {
+            void haptics.selection();
+            setExpanded(true);
+          }}
+        >
+          <Typography.Paragraph className="text-accent">{t("mobile.marketplace.overview.seeAll")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+    </SettingsSection>
+  );
+}
+
 function FilteredList({
   listings,
+  librarySkills,
   filter,
   pending,
   more,
@@ -272,9 +323,10 @@ function FilteredList({
   onClear,
 }: {
   listings: MarketplaceListing[];
+  librarySkills: MarketplaceListing[];
   filter: MarketplaceFilter;
   pending: boolean;
-  more: Pick<MarketplaceCatalog, "hasMore" | "loadingMore" | "loadMoreFailed" | "loadMore">;
+  more: Pick<MarketplaceCatalog, "library" | "hasMore" | "loadingMore" | "loadMoreFailed" | "loadMore">;
   installed: MarketplaceInstalled;
   onOpen: (listing: MarketplaceListing) => void;
   onAddCustom?: () => void;
@@ -303,8 +355,18 @@ function FilteredList({
           </SettingsRow>
         </SettingsSection>
       ) : null}
+      {librarySkills.length > 0 ? (
+        <LibrarySkills listings={librarySkills} installed={installed} showKind={filter.kind === null} onOpen={onOpen} />
+      ) : null}
+      {more.library.failed ? (
+        <RetryLine
+          message={t("mobile.marketplace.library.loadFailed")}
+          retrying={more.library.retrying}
+          onRetry={() => void more.library.refetch()}
+        />
+      ) : null}
       {listings.length > 0 ? (
-        <SettingsSection>
+        <SettingsSection title={librarySkills.length > 0 ? t("mobile.app.route.marketplace") : undefined}>
           {listings.map((item) => (
             <ListingRow
               key={`${item.kind}:${item.id}`}
@@ -317,9 +379,11 @@ function FilteredList({
         </SettingsSection>
       ) : pending ? (
         <Spinner className="self-center" />
-      ) : (
-        <SettingsNote>{t("mobile.marketplace.empty")}</SettingsNote>
-      )}
+      ) : librarySkills.length === 0 && !more.library.failed ? (
+        <SettingsNote>
+          {t(isMarketplaceFiltered(filter) ? "mobile.marketplace.empty" : "mobile.marketplace.emptySearch")}
+        </SettingsNote>
+      ) : null}
       {more.loadMoreFailed ? (
         <RetryLine
           message={t("mobile.marketplace.loadFailed")}

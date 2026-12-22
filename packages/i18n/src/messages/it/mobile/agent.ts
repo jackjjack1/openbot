@@ -162,8 +162,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "Questo host non supporta le skill. Aggiorna OpenBot sull’host.",
   "mobile.agent.info.noSkills": "Non ci sono ancora skill.",
   "mobile.agent.info.skillsManaged": "Le skill di questo agente sono gestite sull'host.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Usa + per creare una skill con questo agente. Aggiungi le skill del marketplace in OpenBot su un computer o nell'app web.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Usa + per creare una skill con questo agente. Aggiungi altre skill dal Marketplace.",
   "mobile.agent.info.filesUnsupported": "Questo host non supporta la gestione dei file. Aggiorna OpenBot sull’host.",
   "mobile.agent.info.memoryGone": "Questa memoria non esiste più.",
   "mobile.agent.info.routineGone": "Questa routine non esiste più.",

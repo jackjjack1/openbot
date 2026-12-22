@@ -193,6 +193,7 @@ export const queryKeys = {
   serverUpdate: (scope: QueryScope, serverId: string) => ["server-update", ...scope, serverId],
   serverStorage: (scope: QueryScope, serverId: string) => ["server-storage", ...scope, serverId],
   serverLibraryFolders: (scope: QueryScope, serverId: string) => ["server-library-folders", ...scope, serverId],
+  skillLibrary: (scope: QueryScope, serverId: string) => ["skill-library", ...scope, serverId],
   serverDashboard: (scope: QueryScope, serverId: string) => ["server-dashboard", ...scope, serverId],
   customWidgets: (scope: QueryScope, serverId: string) => ["custom-widgets", ...scope, serverId],
   customWidgetPicture: (scope: QueryScope, serverId: string, widgetId: string, hash: string) => [
@@ -268,6 +269,12 @@ export const queryKeys = {
   ],
   mcpServers: (scope: QueryScope, serverId: string) => ["mcp-servers", ...scope, serverId],
   mcpSignIns: (scope: QueryScope, serverId: string) => ["mcp-sign-ins", ...scope, serverId],
+  mcpSignInApp: (scope: QueryScope, serverId: string, mcpServerId: string) => [
+    "mcp-sign-in-app",
+    ...scope,
+    serverId,
+    mcpServerId,
+  ],
   mcpAccess: (scope: QueryScope, serverId: string) => ["mcp-access", ...scope, serverId],
   serverLogo: (scope: QueryScope, serverId: string, ...logo: [] | [logoKey: string | null]) => [
     "server-logo",

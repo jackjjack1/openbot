@@ -12058,6 +12058,31 @@ try {
       summary(listed),
     );
 
+    const libraryInstallsBefore = callsOf("installSkill").length;
+    const libraryInstall = await call("POST", SKILLS_ADMIN_ROUTES.install, {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [SKILLS_ADMIN_CAPABILITY, SKILL_LIBRARY_CAPABILITY],
+      token: adaToken,
+      json: { agentId: "agent-ada", skillId: LIBRARY_SKILL_ID },
+    });
+    const oldClientList = await call("POST", SKILL_LIBRARY_ROUTES.list, {
+      ...v10,
+      capabilities: [],
+      token: adaToken,
+      json: {},
+    });
+    const memberList = await call("POST", SKILL_LIBRARY_ROUTES.list, { ...v10, token: bobToken, json: {} });
+    check(
+      "an admin installs a listed library skill without a version, and an old client or a member gets no list",
+      libraryInstall.status === 200 &&
+        isDeepStrictEqual(callsOf("installSkill").slice(libraryInstallsBefore), [
+          [{ agentId: "agent-ada", skillId: LIBRARY_SKILL_ID }],
+        ]) &&
+        errorIs(oldClientList, 400, sourceText("error.team.skillsUnsupported")) &&
+        errorIs(memberList, 403, sourceText("error.team.adminRequired")),
+      { install: summary(libraryInstall), oldClient: summary(oldClientList), member: summary(memberList) },
+    );
+
     const deletesBefore = callsOf("deleteLibrarySkills").length;
     const noCapability = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
       protocol: TEAM_PROTOCOL_V10,

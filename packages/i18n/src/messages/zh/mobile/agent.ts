@@ -154,8 +154,7 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "此主机不支持技能。请在主机上更新 OpenBot。",
   "mobile.agent.info.noSkills": "暂无技能。",
   "mobile.agent.info.skillsManaged": "此智能体的技能在主机上管理。",
-  "mobile.agent.info.skillsAddOnComputer":
-    "点 + 可与此智能体一起创建技能。市场中的技能请在电脑上的 OpenBot 或网页应用中添加。",
+  "mobile.agent.info.skillsAddInMarketplace": "点 + 可与此智能体一起创建技能。其他技能请从市场添加。",
   "mobile.agent.info.filesUnsupported": "此主机不支持文件管理。请在主机上更新 OpenBot。",
   "mobile.agent.info.memoryGone": "此记忆已不可用。",
   "mobile.agent.info.routineGone": "此自动化任务已不可用。",

@@ -152,8 +152,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "Deze host ondersteunt geen vaardigheden. Werk OpenBot bij op de host.",
   "mobile.agent.info.noSkills": "Nog geen vaardigheden.",
   "mobile.agent.info.skillsManaged": "Vaardigheden voor deze agent worden op de host beheerd.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Gebruik + om met deze agent een vaardigheid te maken. Voeg vaardigheden uit de marktplaats toe in OpenBot op een computer of in de web-app.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Gebruik + om met deze agent een vaardigheid te maken. Voeg andere vaardigheden toe vanuit de Marktplaats.",
   "mobile.agent.info.filesUnsupported": "Deze host ondersteunt geen bestandsbeheer. Werk OpenBot bij op de host.",
   "mobile.agent.info.memoryGone": "Deze herinnering is niet meer beschikbaar.",
   "mobile.agent.info.routineGone": "Deze routine is niet meer beschikbaar.",

@@ -926,15 +926,18 @@ function ScreenAgentDock(props: { serverId: string }) {
   const channels = useChannels();
   const { openAppSettings } = useSettings();
   const preference = useAgentDockPreference();
+  const { appFocused } = usePlatform();
   const dock = createServerDock(props.serverId, { readWhenHidden: true });
   const openTakeoverPage = useTakeoverPageOpener((agentId) => dock.mainTabOf(agentId));
+  const tuckedOverMainWindow = () => appFocused() && preference().display.kind === "window";
+  const autoHide = () => preference().autoHide || tuckedOverMainWindow();
 
   const presentation = createMemo(
     (): AgentDockPresentation => ({
       serverId: props.serverId,
       display: { ...preference().display },
       edge: preference().edge,
-      autoHide: preference().autoHide,
+      autoHide: autoHide(),
       edgeStrip: preference().edgeStrip,
       canAskScreen: screenAskAvailable(),
       sizePercent: preference().sizePercent,

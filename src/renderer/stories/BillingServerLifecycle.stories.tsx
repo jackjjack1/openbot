@@ -185,7 +185,7 @@ function LifecycleStory(props: LifecycleStoryProps) {
                         draft.action = null;
                       });
                   }}
-                  onConfirm={confirm}
+                  onConfirm={() => confirm()}
                 />
               )}
             </For>

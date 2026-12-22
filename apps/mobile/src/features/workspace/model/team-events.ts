@@ -156,6 +156,8 @@ export function syncEventQueries(
   ) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.agentInfo(scope, serverId, event.agentId) });
   }
+  if (event.type === "skills-changed")
+    void queryClient.invalidateQueries({ queryKey: queryKeys.skillLibrary(scope, serverId) });
   if (event.type === "agent-session-settings-changed") {
     void queryClient.invalidateQueries({
       queryKey: queryKeys.agentInfo(scope, serverId, event.agentId),

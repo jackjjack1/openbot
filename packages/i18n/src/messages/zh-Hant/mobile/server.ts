@@ -1454,6 +1454,32 @@ export const messages = {
   "mobile.server.mcp.signInHere": "此 MCP 伺服器要求你登入。點按登入，然後再次測試。",
   "mobile.server.mcp.signInNotOffered":
     "此伺服器不允許 OpenBot 登入。在地址或請求標頭中接受金鑰的伺服器無需登入：點按測試連線，檢視它能否找到工具。如果找不到任何工具，請使用其他方式連線，例如本機 MCP 伺服器。",
+  "mobile.server.mcp.signInApp.needed":
+    "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。請開啟此頁面上的「登入用應用」，新增你自己的應用，然後點按「登入」。",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。請先儲存此伺服器。然後重新開啟它，點按「測試一下連線」，並新增登入用應用。",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。請在電腦上的 OpenBot 中，在 市場、應用 中開啟此伺服器，點選 測試連線，然後新增登入用應用。之後在這裡登入。",
+  "mobile.server.mcp.signInApp.title": "登入用應用",
+  "mobile.server.mcp.signInApp.description":
+    "使用你在伺服器提供方處註冊的 OAuth 應用。當伺服器無法自行註冊 OpenBot 時，OpenBot 會使用它。留空則由 OpenBot 自行註冊。",
+  "mobile.server.mcp.signInApp.loadFailed": "登入用應用讀取失敗。",
+  "mobile.server.mcp.signInApp.callbackUrl": "回呼網址",
+  "mobile.server.mcp.signInApp.callbackUrlHint": "將此 URL 原樣新增到應用允許的重定向 URL 中。",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "沒有可用的回呼網址。",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "複製回呼網址",
+  "mobile.server.mcp.signInApp.clientId": "用戶端編號",
+  "mobile.server.mcp.signInApp.clientSecret": "用戶端金鑰",
+  "mobile.server.mcp.signInApp.clientSecretHint": "可選。僅適用於帶有金鑰的應用。",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "金鑰已儲存。輸入新金鑰即可替換。",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "儲存應用時會移除該金鑰。",
+  "mobile.server.mcp.signInApp.removeClientSecret": "刪除金鑰",
+  "mobile.server.mcp.signInApp.scopes": "範圍",
+  "mobile.server.mcp.signInApp.scopesHint": "可選。多個範圍用空格分隔。",
+  "mobile.server.mcp.signInApp.save": "儲存此應用",
+  "mobile.server.mcp.signInApp.remove": "刪除此應用",
+  "mobile.server.mcp.signInApp.removeTitle": "要移除登入用應用嗎？",
+  "mobile.server.mcp.signInApp.removeBody": "這也會讓 OpenBot 登出此 MCP 伺服器的登入。",
   "mobile.server.mcp.signedInDescription": "{server} 已登入此 MCP 伺服器。",
   "mobile.server.mcp.signOut": "登出",
   "mobile.server.mcp.saveFailed": "無法儲存更改。請重試。",

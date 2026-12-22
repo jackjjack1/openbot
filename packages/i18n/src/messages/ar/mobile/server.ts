@@ -2055,6 +2055,33 @@ export const messages = {
   "mobile.server.mcp.signInHere": "يطلب خادم MCP هذا تسجيل الدخول. اضغط تسجيل الدخول، ثم اختبر مرة أخرى.",
   "mobile.server.mcp.signInNotOffered":
     "لا يسمح هذا الخادم لـ OpenBot بتسجيل الدخول. لا يحتاج الخادم الذي يقبل مفتاحًا في عنوانه أو في الرؤوس إلى تسجيل الدخول: اضغط اختبار الاتصال لمعرفة ما إذا كان يجد الأدوات. إذا لم يجد أي أدوات، فاستخدم طريقة أخرى للاتصال، مثل خادم MCP محلي.",
+  "mobile.server.mcp.signInApp.needed":
+    "لا يستطيع خادم تسجيل الدخول تسجيل OpenBot كتطبيق. حسابك ليس السبب. افتح تطبيق تسجيل الدخول في هذه الصفحة، وأضف تطبيقك، ثم اضغط تسجيل الدخول.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "لا يستطيع خادم تسجيل الدخول تسجيل OpenBot كتطبيق. حسابك ليس السبب. احفظ هذا الخادم أولًا. ثم افتحه مجددًا، واضغط اختبار الاتصال، وأضف تطبيق تسجيل دخول.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "لا يستطيع خادم تسجيل الدخول تسجيل OpenBot كتطبيق. حسابك ليس السبب. في OpenBot على حاسوب، افتح هذا الخادم في المتجر، التطبيقات، وانقر على اختبار الاتصال، وأضف تطبيق تسجيل دخول. ثم سجّل الدخول هنا.",
+  "mobile.server.mcp.signInApp.title": "تطبيق تسجيل الدخول",
+  "mobile.server.mcp.signInApp.description":
+    "استخدم تطبيق OAuth سجّلته لدى مزوّد الخادم. يستخدمه OpenBot عندما لا يستطيع الخادم تسجيل OpenBot بنفسه. اتركه فارغًا ليسجّل OpenBot بنفسه.",
+  "mobile.server.mcp.signInApp.loadFailed": "تعذّرت قراءة تطبيق تسجيل الدخول.",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL رد الاتصال",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "أضف هذا URL بالضبط إلى عناوين URL المسموح بإعادة التوجيه إليها في التطبيق.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "لا يتوفر URL لرد الاتصال.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "نسخ URL رد الاتصال",
+  "mobile.server.mcp.signInApp.clientId": "Client ID",
+  "mobile.server.mcp.signInApp.clientSecret": "Client secret",
+  "mobile.server.mcp.signInApp.clientSecretHint": "اختياري. فقط للتطبيق الذي له سر.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "تم حفظ السر. أدخل سرًا جديدًا لاستبداله.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "تتم إزالة السر عند حفظ التطبيق.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "إزالة السر",
+  "mobile.server.mcp.signInApp.scopes": "النطاقات",
+  "mobile.server.mcp.signInApp.scopesHint": "اختياري. افصل بين النطاقات بمسافات.",
+  "mobile.server.mcp.signInApp.save": "حفظ التطبيق",
+  "mobile.server.mcp.signInApp.remove": "إزالة التطبيق",
+  "mobile.server.mcp.signInApp.removeTitle": "هل تريد إزالة تطبيق تسجيل الدخول؟",
+  "mobile.server.mcp.signInApp.removeBody": "يؤدي هذا أيضًا إلى تسجيل خروج OpenBot من خادم MCP هذا.",
   "mobile.server.mcp.signedInDescription": "{server} مسجّل الدخول إلى خادم MCP هذا.",
   "mobile.server.mcp.signOut": "تسجيل الخروج",
   "mobile.server.mcp.saveFailed": "تعذّر حفظ التغيير. أعد المحاولة.",

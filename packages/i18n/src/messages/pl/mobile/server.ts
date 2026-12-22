@@ -1696,6 +1696,33 @@ export const messages = {
     "Ten serwer MCP prosi o zalogowanie. Stuknij Zaloguj się, a potem przetestuj ponownie.",
   "mobile.server.mcp.signInNotOffered":
     "Ten serwer nie pozwala OpenBot się zalogować. Serwer, który przyjmuje klucz w adresie lub w nagłówkach, nie wymaga logowania: stuknij Testuj połączenie, aby sprawdzić, czy znajduje narzędzia. Jeśli nie znajduje żadnych, połącz się w inny sposób, na przykład przez lokalny serwer MCP.",
+  "mobile.server.mcp.signInApp.needed":
+    "Serwer logowania nie może zarejestrować OpenBot jako aplikacji. Przyczyną nie jest twoje konto. Otwórz Aplikacja logowania na tej stronie, dodaj własną aplikację, a potem stuknij Zaloguj się.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "Serwer logowania nie może zarejestrować OpenBot jako aplikacji. Przyczyną nie jest twoje konto. Najpierw zapisz ten serwer. Potem otwórz go ponownie, stuknij Testuj połączenie i dodaj aplikację logowania.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "Serwer logowania nie może zarejestrować OpenBot jako aplikacji. Przyczyną nie jest twoje konto. W OpenBot na komputerze otwórz ten serwer w Marketplace, Aplikacje, kliknij Testuj połączenie i dodaj aplikację logowania. Potem zaloguj się tutaj.",
+  "mobile.server.mcp.signInApp.title": "Aplikacja logowania",
+  "mobile.server.mcp.signInApp.description":
+    "Użyj aplikacji OAuth zarejestrowanej u dostawcy serwera. OpenBot używa jej, gdy serwer nie może sam zarejestrować OpenBot. Zostaw puste, aby OpenBot zarejestrował się sam.",
+  "mobile.server.mcp.signInApp.loadFailed": "Nie udało się odczytać aplikacji logowania.",
+  "mobile.server.mcp.signInApp.callbackUrl": "Adres URL wywołania zwrotnego",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Dodaj dokładnie ten adres URL do dozwolonych adresów przekierowania aplikacji.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "Brak dostępnego adresu URL wywołania zwrotnego.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Kopiuj adres URL wywołania zwrotnego",
+  "mobile.server.mcp.signInApp.clientId": "Identyfikator klienta",
+  "mobile.server.mcp.signInApp.clientSecret": "Sekret klienta",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Opcjonalnie. Tylko dla aplikacji, która ma sekret.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Sekret zapisany. Wpisz nowy sekret, aby go zastąpić.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Sekret zostanie usunięty, gdy zapiszesz aplikację.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Usuń sekret",
+  "mobile.server.mcp.signInApp.scopes": "Zakresy",
+  "mobile.server.mcp.signInApp.scopesHint": "Opcjonalnie. Oddziel zakresy spacjami.",
+  "mobile.server.mcp.signInApp.save": "Zapisz aplikację",
+  "mobile.server.mcp.signInApp.remove": "Usuń aplikację",
+  "mobile.server.mcp.signInApp.removeTitle": "Usunąć aplikację logowania?",
+  "mobile.server.mcp.signInApp.removeBody": "Spowoduje to też wylogowanie OpenBot z tego serwera MCP.",
   "mobile.server.mcp.signedInDescription": "{server} jest zalogowany do tego serwera MCP.",
   "mobile.server.mcp.signOut": "Wyloguj",
   "mobile.server.mcp.saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",

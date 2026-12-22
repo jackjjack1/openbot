@@ -1580,6 +1580,33 @@ export const messages = {
   "mobile.server.mcp.signInHere": "Ce serveur MCP demande une connexion. Touchez Se connecter, puis testez à nouveau.",
   "mobile.server.mcp.signInNotOffered":
     "Ce serveur ne permet pas à OpenBot de se connecter. Un serveur qui accepte une clé dans son adresse ou dans les en-têtes n’a pas besoin de connexion : touchez Tester la connexion pour voir s’il trouve les outils. S’il n’en trouve aucun, connectez-vous autrement, par exemple avec un serveur MCP local.",
+  "mobile.server.mcp.signInApp.needed":
+    "Le serveur de connexion ne peut pas enregistrer OpenBot comme application. Votre compte n’en est pas la cause. Ouvrez App de connexion sur cette page, ajoutez votre propre app, puis touchez Se connecter.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "Le serveur de connexion ne peut pas enregistrer OpenBot comme application. Votre compte n’en est pas la cause. Enregistrez d’abord ce serveur. Rouvrez-le ensuite, touchez Tester la connexion et ajoutez une app de connexion.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "Le serveur de connexion ne peut pas enregistrer OpenBot comme application. Votre compte n’en est pas la cause. Dans OpenBot sur un ordinateur, ouvrez ce serveur dans Marketplace, Apps, cliquez sur Tester la connexion et ajoutez une app de connexion. Connectez-vous ensuite ici.",
+  "mobile.server.mcp.signInApp.title": "App de connexion",
+  "mobile.server.mcp.signInApp.description":
+    "Utilisez une app OAuth que vous avez enregistrée auprès du fournisseur du serveur. OpenBot l’utilise quand le serveur ne peut pas enregistrer OpenBot lui-même. Laissez vide pour qu’OpenBot s’enregistre.",
+  "mobile.server.mcp.signInApp.loadFailed": "Impossible de lire l’app de connexion.",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL de rappel",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Ajoutez exactement cette URL aux URL de redirection autorisées de l’app.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "Aucune URL de rappel n’est disponible.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Copier l’URL de rappel",
+  "mobile.server.mcp.signInApp.clientId": "ID client",
+  "mobile.server.mcp.signInApp.clientSecret": "Secret client",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Facultatif. Uniquement pour une app qui a un secret.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Secret enregistré. Saisissez un nouveau secret pour le remplacer.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Le secret est supprimé quand vous enregistrez l’app.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Supprimer le secret",
+  "mobile.server.mcp.signInApp.scopes": "Portées",
+  "mobile.server.mcp.signInApp.scopesHint": "Facultatif. Séparez les portées par des espaces.",
+  "mobile.server.mcp.signInApp.save": "Enregistrer l’app",
+  "mobile.server.mcp.signInApp.remove": "Supprimer l’app",
+  "mobile.server.mcp.signInApp.removeTitle": "Retirer l’app de connexion ?",
+  "mobile.server.mcp.signInApp.removeBody": "Cela déconnecte aussi OpenBot de ce serveur MCP.",
   "mobile.server.mcp.signedInDescription": "{server} est connecté à ce serveur MCP.",
   "mobile.server.mcp.signOut": "Se déconnecter",
   "mobile.server.mcp.saveFailed": "Impossible d’enregistrer la modification. Réessayez.",

@@ -9,6 +9,7 @@ import {
   type BillingSubscriptionStatus,
   isStripeCheckoutUrl,
 } from "./billing";
+import { type CancelFeedback, parseCancelFeedback } from "./cancel-feedback";
 import { parseConfiguredServer } from "./configured-server";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
@@ -288,6 +289,7 @@ export interface LicenseUsersRequest {
 
 export interface LicenseRenewalRequest {
   cancel: boolean;
+  feedback?: CancelFeedback;
 }
 
 export const LICENSE_UNAVAILABLE_STATE: LicenseState = {
@@ -420,7 +422,8 @@ export function parseLicenseUsersRequest(value: unknown): LicenseUsersRequest | 
 
 export function parseLicenseRenewalRequest(value: unknown): LicenseRenewalRequest | null {
   if (!isDynamicRecord(value) || !isBoolean(value.cancel)) return null;
-  return { cancel: value.cancel };
+  const feedback = value.cancel ? parseCancelFeedback(value.feedback) : null;
+  return { cancel: value.cancel, ...(feedback ? { feedback } : {}) };
 }
 
 export function parseLicenseOrder(value: unknown): LicenseOrder | null {

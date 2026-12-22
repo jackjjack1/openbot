@@ -1603,6 +1603,33 @@ export const messages = {
     "Dieser MCP-Server verlangt eine Anmeldung. Tippe auf Anmelden und teste dann erneut.",
   "mobile.server.mcp.signInNotOffered":
     "Dieser Server lässt keine Anmeldung durch OpenBot zu. Ein Server, der einen Schlüssel in seiner Adresse oder in den Headern annimmt, braucht keine Anmeldung: Tippe auf Verbindung testen, um zu sehen, ob er die Tools findet. Findet er keine Tools, verbinde dich auf andere Weise, zum Beispiel über einen lokalen MCP-Server.",
+  "mobile.server.mcp.signInApp.needed":
+    "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Öffne auf dieser Seite Anmelde-App, füge deine eigene App hinzu und tippe dann auf Anmelden.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Speichere zuerst diesen Server. Öffne ihn dann erneut, tippe auf Verbindung testen und füge eine Anmelde-App hinzu.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Öffne diesen Server in OpenBot auf einem Computer unter Marketplace, Apps, klicke auf Verbindung testen und füge eine Anmelde-App hinzu. Melde dich dann hier an.",
+  "mobile.server.mcp.signInApp.title": "Anmelde-App",
+  "mobile.server.mcp.signInApp.description":
+    "Verwende eine OAuth-App, die du beim Anbieter des Servers registriert hast. OpenBot verwendet sie, wenn der Server OpenBot nicht selbst registrieren kann. Lass das Feld leer, damit OpenBot sich selbst registriert.",
+  "mobile.server.mcp.signInApp.loadFailed": "Die Anmelde-App konnte nicht gelesen werden.",
+  "mobile.server.mcp.signInApp.callbackUrl": "Callback-URL",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Füge genau diese URL zu den erlaubten Weiterleitungs-URLs der App hinzu.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "Keine Callback-URL verfügbar.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Callback-URL kopieren",
+  "mobile.server.mcp.signInApp.clientId": "Client-ID",
+  "mobile.server.mcp.signInApp.clientSecret": "Client-Secret",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Optional. Nur für eine App mit Secret.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Secret gespeichert. Gib ein neues Secret ein, um es zu ersetzen.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Das Secret wird entfernt, wenn du die App speicherst.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Secret entfernen",
+  "mobile.server.mcp.signInApp.scopes": "Scopes",
+  "mobile.server.mcp.signInApp.scopesHint": "Optional. Trenne Scopes mit Leerzeichen.",
+  "mobile.server.mcp.signInApp.save": "App speichern",
+  "mobile.server.mcp.signInApp.remove": "App entfernen",
+  "mobile.server.mcp.signInApp.removeTitle": "Anmelde-App entfernen?",
+  "mobile.server.mcp.signInApp.removeBody": "Dadurch wird OpenBot auch von diesem MCP-Server abgemeldet.",
   "mobile.server.mcp.signedInDescription": "{server} ist bei diesem MCP-Server angemeldet.",
   "mobile.server.mcp.signOut": "Abmelden",
   "mobile.server.mcp.saveFailed": "Die Änderung konnte nicht gespeichert werden. Versuche es erneut.",

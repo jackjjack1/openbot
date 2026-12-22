@@ -159,8 +159,8 @@ export const messages = {
     "Este anfitrião não oferece suporte a habilidades. Atualize o OpenBot no anfitrião.",
   "mobile.agent.info.noSkills": "Nenhuma habilidade ainda.",
   "mobile.agent.info.skillsManaged": "As habilidades deste agente são gerenciadas no anfitrião.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Toque em + para criar uma habilidade com este agente. Para adicionar habilidades do marketplace, use o OpenBot em um computador ou o app web.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Toque em + para criar uma habilidade com este agente. Adicione outras habilidades pela Loja.",
   "mobile.agent.info.filesUnsupported":
     "Este anfitrião não oferece suporte ao gerenciamento de arquivos. Atualize o OpenBot no anfitrião.",
   "mobile.agent.info.memoryGone": "Esta memória não existe mais.",

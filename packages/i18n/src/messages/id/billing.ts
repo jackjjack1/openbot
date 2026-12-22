@@ -86,13 +86,10 @@ export const messages = {
   "billing.storage.failed": "Gagal menambah penyimpanan.",
   "billing.lifecycle.cancelRenewal": "Batalkan perpanjangan",
   "billing.lifecycle.cancelTitle": "Batalkan perpanjangan untuk {name}?",
-  "billing.lifecycle.cancelDescription":
-    "Server ini berfungsi hingga akhir periode berbayar, lalu berhenti. Agen, percakapan, dan filenya tetap ada. Server lain tidak terpengaruh.",
   "billing.lifecycle.resumeDescription":
     "Perpanjangan otomatis akan dilanjutkan untuk server ini. Agen, percakapan, dan filenya tetap ada.",
   "billing.lifecycle.dataStays": "Perpanjangan nonaktif. Data Anda tetap tersimpan saat paket berakhir.",
   "billing.lifecycle.deleteServer": "Hapus server…",
-  "billing.lifecycle.planEndsLabel": "Paket berakhir",
   "billing.lifecycle.plansDescription":
     "Kelola tiap server secara terpisah. Data tetap tersimpan jika perpanjangan dibatalkan.",
   "billing.lifecycle.actions": "Tindakan untuk {name}",
@@ -454,4 +451,24 @@ export const messages = {
   "billing.credits.explainer.next": "Berikutnya",
   "billing.credits.explainer.gotIt": "Mengerti",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "Server berfungsi hingga {date}. Setelah itu server berhenti. Agen, percakapan, dan filenya tetap ada.",
+  "billing.cancelReason.title": "Beri tahu tim OpenBot alasannya",
+  "billing.cancelReason.optional": "(opsional)",
+  "billing.cancelReason.price": "Harganya terlalu mahal",
+  "billing.cancelReason.priceQuestion": "Berapa harga yang cocok untuk Anda?",
+  "billing.cancelReason.unused": "Saya jarang menggunakannya",
+  "billing.cancelReason.unusedQuestion": "Untuk apa Anda ingin menggunakannya?",
+  "billing.cancelReason.missing": "Fitur yang saya butuhkan tidak ada",
+  "billing.cancelReason.missingQuestion": "Fitur apa yang Anda butuhkan?",
+  "billing.cancelReason.quality": "Lambat atau tidak berfungsi dengan baik",
+  "billing.cancelReason.qualityQuestion": "Apa yang bermasalah?",
+  "billing.cancelReason.complex": "Terlalu sulit digunakan",
+  "billing.cancelReason.complexQuestion": "Bagian mana yang sulit?",
+  "billing.cancelReason.switched": "Saya pindah ke alat lain",
+  "billing.cancelReason.switchedQuestion": "Alat apa yang Anda gunakan sekarang?",
+  "billing.cancelReason.other": "Alasan lain",
+  "billing.cancelReason.otherQuestion": "Apa alasannya?",
+  "billing.cancelReason.thanks": "Perpanjangan dibatalkan. Terima kasih atas jawaban Anda.",
+  "billing.cancelReason.cancelled": "Perpanjangan dibatalkan.",
 } as const satisfies PartialTranslation<typeof source>;

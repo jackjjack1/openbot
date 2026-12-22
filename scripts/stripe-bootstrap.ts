@@ -16,6 +16,7 @@ import {
   storageTierPriceMetadata,
 } from "@openbot/contracts/billing";
 import { VAT_TAX_RATE } from "@openbot/contracts/billing-details";
+import { CANCEL_REASONS } from "@openbot/contracts/cancel-feedback";
 import {
   CREDIT_LOOKUP_KEYS,
   CREDIT_METADATA,
@@ -573,8 +574,11 @@ async function updatePortalConfiguration(stripe: StripeAdmin): Promise<void> {
     "features[payment_method_update][enabled]": "true",
     "features[subscription_cancel][enabled]": "true",
     "features[subscription_cancel][mode]": "at_period_end",
+    "features[subscription_cancel][cancellation_reason][enabled]": "true",
     "features[subscription_update][enabled]": "false",
   });
+  for (const reason of CANCEL_REASONS)
+    body.append("features[subscription_cancel][cancellation_reason][options][]", reason);
   await stripe.request(
     "POST",
     `/v1/billing_portal/configurations/${configuration.id}`,

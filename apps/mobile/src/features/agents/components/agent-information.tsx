@@ -407,7 +407,7 @@ export function AgentInformation({
             ) : null}
           </InformationSection>
           <SettingsNote>
-            {t(manageSkills ? "mobile.agent.info.skillsAddOnComputer" : "mobile.agent.info.skillsManaged")}
+            {t(manageSkills ? "mobile.agent.info.skillsAddInMarketplace" : "mobile.agent.info.skillsManaged")}
           </SettingsNote>
         </>
       ) : null}

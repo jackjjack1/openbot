@@ -149,8 +149,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "Host ini tidak mendukung keahlian. Perbarui OpenBot di host.",
   "mobile.agent.info.noSkills": "Belum ada keahlian.",
   "mobile.agent.info.skillsManaged": "Keahlian agen ini dikelola di host.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Gunakan + untuk membuat keahlian bersama agen ini. Tambahkan keahlian dari Marketplace melalui OpenBot di komputer atau aplikasi web.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Gunakan + untuk membuat keahlian bersama agen ini. Tambahkan keahlian lain dari Marketplace.",
   "mobile.agent.info.filesUnsupported": "Host ini tidak mendukung pengelolaan file. Perbarui OpenBot di host.",
   "mobile.agent.info.memoryGone": "Memori ini tidak lagi tersedia.",
   "mobile.agent.info.routineGone": "Rutinitas ini tidak lagi tersedia.",

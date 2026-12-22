@@ -737,6 +737,10 @@ export function createRendererForwarders({
     for (const window of appWindows()) sendUpdateStatus(window, status);
   }
 
+  function forwardComputerUseState(state: import("@openbot/contracts/ipc").ComputerUseState): void {
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.computerUse.stateChanged, state);
+  }
+
   function forwardUpdatePreference(preference: import("@openbot/contracts/ipc").UpdatePreference): void {
     for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.update.preference, preference);
   }
@@ -900,6 +904,7 @@ export function createRendererForwarders({
     forwardMachineAlert,
     forwardBrowserDisplayState,
     forwardUpdateStatus,
+    forwardComputerUseState,
     forwardUpdatePreference,
     forwardVoiceModelStatus,
     forwardVoiceStreamTranscript,

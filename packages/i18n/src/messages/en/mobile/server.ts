@@ -1957,6 +1957,32 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.mcp.signInHere": "This MCP server asks you to sign in. Tap Sign in, then test again.",
   "mobile.server.mcp.signInNotOffered":
     "This server does not let OpenBot sign in. A server that accepts a key in its address or headers does not need a sign-in: tap Test connection to see if it finds the tools. If it finds no tools, use another way to connect, such as a local MCP server.",
+  "mobile.server.mcp.signInApp.needed":
+    "The sign-in server cannot register OpenBot as an app. Your account is not the cause. Open Sign-in app on this page, add your own app, then tap Sign in.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "The sign-in server cannot register OpenBot as an app. Your account is not the cause. Save this server first. Then open it again, tap Test connection, and add a sign-in app.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "The sign-in server cannot register OpenBot as an app. Your account is not the cause. In OpenBot on a computer, open this server in Marketplace, Apps, click Test connection, and add a sign-in app. Then sign in here.",
+  "mobile.server.mcp.signInApp.title": "Sign-in app",
+  "mobile.server.mcp.signInApp.description":
+    "Use an OAuth app that you registered with the server’s provider. OpenBot uses it when the server cannot register OpenBot by itself. Leave it empty to let OpenBot register.",
+  "mobile.server.mcp.signInApp.loadFailed": "Could not read the sign-in app.",
+  "mobile.server.mcp.signInApp.callbackUrl": "Callback URL",
+  "mobile.server.mcp.signInApp.callbackUrlHint": "Add this exact URL to the allowed redirect URLs of the app.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "No callback URL is available.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Copy callback URL",
+  "mobile.server.mcp.signInApp.clientId": "Client ID",
+  "mobile.server.mcp.signInApp.clientSecret": "Client secret",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Optional. Only for an app that has a secret.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Secret saved. Enter a new secret to replace it.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "The secret is removed when you save the app.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Remove secret",
+  "mobile.server.mcp.signInApp.scopes": "Scopes",
+  "mobile.server.mcp.signInApp.scopesHint": "Optional. Separate scopes with spaces.",
+  "mobile.server.mcp.signInApp.save": "Save app",
+  "mobile.server.mcp.signInApp.remove": "Remove app",
+  "mobile.server.mcp.signInApp.removeTitle": "Remove the sign-in app?",
+  "mobile.server.mcp.signInApp.removeBody": "This also signs OpenBot out of this MCP server.",
   "mobile.server.mcp.signedInDescription": "{server} is signed in to this MCP server.",
   "mobile.server.mcp.signOut": "Sign out",
   "mobile.server.mcp.saveFailed": "Could not save the change. Try again.",

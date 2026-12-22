@@ -150,8 +150,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "このホストはスキルに対応していません。ホストの OpenBot を更新してください。",
   "mobile.agent.info.noSkills": "スキルはまだありません。",
   "mobile.agent.info.skillsManaged": "このエージェントのスキルはホストで管理されています。",
-  "mobile.agent.info.skillsAddOnComputer":
-    "+ を使うと、このエージェントとスキルを作成できます。マーケットプレイスのスキルは、コンピューターの OpenBot か Web アプリで追加します。",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "+ を使うと、このエージェントとスキルを作成できます。ほかのスキルはマーケットプレイスから追加します。",
   "mobile.agent.info.filesUnsupported":
     "このホストはファイル管理に対応していません。ホストの OpenBot を更新してください。",
   "mobile.agent.info.memoryGone": "このメモリーは利用できなくなりました。",

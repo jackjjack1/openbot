@@ -2802,16 +2802,23 @@ Each message is one line: an emoji and a bold word for the event, then the parts
 | A license starts (a new subscription) | ``🆕 **New** license · `<email>` · <tier> · <n> users · <amount>`` | None. |
 | A subscription starts with a free trial | ``🧪 **Trial** <server or license> · `<email>` · ...`` | None. |
 | The owner cancels the renewal of a server plan or a license | ``🚪 **Cancelled** <server or license> · `<email>` · ... · ends <date>`` | None. |
+| The owner gives a reason for that cancel | The same message has a second line, `**Why:** <reason>`, and the comment as a quote. | Read it. |
+| The Customer Portal sends the reason after the cancel, up to 24 hours later | ``💬 **Cancel reason** <server or license> · `<email>` · ...``, with the same **Why** line and quote | Read it. |
 | The owner resumes that renewal | ``🔄 **Resumed** <server or license> · `<email>` · ...`` | None. |
 | A server plan or a license ends | ``⛔ **Ended** <server or license> · `<email>` · ... · <cancelled or not paid>`` | None. |
 | A paid Checkout page has a billing address in another country than the saved billing country | `🧾 **VAT check** · Checkout page <session ID> took the VAT of <country> (<treatment>), but its billing address is in <country>. ...` | Check the VAT of its invoice. |
 | Paid sales to consumers in other EU countries reach EUR 9,000 (net) in a calendar year, once a year | `🧾 **VAT limit** · in <year>, sales to consumers in other EU countries reached <amount> (net). ...` | Register for the EU One Stop Shop and charge the VAT of the buyer's country before EUR 10,000. |
 
-A purchase message (the 6 rows with an email), the `Archived` message and a payment message (below)
+A purchase message (the 7 rows with an email), the `Archived` message and a payment message (below)
 have the email of the account, on a developer decision, so keep the webhook in a private channel.
 `Archived` comes from `leaseweb-pool.ts sync`, not from the Worker, and shows `unknown account` when
 the account is gone. The other pool messages have no account, email or name. A VAT message is the text of its log line with the emoji; the log line stays
 plain.
+
+The reason comes from `cancellation_details` of the Stripe subscription, which is its only store. The window in the app
+writes it with the cancel. The Customer Portal asks for it on its own page, with the options that
+`scripts/stripe-bootstrap.ts` sets, and Stripe sends it in a second event. A message has the comment with known key and
+token formats removed. "Delete at period end" also cancels the renewal, but does not ask for a reason.
 
 The same webhook also gets one payment message for each invoice line of a server plan or a license
 that is paid or that fails, and for each refund and dispute:

@@ -3126,6 +3126,7 @@ export class ChannelService {
         message,
       };
       const previous = existing(value.id);
+      if (!previous && this.store.alreadyStored(channelId, value)) continue;
       if (
         !previous ||
         JSON.stringify(previous.message) !== JSON.stringify(value.message) ||

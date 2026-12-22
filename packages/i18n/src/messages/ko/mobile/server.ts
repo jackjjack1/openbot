@@ -1500,6 +1500,32 @@ export const messages = {
   "mobile.server.mcp.signInHere": "이 MCP 서버는 로그인을 요청합니다. 로그인을 탭한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signInNotOffered":
     "이 서버는 OpenBot의 로그인을 허용하지 않아요. 주소나 헤더의 키를 받는 서버는 로그인이 필요 없어요. 연결 테스트를 탭해 도구를 찾는지 확인하세요. 도구를 찾지 못하면 로컬 MCP 서버 같은 다른 방법으로 연결하세요.",
+  "mobile.server.mcp.signInApp.needed":
+    "로그인 서버가 OpenBot을 앱으로 등록할 수 없어요. 계정 문제가 아니에요. 이 페이지에서 로그인 앱을 열고 내 앱을 추가한 다음 로그인을 탭하세요.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "로그인 서버가 OpenBot을 앱으로 등록할 수 없어요. 계정 문제가 아니에요. 먼저 이 서버를 저장하세요. 그런 다음 다시 열고 연결 테스트를 탭한 후 로그인 앱을 추가하세요.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "로그인 서버가 OpenBot을 앱으로 등록할 수 없어요. 계정 문제가 아니에요. 컴퓨터의 OpenBot에서 마켓플레이스, 앱으로 이동해 이 서버를 열고 연결 테스트를 클릭한 다음 로그인 앱을 추가하세요. 그런 다음 여기에서 로그인하세요.",
+  "mobile.server.mcp.signInApp.title": "로그인 앱",
+  "mobile.server.mcp.signInApp.description":
+    "서버 제공자에 직접 등록한 OAuth 앱을 사용하세요. 서버가 OpenBot을 직접 등록할 수 없을 때 OpenBot이 이 앱을 사용해요. 비워 두면 OpenBot이 등록해요.",
+  "mobile.server.mcp.signInApp.loadFailed": "로그인 앱을 읽지 못했어요.",
+  "mobile.server.mcp.signInApp.callbackUrl": "콜백 URL",
+  "mobile.server.mcp.signInApp.callbackUrlHint": "이 URL을 그대로 앱의 허용된 리디렉션 URL에 추가하세요.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "사용할 수 있는 콜백 URL이 없어요.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "콜백 URL 복사",
+  "mobile.server.mcp.signInApp.clientId": "클라이언트 ID",
+  "mobile.server.mcp.signInApp.clientSecret": "클라이언트 시크릿",
+  "mobile.server.mcp.signInApp.clientSecretHint": "선택 사항이에요. 시크릿이 있는 앱에만 필요해요.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "시크릿이 저장되었어요. 바꾸려면 새 시크릿을 입력하세요.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "앱을 저장하면 시크릿이 삭제돼요.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "시크릿 삭제",
+  "mobile.server.mcp.signInApp.scopes": "스코프",
+  "mobile.server.mcp.signInApp.scopesHint": "선택 사항이에요. 스코프는 공백으로 구분하세요.",
+  "mobile.server.mcp.signInApp.save": "앱 저장",
+  "mobile.server.mcp.signInApp.remove": "앱 삭제",
+  "mobile.server.mcp.signInApp.removeTitle": "로그인 앱을 삭제할까요?",
+  "mobile.server.mcp.signInApp.removeBody": "OpenBot이 이 MCP 서버에서도 로그아웃돼요.",
   "mobile.server.mcp.signedInDescription": "{server}이(가) 이 MCP 서버에 로그인되어 있어요.",
   "mobile.server.mcp.signOut": "로그아웃",
   "mobile.server.mcp.saveFailed": "변경 사항을 저장하지 못했어요. 다시 시도해 주세요.",

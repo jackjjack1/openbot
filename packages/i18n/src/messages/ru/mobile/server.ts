@@ -1686,6 +1686,33 @@ export const messages = {
   "mobile.server.mcp.signInHere": "Этот сервер MCP просит войти. Нажмите «Войти», затем проверьте снова.",
   "mobile.server.mcp.signInNotOffered":
     "Этот сервер не позволяет OpenBot войти. Серверу, который принимает ключ в адресе или в заголовках, вход не нужен: нажмите «Проверить подключение», чтобы узнать, находит ли он инструменты. Если инструментов нет, подключитесь другим способом, например через локальный сервер MCP.",
+  "mobile.server.mcp.signInApp.needed":
+    "Сервер входа не может зарегистрировать OpenBot как приложение. Дело не в вашем аккаунте. Откройте «Приложение входа» на этой странице, добавьте своё приложение и нажмите «Войти».",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "Сервер входа не может зарегистрировать OpenBot как приложение. Дело не в вашем аккаунте. Сначала сохраните этот сервер. Затем откройте его снова, нажмите «Проверить подключение» и добавьте приложение входа.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "Сервер входа не может зарегистрировать OpenBot как приложение. Дело не в вашем аккаунте. В OpenBot на компьютере откройте этот сервер в разделе Каталог, Приложения, нажмите Проверить подключение и добавьте приложение входа. Затем войдите здесь.",
+  "mobile.server.mcp.signInApp.title": "Приложение входа",
+  "mobile.server.mcp.signInApp.description":
+    "Используйте OAuth-приложение, которое вы зарегистрировали у провайдера сервера. OpenBot использует его, когда сервер не может сам зарегистрировать OpenBot. Оставьте поле пустым, чтобы OpenBot зарегистрировался сам.",
+  "mobile.server.mcp.signInApp.loadFailed": "Не удалось прочитать приложение входа.",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL обратного вызова",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Добавьте именно этот URL в разрешённые URL перенаправления приложения.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "URL обратного вызова недоступен.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Копировать URL обратного вызова",
+  "mobile.server.mcp.signInApp.clientId": "ID клиента",
+  "mobile.server.mcp.signInApp.clientSecret": "Секрет клиента",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Необязательно. Только для приложения с секретом.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Секрет сохранён. Введите новый секрет, чтобы заменить его.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Секрет будет удалён при сохранении приложения.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Удалить секрет",
+  "mobile.server.mcp.signInApp.scopes": "Области доступа",
+  "mobile.server.mcp.signInApp.scopesHint": "Необязательно. Разделяйте области доступа пробелами.",
+  "mobile.server.mcp.signInApp.save": "Сохранить приложение",
+  "mobile.server.mcp.signInApp.remove": "Удалить приложение",
+  "mobile.server.mcp.signInApp.removeTitle": "Удалить приложение входа?",
+  "mobile.server.mcp.signInApp.removeBody": "OpenBot также выйдет из этого сервера MCP.",
   "mobile.server.mcp.signedInDescription": "{server} выполнил вход на этот сервер MCP.",
   "mobile.server.mcp.signOut": "Выйти",
   "mobile.server.mcp.saveFailed": "Не удалось сохранить изменение. Повторите попытку.",

@@ -15,6 +15,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
+import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { RetryLine } from "@/shared/components/states/state-views";
@@ -24,18 +25,33 @@ import { useText } from "@/shared/lib/text";
 import { Check } from "@/shared/ui/icons";
 import { loadMarketplaceSkill } from "../api/marketplace-catalog";
 import { useMarketplaceInstalled } from "../model/use-marketplace";
+import { useSkillLibrary } from "../model/use-skill-library";
 
 export function MarketplaceSkillAgentsScreen() {
   const { t, errorMessage } = useText();
-  const { serverId, skillId } = useLocalSearchParams<{ serverId: string; skillId: string }>();
+  const { serverId, skillId, source } = useLocalSearchParams<{
+    serverId: string;
+    skillId: string;
+    source?: string;
+  }>();
+  const fromLibrary = source === "library";
   const { session } = useMobileSession();
   const apiUrl = session?.apiUrl ?? null;
-  const skill = useQuery({
+  const library = useSkillLibrary(serverId);
+  const catalogSkill = useQuery({
     queryKey: queryKeys.marketplace(apiUrl, "skill", skillId),
-    enabled: apiUrl !== null,
+    enabled: apiUrl !== null && !fromLibrary,
     retry: false,
     queryFn: ({ signal }) => loadMarketplaceSkill(apiUrl ?? "", skillId, signal),
   });
+  const catalog = {
+    skill: catalogSkill.data,
+    loading: catalogSkill.isPending,
+    failed: catalogSkill.isError,
+    retrying: catalogSkill.isFetching,
+    refetch: catalogSkill.refetch,
+  };
+  const skill = fromLibrary ? { ...library, skill: library.skills.find((item) => item.id === skillId) } : catalog;
   const { installAgentSkill } = useMobileWorkspaceActions();
   const queryClient = useQueryClient();
   const queryScope = useQueryScope();
@@ -64,8 +80,10 @@ export function MarketplaceSkillAgentsScreen() {
   }
 
   async function install() {
-    const detail = skill.data;
-    if (lock.current || chosen.size === 0 || !detail) return;
+    const target = fromLibrary
+      ? skill.skill && { skillId }
+      : catalogSkill.data && { skillId: catalogSkill.data.id, versionId: catalogSkill.data.versionId };
+    if (lock.current || chosen.size === 0 || !target) return;
     lock.current = true;
     setPending(true);
     clear();
@@ -73,7 +91,7 @@ export function MarketplaceSkillAgentsScreen() {
     try {
       await mobileAnalytics.operation("marketplace_action", { entity: "skill", action: "install" }, async () => {
         for (const agentId of chosen) {
-          await installAgentSkill({ agentId, skillId: detail.id, versionId: detail.versionId }, serverId);
+          await installAgentSkill({ agentId, ...target }, serverId);
           added.push(agentId);
         }
       });
@@ -88,6 +106,7 @@ export function MarketplaceSkillAgentsScreen() {
     } finally {
       for (const agentId of added)
         void queryClient.invalidateQueries({ queryKey: queryKeys.agentInfo(queryScope, serverId, agentId) });
+      if (fromLibrary) void queryClient.invalidateQueries({ queryKey: queryKeys.skillLibrary(queryScope, serverId) });
     }
   }
 
@@ -100,30 +119,34 @@ export function MarketplaceSkillAgentsScreen() {
       <Stack.Screen
         options={{ title: t("mobile.marketplace.skill.chooseAgents"), headerBackButtonDisplayMode: "minimal" }}
       />
+      {fromLibrary ? <SheetCloseAction disabled={pending} onPress={() => router.back()} /> : null}
       <SheetSaveAction
         dirty={chosen.size > 0}
-        canSave={canManage && skill.data !== undefined}
+        canSave={canManage && skill.skill !== undefined}
         pending={pending}
         label={t("mobile.marketplace.skill.add")}
         pendingLabel={t("mobile.marketplace.skill.adding")}
         onSave={() => void install()}
       />
-      {skill.isPending ? <Spinner className="mt-10 self-center" /> : null}
-      {skill.isError ? (
+      {skill.loading ? <Spinner className="mt-10 self-center" /> : null}
+      {skill.failed ? (
         <View className="px-4">
           <RetryLine
             message={t("mobile.marketplace.skill.loadFailed")}
-            retrying={skill.isFetching}
+            retrying={skill.retrying}
             onRetry={() => void skill.refetch()}
           />
         </View>
+      ) : null}
+      {fromLibrary && library.loaded && !skill.skill ? (
+        <SettingsNote>{t("mobile.marketplace.skill.loadFailed")}</SettingsNote>
       ) : null}
       <SaveError failure={failure} className="px-4" />
       {installed.agents.length === 0 ? (
         <SettingsNote>{t("mobile.marketplace.skill.noServerAgents")}</SettingsNote>
       ) : (
         <SettingsSection
-          title={skill.data ? t("mobile.marketplace.skill.addNamed", { name: skill.data.name }) : undefined}
+          title={skill.skill ? t("mobile.marketplace.skill.addNamed", { name: skill.skill.name }) : undefined}
           footer={t("mobile.marketplace.skill.addToHint")}
         >
           {installed.agents.map((agent) => {

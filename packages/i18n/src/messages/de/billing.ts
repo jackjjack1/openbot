@@ -87,13 +87,10 @@ export const messages = {
   "billing.storage.failed": "Der Speicher konnte nicht hinzugefügt werden.",
   "billing.lifecycle.cancelRenewal": "Verlängerung kündigen",
   "billing.lifecycle.cancelTitle": "Verlängerung für {name} kündigen?",
-  "billing.lifecycle.cancelDescription":
-    "Dieser Server funktioniert bis zum Ende des bezahlten Zeitraums. Danach wird er angehalten. Seine Agenten, Unterhaltungen und Dateien bleiben erhalten. Andere Server sind nicht betroffen.",
   "billing.lifecycle.resumeDescription":
     "Die automatische Verlängerung wird für diesen Server fortgesetzt. Seine Agenten, Unterhaltungen und Dateien bleiben erhalten.",
   "billing.lifecycle.dataStays": "Die Verlängerung ist aus. Deine Daten bleiben erhalten, wenn der Tarif endet.",
   "billing.lifecycle.deleteServer": "Server löschen…",
-  "billing.lifecycle.planEndsLabel": "Tarif endet",
   "billing.lifecycle.plansDescription":
     "Verwalte jeden Server einzeln. Beim Kündigen der Verlängerung bleiben seine Daten erhalten.",
   "billing.lifecycle.actions": "Aktionen für {name}",
@@ -344,4 +341,24 @@ export const messages = {
   "billing.credits.explainer.next": "Weiter",
   "billing.credits.explainer.gotIt": "Verstanden",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "Der Server läuft bis zum {date}. Dann stoppt er. Seine Agenten, Unterhaltungen und Dateien bleiben erhalten.",
+  "billing.cancelReason.title": "Sag dem OpenBot-Team, warum",
+  "billing.cancelReason.optional": "(optional)",
+  "billing.cancelReason.price": "Es kostet zu viel",
+  "billing.cancelReason.priceQuestion": "Welcher Preis passt für dich?",
+  "billing.cancelReason.unused": "Ich nutze es zu wenig",
+  "billing.cancelReason.unusedQuestion": "Wofür wolltest du es nutzen?",
+  "billing.cancelReason.missing": "Eine Funktion, die ich brauche, fehlt",
+  "billing.cancelReason.missingQuestion": "Welche Funktion brauchst du?",
+  "billing.cancelReason.quality": "Es war langsam oder funktionierte nicht gut",
+  "billing.cancelReason.qualityQuestion": "Was ist schiefgelaufen?",
+  "billing.cancelReason.complex": "Es ist zu schwer zu bedienen",
+  "billing.cancelReason.complexQuestion": "Was war schwierig?",
+  "billing.cancelReason.switched": "Ich nutze jetzt ein anderes Tool",
+  "billing.cancelReason.switchedQuestion": "Welches Tool nutzt du jetzt?",
+  "billing.cancelReason.other": "Ein anderer Grund",
+  "billing.cancelReason.otherQuestion": "Was ist der Grund?",
+  "billing.cancelReason.thanks": "Verlängerung gekündigt. Danke für deine Antwort.",
+  "billing.cancelReason.cancelled": "Verlängerung gekündigt.",
 } as const satisfies PartialTranslation<typeof source>;

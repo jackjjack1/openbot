@@ -1,3 +1,4 @@
+import type { CancelFeedback } from "@openbot/contracts/cancel-feedback";
 import type {
   LicenseCheckoutRequest,
   LicensePlanRequest,
@@ -140,8 +141,10 @@ export function createLicenseStore(
     },
     changePlan: (request: LicensePlanRequest) =>
       run("plan", { action: "plan_change_requested", direction: "up" }, (api) => api.changePlan(request)),
-    setRenewal: (cancel: boolean) =>
-      run("renewal", { action: cancel ? "cancel_requested" : "renewal_resumed" }, (api) => api.setRenewal({ cancel })),
+    setRenewal: (cancel: boolean, feedback: CancelFeedback | null = null) =>
+      run("renewal", { action: cancel ? "cancel_requested" : "renewal_resumed" }, (api) =>
+        api.setRenewal({ cancel, ...(feedback ? { feedback } : {}) }),
+      ),
     track: (action: "buy_opened" | "cancel_kept" | "over_limit_shown") => track?.({ action }),
     clearActionError: () =>
       setState((draft) => {

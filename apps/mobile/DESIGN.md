@@ -152,7 +152,10 @@ into the menu. Android shows the categories as one more group of the menu, not a
 Android menu draws a sub-menu as a layer under its row, which runs off the screen above a bottom field.
 The Android menu opens above a button in the lower half of the screen and fits its height to the room
 there. Each filter that is set shows as a token in the field, and a tap on a token removes it. A filter or a query turns the overview into one grouped list in place;
-there is no results overlay. A close button comes in beside the field while it has focus or text.
+there is no results overlay. The skills that the server keeps in its own library, and that the catalog
+does not have, are a group above that list ("Skills on this server") with six rows and See all. They have no
+category, so a category filter hides them. A tap opens
+the agent choice at once, because the host sends no page for them. A close button comes in beside the field while it has focus or text.
 
 A listing opens as one sheet with a nested stack. The first page shows the listing as the desktop
 page does: one header card on the listing's gradient (`ListingGradient`, the still colours of the

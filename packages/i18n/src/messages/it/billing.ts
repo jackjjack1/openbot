@@ -87,13 +87,10 @@ export const messages = {
   "billing.storage.failed": "Impossibile aggiungere spazio.",
   "billing.lifecycle.cancelRenewal": "Annulla rinnovo",
   "billing.lifecycle.cancelTitle": "Vuoi annullare il rinnovo di {name}?",
-  "billing.lifecycle.cancelDescription":
-    "Questo server funziona fino alla fine del periodo pagato. Poi si ferma. I suoi agenti, le sue conversazioni e i suoi file restano. Gli altri server non sono interessati.",
   "billing.lifecycle.resumeDescription":
     "Il rinnovo automatico riprenderà per questo server. I suoi agenti, le sue conversazioni e i suoi file restano.",
   "billing.lifecycle.dataStays": "Il rinnovo è spento. Alla fine del piano i tuoi dati restano.",
   "billing.lifecycle.deleteServer": "Elimina server…",
-  "billing.lifecycle.planEndsLabel": "Il piano termina",
   "billing.lifecycle.plansDescription":
     "Gestisci ogni server separatamente. Annullare il rinnovo conserva i suoi dati.",
   "billing.lifecycle.actions": "Azioni disponibili per {name}",
@@ -341,4 +338,24 @@ export const messages = {
   "billing.credits.explainer.next": "Avanti",
   "billing.credits.explainer.gotIt": "Ho capito",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "Il server funziona fino al {date}. Poi si ferma. I suoi agenti, le conversazioni e i file restano.",
+  "billing.cancelReason.title": "Spiega il motivo al team di OpenBot",
+  "billing.cancelReason.optional": "(facoltativo)",
+  "billing.cancelReason.price": "Costa troppo",
+  "billing.cancelReason.priceQuestion": "Quale prezzo sarebbe giusto per te?",
+  "billing.cancelReason.unused": "Non lo uso abbastanza",
+  "billing.cancelReason.unusedQuestion": "Per cosa volevi usarlo?",
+  "billing.cancelReason.missing": "Manca una funzione che mi serve",
+  "billing.cancelReason.missingQuestion": "Quale funzione ti serve?",
+  "billing.cancelReason.quality": "Era lento o non funzionava bene",
+  "billing.cancelReason.qualityQuestion": "Che cosa non ha funzionato?",
+  "billing.cancelReason.complex": "È troppo difficile da usare",
+  "billing.cancelReason.complexQuestion": "Quale parte era difficile?",
+  "billing.cancelReason.switched": "Ora uso un altro strumento",
+  "billing.cancelReason.switchedQuestion": "Quale strumento usi ora?",
+  "billing.cancelReason.other": "Un altro motivo",
+  "billing.cancelReason.otherQuestion": "Qual è il motivo?",
+  "billing.cancelReason.thanks": "Rinnovo annullato. Grazie per la risposta.",
+  "billing.cancelReason.cancelled": "Rinnovo annullato.",
 } as const satisfies PartialTranslation<typeof source>;

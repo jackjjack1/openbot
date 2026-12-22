@@ -166,8 +166,8 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "Этот хост не умеет работать с навыками. Обновите OpenBot на хосте.",
   "mobile.agent.info.noSkills": "Пока нет ни одного навыка.",
   "mobile.agent.info.skillsManaged": "Навыками этого агента управляют на стороне хоста.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Нажмите +, чтобы создать навык вместе с этим агентом. Навыки из маркетплейса добавляйте в OpenBot на компьютере или в веб-приложении.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Нажмите +, чтобы создать навык вместе с этим агентом. Другие навыки добавляйте из каталога.",
   "mobile.agent.info.filesUnsupported": "Этот хост не умеет управлять файлами. Обновите OpenBot на хосте.",
   "mobile.agent.info.memoryGone": "Эта запись памяти уже недоступна.",
   "mobile.agent.info.routineGone": "Эта регулярная задача уже недоступна.",

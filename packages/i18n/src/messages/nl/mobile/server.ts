@@ -1532,6 +1532,33 @@ export const messages = {
   "mobile.server.mcp.signInHere": "Deze MCP-server vraagt je om in te loggen. Tik op Inloggen en test daarna opnieuw.",
   "mobile.server.mcp.signInNotOffered":
     "Deze server laat OpenBot niet inloggen. Een server die een sleutel in zijn adres of in de headers accepteert, heeft geen login nodig: tik op Verbinding testen om te zien of hij de tools vindt. Vindt hij geen tools, maak dan op een andere manier verbinding, bijvoorbeeld met een lokale MCP-server.",
+  "mobile.server.mcp.signInApp.needed":
+    "De inlogserver kan OpenBot niet als app registreren. Dit ligt niet aan je account. Open Inlog-app op deze pagina, voeg je eigen app toe en tik daarna op Inloggen.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "De inlogserver kan OpenBot niet als app registreren. Dit ligt niet aan je account. Sla deze server eerst op. Open hem daarna opnieuw, tik op Verbinding testen en voeg een inlog-app toe.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "De inlogserver kan OpenBot niet als app registreren. Dit ligt niet aan je account. Open deze server in OpenBot op een computer via Marktplaats, Apps, klik op Verbinding testen en voeg een inlog-app toe. Log daarna hier in.",
+  "mobile.server.mcp.signInApp.title": "Inlog-app",
+  "mobile.server.mcp.signInApp.description":
+    "Gebruik een OAuth-app die je hebt geregistreerd bij de aanbieder van de server. OpenBot gebruikt die als de server OpenBot niet zelf kan registreren. Laat leeg om OpenBot zelf te laten registreren.",
+  "mobile.server.mcp.signInApp.loadFailed": "Kan de inlog-app niet lezen.",
+  "mobile.server.mcp.signInApp.callbackUrl": "Callback-URL",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Voeg precies deze URL toe aan de toegestane redirect-URL’s van de app.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "Er is geen callback-URL beschikbaar.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Callback-URL kopiëren",
+  "mobile.server.mcp.signInApp.clientId": "Client-ID",
+  "mobile.server.mcp.signInApp.clientSecret": "Clientgeheim",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Optioneel. Alleen voor een app met een geheim.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Geheim opgeslagen. Voer een nieuw geheim in om het te vervangen.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Het geheim wordt verwijderd als je de app opslaat.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Geheim verwijderen",
+  "mobile.server.mcp.signInApp.scopes": "Scopes",
+  "mobile.server.mcp.signInApp.scopesHint": "Optioneel. Scheid scopes met spaties.",
+  "mobile.server.mcp.signInApp.save": "App opslaan",
+  "mobile.server.mcp.signInApp.remove": "App verwijderen",
+  "mobile.server.mcp.signInApp.removeTitle": "Inlog-app verwijderen?",
+  "mobile.server.mcp.signInApp.removeBody": "Hiermee wordt OpenBot ook uitgelogd bij deze MCP-server.",
   "mobile.server.mcp.signedInDescription": "{server} is ingelogd bij deze MCP-server.",
   "mobile.server.mcp.signOut": "Uitloggen",
   "mobile.server.mcp.saveFailed": "Kan de wijziging niet opslaan. Probeer het opnieuw.",

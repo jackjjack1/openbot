@@ -7,6 +7,7 @@ import {
   type BillingSubscriptionStatus,
   isOpenBillingStatus,
 } from "@openbot/contracts/billing";
+import type { CancelFeedback } from "@openbot/contracts/cancel-feedback";
 import {
   LICENSE_INCLUDED_USERS,
   LICENSE_LOOKUP_KEYS,
@@ -48,7 +49,14 @@ import {
   stripeRequest,
 } from "./billing-errors";
 import { isBillingHistoryLifecycleAction } from "./billing-history";
-import { type BillingPurchase, purchaseEvent, reportPurchase, subscriptionEnd } from "./billing-purchase";
+import {
+  type BillingPurchase,
+  hasLateCancelReason,
+  type PurchaseEvent,
+  purchaseEvent,
+  reportPurchase,
+  subscriptionEnd,
+} from "./billing-purchase";
 import type { BillingSales } from "./billing-sales";
 import type { CheckoutTax } from "./billing-tax";
 import type { LicenseEmailInput } from "./email-templates";
@@ -65,6 +73,7 @@ import {
   StripeRequestError,
   type StripeSubscription,
   type StripeTransportError,
+  subscriptionCancelFeedback,
   subscriptionCustomerId,
   subscriptionLatestCycleInvoiceStatus,
   subscriptionLatestInvoiceId,
@@ -703,13 +712,14 @@ export class LicenseService {
       this: LicenseService,
       userId: string,
       cancel: boolean,
+      feedback?: CancelFeedback,
     ): Effect.fn.Return<LicenseState, BillingError | BillingOperationError, LicenseDependencies> {
       const dependencies = yield* LicenseDependencies;
       const license = yield* this.#openLicense(userId);
       if (!license) return yield* noLicense();
       const readAt = dependencies.now();
       const updated = yield* this.#stripeCall(() =>
-        dependencies.stripe.setRenewal(license.stripe_subscription_id, cancel),
+        dependencies.stripe.setRenewal(license.stripe_subscription_id, cancel, feedback),
       );
       yield* this.sync(updated, userId, readAt);
       return yield* this.getState(userId);
@@ -852,6 +862,7 @@ export class LicenseService {
           ...(change.direction ? { direction: change.direction } : {}),
           ...(reactivated === undefined ? {} : { reactivated }),
           ...(change.endReason ? { endReason: change.endReason } : {}),
+          ...(change.action === "cancel_scheduled" ? { cancelFeedback: subscriptionCancelFeedback(subscription) } : {}),
         });
         if (this.#sales && isBillingHistoryLifecycleAction(change.action))
           yield* this.#sales
@@ -873,28 +884,44 @@ export class LicenseService {
               changedAt: readAt,
             })
             .pipe(Effect.catch(() => Effect.sync(() => console.warn("billing: billing history change was not saved"))));
-        const event = purchaseEvent(change.action);
-        if (event) {
-          yield* reportPurchase(
-            { database: dependencies.database, now: dependencies.now, send: this.#onPurchase },
-            subscription.id,
-            ownerId,
-            {
-              event,
-              periodEnd: subscriptionEnd(subscription),
-              cancelRequest: subscription.canceled_at ?? null,
-              ...(change.endReason ? { endReason: change.endReason } : {}),
-              product: "license",
-              tier: plan.tier,
-              users,
-              bundle: plan.bundle,
-              interval: plan.interval,
-              currency,
-              amount: licensePeriodAmount(plan, users, currency),
-              trial: status === "trialing",
-            },
-          );
-        }
+      }
+      const cancelFeedback = subscriptionCancelFeedback(subscription);
+      let event: PurchaseEvent | null = change ? purchaseEvent(change.action) : null;
+      if (!event && written?.meta.changes === 1 && hasLateCancelReason(subscription, dependencies.now()))
+        event = "cancel_reason_given";
+      if (event) {
+        const amount = licensePeriodAmount(plan, users, currency);
+        const reported = yield* reportPurchase(
+          { database: dependencies.database, now: dependencies.now, send: this.#onPurchase },
+          subscription.id,
+          ownerId,
+          {
+            event,
+            periodEnd: subscriptionEnd(subscription),
+            cancelRequest: subscription.canceled_at ?? null,
+            ...(event === "cancel_scheduled" || event === "cancel_reason_given" ? { cancelFeedback } : {}),
+            ...(change?.endReason ? { endReason: change.endReason } : {}),
+            product: "license",
+            tier: plan.tier,
+            users,
+            bundle: plan.bundle,
+            interval: plan.interval,
+            currency,
+            amount,
+            trial: status === "trialing",
+          },
+        );
+        if (event === "cancel_reason_given" && reported === event)
+          this.#analytics.track(ownerId, {
+            name: "billing_action",
+            action: event,
+            product: "license",
+            users,
+            interval: plan.interval,
+            currency,
+            amount,
+            cancelFeedback,
+          });
       }
       if (
         this.#onLicenseChanged &&

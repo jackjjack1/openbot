@@ -269,6 +269,36 @@ try {
     });
   }
 
+  const remoteDesktop = await ask("control computer");
+  check("Remote desktop has its name on the desktop app and on the phone", () => {
+    assert.equal(remoteDesktop.appNames?.computer["Remote desktop"]?.pl, "Zdalny pulpit");
+    assert.equal(remoteDesktop.appNames?.phone["Control computer"]?.pl, "Steruj komputerem");
+  });
+
+  const serverSearches: Record<string, string[]> = {
+    "remote desktop": ["Remote desktop"],
+    "remote control sunshine server screen": ["Remote desktop", "Publish this server"],
+    sunshine: ["Remote desktop"],
+    "control computer": ["Remote desktop"],
+    "see the screen of my server": ["Use my Claude Code setup", "Remote desktop"],
+    "control my computer from my phone": ["Use my Claude Code setup", "Publish this server", "Remote desktop"],
+    "control another computer": ["Add a server", "Publish this server", "Remote desktop"],
+    "desktop notifications": [],
+    "move agents to remote server": ["Publish this server", "Transfer"],
+    "saved password on remote server": ["Publish this server", "Vault"],
+    "mailbox on remote server": ["Publish this server", "Email"],
+    "password screen on my server": ["Use my Claude Code setup", "Remote desktop", "Vault"],
+  };
+  for (const [setting, titles] of Object.entries(serverSearches)) {
+    const answer = await ask(setting);
+    check(`Server places for: ${setting}`, () => {
+      assert.deepEqual(
+        (answer.serverPlaces ?? []).map(({ title }) => title),
+        titles,
+      );
+    });
+  }
+
   const phoneSearches: Record<string, string[]> = {
     CarPlay: ["CarPlay"],
     "recognize only my voice speaker identification": ["Only my voice"],

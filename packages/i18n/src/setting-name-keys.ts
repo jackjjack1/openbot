@@ -7,6 +7,7 @@ export const SETTING_NAME_KEYS = [
   "server.mcp.title",
   "server.rail.settings",
   "server.settings.agentDefaultsTitle",
+  "server.settings.desktopTitle",
   "server.settings.generalTitle",
   "server.settings.importTitle",
   "server.settings.membersTitle",
@@ -17,6 +18,7 @@ export const SETTING_NAME_KEYS = [
 ] as const satisfies readonly (keyof AppMessages)[];
 
 export const PHONE_SETTING_NAME_KEYS = [
+  "mobile.app.route.remoteDesktop",
   "mobile.server.drawer.serverSettings",
   "mobile.server.incomingMcp.title",
   "mobile.server.route.agents",

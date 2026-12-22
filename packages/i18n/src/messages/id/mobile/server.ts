@@ -1977,6 +1977,33 @@ export const messages = {
   "mobile.server.mcp.signInHere": "Server MCP ini meminta Anda masuk. Ketuk Masuk, lalu uji lagi.",
   "mobile.server.mcp.signInNotOffered":
     "Server ini tidak mengizinkan OpenBot masuk. Anda tidak perlu masuk jika server menerima kunci di alamat atau header. Ketuk Uji koneksi untuk memeriksa apakah alat ditemukan. Jika tidak ada alat, gunakan cara lain untuk terhubung, seperti server MCP lokal.",
+  "mobile.server.mcp.signInApp.needed":
+    "Server masuk tidak dapat mendaftarkan OpenBot sebagai aplikasi. Penyebabnya bukan akun Anda. Buka Aplikasi untuk masuk di halaman ini, tambahkan aplikasi Anda sendiri, lalu ketuk Masuk.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "Server masuk tidak dapat mendaftarkan OpenBot sebagai aplikasi. Penyebabnya bukan akun Anda. Simpan server ini terlebih dahulu. Lalu buka lagi, ketuk Uji koneksi, dan tambahkan aplikasi untuk masuk.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "Server masuk tidak dapat mendaftarkan OpenBot sebagai aplikasi. Penyebabnya bukan akun Anda. Di OpenBot pada komputer, buka server ini di Marketplace > Aplikasi, klik Uji koneksi, lalu tambahkan aplikasi untuk masuk. Setelah itu, masuk di sini.",
+  "mobile.server.mcp.signInApp.title": "Aplikasi untuk masuk",
+  "mobile.server.mcp.signInApp.description":
+    "Gunakan aplikasi OAuth yang Anda daftarkan ke penyedia server. OpenBot menggunakannya jika server tidak dapat mendaftarkan OpenBot secara otomatis. Kosongkan agar OpenBot dapat mendaftar sendiri.",
+  "mobile.server.mcp.signInApp.loadFailed": "Gagal membaca aplikasi untuk masuk.",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL callback",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Tambahkan URL persis seperti ini ke daftar URL pengalihan yang diizinkan aplikasi.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "URL callback tidak tersedia.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Salin URL callback",
+  "mobile.server.mcp.signInApp.clientId": "ID klien",
+  "mobile.server.mcp.signInApp.clientSecret": "Rahasia klien",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Opsional. Hanya untuk aplikasi yang memiliki rahasia.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Rahasia tersimpan. Masukkan rahasia baru untuk menggantinya.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Rahasia akan dihapus saat Anda menyimpan aplikasi.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Hapus rahasia",
+  "mobile.server.mcp.signInApp.scopes": "Cakupan",
+  "mobile.server.mcp.signInApp.scopesHint": "Opsional. Pisahkan setiap cakupan dengan spasi.",
+  "mobile.server.mcp.signInApp.save": "Simpan aplikasi",
+  "mobile.server.mcp.signInApp.remove": "Hapus aplikasi",
+  "mobile.server.mcp.signInApp.removeTitle": "Hapus aplikasi untuk masuk?",
+  "mobile.server.mcp.signInApp.removeBody": "Tindakan ini juga mengeluarkan OpenBot dari server MCP ini.",
   "mobile.server.mcp.signedInDescription": "{server} sudah masuk ke server MCP ini.",
   "mobile.server.mcp.signOut": "Keluar",
   "mobile.server.mcp.saveFailed": "Gagal menyimpan perubahan. Coba lagi.",

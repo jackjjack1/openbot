@@ -1872,6 +1872,32 @@ export const messages = {
   "mobile.server.mcp.signInHere": "שרת MCP זה מבקש ממך להתחבר. הקש על התחברות ואז בדוק שוב.",
   "mobile.server.mcp.signInNotOffered":
     "השרת הזה לא מאפשר ל-OpenBot להתחבר. שרת שמקבל מפתח בכתובת שלו או בכותרות לא צריך התחברות: הקש על בדיקת חיבור כדי לראות אם הוא מוצא את הכלים. אם הוא לא מוצא כלים, התחבר בדרך אחרת, למשל דרך שרת MCP מקומי.",
+  "mobile.server.mcp.signInApp.needed":
+    "שרת ההתחברות אינו יכול לרשום את OpenBot כאפליקציה. החשבון שלך אינו הסיבה. יש לפתוח את אפליקציית התחברות בדף הזה, להוסיף אפליקציה משלך ואז להקיש על התחברות.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "שרת ההתחברות אינו יכול לרשום את OpenBot כאפליקציה. החשבון שלך אינו הסיבה. יש לשמור קודם את השרת הזה. אחר כך יש לפתוח אותו שוב, להקיש על בדיקת חיבור ולהוסיף אפליקציית התחברות.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "שרת ההתחברות אינו יכול לרשום את OpenBot כאפליקציה. החשבון שלך אינו הסיבה. ב-OpenBot במחשב, יש לפתוח את השרת הזה בחנות, אפליקציות, ללחוץ על בדיקת חיבור ולהוסיף אפליקציית התחברות. אחר כך יש להתחבר כאן.",
+  "mobile.server.mcp.signInApp.title": "אפליקציית התחברות",
+  "mobile.server.mcp.signInApp.description":
+    "אפשר להשתמש באפליקציית OAuth שנרשמה אצל הספק של השרת. OpenBot משתמש בה כשהשרת לא יכול לרשום את OpenBot בעצמו. אם משאירים ריק, OpenBot נרשם בעצמו.",
+  "mobile.server.mcp.signInApp.loadFailed": "לא ניתן היה לקרוא את אפליקציית ההתחברות.",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL של Callback",
+  "mobile.server.mcp.signInApp.callbackUrlHint": "יש להוסיף את ה-URL המדויק הזה ל-URL של ההפניה המותרים באפליקציה.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "אין URL של Callback זמין.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "העתקת URL של Callback",
+  "mobile.server.mcp.signInApp.clientId": "Client ID",
+  "mobile.server.mcp.signInApp.clientSecret": "Client secret",
+  "mobile.server.mcp.signInApp.clientSecretHint": "אופציונלי. רק לאפליקציה שיש לה סוד.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "הסוד נשמר. כדי להחליף אותו יש להזין סוד חדש.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "הסוד יוסר עם שמירת האפליקציה.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "הסרת הסוד",
+  "mobile.server.mcp.signInApp.scopes": "היקפים",
+  "mobile.server.mcp.signInApp.scopesHint": "אופציונלי. יש להפריד בין היקפים ברווחים.",
+  "mobile.server.mcp.signInApp.save": "שמירת האפליקציה",
+  "mobile.server.mcp.signInApp.remove": "הסרת האפליקציה",
+  "mobile.server.mcp.signInApp.removeTitle": "להסיר את אפליקציית ההתחברות?",
+  "mobile.server.mcp.signInApp.removeBody": "הפעולה גם מנתקת את OpenBot משרת ה-MCP הזה.",
   "mobile.server.mcp.signedInDescription": "{server} מחובר לשרת ה-MCP הזה.",
   "mobile.server.mcp.signOut": "התנתקות",
   "mobile.server.mcp.saveFailed": "לא ניתן לשמור את השינוי. אפשר לנסות שוב.",

@@ -1728,6 +1728,32 @@ export const messages = {
   "mobile.server.mcp.signInHere": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ แตะลงชื่อเข้าใช้ แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signInNotOffered":
     "เซิร์ฟเวอร์นี้ไม่ให้ OpenBot ลงชื่อเข้าใช้ เซิร์ฟเวอร์ที่รับคีย์ในที่อยู่หรือในเฮดเดอร์ไม่ต้องลงชื่อเข้าใช้ แตะทดสอบการเชื่อมต่อเพื่อดูว่าพบเครื่องมือหรือไม่ หากไม่พบเครื่องมือ ให้เชื่อมต่อด้วยวิธีอื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
+  "mobile.server.mcp.signInApp.needed":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ สาเหตุไม่ได้อยู่ที่บัญชีของคุณ เปิด “แอปลงชื่อเข้าใช้” ในหน้านี้ เพิ่มแอปของคุณเอง แล้วแตะ “ลงชื่อเข้าใช้”",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ สาเหตุไม่ได้อยู่ที่บัญชีของคุณ บันทึกเซิร์ฟเวอร์นี้ก่อน จากนั้นเปิดอีกครั้ง แตะ “ทดสอบการเชื่อมต่อ” แล้วเพิ่มแอปลงชื่อเข้าใช้",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ สาเหตุไม่ได้อยู่ที่บัญชีของคุณ ใน OpenBot บนคอมพิวเตอร์ ให้เปิดเซิร์ฟเวอร์นี้ใน มาร์เก็ตเพลส, แอป คลิก “ทดสอบการเชื่อมต่อ” แล้วเพิ่มแอปลงชื่อเข้าใช้ จากนั้นลงชื่อเข้าใช้ที่นี่",
+  "mobile.server.mcp.signInApp.title": "แอปลงชื่อเข้าใช้",
+  "mobile.server.mcp.signInApp.description":
+    "ใช้แอป OAuth ที่คุณลงทะเบียนไว้กับผู้ให้บริการของเซิร์ฟเวอร์ OpenBot จะใช้แอปนี้เมื่อเซิร์ฟเวอร์ลงทะเบียน OpenBot เองไม่ได้ เว้นว่างไว้เพื่อให้ OpenBot ลงทะเบียนเอง",
+  "mobile.server.mcp.signInApp.loadFailed": "อ่านแอปลงชื่อเข้าใช้ไม่สำเร็จ",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL สำหรับเรียกกลับ",
+  "mobile.server.mcp.signInApp.callbackUrlHint": "เพิ่ม URL นี้ตามที่แสดงทุกตัวอักษรลงใน URL เปลี่ยนเส้นทางที่อนุญาตของแอป",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "ไม่มี URL สำหรับเรียกกลับ",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "คัดลอก URL สำหรับเรียกกลับ",
+  "mobile.server.mcp.signInApp.clientId": "รหัสไคลเอนต์",
+  "mobile.server.mcp.signInApp.clientSecret": "ข้อมูลลับของไคลเอนต์",
+  "mobile.server.mcp.signInApp.clientSecretHint": "ไม่บังคับ ใช้เฉพาะแอปที่มีข้อมูลลับ",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "บันทึกข้อมูลลับแล้ว ป้อนข้อมูลลับใหม่เพื่อแทนที่",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "ข้อมูลลับจะถูกลบเมื่อคุณบันทึกแอป",
+  "mobile.server.mcp.signInApp.removeClientSecret": "ลบข้อมูลลับ",
+  "mobile.server.mcp.signInApp.scopes": "ขอบเขตสิทธิ์",
+  "mobile.server.mcp.signInApp.scopesHint": "ไม่บังคับ คั่นแต่ละขอบเขตด้วยการเว้นวรรค",
+  "mobile.server.mcp.signInApp.save": "บันทึกแอป",
+  "mobile.server.mcp.signInApp.remove": "ลบแอป",
+  "mobile.server.mcp.signInApp.removeTitle": "ลบแอปลงชื่อเข้าใช้ไหม",
+  "mobile.server.mcp.signInApp.removeBody": "การดำเนินการนี้จะทำให้ OpenBot ออกจากระบบของเซิร์ฟเวอร์ MCP นี้ด้วย",
   "mobile.server.mcp.signedInDescription": "{server} ลงชื่อเข้าใช้เซิร์ฟเวอร์ MCP นี้แล้ว",
   "mobile.server.mcp.signOut": "ออกจากระบบ",
   "mobile.server.mcp.saveFailed": "ไม่สามารถบันทึกการเปลี่ยนแปลงได้ ลองอีกครั้ง",

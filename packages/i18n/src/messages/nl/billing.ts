@@ -86,13 +86,10 @@ export const messages = {
   "billing.storage.failed": "Kan geen opslag toevoegen.",
   "billing.lifecycle.cancelRenewal": "Verlenging opzeggen",
   "billing.lifecycle.cancelTitle": "Verlenging voor {name} opzeggen?",
-  "billing.lifecycle.cancelDescription":
-    "Deze server werkt tot het einde van de betaalde periode. Daarna stopt hij. De agents, gesprekken en bestanden blijven bewaard. Andere servers merken hier niets van.",
   "billing.lifecycle.resumeDescription":
     "Automatische verlenging wordt hervat voor deze server. De agents, gesprekken en bestanden blijven bewaard.",
   "billing.lifecycle.dataStays": "Verlenging staat uit. Je gegevens blijven bewaard als het abonnement eindigt.",
   "billing.lifecycle.deleteServer": "Server verwijderen…",
-  "billing.lifecycle.planEndsLabel": "Abonnement eindigt",
   "billing.lifecycle.plansDescription":
     "Beheer elke server apart. Als je de verlenging opzegt, blijven de gegevens bewaard.",
   "billing.lifecycle.actions": "Acties voor {name}",
@@ -267,4 +264,24 @@ export const messages = {
   "billing.credits.explainer.next": "Volgende",
   "billing.credits.explainer.gotIt": "Begrepen",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "De server werkt tot {date}. Daarna stopt hij. De agents, gesprekken en bestanden blijven bewaard.",
+  "billing.cancelReason.title": "Vertel het OpenBot-team waarom",
+  "billing.cancelReason.optional": "(optioneel)",
+  "billing.cancelReason.price": "Het kost te veel",
+  "billing.cancelReason.priceQuestion": "Welke prijs past bij jou?",
+  "billing.cancelReason.unused": "Ik gebruik het te weinig",
+  "billing.cancelReason.unusedQuestion": "Waarvoor wilde je het gebruiken?",
+  "billing.cancelReason.missing": "Er ontbreekt een functie die ik nodig heb",
+  "billing.cancelReason.missingQuestion": "Welke functie heb je nodig?",
+  "billing.cancelReason.quality": "Het was traag of werkte niet goed",
+  "billing.cancelReason.qualityQuestion": "Wat ging er mis?",
+  "billing.cancelReason.complex": "Het is te moeilijk in gebruik",
+  "billing.cancelReason.complexQuestion": "Welk deel was moeilijk?",
+  "billing.cancelReason.switched": "Ik ben overgestapt op een andere tool",
+  "billing.cancelReason.switchedQuestion": "Welke tool gebruik je nu?",
+  "billing.cancelReason.other": "Een andere reden",
+  "billing.cancelReason.otherQuestion": "Wat is de reden?",
+  "billing.cancelReason.thanks": "Verlenging opgezegd. Bedankt voor je antwoord.",
+  "billing.cancelReason.cancelled": "Verlenging opgezegd.",
 } as const satisfies PartialTranslation<typeof source>;

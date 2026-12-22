@@ -1535,6 +1535,34 @@ export const messages = {
     "この MCP サーバーはサインインを求めています。サインインをタップしてから、もう一度テストしてください。",
   "mobile.server.mcp.signInNotOffered":
     "このサーバーは OpenBot のサインインを受け付けません。アドレスやヘッダーのキーを受け付けるサーバーにはサインインは不要です。接続をテストをタップして、ツールが見つかるか確認してください。ツールが見つからない場合は、ローカルの MCP サーバーなど、別の方法で接続してください。",
+  "mobile.server.mcp.signInApp.needed":
+    "サインインサーバーは OpenBot をアプリとして登録できません。原因はお使いのアカウントではありません。このページのサインインアプリを開いて自分のアプリを追加し、サインインをタップしてください。",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "サインインサーバーは OpenBot をアプリとして登録できません。原因はお使いのアカウントではありません。まずこのサーバーを保存してください。その後もう一度開き、接続をテストをタップして、サインインアプリを追加してください。",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "サインインサーバーは OpenBot をアプリとして登録できません。原因はお使いのアカウントではありません。コンピューターの OpenBot で、マーケットプレイス、アプリからこのサーバーを開き、接続をテストをクリックして、サインインアプリを追加してください。その後、ここでサインインしてください。",
+  "mobile.server.mcp.signInApp.title": "サインインアプリ",
+  "mobile.server.mcp.signInApp.description":
+    "サーバーのプロバイダーに登録した OAuth アプリを使います。サーバーが OpenBot を自動で登録できない場合に OpenBot がこのアプリを使います。OpenBot に自動で登録させる場合は空のままにしてください。",
+  "mobile.server.mcp.signInApp.loadFailed": "サインインアプリを読み込めませんでした。",
+  "mobile.server.mcp.signInApp.callbackUrl": "コールバック URL",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "この URL をそのまま、アプリで許可するリダイレクト URL に追加してください。",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "使用できるコールバック URL がありません。",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "コールバック URL をコピー",
+  "mobile.server.mcp.signInApp.clientId": "クライアント ID",
+  "mobile.server.mcp.signInApp.clientSecret": "クライアントシークレット",
+  "mobile.server.mcp.signInApp.clientSecretHint": "任意。シークレットがあるアプリの場合のみ入力します。",
+  "mobile.server.mcp.signInApp.clientSecretSaved":
+    "シークレットは保存済みです。置き換えるには新しいシークレットを入力してください。",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "アプリを保存するとシークレットが削除されます。",
+  "mobile.server.mcp.signInApp.removeClientSecret": "シークレットを削除",
+  "mobile.server.mcp.signInApp.scopes": "スコープ",
+  "mobile.server.mcp.signInApp.scopesHint": "任意。スコープはスペースで区切ってください。",
+  "mobile.server.mcp.signInApp.save": "アプリを保存",
+  "mobile.server.mcp.signInApp.remove": "アプリを削除",
+  "mobile.server.mcp.signInApp.removeTitle": "サインインアプリを削除しますか？",
+  "mobile.server.mcp.signInApp.removeBody": "OpenBot はこの MCP サーバーからもサインアウトします。",
   "mobile.server.mcp.signedInDescription": "{server} はこの MCP サーバーにサインインしています。",
   "mobile.server.mcp.signOut": "サインアウト",
   "mobile.server.mcp.saveFailed": "変更を保存できませんでした。もう一度お試しください。",
