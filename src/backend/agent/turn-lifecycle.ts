@@ -5882,6 +5882,8 @@ export function turnStoppedNotice(turnId: string): ConversationMessage {
   };
 }
 
+const ASKS_TO_RESEND = /\bre-?send\b|\bsend\b[^.!?]*\bagain\b|(?:^|[.!?]\s+)(?:try again|retry)\b/iu;
+
 function failureAfterReply(providerId: AgentProviderId, cause: CauseCode | undefined, failure: string): string {
   const provider = agentProviderName(providerId);
   const kind = classifyUserError(failure);
@@ -5890,8 +5892,7 @@ function failureAfterReply(providerId: AgentProviderId, cause: CauseCode | undef
   if (cause === "stalled" || cause === "timeout" || kind === "timeout")
     return sourceText("status.agent.stalledAfterReply", { provider });
   const reason = userErrorMessage(failure, "");
-  if (!reason || /\b(?:again|re-?send|retry)\b/iu.test(reason))
-    return sourceText("status.agent.failedAfterReply", { provider });
+  if (!reason || ASKS_TO_RESEND.test(reason)) return sourceText("status.agent.failedAfterReply", { provider });
   return sourceText("status.agent.errorAfterReply", { reason: redactText(reason) });
 }
 
