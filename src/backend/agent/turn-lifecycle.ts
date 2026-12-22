@@ -1662,6 +1662,7 @@ export class TurnLifecycle {
         !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
         answer &&
         isReplyAnswer(answer) &&
+        classifyUserError(message) !== "auth" &&
         message !== sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) })
       )
         displayMessage = failureAfterReply(provider, causeCode, this.#hooks.redactMcp(message));
