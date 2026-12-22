@@ -346,6 +346,8 @@ export const messages = {
     "Questo provider ha bisogno di IPv6, e IPv6 è disattivato su questo computer. Attiva IPv6, poi riprova. Su WSL, rimuovi ipv6.disable=1 da .wslconfig ed esegui wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Le impostazioni di sicurezza di Windows, come Smart App Control, hanno impedito l'avvio di questo provider. Usa un altro provider.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows o un programma di sicurezza di questo computer, come Smart App Control o un antivirus, ha bloccato un file della nuova versione di {provider}. OpenBot continua a usare la versione attuale.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode non è riuscito ad aprire il suo database perché una versione più recente di OpenCode lo ha modificato. Aggiorna OpenCode alla versione 2 o successiva, poi riprova.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -727,6 +729,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi ha restituito un’altra sessione. Quella salvata non è stata sostituita.",
   "error.provider.piExtensionFailed":
     "Pi si è fermato perché non è riuscito a caricare un'estensione. Rimuovi o aggiorna questa estensione, poi riprova. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi si è fermato perché «Solo workspace» blocca un file che usa. Prova «Accesso completo».",
   "error.provider.piThreadStopped":
     "Pi si è fermato in modo imprevisto prima di finire questo turno. Invia un messaggio per continuare.",
   "error.provider.piModelInvalid": "Seleziona un modello Pi che includa il suo provider.",

@@ -337,6 +337,7 @@ import {
   workflowProvider,
 } from "./agent/model-choice";
 import { providerCanRun } from "./agent/model-tools";
+import { newAgentRefusal } from "./agent/new-agent-refusal";
 import {
   type AgentFeedback,
   type AgentMessageSteer,
@@ -1960,6 +1961,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       mcpEndpoint: (config, agentId) => this.#mcp.endpoint(config, agentId).pipe(toMcpOperationError),
       mcpProxyFingerprint: (configs) => this.#mcp.proxyFingerprint(configs).pipe(toMcpOperationError),
       mcpProxiedServerIds: (configs) => this.#mcp.proxiedServerIds(configs),
+      releaseMcpToolSessions: (externalThreadId) => this.#mcp.releaseToolSessions(externalThreadId),
       ...(credentials.agentEnvironment ? { agentEnvironment: credentials.agentEnvironment } : {}),
       ...(credentials.serverEnvironment?.SSL_CERT_FILE
         ? {
@@ -4657,16 +4659,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
     );
     if (Result.isSuccess(result)) return result.success;
+    const provider = providerForAgent(agent);
+    const signedOut =
+      result.failure.operation === ENSURE_MESSAGE_PROVIDER && this.#providers.signInRequired(provider)
+        ? provider
+        : null;
+    const failure = newAgentRefusal(result.failure.cause, signedOut) ?? result.failure.cause;
     const rollback = yield* Effect.result(this.#removal.deleteData(agent));
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
     return yield* new AgentLifecycleFailed({
       operation: "create agent",
       cause: Result.isFailure(rollback)
-        ? new AggregateError(
-            [result.failure.cause, rollback.failure.cause],
-            sourceText("error.agent.setupCleanupFailed"),
-          )
-        : result.failure.cause,
+        ? new AggregateError([failure, rollback.failure.cause], sourceText("error.agent.setupCleanupFailed"))
+        : failure,
     });
   }, Effect.uninterruptible).bind(this);
 
@@ -7594,9 +7599,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     install: () => Effect.Effect<string, AgentLifecycleFailed>,
     signal: AbortSignal,
     onWait: () => void,
+    keepsWorkingCopy = false,
   ): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
     return this.#providers
-      .updateProviderCli(provider, () => install().pipe(toProviderOperationFailed), signal, onWait)
+      .updateProviderCli(provider, () => install().pipe(toProviderOperationFailed), signal, onWait, keepsWorkingCopy)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "updateProviderCli", cause: failure.cause }),
@@ -9149,7 +9155,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           () => Effect.void,
         ),
         Effect.mapError(
-          (failure) => new AgentLifecycleFailed({ operation: "ensure message provider", cause: failure.cause }),
+          (failure) => new AgentLifecycleFailed({ operation: ENSURE_MESSAGE_PROVIDER, cause: failure.cause }),
         ),
       );
     yield* lifecycleStep("validate message recipient", validateRecipient);
@@ -10382,6 +10388,7 @@ export class AgentLifecycleFailed extends Schema.TaggedError<AgentLifecycleFaile
   cause: Schema.Defect(),
 }) {}
 
+const ENSURE_MESSAGE_PROVIDER = "ensure message provider";
 const POOL_READ_INTERVAL_MS = 4 * 60_000;
 const PROVIDER_ACCOUNT_REMOVAL_POLL_MS = 1_000;
 

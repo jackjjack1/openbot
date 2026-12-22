@@ -93,6 +93,8 @@ export const messages = {
     "O modelo “{model}” não oferece suporte ao esforço de raciocínio “{effort}”. Esforços compatíveis: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     'O modelo "{model}" não tem configuração de esforço de raciocínio, então não é possível alterá-lo.',
+  "error.agent.providerNotConnected":
+    "{provider} não está conectado. Conecte-o em Configurações do servidor → Provedores.",
   "error.agent.noStartingModelInSettings":
     "{provider} não tem nenhum modelo disponível, e nenhum outro provedor conectado tem um. Entre em um provedor ou altere o provedor padrão em Configurações do servidor → Provedores.",
   "error.agent.noStartingModel":

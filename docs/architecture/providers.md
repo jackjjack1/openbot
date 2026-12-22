@@ -582,6 +582,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
   idle Codex app server 30 minutes after its last use, not after the 10 minutes of the other
   provider CLIs (#16388). A Workspace only Codex process still stops after 10 minutes.
+- Each provider that is on starts at launch, to read its sign-in state and models. `ProviderRuntime`
+  stops a provider that no agent uses 60 s after its start, and does not wait for the next idle check.
+  Its state and models stay in the app. While no agent has a provider, such as in the first setup, the
+  slower idle check applies. `bun run test:provider-unused-release` checks this.
 - A message to a provider CLI that stopped for idleness is stored at once
   (`ProviderRuntime.wakesAfterIdleStop`), and the drain starts the CLI again, so the chat shows the
   agent working during the start. After a failed start, or after any other stop, a send waits for

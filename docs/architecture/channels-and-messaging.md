@@ -399,6 +399,9 @@ per channel (`CHANNEL_PARALLEL_LIMIT`). A person who can chat with every member 
 channel in Channel settings > Agents at once (command `set-parallel-limit`, stored as
 `parallelLimit`). A higher limit starts queued work at once; a lower limit lets running work finish.
 A joined server has the setting with the optional `channel-parallel-limit-v1` capability.
+A follow-up from a person that continues a task sets the count of its root
+task to 0, as **Continue** does, so the agents get eight new assignments for the changed request (#27349).
+A handoff or a routine request does not change the count.
 
 An agent can also give work to a channel from another conversation, such as its direct chat with
 the user. `list_channels` lists the open channels with their lead and members.

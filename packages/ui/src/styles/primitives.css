@@ -501,11 +501,26 @@
 }
 
 :where(.ui-checkbox) {
+  --ui-checkbox-fill: var(--openbot-surface-light);
+  --ui-checkbox-mark: var(--openbot-text-on-light);
   position: relative;
   display: inline-flex;
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
+}
+
+:where(.ui-checkbox:has(:disabled)) {
+  opacity: 0.42;
+}
+
+.ui-checkbox[data-tint-mark] {
+  --ui-checkbox-fill: var(--ui-checkbox-tint);
+  --ui-checkbox-mark: var(--openbot-logo-eye);
+}
+
+.ui-checkbox[data-tint-mark="light"] {
+  --ui-checkbox-mark: var(--openbot-text-on-accent);
 }
 
 .ui-checkbox-input {
@@ -519,21 +534,28 @@
 }
 
 .ui-checkbox-visual {
+  position: relative;
   display: inline-flex;
   width: 100%;
   height: 100%;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--openbot-border-strong);
+  border: 1.5px solid var(--openbot-text-muted);
   border-radius: var(--openbot-radius-xs);
-  background: var(--openbot-bg-control);
-  color: transparent;
+  background: transparent;
+  color: var(--ui-checkbox-mark);
 }
 
-.ui-checkbox-input:checked + .ui-checkbox-visual {
-  border-color: var(--openbot-accent);
-  background: var(--openbot-accent);
-  color: var(--openbot-text-primary);
+.ui-checkbox-input:is(:checked, :indeterminate) + .ui-checkbox-visual {
+  border-color: var(--ui-checkbox-fill);
+  background: var(--ui-checkbox-fill);
+}
+
+.ui-checkbox-input:indeterminate + .ui-checkbox-visual::before {
+  position: absolute;
+  width: 50%;
+  border-top: 2px solid;
+  content: "";
 }
 
 .ui-checkbox-input:focus-visible + .ui-checkbox-visual {
@@ -541,9 +563,48 @@
   outline-offset: 2px;
 }
 
+.ui-checkbox-input:hover:enabled:not(:checked, :indeterminate) + .ui-checkbox-visual {
+  border-color: var(--openbot-text-primary);
+}
+
 .ui-checkbox-visual svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
+  stroke-width: 2.75;
+}
+
+.ui-checkbox-visual path {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.ui-checkbox-input:checked:not(:indeterminate) + .ui-checkbox-visual path {
+  opacity: 1;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-checkbox-visual {
+    transition:
+      background-color var(--openbot-duration-fast) ease-out,
+      border-color var(--openbot-duration-fast) ease-out,
+      scale var(--openbot-duration-normal) var(--openbot-ease-out);
+  }
+
+  .ui-checkbox-input:active:enabled + .ui-checkbox-visual {
+    scale: 0.9;
+  }
+
+  .ui-checkbox-visual path {
+    transition: opacity var(--openbot-duration-fast) ease-out;
+  }
+
+  .ui-checkbox-input:checked + .ui-checkbox-visual path {
+    transition:
+      opacity var(--openbot-duration-fast) ease-out,
+      stroke-dashoffset var(--openbot-duration-slow) var(--openbot-ease-out);
+  }
 }
 
 :where(.ui-input, .ui-textarea, .ui-native-select) {

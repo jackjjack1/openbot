@@ -5,6 +5,7 @@ import {
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { sourceText } from "@openbot/i18n";
 import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
+import type { FirstAgentHost } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createStore, Match, onSettled, Show, Switch } from "solid-js";
 import { AgentSettingsScreen } from "./AgentSettingsScreen";
@@ -259,6 +260,10 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   const connectStep = createSlowStep();
 
   const host = () => view.hosts.find((entry) => entry.hostId === view.hostId) ?? null;
+  const agentHost = (): FirstAgentHost | undefined => {
+    const active = host();
+    return active && view.hosts.length > 1 ? { kind: "server", name: active.name } : undefined;
+  };
 
   function clearWorkspace() {
     workspace()?.dispose();
@@ -297,9 +302,8 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
         draft.message =
           error instanceof Error ? error.message : t("extension.connection.offline", { server: target.name });
       });
-      const off = hostProblem(error) === "server_off";
-      if (off && choice === "chosen") reconnects.waitForServer(hostId);
-      return off ? "off" : "failed";
+      if (choice === "chosen" && !workspace()) reconnects.retryAfter(hostId, error);
+      return hostProblem(error) === "server_off" ? "off" : "failed";
     }
   }
 
@@ -613,6 +617,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
                       <Match when={shown.kind === "new-agent"}>
                         <NewAgentScreen
                           workspace={current()}
+                          host={agentHost()}
                           onClose={back}
                           onCreated={(agentId) => openAgent(agentId)}
                         />

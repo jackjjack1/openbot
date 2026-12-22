@@ -176,7 +176,13 @@ reason:
 - `refused`: the run could not start.
 - `offline`: the host lost its GitHub route. Signal does not keep events for a host that is offline,
   and GitHub does not send them again, so the history shows the gap. Gaps closer than 2 minutes are
-  one gap.
+  one gap. A gap across a restart or an update shows too: while it holds the route, `GitHubRelay`
+  saves the time each minute and at quit in `openbot-github-route-held-v1.json` in the server data
+  folder, and the first `github-ready` after a start records the gap from that time. When no
+  GitHub trigger is active, the file is deleted, so a new trigger shows no gap. For a
+  workflow made after the gap started, the gap starts when the workflow was made
+  (`workflows.created_at`), and it gets no row when 2 minutes or less of the gap remain. A trigger
+  added later to an older workflow still gets the full gap.
 
 `workflow_github_runs` links a run to its item. When a run ends, the oldest waiting delivery of its
 item starts. The event, marked as data, is the trigger's output.

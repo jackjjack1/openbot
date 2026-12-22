@@ -335,6 +335,8 @@ export const messages = {
     "Deze aanbieder heeft IPv6 nodig, en IPv6 staat uit op deze computer. Zet IPv6 aan en probeer het opnieuw. Verwijder in WSL ipv6.disable=1 uit .wslconfig en voer wsl --shutdown uit.",
   "error.provider.windowsBlocked":
     "Windows-beveiligingsinstellingen, zoals Slim app-beheer, hebben het starten van deze provider verhinderd. Gebruik een andere provider.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows of een beveiligingsprogramma op deze computer, zoals Slim app-beheer of een antivirusprogramma, heeft een bestand van de nieuwe versie van {provider} geblokkeerd. OpenBot blijft de huidige versie gebruiken.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode kon de database niet openen, omdat een nieuwere versie van OpenCode deze heeft gewijzigd. Werk OpenCode bij naar versie 2 of nieuwer en probeer het opnieuw.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -714,6 +716,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi gaf een andere sessie terug. De opgeslagen sessie is niet vervangen.",
   "error.provider.piExtensionFailed":
     "Pi is gestopt omdat een extensie niet kon worden geladen. Verwijder of werk deze extensie bij en probeer het opnieuw. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi is gestopt omdat ‘Alleen werkruimte’ een bestand blokkeert dat het gebruikt. Probeer ‘Volledige toegang’.",
   "error.provider.piThreadStopped":
     "Pi is onverwacht gestopt voordat deze beurt klaar was. Stuur een bericht om verder te gaan.",
   "error.provider.piModelInvalid": "Kies een Pi-model dat de aanbieder bevat.",

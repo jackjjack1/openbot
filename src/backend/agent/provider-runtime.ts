@@ -64,6 +64,7 @@ import {
   forgetLoginPath,
   forgetWindowsLookups,
   isVersion,
+  isWindowsBlockedCopy,
   loginShellUnread,
   noteManagedStartFailure,
   recoverLoginPath,
@@ -107,6 +108,7 @@ import { ProviderTempDiskSpaceError } from "../provider-temp";
 import { startProviderTerminalLogin } from "../provider-terminal-login";
 import { recordRestartActivity } from "../restart-activity";
 import { shortenDiagnostic } from "./../stderr-diagnostics";
+import { reportsWindowsFileBlock } from "./../windows-file-block";
 import { stopProcessTree } from "../windows-process-tree";
 import {
   asksForAccountVerification,
@@ -190,6 +192,7 @@ const PROVIDER_IDLE_CHECK_MS = 60_000;
 export interface ProviderIdleRelease {
   afterMs: number;
   checkMs: number;
+  unassignedAfterMs?: number;
 }
 
 function assignedProviderIdleReleaseMs(provider: AgentProvider, idleRelease: ProviderIdleRelease | null): number {
@@ -910,7 +913,18 @@ export class ProviderRuntime implements ProviderPort {
         preferInstalled,
         choice.installedChosen,
         this.#scope,
-      ).pipe(toProviderOperationFailed);
+      ).pipe(
+        toProviderOperationFailed,
+        Effect.mapError((failure) =>
+          failure.cause instanceof CodexCliError &&
+          failure.cause.code === "invalid" &&
+          isWindowsBlockedCopy(choice.bundledExecutable)
+            ? new ProviderOperationFailed({
+                cause: new CodexCliError(sourceText("error.provider.windowsBlocked"), "invalid"),
+              })
+            : failure,
+        ),
+      );
       this.#cliSources.set(provider, cli);
       if (passedOver) this.#passedOverClis.set(provider, passedOver);
       else this.#passedOverClis.delete(provider);
@@ -1011,14 +1025,15 @@ export class ProviderRuntime implements ProviderPort {
         this.#lastUsed.set(provider, now);
         continue;
       }
-      const lastUsed = this.#lastUsed.get(provider);
+      const assigned = this.#hooks.isProviderAssigned(provider);
+      const lastUsed = this.#lastUsed.get(provider) ?? (assigned ? undefined : this.#unusedSinceLaunch(provider));
       if (lastUsed === undefined) {
         this.#lastUsed.set(provider, now);
         continue;
       }
-      const limit = this.#hooks.isProviderAssigned(provider)
+      const limit = assigned
         ? assignedProviderIdleReleaseMs(provider, this.#idleRelease)
-        : PROVIDER_UNASSIGNED_RELEASE_MS;
+        : this.#unassignedProviderIdleReleaseMs();
       if (now - lastUsed < limit) continue;
       logger.info("Stopped an idle provider CLI.", { provider });
       yield* this.#releaseClient(provider, client, true);
@@ -1035,6 +1050,23 @@ export class ProviderRuntime implements ProviderPort {
       yield* this.#stopConfined(agentId, confined);
     }
   }, Effect.uninterruptible);
+
+  #unassignedProviderIdleReleaseMs(): number {
+    return this.#idleRelease?.unassignedAfterMs ?? PROVIDER_UNASSIGNED_RELEASE_MS;
+  }
+
+  #unusedSinceLaunch(provider: AgentProvider): number | undefined {
+    if (this.#launchStartsPending || this.#catalogRefreshes > 0 || this.#relisting.has(provider)) return undefined;
+    const someProviderAssigned = BUILT_IN_PROVIDER_DRIVERS.some((driver) => this.#hooks.isProviderAssigned(driver.id));
+    return someProviderAssigned ? this.#activatedAt.get(provider) : undefined;
+  }
+
+  #releaseUnusedAfterLaunch(): Effect.Effect<void> {
+    return Effect.sleep(this.#unassignedProviderIdleReleaseMs()).pipe(
+      Effect.andThen(Effect.exit(this.#releaseIdleProviders())),
+      Effect.asVoid,
+    );
+  }
 
   #signInVariables(provider: AgentProvider): Readonly<Record<string, string>> {
     return provider === "antigravity" ? (this.#credentials.providerEnvironment?.("antigravity") ?? {}) : {};
@@ -1728,6 +1760,7 @@ export class ProviderRuntime implements ProviderPort {
     yield* Deferred.done(completion, exit);
     for (const provider of starting)
       if (this.#providerStarts.get(provider) === completion) this.#providerStarts.delete(provider);
+    yield* this.#releaseUnusedAfterLaunch().pipe(Effect.forkIn(this.#scope));
     yield* exit;
   }).bind(this);
 
@@ -2924,8 +2957,9 @@ export class ProviderRuntime implements ProviderPort {
     install: () => Effect.Effect<string, ProviderOperationFailed>,
     signal: AbortSignal,
     onWait: () => void,
+    keepsWorkingCopy = false,
   ): Effect.Effect<AgentStatus, ProviderOperationFailed> {
-    return this.#updateProviderCliWhenIdle(provider, install, signal, onWait).pipe(
+    return this.#updateProviderCliWhenIdle(provider, install, signal, onWait, keepsWorkingCopy).pipe(
       Effect.ensuring(Effect.sync(() => this.#endUpdateWhenIdle(provider))),
     );
   }
@@ -2936,12 +2970,13 @@ export class ProviderRuntime implements ProviderPort {
     install: () => Effect.Effect<string, ProviderOperationFailed>,
     signal: AbortSignal,
     onWait: () => void,
+    keepsWorkingCopy: boolean,
   ) {
     const waitingSince = Date.now();
     while (true) {
       yield* this.#awaitIdleForUpdate(provider, signal, onWait, waitingSince);
       const status = yield* this.#runProviderConnectionCommand(provider, () =>
-        this.#updateProviderCli(provider, install),
+        this.#updateProviderCli(provider, install, keepsWorkingCopy),
       );
       if (status) return status;
     }
@@ -2986,6 +3021,7 @@ export class ProviderRuntime implements ProviderPort {
     this: ProviderRuntime,
     provider: AgentProvider,
     install: () => Effect.Effect<string, ProviderOperationFailed>,
+    keepsWorkingCopy: boolean,
   ) {
     const start = this.#providerStarts.get(provider);
     if (start) yield* Deferred.await(start);
@@ -3022,9 +3058,13 @@ export class ProviderRuntime implements ProviderPort {
           const cli = yield* this.#resolveProviderCli(provider, { preferInstalled: false });
           if (cli.source !== "managed" || cli.executable !== executable)
             return yield* new ProviderOperationFailed({
-              cause: new Error(sourceText("error.provider.cliSelectFailed")),
+              cause: new Error(
+                sourceText(
+                  isWindowsBlockedCopy(executable) ? "error.provider.windowsBlocked" : "error.provider.cliSelectFailed",
+                ),
+              ),
             });
-          yield* this.#reloadProviderCli(provider, cli, firstInstall);
+          yield* this.#reloadProviderCli(provider, cli, firstInstall, keepsWorkingCopy);
           this.cancelProviderRestart(provider);
           this.#environmentReloadPending.delete(provider);
           this.#environmentReloadWaitsSince.delete(provider);
@@ -3036,32 +3076,42 @@ export class ProviderRuntime implements ProviderPort {
             );
           return true;
         }).pipe(
-          Effect.mapError((error) => {
-            const installedIsOnlyCopy = installed && firstInstall;
-            if (!installedIsOnlyCopy) {
-              if (previousExecutable === undefined) delete this.#bundledExecutables[provider];
-              else this.#bundledExecutables[provider] = previousExecutable;
-            }
-            const cause = error.cause;
-            const failure = new Error(
-              sourceText("error.provider.cliUpdateFailed", {
-                provider: providerLabel(provider),
-                reason:
-                  cause instanceof Error && matchingSourceKeys(cause.message).length > 0
-                    ? redactText(cause.message)
-                    : sourceText("error.provider.tryAgain"),
-              }),
-              { cause },
-            );
-            this.#setProviderConnectionFailure(
-              provider,
-              failure,
-              previousVersion,
-              installed,
-              !installed && wasAvailable,
-            );
-            return new ProviderOperationFailed({ cause: failure });
-          }),
+          Effect.catch((error) =>
+            Effect.gen({ self: this }, function* () {
+              const installedIsOnlyCopy = installed && firstInstall;
+              if (!installedIsOnlyCopy) {
+                if (previousExecutable === undefined) delete this.#bundledExecutables[provider];
+                else this.#bundledExecutables[provider] = previousExecutable;
+              }
+              const cause = error.cause;
+              const blocked = cause instanceof Error && cause.message === sourceText("error.provider.windowsBlocked");
+              const keptRuns = this.#clients.has(provider);
+              const triesEarlier = blocked && keepsWorkingCopy;
+              const keepsCurrent = triesEarlier && (yield* this.#earlierCliWorks(provider, firstInstall));
+              const earlierRow = triesEarlier ? this.#status.providers?.find((row) => row.id === provider) : undefined;
+              const failure = new Error(
+                keepsCurrent
+                  ? sourceText("error.provider.windowsBlockedUpdate", { provider: providerLabel(provider) })
+                  : sourceText("error.provider.cliUpdateFailed", {
+                      provider: providerLabel(provider),
+                      reason:
+                        cause instanceof Error && matchingSourceKeys(cause.message).length > 0
+                          ? redactText(cause.message)
+                          : sourceText("error.provider.tryAgain"),
+                    }),
+                { cause },
+              );
+              if (!keepsCurrent || keptRuns)
+                this.#setProviderConnectionFailure(
+                  provider,
+                  failure,
+                  previousVersion ?? earlierRow?.version,
+                  installed,
+                  !installed && wasAvailable,
+                );
+              return yield* new ProviderOperationFailed({ cause: failure });
+            }),
+          ),
         ),
       (idle) =>
         Effect.sync(() => {
@@ -3078,6 +3128,22 @@ export class ProviderRuntime implements ProviderPort {
       ).pipe(Effect.ignore);
     }
     return this.status();
+  }, Effect.uninterruptible);
+
+  readonly #earlierCliWorks = Effect.fn("ProviderRuntime.earlierCliWorks")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    usesInstalledCli: boolean,
+  ) {
+    if (usesInstalledCli) this.#installedFallback.add(provider);
+    if (this.#clients.has(provider) || this.#off.has(provider)) return true;
+    yield* this.#connect("starting", [provider], {
+      preserveCheckErrors: true,
+      notifyReady: false,
+      quietWindowsBlock: true,
+    }).pipe(Effect.ignore);
+    const state = this.#status.providers?.find((row) => row.id === provider)?.state;
+    return state === "available" || state === "sign-in-required" || this.#restartTimers.has(provider);
   }, Effect.uninterruptible);
 
   clientForAgent(agent: AgentSummary): AgentClient | null {
@@ -3757,6 +3823,7 @@ export class ProviderRuntime implements ProviderPort {
   }
 
   readonly #initializeProviderClient = Effect.fn("ProviderRuntime.initializeProviderClient")(function* (
+    this: ProviderRuntime,
     client: AgentClient,
     startTimeoutMs?: number,
   ) {
@@ -3770,7 +3837,21 @@ export class ProviderRuntime implements ProviderPort {
         decodeRecordResponse,
         startTimeoutMs,
       )
-      .pipe(toProviderOperationFailed);
+      .pipe(
+        toProviderOperationFailed,
+        Effect.mapError((failure) => {
+          const { cause } = failure;
+          if (!(cause instanceof AgentProcessExitError)) return failure;
+          const detailed = cause.withDetail(this.#redactMcp);
+          return reportsWindowsFileBlock(detailed.message)
+            ? new ProviderOperationFailed({
+                cause: new AgentProcessExitError(sourceText("error.provider.windowsBlocked"), null, {
+                  cause: detailed,
+                }),
+              })
+            : failure;
+        }),
+      );
     yield* providerStep(() => client.notify("initialized"));
   });
 
@@ -4071,6 +4152,7 @@ export class ProviderRuntime implements ProviderPort {
     provider: AgentProvider,
     cli: AgentCliInfo,
     firstInstall: boolean,
+    keepsWorkingCopy: boolean,
   ) {
     if (!this.#clients.has(provider)) {
       const learnedWaitMs = this.#slowStarts.get(provider);
@@ -4086,6 +4168,7 @@ export class ProviderRuntime implements ProviderPort {
         notifyReady: false,
         startTimeoutMs: learnedWaitMs ?? this.#longStartTimeoutMs,
         preferInstalled: false,
+        quietWindowsBlock: keepsWorkingCopy,
       });
       const timedOut = this.#slowStarts.has(provider);
       if (!timedOut && learnedWaitMs !== undefined) this.#slowStarts.set(provider, learnedWaitMs);
@@ -4289,6 +4372,7 @@ export class ProviderRuntime implements ProviderPort {
       skipReadyHook?: boolean;
       wake?: boolean;
       quietUnusedFailure?: boolean;
+      quietWindowsBlock?: boolean;
     } = {},
   ) {
     requestedProviders = requestedProviders.filter((provider) => !this.#off.has(provider));
@@ -4485,9 +4569,12 @@ export class ProviderRuntime implements ProviderPort {
                 this.#recoverLoginPath();
               }
               if (!(failed instanceof CodexCliError || failed instanceof ProviderSignInError)) {
-                if (options.quietUnusedFailure && !this.#agentNeedsProvider(provider))
-                  this.#reportQuietStartFailure(provider, failed);
-                else this.#emitProviderError(provider, "start_failed", failed);
+                const quiet = options.quietWindowsBlock && message === sourceText("error.provider.windowsBlocked");
+                if (!quiet) {
+                  if (options.quietUnusedFailure && !this.#agentNeedsProvider(provider))
+                    this.#reportQuietStartFailure(provider, failed);
+                  else this.#emitProviderError(provider, "start_failed", failed);
+                }
                 if (
                   !(failed instanceof ProviderTempDiskSpaceError) &&
                   !unreachable &&

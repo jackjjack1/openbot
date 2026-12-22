@@ -301,6 +301,8 @@ export const messages = {
     "ผู้ให้บริการนี้ต้องใช้ IPv6 และ IPv6 ปิดอยู่บนคอมพิวเตอร์เครื่องนี้ เปิด IPv6 แล้วลองอีกครั้ง บน WSL ให้นำ ipv6.disable=1 ออกจาก .wslconfig แล้วรัน wsl --shutdown",
   "error.provider.windowsBlocked":
     "การตั้งค่าความปลอดภัยของ Windows เช่น Smart App Control หยุดไม่ให้ผู้ให้บริการนี้เริ่มทำงาน ใช้ผู้ให้บริการอื่น",
+  "error.provider.windowsBlockedUpdate":
+    "Windows หรือโปรแกรมความปลอดภัยในคอมพิวเตอร์นี้ เช่น Smart App Control หรือโปรแกรมป้องกันไวรัส บล็อกไฟล์ของ {provider} เวอร์ชันใหม่ OpenBot ยังคงใช้เวอร์ชันปัจจุบัน",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode เปิดฐานข้อมูลไม่ได้เพราะ OpenCode เวอร์ชันที่ใหม่กว่าเปลี่ยนฐานข้อมูลไปแล้ว อัปเดต OpenCode เป็นเวอร์ชัน 2 ขึ้นไป แล้วลองอีกครั้ง",
   "error.provider.grokDefaultModelNotAllowed":
@@ -633,6 +635,7 @@ export const messages = {
   "error.provider.piResumeCancelled": "Pi ยกเลิกการกลับมาทำเซสชันต่อ ลองอีกครั้ง",
   "error.provider.piSessionIdentity": "Pi ส่งเซสชันอื่นกลับมา ไม่ได้แทนที่เซสชันที่บันทึกไว้",
   "error.provider.piExtensionFailed": "Pi หยุดเพราะโหลดส่วนขยายไม่ได้ นำออกหรืออัปเดตส่วนขยายนี้ แล้วลองอีกครั้ง {detail}",
+  "error.provider.piWorkspaceOnlyBlocked": "Pi หยุดเพราะโหมด “เฉพาะเวิร์กสเปซ” บล็อกไฟล์ที่ใช้ ลองใช้ “เข้าถึงเต็มรูปแบบ”",
   "error.provider.piThreadStopped": "Pi หยุดโดยไม่คาดคิดก่อนทำรอบนี้เสร็จ ส่งข้อความเพื่อดำเนินการต่อ",
   "error.provider.piModelInvalid": "เลือกโมเดล Pi ที่ระบุผู้ให้บริการ",
   "error.provider.piToolInvalid": "เครื่องมือส่งผลลัพธ์ที่ไม่ถูกต้องกลับมา",

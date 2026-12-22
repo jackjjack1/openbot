@@ -312,6 +312,8 @@ export const messages = {
     "يحتاج هذا المزوّد إلى IPv6، وIPv6 متوقف على هذا الكمبيوتر. شغّل IPv6 ثم حاول مرة أخرى. في WSL، احذف ipv6.disable=1 من .wslconfig وشغّل wsl --shutdown.",
   "error.provider.windowsBlocked":
     "منعت إعدادات أمان Windows، مثل التحكم الذكي في التطبيقات، هذا المزوّد من البدء. استخدم مزوّدًا آخر.",
+  "error.provider.windowsBlockedUpdate":
+    "حظر Windows أو برنامج أمان على هذا الكمبيوتر، مثل التحكم الذكي في التطبيقات أو برنامج مكافحة فيروسات، ملفًا من الإصدار الجديد من {provider}. يواصل OpenBot استخدام الإصدار الحالي.",
   "error.provider.opencodeDatabaseNewer":
     "تعذّر على OpenCode فتح قاعدة بياناته لأن إصدارًا أحدث من OpenCode غيّرها. حدّث OpenCode إلى الإصدار 2 أو أحدث، ثم أعد المحاولة.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -668,6 +670,7 @@ export const messages = {
   "error.provider.piSessionIdentity": "أرجع Pi جلسة مختلفة. لم تُستبدل الجلسة المحفوظة.",
   "error.provider.piExtensionFailed":
     "توقف Pi لأنه لم يتمكن من تحميل إضافة. أزل هذه الإضافة أو حدّثها، ثم حاول مرة أخرى. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked": "توقف Pi لأن وضع «مساحة العمل فقط» يحظر ملفًا يستخدمه. جرّب «الوصول الكامل».",
   "error.provider.piThreadStopped": "توقف Pi بشكل غير متوقع قبل أن ينهي هذا الدور. أرسل رسالة للمتابعة.",
   "error.provider.piModelInvalid": "اختر نموذج Pi يتضمن مزوّده.",
   "error.provider.piToolInvalid": "أرجعت الأداة نتيجة غير صالحة.",

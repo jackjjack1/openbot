@@ -329,6 +329,8 @@ export const messages = {
     "Этому провайдеру нужен IPv6, а на этом компьютере IPv6 выключен. Включите IPv6 и повторите попытку. В WSL удалите ipv6.disable=1 из .wslconfig и выполните wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Параметры безопасности Windows, например интеллектуальное управление приложениями, не дали запустить этого провайдера. Используйте другого провайдера.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows или программа безопасности на этом компьютере, например интеллектуальное управление приложениями или антивирус, заблокировала файл новой версии {provider}. OpenBot продолжает использовать текущую версию.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode не смог открыть свою базу данных, потому что её изменила более новая версия OpenCode. Обновите OpenCode до версии 2 или новее и повторите попытку.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -706,6 +708,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi вернул другую сессию. Сохранённая сессия не заменена.",
   "error.provider.piExtensionFailed":
     "Pi остановился, потому что не смог загрузить расширение. Удалите или обновите это расширение и повторите попытку. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi остановился, потому что режим «Рабочее пространство» блокирует нужный ему файл. Попробуйте «Полный доступ».",
   "error.provider.piThreadStopped":
     "Pi неожиданно остановился, не завершив этот ход. Отправьте сообщение, чтобы продолжить.",
   "error.provider.piModelInvalid": "Выберите модель Pi с указанием её провайдера.",

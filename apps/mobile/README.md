@@ -765,6 +765,16 @@ It writes `.openbot-build/mobile-workspace-cache-perf/<label>.json`. Use `--base
 report>` to compare. `scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
 cache files against the code of `main` and of the first released format.
 
+### Pinned agents with animations off
+
+`scripts/mobile-pinned-agents-e2e.ts` checks Home on Android with the system animations off and on:
+the pinned agents show after a cold start, a new pin shows its tile, and an unpin shows the row of the
+agent. Build the app as for the workspace cache test above, use a signed-out emulator in English, run
+`adb reverse tcp:<port> tcp:<port>`, then run
+`bun scripts/mobile-pinned-agents-e2e.ts <agent-device-command> --control=<port> --label=<name>`.
+It writes `report.json` and a screenshot of each start to
+`.openbot-build/mobile-pinned-agents-e2e/<name>/`.
+
 ### Routine schedule
 
 `scripts/mobile-routines-perf-e2e.ts` measures how fast the Schedule screen of a server loads, through

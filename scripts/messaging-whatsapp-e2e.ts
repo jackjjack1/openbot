@@ -1542,6 +1542,29 @@ async function run() {
       },
     );
 
+    await step("group mention: the agent is told that the message mentions the linked number (#21760)", async () => {
+      const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, groupThreadKey);
+      assert.ok(link, "No conversation for the mention.");
+      const requests = mailbox.unresolvedMessagingDeliveries(link.linkId);
+      const prompts = await Promise.all(
+        requests.map(async ({ delivery }) => ({
+          messageId: mailbox.messagingOrigin(delivery.id)?.platformMessageId,
+          mentioned: mailbox.messagingOrigin(delivery.id)?.mentioned === true,
+          text: (await runCauseEffect(agents.messaging.prepare({ delivery, managedAttachments: [] })))?.text ?? "",
+        })),
+      );
+      const mention = prompts.find((prompt) => prompt.messageId === groupThreadKey);
+      const reply = prompts.find((prompt) => prompt.messageId !== groupThreadKey);
+      assert.ok(mention && reply, "The mention and the reply do not both wait.");
+      const fact = "This message mentions the linked WhatsApp number directly.\n--- message ---\n";
+      assert.ok(mention.mentioned, "The mention was not stored.");
+      assert.ok(mention.text.includes(fact), "The agent does not know that the message mentions the number.");
+      assert.ok(!mention.text.includes("This message mentions you"), "A mention orders the agent to answer.");
+      assert.ok(!reply.mentioned, "A reply without a mention counted as a mention.");
+      assert.ok(!reply.text.includes("This message mentions"), "The agent reads a reply as a mention.");
+      return { mention: "told", reply: "not told" };
+    });
+
     await step("group quiet turn: a dedicated number posts and deletes no status message (#20308)", async () => {
       const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, groupThreadKey);
       assert.ok(link, "No conversation for the group mention.");
@@ -2466,6 +2489,23 @@ async function run() {
         await until(() => phone.textsTo(GROUP).includes("The shop opens at nine."), "the group answer");
         assert.ok(!phone.reactedTo(first.key.id), "The group got a reaction on completion.");
 
+        const burst = { chat: GROUP, participant: "48600100904@s.whatsapp.net", pushName: "Iga" };
+        const greeting = message({ ...burst, text: "hello all" });
+        const tagged = message({ ...burst, text: `@${OWNER} check the order`, mentions: [OWNER_JID] });
+        phone.current().receive([greeting, tagged]);
+        await until(() => received(agents, GROUP, greeting.key.id ?? ""), "the joined group messages");
+        const joined = mailbox
+          .unresolvedMessagingDeliveries(link.linkId)
+          .find((context) => mailbox.messagingOrigin(context.delivery.id)?.platformMessageId === tagged.key.id);
+        assert.ok(joined, "The two messages were not joined.");
+        const joinedPrompt =
+          (await runCauseEffect(agents.messaging.prepare({ delivery: joined.delivery, managedAttachments: [] })))
+            ?.text ?? "";
+        assert.ok(
+          joinedPrompt.includes("This message mentions you: answer it. Do not answer NO_REPLY."),
+          "A mention in the second of two joined messages was lost (#21760).",
+        );
+
         await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, true));
         assert.equal(group()?.everyMessage, false, "A read-only group still answers every message.");
         await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, false));
@@ -2491,7 +2531,7 @@ async function run() {
           false,
           "A group that needs a mention again started work without one.",
         );
-        for (const author of ["48600100901", "48600100902"])
+        for (const author of ["48600100901", "48600100902", "48600100904"])
           await runCauseEffect(agents.messaging.stop(link.linkId, author));
         await until(
           () => mailbox.unresolvedMessagingDeliveries(link.linkId).length === 0,

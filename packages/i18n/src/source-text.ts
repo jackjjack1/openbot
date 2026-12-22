@@ -49,6 +49,13 @@ export function sourceTranslateFor(locale: TranslatedLocale): Translate<SourceMe
   return translate;
 }
 
+export function sourceTranslateOnce(locale: TranslatedLocale): Translate<SourceMessages> {
+  return (
+    sourceTranslators.get(locale) ??
+    createTranslate({ source: en, translation: sourceTranslation(locale), locale, sourceLocale: "en" })
+  );
+}
+
 const GMAIL_SEND_TITLE_KEY = "status.agent.gmailSend.title";
 
 const GMAIL_SEND_FIELD_KEYS = [

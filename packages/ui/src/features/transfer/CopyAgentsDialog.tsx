@@ -20,6 +20,7 @@ import {
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
+import { agentTint } from "../agents/agent-tint";
 import { ServerLogo } from "../servers/ServerLogo";
 import {
   NotMoved,
@@ -102,6 +103,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
     setExcluded(next);
   };
   const allChecked = () => agents().length > 0 && selected().length === agents().length;
+  const someChecked = () => !allChecked() && selected().length > 0;
   const doneResult = () => (done() ? props.result : null);
   const doneVariant = () => (props.onOpenServer ? "ghost" : "default");
 
@@ -154,6 +156,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                               <Checkbox
                                 id={`${id}-all`}
                                 checked={allChecked()}
+                                mixed={someChecked()}
                                 disabled={busy()}
                                 onChange={(event) =>
                                   setExcluded(
@@ -176,6 +179,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                                 <Checkbox
                                   id={`${id}-${agent.id}`}
                                   checked={!excluded().has(agent.id)}
+                                  tint={agentTint(agent)}
                                   disabled={busy()}
                                   onChange={(event) => toggle(agent.id, event.currentTarget.checked)}
                                 />

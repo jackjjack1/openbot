@@ -113,6 +113,8 @@ const report: {
   duringSecondHold?: Sent;
   afterReturn?: Sent;
   promptModels?: (string | null)[];
+  automaticBackup?: Sent[];
+  backupAttempts?: LogLine[];
   error?: string;
 } = { passed: false };
 
@@ -147,9 +149,11 @@ async function restartGemini(): Promise<void> {
 }
 
 async function send(agentId: string, text: string): Promise<Sent> {
-  await runCauseEffect(agents.sendMessage({ agentId, text }));
+  const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }));
+  const deliveryId = receipt.deliveries[0]?.id;
+  assert.ok(deliveryId);
   const delivery = await waitFor(`the message "${text}" to settle`, async () => {
-    const found = agents.listQueue(agentId).deliveries.find((item) => item.text === text);
+    const found = mailbox.getDelivery(deliveryId)?.delivery;
     return found && ["completed", "failed", "interrupted", "cancelled"].includes(found.status) && idle(agentId)
       ? found
       : null;
@@ -240,6 +244,35 @@ try {
     .map((line) => line.model ?? null);
   assert.equal(report.promptModels.at(-1), MODEL, "Gemini ran the last turn on Neon.");
   assert.ok(report.promptModels.includes(FALLBACK), "Gemini ran a turn on Hydrogen while Neon was refused.");
+
+  await runCauseEffect(
+    agents.updateAgent({
+      agentId: agent.id,
+      backupModels: { automatic: true, order: [{ provider: "antigravity", model: FALLBACK }] },
+    }),
+  );
+  refuse([MODEL]);
+  await restartGemini();
+  writeFileSync(controlPath, JSON.stringify({ models: [FALLBACK], refuse: [MODEL] }));
+  const before = (await readJsonl<LogLine>(logPath)).length;
+  report.automaticBackup = [await send(agent.id, "Use the backup after the first refusal.")];
+  advanceClock(11 * 60_000);
+  await waitFor("the return to Neon after the first refusal", async () => modelOf(agent.id) === MODEL);
+  report.automaticBackup.push(await send(agent.id, "Use the backup after the second refusal."));
+  for (const result of report.automaticBackup) {
+    assert.equal(result.status, "completed");
+    assert.equal(result.modelAfter, FALLBACK);
+  }
+  report.backupAttempts = (await readJsonl<LogLine>(logPath))
+    .slice(before)
+    .filter((line) => line.event === "refused" || line.event === "prompt")
+    .map(({ event, modelId, model }) => ({ event, model: modelId ?? model ?? null }));
+  assert.deepEqual(report.backupAttempts, [
+    { event: "refused", model: MODEL },
+    { event: "prompt", model: FALLBACK },
+    { event: "refused", model: MODEL },
+    { event: "prompt", model: FALLBACK },
+  ]);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

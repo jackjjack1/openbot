@@ -231,7 +231,7 @@ export async function whatsAppInbound(
     platformMessageId: id,
     isDirect: !isGroup,
     requiresLink: isGroup && !namesMe && !repliesToPost && !everyMessage,
-    ...(everyMessage && (namesMe || repliesToPost) ? { mentioned: true } : {}),
+    ...((isGroup && namesMe) || (everyMessage && repliesToPost) ? { mentioned: true } : {}),
     authorId,
     text: withMentions(text, mentioned, mentionsOfMe),
     mentionedUserIds: mentioned.filter((jid) => !mentionsOfMe.has(jid)).flatMap((jid) => userOf(jid) ?? []),

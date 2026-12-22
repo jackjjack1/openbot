@@ -47,6 +47,7 @@ import {
   type McpProbeOutcome,
   type McpSignInPlace,
   type McpToolArguments,
+  McpToolSessions,
 } from "../mcp-probe";
 import {
   type McpEndpoint,
@@ -132,6 +133,7 @@ export class McpGateway {
   readonly #logger: Logger;
   readonly #hooks: McpGatewayHooks;
   readonly #scope = Scope.makeUnsafe();
+  readonly #toolSessions = new McpToolSessions();
 
   constructor(options: McpGatewayOptions) {
     const { credentials } = options;
@@ -246,6 +248,7 @@ export class McpGateway {
   }
 
   readonly close = Effect.fnUntraced(function* (this: McpGateway) {
+    yield* this.#toolSessions.close();
     yield* Scope.close(this.#scope, Exit.void);
     yield* this.#proxy.close();
   });
@@ -514,6 +517,7 @@ export class McpGateway {
     name: string,
     args: McpToolArguments,
     agentId?: string,
+    owner?: string,
   ) {
     const meter = this.#googleMeter(config);
     const overLimit = meter ? yield* meter.take([name]) : null;
@@ -544,6 +548,7 @@ export class McpGateway {
                 ),
             }
           : undefined,
+      owner === undefined ? undefined : { sessions: this.#toolSessions, owner },
     ).pipe(
       Effect.tapError(() => (meter ? meter.give([name]) : Effect.void)),
       toMcpGatewayFailed,
@@ -563,6 +568,10 @@ export class McpGateway {
           : sourceText("error.backend.mcpOAuthScopeNeeded"),
     };
   });
+
+  releaseToolSessions(owner: string): Effect.Effect<void> {
+    return this.#toolSessions.release(owner);
+  }
 
   readonly signIn = Effect.fnUntraced(function* (
     this: McpGateway,

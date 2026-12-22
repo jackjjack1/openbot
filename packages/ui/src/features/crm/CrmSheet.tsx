@@ -502,6 +502,7 @@ export function Sheet<R>(props: {
     INDEX_WIDTH + props.columns.reduce((sum, column) => sum + columnWidth(column), 0) + (props.action?.width ?? 0);
   const picked = (row: R) => props.pick?.ids.includes(props.rowId(row)) ?? false;
   const allPicked = () => props.rows.length > 0 && props.rows.every(picked);
+  const somePicked = () => !allPicked() && props.rows.some(picked);
   const togglePick = (row: R, on: boolean) => {
     const pick = props.pick;
     if (!pick) return;
@@ -724,6 +725,7 @@ export function Sheet<R>(props: {
                     class="crm-sheet-pick"
                     aria-label={t("crm.sheet.selectAll")}
                     checked={allPicked()}
+                    mixed={somePicked()}
                     onChange={(event) =>
                       props.pick?.onChange(event.currentTarget.checked ? props.rows.map(props.rowId) : [])
                     }

@@ -255,7 +255,7 @@ const TransitioningChatRow = memo(function TransitioningChatRow({
     <CollapsingRow collapsed={collapsed}>
       <Animated.View
         collapsable={false}
-        entering={motion === "unpin" ? chatRowSlideIn : undefined}
+        entering={motion === "unpin" && !reveal.reducedMotion ? chatRowSlideIn : undefined}
         exiting={motion === "pin" ? chatRowSlideOut : undefined}
       >
         <AgentListRowReveal index={index} reveal={reveal} skip={motion === "unpin"}>

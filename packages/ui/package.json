@@ -93,6 +93,7 @@
     "./features/agents/agent-creation-model": "./src/features/agents/agent-creation-model.ts",
     "./features/agents/agent-initial-message": "./src/features/agents/agent-initial-message.ts",
     "./features/agents/agent-profile": "./src/features/agents/agent-profile.ts",
+    "./features/agents/agent-tint": "./src/features/agents/agent-tint.ts",
     "./features/agents/InstructionsLimit": "./src/features/agents/InstructionsLimit.tsx",
     "./features/agents/PublishAgentDialog": "./src/features/agents/PublishAgentDialog.tsx",
     "./features/billing/BillingDetailsFields": "./src/features/billing/BillingDetailsFields.tsx",

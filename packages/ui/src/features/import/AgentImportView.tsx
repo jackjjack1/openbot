@@ -32,6 +32,7 @@ import {
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
+import { agentTint } from "../agents/agent-tint";
 
 export type AgentImportPhase = "idle" | "reading" | "review" | "importing" | "done";
 
@@ -413,6 +414,7 @@ function ImportReview(props: {
                   <Checkbox
                     id={`${headingId}-agent-${agent.key}`}
                     checked={!excluded().has(agent.key)}
+                    tint={agentTint({ avatarSeed: agent.key, avatarHue: null, avatarUrl: agent.avatarUrl })}
                     disabled={props.importing}
                     aria-label={t("import.review.importItem", { name: agent.name })}
                     onChange={(event) => toggle(agent.key, event.currentTarget.checked)}

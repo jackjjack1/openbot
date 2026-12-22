@@ -65,6 +65,14 @@ export function createReconnectLoop(options: {
     later(hostId);
   }
 
+  function retryAfter(hostId: string, error: unknown): boolean {
+    const problem = hostProblem(error);
+    if (problem === "server_off") waitForServer(hostId);
+    else if (problem === null || problem === "unavailable") later(hostId);
+    else return false;
+    return true;
+  }
+
   async function connect(hostId: string, current: number) {
     droppedWhileRunning = false;
     try {
@@ -75,10 +83,7 @@ export function createReconnectLoop(options: {
       if (current === generation && droppedWhileRunning) later(hostId);
     } catch (error) {
       if (current !== generation) return;
-      const problem = hostProblem(error);
-      if (problem === "server_off") waitForServer(hostId);
-      else if (problem === null || problem === "unavailable") later(hostId);
-      else options.fail(hostId, error);
+      if (!retryAfter(hostId, error)) options.fail(hostId, error);
     } finally {
       running = null;
     }
@@ -138,5 +143,5 @@ export function createReconnectLoop(options: {
     return reconnect(hostId);
   }
 
-  return { reconnect, waitForServer, online, offline, stop, networkRestored, retryNow };
+  return { reconnect, retryAfter, waitForServer, online, offline, stop, networkRestored, retryNow };
 }

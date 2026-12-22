@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { defaultProviderModel } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n";
 import { teeLogLines } from "@openbot/logging";
+import { ProviderStoppedError } from "../src/backend/agent-client";
 import { ClaudeAgentClient } from "../src/backend/claude-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { getRecord, getString } from "../src/backend/protocol";
@@ -96,9 +97,18 @@ await runCauseEffect(sandboxClient.stop());
 const otherClient = new ClaudeAgentClient({ executable: otherClaude, version: VERSION });
 const otherExit = new Promise<string>((done) => otherClient.once("exit", (error) => done(error.message)));
 otherClient.start();
-await startThread(otherClient, false);
+const otherThread = await startThread(otherClient, false);
 const otherExitMessage = await otherExit;
 const otherClientRunning = otherClient.running;
+const isRetryableStop = async (method: string) =>
+  runCauseEffect(otherClient.request(method, { threadId: otherThread }, (value) => value)).then(
+    () => false,
+    (error: unknown) => error instanceof ProviderStoppedError,
+  );
+const stoppedThreadStart = await isRetryableStop("thread/start");
+const stoppedThreadResume = await isRetryableStop("thread/resume");
+const stoppedTurnStart = await isRetryableStop("turn/start");
+const stoppedSteer = await isRetryableStop("turn/steer");
 await runCauseEffect(otherClient.stop());
 
 stopTee();
@@ -110,6 +120,8 @@ const checks = {
   keptChatSessionOpensAgain: chatError === null,
   releasedRoutineSessionIsForgotten: releasedError === `Unknown Claude thread: ${routineThread}`,
   otherStartupFailureStopsClient: !otherClientRunning && otherExitMessage.length > 0,
+  stoppedBeforeStartCanRetry: stoppedThreadStart && stoppedThreadResume && stoppedTurnStart,
+  stoppedSteerCannotRetry: !stoppedSteer,
 };
 const report = { routineError, chatError, releasedError, otherExitMessage, checks };
 await mkdir(OUT, { recursive: true });

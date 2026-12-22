@@ -137,7 +137,13 @@ export class WorkflowGitHubStore {
   ) {
     workflowTransaction(this.#database, () => {
       const db = this.#database.connection;
+      const createdAt = db.prepare("SELECT created_at FROM workflows WHERE workflow_id = ?");
       for (const trigger of triggers) {
+        const workflow = databaseRow(createdAt.get(trigger.workflowId));
+        const madeAt = workflow ? Date.parse(requiredStringColumn(workflow, "created_at")) : 0;
+        const madeInGap = madeAt > from.getTime();
+        if (madeInGap && to.getTime() - madeAt <= OFFLINE_MERGE_MS) continue;
+        const start = madeInGap ? new Date(madeAt) : from;
         const newest = databaseRow(
           db
             .prepare(
@@ -149,7 +155,7 @@ export class WorkflowGitHubStore {
         if (
           newest &&
           optionalStringColumn(newest, "reason") === "offline" &&
-          from.getTime() - Date.parse(requiredStringColumn(newest, "received_at")) <= OFFLINE_MERGE_MS
+          start.getTime() - Date.parse(requiredStringColumn(newest, "received_at")) <= OFFLINE_MERGE_MS
         ) {
           db.prepare(
             "UPDATE workflow_github_deliveries SET received_at = ? WHERE workflow_id = ? AND node_id = ? AND delivery_id = ?",
@@ -159,7 +165,7 @@ export class WorkflowGitHubStore {
         this.addDelivery({
           workflowId: trigger.workflowId,
           nodeId: trigger.nodeId,
-          deliveryId: `offline:${from.toISOString()}`,
+          deliveryId: `offline:${start.toISOString()}`,
           event: trigger.event,
           item: null,
           receivedAt: to.toISOString(),

@@ -949,6 +949,7 @@ export class ChannelService {
             revision: item.revision + 1,
             state: "queued",
             error: null,
+            assignmentCount: item.id === item.rootTaskId ? 0 : item.assignmentCount,
             ownerAgentId: (index === 0 ? recipients[0] : undefined) ?? item.ownerAgentId,
           }),
         );
@@ -974,6 +975,7 @@ export class ChannelService {
             retry: undefined,
           });
         }
+        changes.push(...freshBudgetRoots(allTasks, continued));
         const result = yield* channelSync(() => {
           const messages: ChannelMessage[] = [];
           for (const prior of this.store.messagesMentioning(current.id, 0, [...activeIds])) {
@@ -1724,15 +1726,15 @@ export class ChannelService {
                   yield* Effect.result(channelSync(() => this.store.message(channelId, task.requestMessageId))),
                 )
               : null;
-            const affected = descendants(
-              channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId)))),
-              existing.id,
-            );
+            const channelTasks = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId))));
+            const affected = descendants(channelTasks, existing.id);
+            const freshBudget = requestPerson(source) !== null;
             channelResult(
               yield* Effect.result(
                 channelSync(() =>
                   this.store.update(channel, {
                     tasks: [
+                      ...(freshBudget ? freshBudgetRoots(channelTasks, [existing]) : []),
                       ...affected
                         .filter((item) => item.id !== existing.id)
                         .map(
@@ -1753,6 +1755,8 @@ export class ChannelService {
                         state: "queued",
                         revision: existing.revision + 1,
                         error: null,
+                        assignmentCount:
+                          freshBudget && existing.id === existing.rootTaskId ? 0 : existing.assignmentCount,
                       },
                     ],
                     messages: [
@@ -4663,6 +4667,16 @@ function channelMemoryFullReason(memories: readonly ChannelMemory[], limit: numb
   return `${full} To make room, call channel_remember again with forgetMemoryIds: the ids of memories that are no longer true, or of two related memories when you save their combined text. Only these memories, which agents saved, can be forgotten: ${agentSaved.join(", ")}. Tell the user which memories you forgot.`;
 }
 
+function freshBudgetRoots(tasks: readonly ChannelTask[], continued: readonly ChannelTask[]): ChannelTask[] {
+  return tasks
+    .filter(
+      (root) =>
+        root.assignmentCount > 0 &&
+        continued.some((item) => item.rootTaskId === root.id) &&
+        !continued.some((item) => item.id === root.id),
+    )
+    .map((root) => ({ ...root, assignmentCount: 0 }));
+}
 function resourcesConflict(left: string[], right: string[]): boolean {
   return conflictingResource(left, right) !== undefined;
 }
