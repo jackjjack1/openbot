@@ -481,6 +481,10 @@ export const messages = {
     "Koneksi Hermes terputus saat memproses pesan ini sehingga Hermes tidak tahu apakah pekerjaan sudah selesai. Periksa apa yang telah dilakukan agen sebelum mengirim ulang pesan.",
   "error.provider.hermesModelSwitchFailed":
     "Hermes gagal beralih ke model itu. Periksa nama model dan penyedia dalam pesan Anda atau pilih model untuk agen ini di pemilih model.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes tidak dapat dimulai karena tugas latar belakangnya dimatikan di Windows. Buka Task Scheduler, klik kanan tugas Hermes, lalu pilih Enable. Kemudian mulai ulang OpenBot.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes tidak dapat memulai layanan latar belakangnya sehingga agen Hermes tidak dapat bekerja sekarang. Agen Anda yang lain tetap berfungsi. Periksa instalasi Hermes di komputer yang menjalankannya, lalu mulai ulang OpenBot.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot gagal menggunakan model ini karena model tidak menerima pengaturan penalarannya. Pilih model lain untuk agen ini, lalu kirim ulang pesan Anda.",
   "error.provider.copilotAnswerIncomplete":

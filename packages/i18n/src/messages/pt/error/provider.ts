@@ -482,6 +482,10 @@ export const messages = {
     "O Hermes perdeu a conexão durante esta mensagem, então não sabe se o trabalho terminou. Confira o que o agente fez antes de enviar a mensagem de novo.",
   "error.provider.hermesModelSwitchFailed":
     "O Hermes não conseguiu mudar para esse modelo. Verifique os nomes do modelo e do provedor na sua mensagem ou escolha um modelo para este agente no seletor de modelos.",
+  "error.provider.hermesBackgroundTaskOff":
+    "O Hermes não consegue iniciar porque a tarefa em segundo plano dele está desativada no Windows. Abra o Agendador de Tarefas, clique com o botão direito na tarefa do Hermes e selecione Habilitar. Depois, reinicie o OpenBot.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "O Hermes não consegue iniciar o serviço em segundo plano, então os agentes do Hermes não podem trabalhar agora. Seus outros agentes continuam funcionando. Verifique a instalação do Hermes no computador que o executa e depois reinicie o OpenBot.",
   "error.provider.copilotThinkingRejected":
     "O GitHub Copilot não conseguiu usar este modelo: o modelo não aceitou a configuração de raciocínio. Selecione outro modelo para este agente e envie a mensagem de novo.",
   "error.provider.copilotAnswerIncomplete":

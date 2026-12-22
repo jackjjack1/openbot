@@ -448,6 +448,10 @@ export const messages = {
     "فقد Hermes اتصاله أثناء هذه الرسالة، لذا لا يعرف ما إذا كان العمل قد اكتمل. تحقق مما فعله الوكيل قبل أن ترسل الرسالة مرة أخرى.",
   "error.provider.hermesModelSwitchFailed":
     "تعذّر على Hermes التبديل إلى هذا النموذج. تحقّق من اسم النموذج واسم المزوّد في رسالتك، أو اختر نموذجًا لهذا الوكيل من منتقي النماذج.",
+  "error.provider.hermesBackgroundTaskOff":
+    "لا يمكن تشغيل Hermes لأن مهمته في الخلفية متوقفة في Windows. افتح «برنامج جدولة المهام» (Task Scheduler)، وانقر بزر الماوس الأيمن على مهمة Hermes واختر «تمكين». ثم أعد تشغيل OpenBot.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "لا يمكن لـ Hermes تشغيل خدمته في الخلفية، لذا لا يمكن لوكلاء Hermes العمل الآن. وكلاؤك الآخرون ما زالوا يعملون. تحقق من تثبيت Hermes على الكمبيوتر الذي يشغّله، ثم أعد تشغيل OpenBot.",
   "error.provider.copilotThinkingRejected":
     "تعذّر على GitHub Copilot استخدام هذا النموذج: لم يقبل النموذج إعداد التفكير. اختر نموذجًا آخر لهذا الوكيل، ثم أرسل رسالتك مرة أخرى.",
   "error.provider.copilotAnswerIncomplete":

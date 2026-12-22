@@ -508,6 +508,15 @@ function hermesGatewayLost(error: unknown): boolean {
   );
 }
 
+function hermesStartFailure(error: RequestError): string | null {
+  if (error.code !== -32603 || !isRecord(error.data) || typeof error.data.details !== "string") return null;
+  const reason = /^Gateway inaccessible: (\w+)/iu.exec(error.data.details)?.[1];
+  if (!reason) return null;
+  return reason === "service_disabled" && process.platform === "win32"
+    ? sourceText("error.provider.hermesBackgroundTaskOff")
+    : sourceText("error.provider.hermesBackgroundServiceUnavailable");
+}
+
 function hermesRefusal(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -597,6 +606,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   lostTurns: HERMES_LOST_TURNS,
   refusesUntilRestart: hermesRefusal,
   lostServerUntilRestart: hermesGatewayLost,
+  startUnreachable: hermesStartFailure,
   sessionBusy: hermesSessionBusy,
   configConflict: hermesRevisionConflict,
   listedModelRefused: hermesModelUnresolved,
@@ -853,6 +863,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     lostTurns: HERMES_LOST_TURNS,
     refusesUntilRestart: hermesRefusal,
     lostServerUntilRestart: hermesGatewayLost,
+    startUnreachable: hermesStartFailure,
     sessionBusy: hermesSessionBusy,
     configConflict: hermesRevisionConflict,
     listedModelRefused: hermesModelUnresolved,
