@@ -2,6 +2,7 @@ import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   CONVERSATION_TRACE_STEP_LIMIT,
   type ConversationMessage,
+  type ConversationTraceStep,
   type ConversationTurnTrace,
   isNoAnswerNotice,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
@@ -38,12 +39,16 @@ function windowBound(text: string, now: number): string | null {
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
+function toolStatus(step: ConversationTraceStep): "failed" | "unfinished" | "completed" {
+  return step.failed ? "failed" : step.endedAt === null ? "unfinished" : "completed";
+}
+
 function traceSteps(trace: ConversationTurnTrace): string | null {
   const steps = trace.steps.flatMap((step) => {
     if (step.kind !== "tool") return [];
-    const status = step.failed ? "failed" : step.endedAt === null ? "unfinished" : "completed";
-    const name = step.command ? `$ ${step.command}` : `tool ${step.text ?? "step"}`;
-    return [[`${name} (${status})`, ...(step.error ? [step.error] : [])].join("\n")];
+    const label = [step.toolName, step.text].filter(Boolean).join(" ");
+    const name = step.command ? `$ ${step.command}` : `tool ${label || "step"}`;
+    return [[`${name} (${toolStatus(step)})`, ...(step.error ? [step.error] : [])].join("\n")];
   });
   if (!steps.length) return null;
   const cut = trace.steps.length >= CONVERSATION_TRACE_STEP_LIMIT ? ["(later steps left out)"] : [];
@@ -77,7 +82,38 @@ function searchMatch(text: string, terms: readonly string[]): number {
 
 const SEARCH_ALL_NEXT =
   "Each chat gives its newest match first. nextCursor continues this chat; a taskId searches another one further.";
-const NO_MATCH_HINT = "No message holds all the words. Search again with fewer or shorter words.";
+function matchingTools(
+  trace: ConversationTurnTrace,
+  text: string,
+  terms: readonly string[],
+  redact: (text: string) => string,
+): string[] {
+  const lower = text.toLowerCase();
+  const missing = terms.filter((term) => !lower.includes(term));
+  const required = missing.length ? missing : terms;
+  const completed = new Set<string>();
+  const other = new Set<string>();
+  for (const step of trace.steps) {
+    if (step.kind !== "tool" || !step.toolName) continue;
+    const status = toolStatus(step);
+    const matches = status === "completed" ? completed : other;
+    if (matches.size >= 3) continue;
+    const line = `${step.toolName} (${status})${step.error ? ` ${step.error}` : ""}`;
+    if (searchMatch(line, required) < 0) continue;
+    const safe = redact(line);
+    const match = searchMatch(safe, required);
+    if (match < 0) continue;
+    if (safe.length <= 400 || (match < 200 && step.toolName.length <= 160)) matches.add(safe.slice(0, 400));
+    else {
+      const heading = `${redact(step.toolName).slice(0, 160)} (${status}) …`;
+      const start = Math.max(0, match - 20);
+      matches.add(heading + safe.slice(start, start + 400 - heading.length));
+    }
+  }
+  return [...completed, ...other].slice(0, 3);
+}
+
+const NO_MATCH_HINT = "No message or saved tool step matched all the words. Search again with fewer or shorter words.";
 const taskId = id.optional();
 const searchShape = {
   taskId,
@@ -283,6 +319,7 @@ interface HistoryEntry {
   workStepsOffset?: number;
   nextWorkStepsOffset?: number | null;
   attachmentsOmitted?: number;
+  matchedTools?: string[];
   page?: string;
   quiet?: string;
 }
@@ -553,7 +590,9 @@ export class HistoryTools {
       const pageText = visual && read?.messageId ? yield* this.#options.pageText(visual.attachment.id) : null;
       const text = redact(pageText ? `${message.text}\n\n${pageText}` : message.text);
       const match = searchMatch(text, terms);
-      if (match < 0) {
+      const matchedTools =
+        search && terms.length && message.trace ? matchingTools(message.trace, text, terms, redact) : [];
+      if (match < 0 && !matchedTools.length) {
         result.nextCursor = nextCursor(message.id);
         continue;
       }
@@ -575,6 +614,7 @@ export class HistoryTools {
           ? { questionStatus: message.questionPrompt.resolution?.status ?? ("unresolved" as const) }
           : {}),
         text: excerpt,
+        ...(matchedTools.length ? { matchedTools } : {}),
         offset,
         nextOffset: offset + excerpt.length < text.length ? offset + excerpt.length : null,
         totalCharacters: text.length,

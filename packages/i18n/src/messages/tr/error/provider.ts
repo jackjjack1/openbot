@@ -214,6 +214,7 @@ export const messages = {
   "error.provider.codeLoginNotWaiting": "Kod bekleyen bir oturum açma işlemi yok. Oturum açmayı yeniden başlatın.",
   "error.provider.codeLoginBadCode": "Giriş sayfasında görünen kodu yapıştırın.",
   "error.provider.codeLoginRefused": "Sağlayıcı kodu kabul etmedi. Oturum açmayı yeniden başlatın.",
+  "error.provider.codeLoginNotFinished": "Oturum açma tamamlanmadı. Oturum açmayı yeniden başlatın.",
   "error.provider.codeLoginUnsupported":
     "Bu sunucu yapıştırılan kodla oturum açamıyor. Sunucu bilgisayarında, onun tarayıcısında oturum açın.",
   "error.provider.claudeLoginNotSaved":
@@ -332,6 +333,8 @@ export const messages = {
     "Bu sağlayıcı IPv6 gerektiriyor ve bu bilgisayarda IPv6 kapalı. IPv6’yı açın, sonra yeniden deneyin. WSL’de .wslconfig dosyasından ipv6.disable=1 satırını kaldırın ve wsl --shutdown komutunu çalıştırın.",
   "error.provider.windowsBlocked":
     "Akıllı Uygulama Denetimi gibi Windows güvenlik ayarları bu sağlayıcının başlamasını engelledi. Başka bir sağlayıcı kullanın.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows veya bu bilgisayardaki bir güvenlik programı, örneğin Akıllı Uygulama Denetimi ya da bir virüsten koruma programı, yeni {provider} sürümünün bir dosyasını engelledi. OpenBot geçerli sürümü kullanmaya devam ediyor.",
   "error.provider.opencodeDatabaseNewer":
     "Daha yeni bir OpenCode sürümü veritabanını değiştirdiği için OpenCode veritabanını açamadı. OpenCode'u 2 veya daha yeni bir sürüme güncelleyin, sonra yeniden deneyin.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -625,6 +628,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "Bir .cmd veya .bat komutunun bağımsız değişkenlerinde yalnızca harf, rakam ve - _ . , : = @ + / \\ olabilir.",
   "error.provider.customAgentNotFound": "{command} komutu OpenBot tarafından bulunamıyor. Komutun tam yolunu yazın.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot, {agent} programını bulamıyor. Sunucu ayarları → Sağlayıcılar bölümünde ACP kayıt defterinden yeniden yükleyin veya komutunu Özel ajanlar bölümünde değiştirin.",
   "error.provider.customAgentCheckTimedOut": "Ajandan 20 saniye içinde yanıt gelmedi.",
   "error.provider.customAgentCheckStopped": "Ajan yanıt vermeden durdu.",
   "error.provider.customAgentProtocolVersion": "Ajan ACP {version} sürümünü kullanıyor. OpenBot 1. sürümü kullanır.",
@@ -704,6 +709,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi farklı bir oturum döndürdü. Kayıtlı oturum değiştirilmedi.",
   "error.provider.piExtensionFailed":
     "Pi bir uzantıyı yükleyemediği için durdu. Bu uzantıyı kaldırın veya güncelleyin, ardından tekrar deneyin. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi durdu çünkü “Yalnızca çalışma alanı” kullandığı bir dosyayı engelliyor. “Tam erişim”i deneyin.",
   "error.provider.piThreadStopped":
     "Pi bu turu bitirmeden beklenmedik şekilde durdu. Devam etmek için bir mesaj gönderin.",
   "error.provider.piModelInvalid": "Sağlayıcısını içeren bir Pi modeli seçin.",

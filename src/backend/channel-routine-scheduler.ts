@@ -3,6 +3,7 @@ import {
   type ChannelRoutine,
   type ChannelRoutineRun,
   type ChannelRoutineRunStatus,
+  type ChannelTask,
   type CreateChannelRoutineInput,
   channelRunStatusForTasks,
   type DeleteChannelRoutineInput,
@@ -278,20 +279,26 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   }
 
   #skipReason(routine: Pick<ChannelRoutine, "id" | "channelId" | "limitPolicy">): string | null {
-    if (this.#hasLiveRun(routine.channelId, routine.id)) return sourceText("status.agent.routineSkippedRunOpen");
+    const active = this.#routines.activeRuns(routine.channelId, routine.id);
+    if (active.some((run) => this.#issuing.has(run.id))) return sourceText("status.agent.routineSkippedRunOpen");
+    const liveTasks = this.#liveRunTasks(routine.channelId, active);
+    if (liveTasks.length > 0)
+      return liveTasks.every((task) => task.state === "queued")
+        ? sourceText("status.agent.routineSkippedRunQueued")
+        : sourceText("status.agent.routineSkippedRunOpen");
     if (routine.limitPolicy === "skip" && this.#hooks.usageLimited(routine.channelId))
       return sourceText("status.agent.routineSkippedUsageLimit");
     return null;
   }
 
-  #hasLiveRun(channelId: string, routineId: string): boolean {
-    const active = this.#routines.activeRuns(channelId, routineId);
-    if (active.some((run) => this.#issuing.has(run.id))) return true;
+  #liveRunTasks(channelId: string, active: readonly ChannelRoutineRun[]): ChannelTask[] {
     const requests = requestIds(active);
-    if (!requests.size) return false;
+    if (!requests.size) return [];
     return this.#channels.store
       .tasks(channelId)
-      .some((task) => requests.has(task.requestMessageId) && task.state !== "completed" && task.state !== "cancelled");
+      .filter(
+        (task) => requests.has(task.requestMessageId) && task.state !== "completed" && task.state !== "cancelled",
+      );
   }
 
   readonly #dispatchRun = Effect.fn("ChannelRoutineScheduler.dispatchRun")(function* (

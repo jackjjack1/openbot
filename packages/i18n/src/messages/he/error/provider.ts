@@ -200,6 +200,7 @@ export const messages = {
   "error.provider.codeLoginNotWaiting": "אין התחברות שממתינה לקוד. יש להתחיל את ההתחברות מחדש.",
   "error.provider.codeLoginBadCode": "יש להדביק את הקוד שדף ההתחברות מציג.",
   "error.provider.codeLoginRefused": "הספק לא קיבל את הקוד. יש להתחיל את ההתחברות מחדש.",
+  "error.provider.codeLoginNotFinished": "ההתחברות לא הושלמה. יש להתחיל את ההתחברות מחדש.",
   "error.provider.codeLoginUnsupported": "השרת הזה לא יכול להתחבר עם קוד מודבק. יש להתחבר במחשב השרת, בדפדפן שלו.",
   "error.provider.claudeLoginNotSaved":
     "Claude לא הצליח לשמור את ההתחברות ב-Mac. יש להפעיל מחדש את ה-Mac שמריץ את OpenBot, ואז לחבר שוב את Claude.",
@@ -313,6 +314,8 @@ export const messages = {
     "הספק הזה צריך IPv6, ו-IPv6 כבוי במחשב הזה. הפעל IPv6 ונסה שוב. ב-WSL, הסר את ipv6.disable=1 מ-.wslconfig והרץ wsl --shutdown.",
   "error.provider.windowsBlocked":
     "הגדרות האבטחה של Windows, כמו Smart App Control, מנעו מהספק הזה להתחיל. השתמש בספק אחר.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows או תוכנת אבטחה במחשב הזה, כמו Smart App Control או אנטי-וירוס, חסמו קובץ של הגרסה החדשה של {provider}. OpenBot ממשיך להשתמש בגרסה הנוכחית.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode לא הצליח לפתוח את מסד הנתונים שלו כי גרסה חדשה יותר של OpenCode שינתה אותו. יש לעדכן את OpenCode לגרסה 2 ומעלה ואז לנסות שוב.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -592,6 +595,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "פקודת .cmd או .bat יכולה לקבל בארגומנטים שלה רק אותיות, מספרים והתווים - _ . , : = @ + / \\",
   "error.provider.customAgentNotFound": "OpenBot לא מוצא את {command}. יש להזין את הנתיב המלא של הפקודה.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot לא מוצא את התוכנה של {agent}. בהגדרות שרת ← ספקים, יש להתקין אותה שוב מרישום ACP, או לשנות את הפקודה שלה בסוכנים מותאמים אישית.",
   "error.provider.customAgentCheckTimedOut": "הסוכן לא השיב תוך 20 שניות.",
   "error.provider.customAgentCheckStopped": "הסוכן נעצר לפני שהשיב.",
   "error.provider.customAgentProtocolVersion": "הסוכן משתמש ב-ACP גרסה {version}. OpenBot משתמש בגרסה 1.",
@@ -662,6 +667,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi החזיר סשן אחר. הסשן השמור לא הוחלף.",
   "error.provider.piExtensionFailed":
     "Pi נעצר כי לא הצליח לטעון הרחבה. יש להסיר או לעדכן את ההרחבה הזו ולנסות שוב. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi נעצר כי מצב סביבת עבודה בלבד חוסם קובץ שהוא משתמש בו. אפשר לנסות גישה מלאה.",
   "error.provider.piThreadStopped": "Pi נעצר באופן בלתי צפוי לפני שסיים את התור הזה. שלחו הודעה כדי להמשיך.",
   "error.provider.piModelInvalid": "יש לבחור מודל Pi שכולל את הספק שלו.",
   "error.provider.piToolInvalid": "הכלי החזיר תוצאה לא תקינה.",

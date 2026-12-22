@@ -328,6 +328,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpSignInAppSecretMissing":
     "The sign-in server needs a client secret. Enter the client secret in the sign-in app of this server, then sign in again.",
   "error.backend.mcpCommandNotFound": "Command not found: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot could not find Paper. Install Paper Desktop on the computer that runs OpenBot. Start Paper Desktop, open a file, then connect again. Or connect the Paper Cloud app, which works without Paper Desktop.",
   "error.backend.mcpProviderLimit":
     "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need.",
   "error.backend.mcpRegistrationRefused":
@@ -343,6 +345,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpSignInNotWebPage": "The sign-in address is not a web page.",
   "error.backend.mcpSignInRequired": "This server asks you to sign in. Choose Sign in to continue in your browser.",
   "error.backend.mcpSignInOnHost": "This server asks for a sign-in. Sign in to it in OpenBot on the host computer.",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot could not renew the sign-in to this server now, because its sign-in service did not answer. You are still signed in. Try again in a few minutes.",
   "error.backend.mcpSignInNeedsHttps":
     "This server asks for a sign-in, and OpenBot signs in only over https. Change the URL to {url}.",
   "error.backend.mcpSignInOtherAddress":
@@ -406,6 +410,8 @@ export const messages = defineMessages("error.backend", {
     "OpenBot could not start its local sign-in connection for this server. Restart OpenBot, then try again.",
   "error.backend.mcpOAuthSignInNeeded":
     "The sign-in to this MCP server has ended. The user must sign in to it again in OpenBot.",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot could not renew the sign-in to this MCP server now. The sign-in is kept, and the next request tries again. If this error continues, the user can sign out of the server in OpenBot and sign in again.",
   "error.backend.mcpOAuthRequestRefused":
     "The MCP server refused this request, but the sign-in to it is still active. Possibly the account cannot use this tool, or the sign-in did not give all the necessary access. The user can examine the plan and the access of the account at the service, or sign in to the server again in OpenBot and allow all the access that it asks for.",
   "error.backend.mcpOAuthScopeNeeded":

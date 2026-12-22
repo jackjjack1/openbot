@@ -40,6 +40,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { cachedStatement } from "../database/statement-cache";
 import type { OpenBotDatabase } from "../openbot-database";
 import { nodeTimezone } from "./workflow-graph";
 import { workflowTransaction } from "./workflow-transaction";
@@ -262,12 +263,11 @@ export class WorkflowStore {
 
   nextTriggerDueAt(): string | null {
     const row = databaseRow(
-      this.#database.connection
-        .prepare(
-          `SELECT MIN(t.next_due_at) AS due FROM workflow_triggers AS t
-           WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND ${HAS_RUN_CAPACITY} AND ${NOT_PAUSED}`,
-        )
-        .get(),
+      cachedStatement(
+        this.#database.connection,
+        `SELECT MIN(t.next_due_at) AS due FROM workflow_triggers AS t
+         WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND ${HAS_RUN_CAPACITY} AND ${NOT_PAUSED}`,
+      ).get(),
     );
     return row ? optionalStringColumn(row, "due") : null;
   }

@@ -17,29 +17,53 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
 const COMMANDS = ["omp", "other-agent"] as const;
 type Command = (typeof COMMANDS)[number];
-const CUSTOM_AGENT_ONLY: Readonly<Record<Command, boolean>> = { omp: false, "other-agent": true };
+type Outcome = "replaced" | "kept" | "restored";
+type Expected = readonly [Outcome, number];
+const BOTH_REPLACED: Readonly<Record<Command, Expected>> = { omp: ["replaced", 1], "other-agent": ["replaced", 1] };
+const BOTH_KEPT: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["kept", 1] };
+const CUSTOM_AGENT_ONLY: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["replaced", 1] };
+const REFUSED_TWICE: Readonly<Record<Command, Expected>> = { omp: ["kept", 1], "other-agent": ["replaced", 2] };
 const LOAD_ERRORS = [
-  ["unsupported", true],
-  ["unsupported-other", false],
-  ["not-found", true],
-  ["session-not-found", true],
-  ["session-not-found-other", false],
-  ["internal", false],
-  ["damaged-store", true],
-  ["unreadable-store", true],
-  ["other-31002", false],
+  ["unsupported", BOTH_REPLACED],
+  ["unsupported-other", BOTH_KEPT],
+  ["not-found", BOTH_REPLACED],
+  ["session-not-found", BOTH_REPLACED],
+  ["session-not-found-other", BOTH_KEPT],
+  ["internal", BOTH_KEPT],
+  ["model-refused", REFUSED_TWICE],
+  ["model-refused-once", { omp: ["kept", 1], "other-agent": ["restored", 2] }],
+  ["model-refused-then-not-found", { omp: ["kept", 1], "other-agent": ["replaced", 2] }],
+  ["model-refused-sign-in", BOTH_KEPT],
+  ["model-refused-unavailable", BOTH_KEPT],
+  ["model-refused-usage-limit", BOTH_KEPT],
+  ["model-refused-locked", BOTH_KEPT],
+  ["model-refused-disk", BOTH_KEPT],
+  ["model-refused-mcp", BOTH_KEPT],
+  ["session-refused-locked", BOTH_KEPT],
+  ["model-refused-disk-full", BOTH_KEPT],
+  ["model-refused-mcp-connect", BOTH_KEPT],
+  ["model-refused-tagged", REFUSED_TWICE],
+  ["model-refused-because", BOTH_KEPT],
+  ["model-refused-parenthesis", BOTH_KEPT],
+  ["model-refused-in-message", REFUSED_TWICE],
+  ["model-refused-alias", REFUSED_TWICE],
+  ["model-list-failed", BOTH_KEPT],
+  ["damaged-store", BOTH_REPLACED],
+  ["unreadable-store", BOTH_REPLACED],
+  ["other-31002", BOTH_KEPT],
   ["invalid-id", CUSTOM_AGENT_ONLY],
-  ["invalid-id-other", false],
+  ["invalid-id-other", BOTH_KEPT],
   ["unknown-id", CUSTOM_AGENT_ONLY],
-  ["unknown-id-other", false],
-] as const;
+  ["unknown-id-other", BOTH_KEPT],
+] as const satisfies readonly (readonly [string, Readonly<Record<Command, Expected>>])[];
 type LoadError = (typeof LOAD_ERRORS)[number][0];
 
 interface CaseResult {
   command: (typeof COMMANDS)[number];
   loadError: LoadError;
-  loaded: boolean;
-  missingSession: boolean;
+  loads: number;
+  outcome: Outcome;
+  diagnostics: string[];
 }
 
 const HERMES_FLAVORS: readonly { name: string; provider: "hermes" | "acp"; flavor: AcpFlavor }[] = [
@@ -183,21 +207,27 @@ try {
     id: string;
     command: (typeof COMMANDS)[number];
     loadError: LoadError;
-    missingSession: boolean;
+    outcome: Outcome;
+    loads: number;
     log: string;
   }[] = [];
   for (const command of COMMANDS) {
     const executable = join(root, "bin", command);
     await installFakeAgent(executable, "session-errors");
-    const store = new CustomAgentStore({ path: join(root, `${command}-agents.json`), cipher: xorCipher });
-    await runCauseEffect(store.load());
-    stores.push(store);
     for (const [loadError, expected] of LOAD_ERRORS) {
+      const [outcome, loads] = expected[command];
+      const store = new CustomAgentStore({
+        path: join(root, `${command}-${loadError}-agents.json`),
+        cipher: xorCipher,
+      });
+      await runCauseEffect(store.load());
+      stores.push(store);
       const agent = {
         id: `${command}-${loadError}`,
         command,
         loadError,
-        missingSession: typeof expected === "boolean" ? expected : expected[command],
+        outcome,
+        loads,
         log: join(root, `${command}-${loadError}.jsonl`),
       };
       agents.push(agent);
@@ -239,8 +269,11 @@ try {
   }
   await runCauseEffect(client.stop());
   client = open();
+  const diagnostics: string[] = [];
+  client.on("diagnostic", (message) => diagnostics.push(message));
   for (const agent of agents) {
     const threadId = threads.get(agent.id);
+    const before = diagnostics.length;
     const resumed = await runCauseEffect(
       client.request("thread/resume", { threadId, model: `${agent.id}/default`, cwd: workspace }, (v) => v),
     ).then(
@@ -251,17 +284,17 @@ try {
     const result: CaseResult = {
       command: agent.command,
       loadError: agent.loadError,
-      loaded: requests.some((request) => request.method === "session/load"),
-      missingSession: isMissingProviderSessionError(resumed, "acp"),
+      loads: requests.filter((request) => request.method === "session/load").length,
+      outcome: resumed === null ? "restored" : isMissingProviderSessionError(resumed, "acp") ? "replaced" : "kept",
+      diagnostics: diagnostics.slice(before),
     };
     report.cases.push(result);
-    assert.ok(resumed instanceof Error, `${agent.id}: the failed session/load fails thread/resume.`);
-    assert.equal(result.loaded, true, `${agent.id}: the new process loads the saved session.`);
-    assert.equal(
-      result.missingSession,
-      agent.missingSession,
-      `${agent.id}: the ${agent.loadError} error ${agent.missingSession ? "replaces" : "keeps"} the session.`,
-    );
+    assert.ok(resumed === null || resumed instanceof Error, `${agent.id}: thread/resume works or fails with an error.`);
+    assert.equal(result.loads, agent.loads, `${agent.id}: the new process loads the saved session ${agent.loads}x.`);
+    assert.equal(result.outcome, agent.outcome, `${agent.id}: the ${agent.loadError} error.`);
+    if (agent.outcome !== "kept") {
+      assert.deepEqual(result.diagnostics, [], `${agent.id}: a recovered load reports no diagnostic.`);
+    }
   }
 
   const hermes = join(root, "hermes", "bin", "hermes");

@@ -147,6 +147,13 @@ const listings: readonly ListingText[] = [
     ],
   },
   {
+    slug: "paper-cloud",
+    tagline: "marketplace.plugin.paperCloud.tagline",
+    description: "marketplace.plugin.paperCloud.description",
+    app: "marketplace.plugin.paperCloud.app",
+    prompts: ["marketplace.plugin.paper.prompt.codeToDesign", "marketplace.plugin.paperCloud.prompt.tokens"],
+  },
+  {
     slug: "higgsfield",
     tagline: "marketplace.plugin.higgsfield.tagline",
     description: "marketplace.plugin.higgsfield.description",

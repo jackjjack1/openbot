@@ -18,7 +18,10 @@ export function useConnectorRows(serverId: string): ConnectorRow[] {
   return useConnectorRowState(serverId).rows;
 }
 
-export function useConnectorRowState(serverId: string): { rows: ConnectorRow[]; loading: MobileConnectorId[] } {
+export function useConnectorRowState(
+  serverId: string,
+  poll: MobileConnectorId | null = null,
+): { rows: ConnectorRow[]; loading: MobileConnectorId[] } {
   const {
     agents,
     connectors,
@@ -32,7 +35,7 @@ export function useConnectorRowState(serverId: string): { rows: ConnectorRow[]; 
     onePassword,
     bitwarden,
     passwordManagers,
-  } = useServerConnectors(serverId, null);
+  } = useServerConnectors(serverId, poll);
   const { data: slackData, isError: slackError } = messaging.slack;
   const { data: discordData, isError: discordError } = messaging.discord;
   const { data: telegramData, isError: telegramError } = messaging.telegram;

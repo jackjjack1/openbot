@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name} sunucusunu {plan} planına geçir",
   "billing.planChange.keepTitle": "{name} sunucusunu {plan} planında tut",
   "billing.planChange.moveNote":
-    "Sunucu, kimse kullanmadığında daha büyük makineye taşınır. Birkaç dakika çevrimdışı olur.",
+    "Sunucu, kimse kullanmadığında daha büyük makineye taşınır. Genellikle 5 ila 30 dakika çevrimdışı olur.",
   "billing.planChange.keepsUntil": "{name}, {date} tarihine kadar {plan} planında kalır.",
   "billing.planChange.keepDescription": "{date} tarihindeki {plan} planına geçiş iptal edildi.",
   "billing.planChange.restOfPeriod": "{plan}, bu dönemin kalanı",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Fiyat yüklenemedi. Tekrar deneyin.",
   "billing.planChange.moveTitle": "{name} sunucusunu {plan} makinesine taşı",
   "billing.planChange.moveChoice":
-    "Şimdi taşıyın ya da kimse kullanmadığında kendiliğinden taşınsın. Taşıma sırasında birkaç dakika çevrimdışı olur.",
+    "Şimdi taşıyın ya da kimse kullanmadığında kendiliğinden taşınsın. Taşıma sırasında genellikle 5 ila 30 dakika çevrimdışı olur.",
   "billing.planChange.moveNow": "Şimdi taşı",
   "billing.planChange.moveLater": "Daha sonra",
   "billing.planChange.movingDescription":
-    "Sunucu birkaç dakika çevrimdışı olur. Bu pencereyi kapatabilirsiniz: taşıma devam eder.",
+    "Sunucu genellikle 5 ila 30 dakika çevrimdışı olur. Bu pencereyi kapatabilirsiniz: taşıma devam eder.",
   "billing.planChange.moveWaiting": "Taşımanın başlaması bekleniyor",
   "billing.planChange.movedTitle": "{name} artık {plan} makinesinde çalışıyor",
   "billing.planChange.movedDescription": "Ajanlarınız, sohbetleriniz ve dosyalarınız yeni makinede.",

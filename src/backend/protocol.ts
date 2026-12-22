@@ -13,6 +13,7 @@ import {
   isOneOf,
   isString,
 } from "@openbot/contracts/runtime-values";
+import { piOpenBotToolName } from "./pi-mcp-names";
 
 export type RequestId = string | number;
 
@@ -560,7 +561,8 @@ export function getRecord(record: unknown, key: string): DynamicRecord | null {
 
 export function bridgedToolName(item: ThreadItem): string | null {
   const tool = getString(item, "tool") ?? getString(item, "name");
-  if (tool !== "tool_call" && tool !== "mcp__openbot__tool_call") return null;
+  if (tool !== "tool_call" && tool !== "mcp__openbot__tool_call" && piOpenBotToolName(tool) !== "tool_call")
+    return null;
   const args = getRecord(item, "arguments");
   const name = getString(args, "name") ?? getString(args, "tool");
   return name === null ? null : qualifiedToolName(name);

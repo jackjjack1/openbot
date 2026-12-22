@@ -62,12 +62,25 @@ and a listing must use https. The listing needs no key.
 
 Troubleshooting:
 
-- "Command not found: ~/.paper/bin/paper": install Paper Desktop from
-  <https://paper.design/downloads> and open it once.
+- "OpenBot could not find Paper" (before: "Command not found: ~/.paper/bin/paper"):
+  install Paper Desktop from <https://paper.design/downloads> on the computer that
+  runs OpenBot and open it once, or connect Paper Cloud.
 - The tools see no file, or the wrong file: open the file in Paper Desktop.
   The server works on the file that is open.
 - A long session calls tools that do not exist: start a new thread. Paper
   gives this advice in <https://paper.design/docs/mcp>.
+
+## Paper Cloud
+
+The listing connects to the remote Paper MCP server, `https://mcp.paper.design`,
+with a Paper sign-in (`link`). It does not need Paper Desktop, so it works for
+agents on a server. Paper calls this server early access and recommends the local
+server at a computer (<https://paper.design/docs/mcp>), so the `paper` listing
+stays local. Do not give the two listings one server name: the host refuses a
+second row with the same name, and a phone cannot replace the first row.
+
+"Paper account setup is incomplete": open <https://app.paper.design>, complete the
+setup, then sign in to Paper again in OpenBot.
 
 ## Obsidian
 

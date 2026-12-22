@@ -24,7 +24,7 @@ export function isMcpAppAccount(
   otherAddress: (address: string) => boolean,
 ): boolean {
   const address = withoutMcpAccountFragment(config.url);
-  if (address === listing.url) return true;
+  if (sameSignInAddress(address, listing.url)) return true;
   if (mcpAccountFragment(config.url) === null && config.name !== listing.name) return false;
   return otherAddress(address);
 }

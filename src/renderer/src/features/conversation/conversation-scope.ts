@@ -47,7 +47,7 @@ import {
   useContext,
 } from "solid-js";
 import { actionToast } from "../../action-toast";
-import { createShortcut, insideOverlay } from "../../keyboard-shortcut-preference";
+import { createShortcut, insideOverlay, popupOpenIn } from "../../keyboard-shortcut-preference";
 import { holdNativeBrowserPage, reserveNativeBrowserPageInset } from "../../native-browser-page";
 import { createScopeGuard } from "../../scope-lifetime";
 import { openEmailLink } from "../email/email-link-requests";
@@ -462,6 +462,7 @@ export function createConversationViewScope(props: ConversationProps) {
     editingPendingSave,
     pastePreviews,
     seenMessageIds: resources.seenMessageIds,
+    keepsConversationError: (target) => voice.keepsErrorFor(target, conversationErrors()[composerDraftKey(target)]),
   });
   const {
     currentTarget,
@@ -479,6 +480,7 @@ export function createConversationViewScope(props: ConversationProps) {
     updateCurrentDraft,
     clearSubmittedDraft,
     clearConversationError,
+    replaceConversationError,
     setConversationError,
     clearComposerError,
     setComposerErrorForTarget,
@@ -1168,6 +1170,7 @@ export function createConversationViewScope(props: ConversationProps) {
     timelineIndexById,
     scrollToIndex: (index) => messageVirtualizer.scrollToIndex(index),
     followsLatest: () => stickToLatest,
+    readerInputSince: (time) => readerDragging || (readerIntent?.at ?? 0) >= time,
     leaveLatest,
     placed: (element) => {
       updateScrollFade(element);
@@ -1321,6 +1324,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setComposerError: setScopedComposerError,
     setComposerFocusRequest,
     clearConversationError,
+    replaceConversationError,
     setConversationError,
     viewIsMounted,
     setVoiceStopNotice: (target, notice) =>
@@ -1360,7 +1364,16 @@ export function createConversationViewScope(props: ConversationProps) {
         } else await threadComposer.send(destination, threadComposer.draft(key).text.trim(), key);
         requestDraftFocus(key);
       },
-      reportError: (message) => actionToast.error(message),
+      reportError: (message, retry) =>
+        actionToast.error(
+          message,
+          retry
+            ? {
+                action: { label: currentText().t("common.tryAgain"), onClick: retry },
+                duration: Number.POSITIVE_INFINITY,
+              }
+            : undefined,
+        ),
       reportStop: (notice) => toast.warning(voiceStopNoticeText(notice)),
     },
   });
@@ -2035,7 +2048,7 @@ export function createConversationViewScope(props: ConversationProps) {
   });
 
   function closeOnEscape(event: KeyboardEvent) {
-    if (event.defaultPrevented || insideOverlay(event.target)) return;
+    if (event.defaultPrevented || insideOverlay(event.target) || popupOpenIn(keyboardDocument() ?? document)) return;
     if (browserExpandedOpen()) {
       event.preventDefault();
       setActiveRightPanel("browser");
@@ -2289,6 +2302,7 @@ export function createConversationViewScope(props: ConversationProps) {
           };
           unreadOpening = { ...unreadOpening, pending: false, holding: false };
           stickToLatest = false;
+          readingPlace.leaveAnswerStart();
           if (latestScrollFrame !== undefined) cancelAnimationFrame(latestScrollFrame);
           if (latestScrollSettleFrame !== undefined) cancelAnimationFrame(latestScrollSettleFrame);
           latestScrollFrame = undefined;
@@ -2458,6 +2472,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const blocks = scrollElement ? messageTextBlocks(scrollElement, messageId) : [];
     const firstBlock = blocks[0];
     if (!firstBlock) return false;
+    readingPlace.leaveAnswerStart();
     stickToLatest = false;
     unreadOpening.holding = false;
     const range = highlightQuotedText(blocks, text);
@@ -2557,10 +2572,10 @@ export function createConversationViewScope(props: ConversationProps) {
         const cardWaits = requiredInteractionScrollTop(element) !== undefined;
         const start = readerMoved() || cardWaits ? undefined : answerStartOffset(element, messageId);
         if (settle) {
-          if (!stickToLatest && start !== undefined) element.scrollTop = start;
+          if (!stickToLatest && start !== undefined) readingPlace.showAnswerStart(element, start);
         } else if (start !== undefined && !readerLeftLatest && start < element.scrollHeight - element.clientHeight) {
           leaveLatest();
-          element.scrollTop = start;
+          readingPlace.showAnswerStart(element, start);
           place(true);
         } else if (stickToLatest) glideConversationBottom(element);
         updateScrollFade(element);
@@ -2996,6 +3011,7 @@ export function createConversationViewScope(props: ConversationProps) {
   function dismissCurrentChatErrors(): void {
     const target = currentTarget();
     if (!target) return;
+    if (currentChatError() === voice.keptRecordingFor(target)?.message) voice.forgetKeptRecording(target);
     clearChatErrors(target);
   }
 
@@ -3003,6 +3019,13 @@ export function createConversationViewScope(props: ConversationProps) {
     const target = currentTarget();
     return target ? composerDraftKey(target) : null;
   });
+
+  const currentVoiceRetry = () => {
+    const target = currentTarget();
+    const kept = target ? voice.keptRecordingFor(target) : null;
+    if (!kept || kept.message !== currentChatError()) return null;
+    return () => voice.retryKeptRecording(kept);
+  };
 
   const setConversationPanelElement = (element: HTMLElement) => {
     conversationPanel = element;
@@ -3021,6 +3044,7 @@ export function createConversationViewScope(props: ConversationProps) {
     updateVirtualScrollMargin();
   };
   function setStickToLatest(value: boolean) {
+    readingPlace.leaveAnswerStart();
     if (!value) {
       leaveLatest();
       return;
@@ -3043,11 +3067,12 @@ export function createConversationViewScope(props: ConversationProps) {
     stopChatGlides();
   }
   function readerFocusIn() {
-    if (readerDragging || !scrollElement) return;
+    if (readerDragging || !scrollElement || scrollElement.scrollTop === lastScrollTop) return;
+    readingPlace.leaveAnswerStart();
     if (scrollElement.scrollTop < lastScrollTop) {
       stopFollowingLatest();
       updateScrollFade(scrollElement);
-    } else if (scrollElement.scrollTop > lastScrollTop) unreadOpening.holding = false;
+    } else unreadOpening.holding = false;
   }
   function readerAboveShrinkingContent(element: HTMLDivElement): boolean {
     const maxScrollTop = element.scrollHeight - element.clientHeight;
@@ -3332,6 +3357,7 @@ export function createConversationViewScope(props: ConversationProps) {
     retryCurrentTurn,
     dismissRetriedTurn,
     currentChatConversationKey,
+    currentVoiceRetry,
     dismissCurrentChatErrors,
     dismissAwaitingReplies,
     stopAwaitingReply,

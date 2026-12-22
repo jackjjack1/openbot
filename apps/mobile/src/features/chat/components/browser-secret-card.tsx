@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { answerBrowserLocation } from "@/features/browser/components/use-browser-location-request";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
 import { InactiveRequestError } from "@/features/workspace/model/pending-approvals";
+import { composerBottomGap } from "@/shared/lib/composer-metrics";
 import { haptics } from "@/shared/lib/haptics";
 import { selectionColorProps } from "@/shared/lib/selection-color";
 import { useText } from "@/shared/lib/text";
@@ -397,7 +398,7 @@ function SecureComposerBar({
         paddingLeft: insets.left + BAR_INSET,
         paddingRight: insets.right + BAR_INSET,
         paddingTop: 8,
-        paddingBottom: Math.max(bottomInset, 10),
+        paddingBottom: composerBottomGap(bottomInset),
       }}
     >
       {error ? (

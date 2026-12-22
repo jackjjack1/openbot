@@ -129,6 +129,7 @@ export interface AcpFlavor {
     error: unknown,
     method: "load" | "resume",
   ): "wait-for-start" | "list-sessions" | "confirm-missing" | null;
+  restoreRefusalReplaces?: true;
   stillStarting?(error: unknown): boolean;
   retryableSessionSetupFailure?(error: RequestError, detail: string): string | null;
   lostTurns?: { refusal: RegExp; unsent: RegExp; discard(sessionId: string): readonly string[] };
@@ -183,6 +184,8 @@ export interface AcpFlavor {
   steerByPromptCapability?: string;
   interruptToolsOnStop?: true;
   streamAnswerBeforePromptReturns?: true;
+  usageUpdatePerResponse?: true;
+  commandBackgroundWaitMs?(argv: readonly string[], input: unknown): number | null;
   thoughtsInsideAnswer?: true;
   thoughtPartIds?: RegExp;
   leadingTaggedThoughts?: true;
@@ -818,6 +821,7 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   emptyAnswerFailure: customEmptyAnswerFailure,
   turnFailure: customTurnFailure,
   failureCause: customFailureCause,
+  restoreRefusalReplaces: true,
 };
 
 function antigravityUsageWithCachedInput({ usage }: PromptResponse): DynamicRecord | null {

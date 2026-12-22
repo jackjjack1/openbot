@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint en version 0.94.1 pour utiliser les nouvelles fonctions du serveur et les corrections."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Arrêtez le travail de fond d’un agent Claude. Cliquez sur « Arrêter les tâches de fond » sur la ligne qui indique que l’agent l’attend. L’agent garde sa discussion.",
+          "Consultez la progression et le temps restant lorsque vous exportez un serveur que vous avez rejoint dans Réglages du serveur › Transfert.",
+          "Rédigez et envoyez un message pendant le téléchargement du modèle vocal. Vous pouvez aussi annuler la saisie vocale."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les agents affichent le coût et attendent votre accord avant d’utiliser vos crédits dans une app connectée, comme Higgsfield. Ce n’est pas une limite de dépenses.",
+          "Excalidraw n’est plus dans le catalogue des Apps. Les agents dessinent maintenant des diagrammes que vous voyez dans la discussion. Une app Excalidraw installée reste dans vos apps.",
+          "Un workflow Telegram avec un texte dans « Le texte contient » démarre maintenant aussi depuis une discussion directe avec le bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "La page Planning ne bloque plus l’app lorsqu’un serveur a beaucoup d’exécutions de routines.",
+          "Les fichiers d’un brouillon ne disparaissent plus lorsque la fenêtre se recharge ou que l’app redémarre.",
+          "Un serveur hébergé ne redémarre plus sans cesse lorsque les agents laissent de gros fichiers temporaires.",
+          "Les transferts et les grosses pièces jointes vers un serveur que vous avez rejoint reprennent là où ils se sont arrêtés quand la connexion revient.",
+          "Les apps connectées, comme Gmail, Google Drive et Linear, fonctionnent maintenant sur un réseau lent.",
+          "Un formulaire de connexion, de carte ou de contact d’un agent reste ouvert lorsque vous écrivez un nouveau message.",
+          "Les messages d’une discussion ne sautent plus lorsque les anciens messages se chargent.",
+          "OpenBot utilise beaucoup moins de CPU et de GPU lorsqu’il est inactif."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": [

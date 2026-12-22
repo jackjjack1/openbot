@@ -313,6 +313,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "שרת ההתחברות צריך Client secret. יש להזין את ה-Client secret באפליקציית ההתחברות של השרת הזה, ואז להתחבר שוב.",
   "error.backend.mcpCommandNotFound": "הפקודה לא נמצאה: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot לא מצא את Paper. יש להתקין את Paper Desktop במחשב שבו פועל OpenBot. יש להפעיל את Paper Desktop, לפתוח קובץ ואז להתחבר שוב. אפשר גם לחבר את האפליקציה Paper Cloud, שפועלת בלי Paper Desktop.",
   "error.backend.mcpProviderLimit":
     "הסוכן הזה יכול להשתמש רק במספר מוגבל של שרתי MCP. כדי להשתמש בשרת הזה, כבו שרת MCP שהסוכן לא צריך.",
   "error.backend.mcpRegistrationRefused":
@@ -328,6 +330,8 @@ export const messages = {
   "error.backend.mcpSignInNotWebPage": "כתובת ההתחברות אינה דף אינטרנט.",
   "error.backend.mcpSignInRequired": "השרת הזה דורש התחברות. יש לבחור Sign in כדי להמשיך בדפדפן.",
   "error.backend.mcpSignInOnHost": "השרת הזה דורש התחברות. יש להתחבר אליו ב-OpenBot במחשב המארח.",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot לא הצליח לחדש עכשיו את הכניסה לשרת הזה, כי שירות הכניסה שלו לא ענה. הכניסה שלך עדיין פעילה. נסה שוב בעוד כמה דקות.",
   "error.backend.mcpSignInNeedsHttps":
     "השרת הזה דורש התחברות, ו-OpenBot מתחבר רק דרך https. יש לשנות את הכתובת ל-{url}.",
   "error.backend.mcpSignInOtherAddress": "השרת הזה מתחבר רק בכתובת {url}. יש לשנות את הכתובת לכתובת הזו ולהתחבר שוב.",
@@ -377,6 +381,8 @@ export const messages = {
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot לא הצליח להפעיל את חיבור ההתחברות המקומי שלו עבור השרת הזה. יש להפעיל מחדש את OpenBot ולנסות שוב.",
   "error.backend.mcpOAuthSignInNeeded": "ההתחברות לשרת ה-MCP הזה הסתיימה. המשתמש צריך להתחבר אליו שוב ב-OpenBot.",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot לא הצליח לחדש עכשיו את ההתחברות לשרת ה-MCP הזה. ההתחברות נשמרת, והבקשה הבאה תנסה שוב. אם השגיאה נמשכת, המשתמש יכול להתנתק מהשרת ב-OpenBot ולהתחבר שוב.",
   "error.backend.mcpOAuthScopeUnavailable":
     "שרת ה-MCP צריך לבקשה הזו יותר גישה ממה שההתחברות של OpenBot עם Google יכולה לתת. ההתחברות נשמרת עבור הכלים האחרים, והתחברות חדשה לא יכולה לתת את הגישה הזו. המשתמש יכול לבצע את הפעולה הזו באפליקציה עצמה, למשל בדף האינטרנט שלה, או לשמור ב-OpenBot אפליקציית התחברות משלו עבור השרת הזה.",
   "error.backend.mcpServerUnreachable": "OpenBot לא הצליח להגיע אל השרת. יש לבדוק את ה-URL ואת הרשת.",

@@ -51,6 +51,12 @@ import { ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
 import { PendingSendStatus } from "@openbot/ui/features/conversation/PendingSendStatus";
 import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import { TaskList } from "@openbot/ui/features/conversation/TaskList";
+import {
+  localizeAgentAnswer,
+  localizeTeammateAnswer,
+  localizeTeammateReply,
+  teammateTurnIds,
+} from "@openbot/ui/features/conversation/teammate-reply-labels";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { UnreadMessagesBanner, UnreadMessagesDivider } from "@openbot/ui/features/conversation/UnreadMessages";
 import { VoicePlayer } from "@openbot/ui/features/conversation/VoicePlayer";
@@ -535,6 +541,14 @@ export function ConversationTimeline() {
     props.currentUserChatColor === undefined
       ? props.presence.members.find((member) => props.isOwnSender(member.id))?.chatColor
       : (props.currentUserChatColor ?? undefined);
+  const teammateTurns = createMemo(() => teammateTurnIds(props.messages));
+  const loadedMessageIds = createMemo(() => new Set(props.messages.map((message) => message.id)));
+  const shownTeammateAnswer = (message: AgentMessage | undefined) => {
+    if (!message) return undefined;
+    return loadedMessageIds().has(message.id)
+      ? localizeTeammateAnswer(message, teammateTurns(), t)
+      : localizeAgentAnswer(message, t);
+  };
   const agentMessagesByExchangeId = createMemo(
     () =>
       new Map(
@@ -565,7 +579,13 @@ export function ConversationTimeline() {
     const quoted = (): AgentMessage | undefined => {
       const current = request();
       return (
-        current && { id: current.id, author: current.author, body: current.body, time: current.time, kind: "text" }
+        current && {
+          id: current.id,
+          author: current.author,
+          body: current.exchange ? localizeTeammateReply(current.body, t) : current.body,
+          time: current.time,
+          kind: "text",
+        }
       );
     };
     const quotedAuthorName = () => {
@@ -580,7 +600,7 @@ export function ConversationTimeline() {
               message={{
                 id: current().id,
                 author: "agent",
-                body: current().body,
+                body: localizeTeammateReply(current().body, t),
                 time: current().time,
                 ...(current().createdAt === undefined ? {} : { createdAt: current().createdAt }),
                 kind: "text",
@@ -611,7 +631,7 @@ export function ConversationTimeline() {
         <For each={quietAnswers()}>
           {(answer) => (
             <ChatMessageRow
-              message={answer}
+              message={{ ...answer, body: localizeTeammateReply(answer.body, t) }}
               author={ownAgentAuthor()}
               showAuthor
               showTime
@@ -1802,7 +1822,7 @@ export function ConversationTimeline() {
                         keyed
                         fallback={
                           <ChatMessageRow
-                            message={message() ?? initialMessage}
+                            message={localizeTeammateAnswer(message() ?? initialMessage, teammateTurns(), t)}
                             author={author()}
                             showFull={
                               chatSearchOpen() && chatSearchOpensMessage(message()?.body ?? "", chatSearchQuery())
@@ -1823,7 +1843,7 @@ export function ConversationTimeline() {
                             textAtOnce={props.responseStyle === "natural"}
                             agents={props.agents}
                             skills={installedSkills()}
-                            referencedMessage={referencedMessage()}
+                            referencedMessage={shownTeammateAnswer(referencedMessage())}
                             referencedAuthorName={referencedAuthorName()}
                             onOpenReference={openReference}
                             referenceState={replyJump.referenceState(message(), referencedMessage())}

@@ -24,6 +24,7 @@ export interface FirstRunFlowProps extends SetupProviderProps {
   onSave: (provider: AgentProviderId, model: AgentModelId | null, journey: OnboardingJourney) => Promise<void>;
   onAnalyticsChoice: (enabled: boolean, chosen: boolean) => void;
   onProviderStepShown?: () => void;
+  onRestartWhenIdle?: () => Promise<void>;
   logoVariant?: AppLogoVariant;
   existingServers?: readonly FirstRunServer[];
   onOpenServer?: (serverId: string, provider: AgentProviderId) => Promise<boolean>;
@@ -424,7 +425,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
                 <section class="onboarding-panel onboarding-panel-computer" aria-labelledby="onboarding-title">
                   <h1 id="onboarding-title">{t("onboarding.computer.title")}</h1>
                   <OnboardingComputerVisual avatar={computerAvatar} />
-                  <ComputerUseSetup variant="compact" />
+                  <ComputerUseSetup variant="compact" onRestartWhenIdle={props.onRestartWhenIdle} />
                 </section>
               </Match>
             </Switch>

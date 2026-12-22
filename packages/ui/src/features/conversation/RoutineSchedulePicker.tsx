@@ -129,8 +129,9 @@ export function RoutineSchedulePicker(props: RoutineSchedulePickerProps) {
 
   let picker: HTMLDivElement | undefined;
   createEffect(
-    () => [props.schedule, props.density],
-    () => {
+    () => ({ schedule: props.schedule, density: props.density }),
+    ({ schedule, density }, previous) => {
+      if (previous?.schedule === schedule && previous.density === density) return;
       if (picker) queueFit(picker);
     },
   );

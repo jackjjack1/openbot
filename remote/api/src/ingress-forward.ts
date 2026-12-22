@@ -20,8 +20,12 @@ const INGRESS_FORWARD_REFUSED = "refused";
 const KEY_DOMAIN = "openbot-signal-ingress-forward-key-v1";
 const SIGNATURE_DOMAIN = "openbot-signal-ingress-forward-v1";
 const MAXIMUM_SKEW_SECONDS = 60;
-const FORWARD_DEADLINE_MILLISECONDS = 10_000;
-const RELAYED_BODY_BYTES_LIMIT = 64 * 1024;
+export interface ForwardLimits {
+  readonly deadlineMilliseconds: number;
+  readonly answerBytes: number;
+}
+
+export const EVENT_FORWARD_LIMITS: ForwardLimits = { deadlineMilliseconds: 10_000, answerBytes: 64 * 1024 };
 const TIME_PATTERN = /^[0-9]{1,12}$/u;
 const ADDRESS_PATTERN = /^(?:[0-9A-Fa-f:.]{1,64}|unknown)$/u;
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
@@ -40,7 +44,7 @@ const FORWARDED_HEADERS: readonly string[] = [
   "x-slack-retry-reason",
   "x-telegram-bot-api-secret-token",
 ].map((name) => name.toLowerCase());
-const RELAYED_HEADERS = ["content-type", "cache-control"];
+const RELAYED_HEADERS = ["content-type", "cache-control", "retry-after", "www-authenticate"];
 
 export type ForwardCheck = { readonly kind: "direct" } | { readonly kind: "refused" } | ForwardedRequest;
 
@@ -106,6 +110,7 @@ export class IngressForward {
     request: Request,
     body: Uint8Array<ArrayBuffer>,
     address: string,
+    limits: ForwardLimits,
   ): Effect.fn.Return<Response | null> {
     const path = pathOf(request);
     const time = String(Math.floor(this.#now() / 1_000));
@@ -120,10 +125,10 @@ export class IngressForward {
     headers.set(INGRESS_FORWARD_HOME_HEADER, target);
     headers.set(INGRESS_FORWARD_SIGNATURE_HEADER, this.#sign(time, path, address, target, body));
     const relayed = yield* Effect.tryPromise({
-      try: (signal) => relay(`${origin}${path}`, headers, body, signal),
+      try: (signal) => relay(`${origin}${path}`, headers, body, limits.answerBytes, signal),
       catch: () => "failed" as const,
     }).pipe(
-      Effect.timeoutOption(FORWARD_DEADLINE_MILLISECONDS),
+      Effect.timeoutOption(limits.deadlineMilliseconds),
       Effect.map(Option.getOrNull),
       Effect.orElseSucceed(() => null),
     );
@@ -179,6 +184,7 @@ async function relay(
   url: string,
   headers: Headers,
   body: Uint8Array<ArrayBuffer>,
+  answerBytes: number,
   signal: AbortSignal,
 ): Promise<Response | null> {
   const response = await fetch(url, { method: "POST", headers, body, redirect: "manual", signal });
@@ -190,7 +196,7 @@ async function relay(
     await response.body?.cancel();
     return null;
   }
-  const relayedBody = await readBoundedStream(response.body, RELAYED_BODY_BYTES_LIMIT);
+  const relayedBody = await readBoundedStream(response.body, answerBytes);
   if (!relayedBody) return null;
   const relayedHeaders = new Headers({ "Cache-Control": "no-store" });
   for (const name of RELAYED_HEADERS) {

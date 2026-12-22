@@ -189,6 +189,7 @@ export const messages = {
   "error.provider.codeLoginNotWaiting": "ไม่มีการลงชื่อเข้าใช้ที่รอรหัสอยู่ เริ่มลงชื่อเข้าใช้อีกครั้ง",
   "error.provider.codeLoginBadCode": "วางรหัสที่หน้าลงชื่อเข้าใช้แสดง",
   "error.provider.codeLoginRefused": "ผู้ให้บริการไม่ยอมรับรหัส เริ่มลงชื่อเข้าใช้อีกครั้ง",
+  "error.provider.codeLoginNotFinished": "การลงชื่อเข้าใช้ไม่เสร็จสมบูรณ์ เริ่มลงชื่อเข้าใช้อีกครั้ง",
   "error.provider.codeLoginUnsupported":
     "เซิร์ฟเวอร์นี้ลงชื่อเข้าใช้ด้วยรหัสที่วางไม่ได้ ลงชื่อเข้าใช้บนคอมพิวเตอร์เซิร์ฟเวอร์ในเบราว์เซอร์ของเครื่องนั้น",
   "error.provider.claudeLoginNotSaved":
@@ -300,6 +301,8 @@ export const messages = {
     "ผู้ให้บริการนี้ต้องใช้ IPv6 และ IPv6 ปิดอยู่บนคอมพิวเตอร์เครื่องนี้ เปิด IPv6 แล้วลองอีกครั้ง บน WSL ให้นำ ipv6.disable=1 ออกจาก .wslconfig แล้วรัน wsl --shutdown",
   "error.provider.windowsBlocked":
     "การตั้งค่าความปลอดภัยของ Windows เช่น Smart App Control หยุดไม่ให้ผู้ให้บริการนี้เริ่มทำงาน ใช้ผู้ให้บริการอื่น",
+  "error.provider.windowsBlockedUpdate":
+    "Windows หรือโปรแกรมความปลอดภัยในคอมพิวเตอร์นี้ เช่น Smart App Control หรือโปรแกรมป้องกันไวรัส บล็อกไฟล์ของ {provider} เวอร์ชันใหม่ OpenBot ยังคงใช้เวอร์ชันปัจจุบัน",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode เปิดฐานข้อมูลไม่ได้เพราะ OpenCode เวอร์ชันที่ใหม่กว่าเปลี่ยนฐานข้อมูลไปแล้ว อัปเดต OpenCode เป็นเวอร์ชัน 2 ขึ้นไป แล้วลองอีกครั้ง",
   "error.provider.grokDefaultModelNotAllowed":
@@ -559,6 +562,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "คำสั่ง .cmd หรือ .bat ใช้ได้เฉพาะตัวอักษร ตัวเลข และ - _ . , : = @ + / \\ ในอาร์กิวเมนต์",
   "error.provider.customAgentNotFound": "OpenBot ไม่พบ {command} ป้อนพาธแบบเต็มของคำสั่ง",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot หาโปรแกรมของ {agent} ไม่พบ ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ ให้ติดตั้งใหม่จากรีจิสทรี ACP หรือเปลี่ยนคำสั่งของมันใน เอเจนต์ที่กำหนดเอง",
   "error.provider.customAgentCheckTimedOut": "เอเจนต์ไม่ตอบภายใน 20 วินาที",
   "error.provider.customAgentCheckStopped": "เอเจนต์หยุดก่อนที่จะตอบ",
   "error.provider.customAgentProtocolVersion": "เอเจนต์ใช้ ACP เวอร์ชัน {version} OpenBot ใช้เวอร์ชัน 1",
@@ -626,6 +631,7 @@ export const messages = {
   "error.provider.piResumeCancelled": "Pi ยกเลิกการกลับมาทำเซสชันต่อ ลองอีกครั้ง",
   "error.provider.piSessionIdentity": "Pi ส่งเซสชันอื่นกลับมา ไม่ได้แทนที่เซสชันที่บันทึกไว้",
   "error.provider.piExtensionFailed": "Pi หยุดเพราะโหลดส่วนขยายไม่ได้ นำออกหรืออัปเดตส่วนขยายนี้ แล้วลองอีกครั้ง {detail}",
+  "error.provider.piWorkspaceOnlyBlocked": "Pi หยุดเพราะโหมด “เฉพาะเวิร์กสเปซ” บล็อกไฟล์ที่ใช้ ลองใช้ “เข้าถึงเต็มรูปแบบ”",
   "error.provider.piThreadStopped": "Pi หยุดโดยไม่คาดคิดก่อนทำรอบนี้เสร็จ ส่งข้อความเพื่อดำเนินการต่อ",
   "error.provider.piModelInvalid": "เลือกโมเดล Pi ที่ระบุผู้ให้บริการ",
   "error.provider.piToolInvalid": "เครื่องมือส่งผลลัพธ์ที่ไม่ถูกต้องกลับมา",

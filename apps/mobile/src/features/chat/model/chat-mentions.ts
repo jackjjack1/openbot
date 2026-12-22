@@ -1,6 +1,7 @@
 import {
   type ChatTagReference,
   chatTagReferences,
+  EVERYONE_MENTION,
   serializeChatTagReference,
 } from "@openbot/contracts/chat-tag-references";
 
@@ -55,12 +56,29 @@ export function mentionQuery(source: string, cursor: number) {
   return { start, end: cursor, query: query.toLocaleLowerCase(), trigger };
 }
 
+export function matchesEveryone(query: string, label: string): boolean {
+  const typed = query.trimStart();
+  return EVERYONE_MENTION.slice(1).startsWith(typed) || label.toLocaleLowerCase().startsWith(typed);
+}
+
+export function everyoneAddressed(query: string): boolean {
+  return query.startsWith(`${EVERYONE_MENTION.slice(1)} `);
+}
+
 export function insertMention(
   source: string,
   range: { start: number; end: number },
   agent: { id: string; name: string },
   kind: "agent" | "skill" | "mcp" | "tab" | "thread" = "agent",
 ) {
+  return replaceQuery(source, range, serializeChatTagReference(kind, agent.name, agent.id));
+}
+
+export function insertEveryone(source: string, range: { start: number; end: number }) {
+  return replaceQuery(source, range, EVERYONE_MENTION);
+}
+
+function replaceQuery(source: string, range: { start: number; end: number }, wire: string) {
   const wireOffset = (position: number) => {
     let offset = position;
     for (const mention of mentionDraft(source).mentions) {
@@ -70,7 +88,7 @@ export function insertMention(
   };
   const before = source.slice(0, wireOffset(range.start));
   const after = source.slice(wireOffset(range.end));
-  return `${before}${serializeChatTagReference(kind, agent.name, agent.id)} ${after}`;
+  return `${before}${wire} ${after}`;
 }
 
 interface MentionMatcher {

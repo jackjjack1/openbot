@@ -105,6 +105,16 @@ export function ConversationHeader() {
     if (reasoningEffort !== other.reasoningEffort) fields.push(reasoningLabel(reasoningEffort, t));
     return fields.join(" · ");
   }
+  const keepRunningRuntime = () => {
+    const agent = props.agent;
+    const queued = agent?.pendingRuntime;
+    if (!agent || !queued || !isKnownAgentProvider(agent.provider)) return undefined;
+    const provider = agent.provider;
+    const sameProvider = queued.provider === provider;
+    if (sameProvider && props.server?.kind === "remote") return undefined;
+    const accountId = sameProvider ? (agent.providerAccountId ?? null) : agent.providerAccountId;
+    return () => void selectAndConfirmModel(agent.model, provider, accountId, agent.reasoningEffort);
+  };
   const pendingModel = () => {
     const agent = props.agent;
     if (!agent || !(working() || runningThreads() > 0)) return undefined;
@@ -122,7 +132,9 @@ export function ConversationHeader() {
       accountId(running) === accountId(next)
     )
       return undefined;
-    return { running: runtimeLabel(running, next), next: runtimeLabel(next, running) };
+    const labels = { running: runtimeLabel(running, next), next: runtimeLabel(next, running) };
+    if (working() || !agent.pendingRuntime) return labels;
+    return { ...labels, waitsForThreads: true, onKeepRunning: keepRunningRuntime() };
   };
   return (
     <SharedConversationHeader

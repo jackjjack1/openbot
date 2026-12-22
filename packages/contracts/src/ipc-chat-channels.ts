@@ -207,7 +207,11 @@ export type ChannelTaskWait =
       folderName?: string;
       holderAgentId?: string;
     }
-  | { taskId: string; agentId: string; reason: "agent-working" };
+  | { taskId: string; agentId: string; reason: "agent-working" }
+  | { taskId: string; agentId: string; reason: "queue-held"; hold?: ChannelQueueHold };
+
+export const CHANNEL_QUEUE_HOLDS = ["task-limit", "agent-restarting", "server-busy", "agent-busy", "one-turn"] as const;
+export type ChannelQueueHold = (typeof CHANNEL_QUEUE_HOLDS)[number];
 
 export interface ChannelPage {
   channel: Channel;
@@ -561,6 +565,7 @@ export function decodeChannelPage(value: unknown): ChannelPage {
 function isChannelTaskWait(value: unknown): value is ChannelTaskWait {
   if (!isDynamicRecord(value) || !isIdentifier(value.taskId) || !isIdentifier(value.agentId)) return false;
   if (value.reason === "agent-working") return true;
+  if (value.reason === "queue-held") return value.hold === undefined || isOneOf(CHANNEL_QUEUE_HOLDS, value.hold);
   if (value.reason === "channel-full")
     return (
       value.workingAgentIds === undefined ||

@@ -905,9 +905,10 @@ function AccountsSection(props: SectionProps) {
   const poolDescription = (): AppTextKey =>
     poolStrategy() === "spread" ? "provider.account.poolSpreadDescription" : "provider.account.poolDescription";
   const disconnectTarget = () => {
-    const target = accounts().find(
+    const ready = accounts().filter(
       (account) => account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && account.state === "connected",
     );
+    const target = ready.find((account) => isApiKeyAccount(account.id)) ?? ready[0];
     return target ? providerAccountName(t, accounts(), target.id) : null;
   };
   const removeDescription = (account: ProviderPickerAccount | null) => {
@@ -1222,6 +1223,9 @@ function AccountRow(
   const needsSignIn = () => state() === "signed-out" || state() === "error";
   const signInAgain = () => !own() && !apiKey() && !keyAccount() && needsSignIn();
   const ownSignIn = () => own() && !keyReplacesOwn() && needsSignIn() && !props.row.signingIn();
+  const savedKeyWaits = () => state() === "signed-out" && props.accounts.some((account) => isApiKeyAccount(account.id));
+  const disconnect = () =>
+    own() && !keyReplacesOwn() && (state() === "connected" || savedKeyWaits()) ? props.onDisconnect : undefined;
   const changeKey = () => (keyAccount() ? props.onChangeKey : undefined);
   const connecting = () => !own() && !apiKey() && !keyAccount() && state() === "connecting";
   const ownSigningIn = () => own() && props.row.signingIn();
@@ -1414,11 +1418,11 @@ function AccountRow(
                   {t("provider.account.remove")}
                 </DropdownMenu.Item>
               </Show>
-              <Show when={own() && !keyReplacesOwn() && state() === "connected" && props.onDisconnect}>
-                {(disconnect) => (
+              <Show when={disconnect()}>
+                {(open) => (
                   <>
                     <DropdownMenu.Separator />
-                    <DropdownMenu.Item onSelect={() => disconnect()()}>
+                    <DropdownMenu.Item onSelect={() => open()()}>
                       <LogOut aria-hidden="true" />
                       {t("provider.account.disconnect")}
                     </DropdownMenu.Item>

@@ -22,6 +22,13 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "Yeniden denemek için {model} modeline geri dönüldü. Sağlayıcı, kullanım sınırının bitip bitmediğini göstermedi.",
   "status.agent.routineSkippedRunOpen": "Atlandı: son çalıştırma henüz bitmemişti",
+  "status.agent.routineSkippedRunQueued": "Atlandı: son çalıştırma hâlâ kuyrukta bekliyor",
+  "status.agent.routineSkippedRunWaitsOtherWork": "Atlandı: son çalıştırma, ajanın diğer işinin bitmesini bekliyor",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "Atlandı: son çalıştırma, kullanım sınırının bitmesini bekliyor",
+  "status.agent.routineSkippedRunWaitsSignIn": "Atlandı: son çalıştırma, sağlayıcıda oturum açılmasını bekliyor",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Atlandı: son çalıştırma, OpenBot'u çalıştıran bilgisayarda boş kapasite bekliyor",
+  "status.agent.routineSkippedRunWaitsProvider": "Atlandı: son çalıştırma, sağlayıcının başlamasını bekliyor",
   "status.agent.routineSkippedUsageLimit": "Atlandı: kullanım sınırına ulaşıldı",
   "status.agent.modelSwitchedForError": "Sağlayıcı hatası. {model} modeline geçildi.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -54,6 +61,8 @@ export const messages = {
   "status.agent.screenCaptureWindow": "{name} penceresini yakala ve görüntüyü ajanın modeline gönder.",
   "status.agent.screenCaptureRegion":
     "{x}, {y} konumundaki {width} × {height} noktalık ekran alanını yakala ve görüntüyü ajanın modeline gönder.",
+  "status.agent.solveSecurityCheck":
+    "Bu ajanın {site} güvenlik kontrollerini (CAPTCHA) çözmesine izin ver. Onayladıktan sonra bunu sonraki görevlerde ve rutinlerde de yapar. Durdurmak için ajanın ayarlarından {site} belleğini sil. Bu kontrolü kendin çözmek için reddet.",
   "status.agent.reportProblem":
     "Bu, uygulama sürümü ve sisteminizle birlikte herkese açık bir GitHub issue'su olur. Adınız görünmez.",
   "status.agent.reportPhoneProblem":

@@ -233,6 +233,7 @@ export const messages = {
   "error.provider.codeLoginNotWaiting": "Aucune connexion n’attend de code. Relancez la connexion.",
   "error.provider.codeLoginBadCode": "Collez le code affiché par la page de connexion.",
   "error.provider.codeLoginRefused": "Le fournisseur n’a pas accepté le code. Relancez la connexion.",
+  "error.provider.codeLoginNotFinished": "La connexion n’a pas abouti. Relancez la connexion.",
   "error.provider.codeLoginUnsupported":
     "Ce serveur ne peut pas se connecter avec un code collé. Connectez-vous sur l’ordinateur du serveur, dans son navigateur.",
   "error.provider.claudeLoginNotSaved":
@@ -350,6 +351,8 @@ export const messages = {
     "Ce fournisseur a besoin d’IPv6, et IPv6 est désactivé sur cet ordinateur. Activez IPv6, puis réessayez. Sous WSL, supprimez ipv6.disable=1 de .wslconfig et exécutez wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Les paramètres de sécurité de Windows, comme le Contrôle intelligent des applications, ont empêché ce fournisseur de démarrer. Utilisez un autre fournisseur.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows ou un logiciel de sécurité de cet ordinateur, comme le Contrôle intelligent des applications ou un antivirus, a bloqué un fichier de la nouvelle version de {provider}. OpenBot continue d'utiliser la version actuelle.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode n’a pas pu ouvrir sa base de données, car une version plus récente d’OpenCode l’a modifiée. Mettez OpenCode à jour vers la version 2 ou ultérieure, puis réessayez.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -645,6 +648,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "Une commande .cmd ou .bat n’accepte que des lettres, des chiffres et - _ . , : = @ + / \\ dans ses arguments.",
   "error.provider.customAgentNotFound": "OpenBot ne trouve pas {command}. Saisissez le chemin complet de la commande.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot ne trouve pas le programme de {agent}. Dans Réglages du serveur → Fournisseurs, installez-le de nouveau depuis le Registre ACP, ou changez sa commande dans Agents personnalisés.",
   "error.provider.customAgentCheckTimedOut": "L’agent n’a pas répondu en 20 secondes.",
   "error.provider.customAgentCheckStopped": "L’agent s’est arrêté avant de répondre.",
   "error.provider.customAgentProtocolVersion":
@@ -726,6 +731,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi a renvoyé une autre session. La session enregistrée n’a pas été remplacée.",
   "error.provider.piExtensionFailed":
     "Pi s’est arrêté, car il n’a pas pu charger une extension. Supprimez ou mettez à jour cette extension, puis réessayez. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi s’est arrêté, car « Espace de travail seul » bloque un fichier qu’il utilise. Essayez « Accès complet ».",
   "error.provider.piThreadStopped":
     "Pi s’est arrêté de façon inattendue avant de terminer ce tour. Envoyez un message pour continuer.",
   "error.provider.piModelInvalid": "Sélectionnez un modèle Pi qui inclut son fournisseur.",

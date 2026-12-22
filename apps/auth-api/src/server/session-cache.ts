@@ -345,6 +345,15 @@ function remember(key: SessionCacheKey, entry: CacheEntry) {
   if (!oldest.done) memo.delete(oldest.value);
 }
 
+const keepEntry = Effect.fn("SessionCache.keepEntry")(function* (key: SessionCacheKey, entry: CacheEntry, now: number) {
+  remember(key, entry);
+  const cache = yield* openCache();
+  if (!cache) return;
+  const request = yield* entryRequest(key);
+  const keptMs = Math.min(entry.readAt + SESSION_ENTRY_KEPT_MS, entry.expiresAt) - now;
+  yield* Effect.tryPromise(() => cache.put(request, cacheResponse(entry, keptMs)));
+});
+
 export class SessionCache {
   readonly #database: D1Database;
   readonly #sharedFeed: boolean;
@@ -474,16 +483,28 @@ export class SessionCache {
     function* (this: SessionCache, key: SessionCacheKey, session: CachedSession, mark: number, now: number) {
       const cachedUntil = Math.min(now + SESSION_CACHE_TTL_MS, session.expiresAt);
       if (cachedUntil <= now) return;
-      const entry: CacheEntry = { ...session, cachedUntil, readAt: now, changeMark: mark };
-      remember(key, entry);
-      const cache = yield* openCache();
-      if (!cache) return;
-      const request = yield* entryRequest(key);
-      yield* Effect.tryPromise(() =>
-        cache.put(request, cacheResponse(entry, Math.min(SESSION_ENTRY_KEPT_MS, session.expiresAt - now))),
-      );
+      yield* keepEntry(key, { ...session, cachedUntil, readAt: now, changeMark: mark }, now);
     },
     (operation) => Effect.ignore(operation),
+  ).bind(this);
+
+  readonly linked = Effect.fn("SessionCache.linked")(
+    function* (
+      this: SessionCache,
+      token: { readonly tokenHash: string; readonly sessionId: string; readonly userId: string },
+      now: number,
+    ) {
+      const list = yield* this.#changes(now);
+      const cache = yield* openCache();
+      if (!list || !cache) return null;
+      const request = yield* entryRequest(`session:${token.sessionId}`);
+      const entry = yield* readJson<CacheEntry>(yield* Effect.tryPromise(() => cache.match(request)));
+      if (!entry || !entryValid(entry, list, now)) return null;
+      if (entry.tokenHash !== token.tokenHash || entry.user.id !== token.userId) return null;
+      yield* keepEntry(`token:${token.tokenHash}`, entry, now).pipe(Effect.ignore);
+      return entry;
+    },
+    Effect.orElseSucceed(() => null),
   ).bind(this);
 
   readonly forget = Effect.fn("SessionCache.forget")(
@@ -493,15 +514,23 @@ export class SessionCache {
       now: number,
     ) {
       noteLocalChanges(changed.subjects, now);
-      const keys = changed.keys ?? [];
+      const sessions = changed.subjects.filter((subject): subject is `session:${string}` =>
+        subject.startsWith("session:"),
+      );
+      const keys = [...new Set<SessionCacheKey>([...(changed.keys ?? []), ...sessions])];
       for (const key of keys) memo.delete(key);
       const cache = yield* openCache();
       if (!cache) return;
       yield* Effect.tryPromise(() => cache.delete(changesRequest())).pipe(Effect.ignore);
-      for (const key of keys) {
-        const request = yield* entryRequest(key);
-        yield* Effect.tryPromise(() => cache.delete(request)).pipe(Effect.ignore);
-      }
+      yield* Effect.forEach(
+        keys,
+        (key) =>
+          entryRequest(key).pipe(
+            Effect.flatMap((request) => Effect.tryPromise(() => cache.delete(request))),
+            Effect.ignore,
+          ),
+        { concurrency: 6, discard: true },
+      );
     },
     (operation) => Effect.ignore(operation),
   ).bind(this);

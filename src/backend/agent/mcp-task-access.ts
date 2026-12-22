@@ -49,6 +49,7 @@ export const grantSchema = z.strictObject({
   budgetUsd: z.number().positive().optional(),
   remote: z.boolean().optional(),
   remoteOrigin: z.string().max(INPUT_LIMITS.mcpUrl).optional(),
+  relay: z.literal(true).optional(),
   expiresAt: z.iso.datetime().nullable(),
   oauth: z.literal(true).optional(),
   runsPerHour: z.int().min(1).max(1000).default(30),

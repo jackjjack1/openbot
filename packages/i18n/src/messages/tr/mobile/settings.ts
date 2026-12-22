@@ -193,7 +193,7 @@ export const messages = {
     "Gemini, Grok ve diğer ACP ajanlarının adımlar arasında yazdığı notları sohbet mesajı olarak gösterir. Bazı notlar ajanın düşünmesini içerir.",
   "mobile.settings.appearance.fullVisuals": "Görsel önizlemeleri tam göster",
   "mobile.settings.appearance.fullVisualsFooter":
-    "Bir ajanın görseli sohbette tam yüksekliğiyle görünür. Bu kapalıyken uzun bir görsel kesilir; tamamını görmek için ona dokunun.",
+    "Bir ajanın görseli, HTML önizlemesi veya diyagramı sohbette tam yüksekliğiyle görünür. Bu kapalıyken uzun bir öğe kesilir; tamamını görmek için ona dokunun.",
   "mobile.settings.gestures.title": "Hareketler",
   "mobile.settings.gestures.drawerSwipe": "Geri kaydırınca kenar çubuğunu aç",
   "mobile.settings.gestures.drawerSwipeFooter":

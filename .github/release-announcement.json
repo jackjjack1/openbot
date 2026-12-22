@@ -1,10 +1,10 @@
 {
-  "version": "0.94.0",
+  "version": "0.94.1",
   "highlights": [
-    "Update your joined server to 0.94.0 to use the new server features and fixes.",
-    "OpenBot starts again when it has a very large message history, and starts faster on a slow disk.",
-    "Use OpenBot in Bahasa Indonesia.",
-    "Let an agent start a new chat for another agent. You turn this on in the settings of the other agent.",
-    "Chats no longer stay on \"Thinking it through…\" after the agent finished its work."
+    "Update your joined server to 0.94.1 to use the new server features and fixes.",
+    "Hosted servers no longer restart again and again when agents leave large temporary files.",
+    "The Schedule page no longer stops the app when a server has many routine runs.",
+    "Files in a draft stay when the window reloads or the app starts again.",
+    "Stop the background work of a Claude agent with one click. The agent keeps its chat."
   ]
 }

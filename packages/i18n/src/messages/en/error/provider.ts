@@ -208,6 +208,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.codeLoginNotWaiting": "No sign-in is waiting for a code. Start the sign-in again.",
   "error.provider.codeLoginBadCode": "Paste the code that the sign-in page shows.",
   "error.provider.codeLoginRefused": "The provider did not accept the code. Start the sign-in again.",
+  "error.provider.codeLoginNotFinished": "The sign-in did not finish. Start the sign-in again.",
   "error.provider.codeLoginUnsupported":
     "This server cannot sign in with a pasted code. Sign in on the server computer, in its browser.",
   "error.provider.claudeLoginNotSaved":
@@ -323,6 +324,8 @@ export const messages = defineMessages("error.provider", {
     "This provider needs IPv6, and IPv6 is off on this computer. Turn on IPv6, then try again. On WSL, remove ipv6.disable=1 from .wslconfig and run wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Windows security settings, such as Smart App Control, stopped this provider from starting. Use a different provider.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows or a security program on this computer, such as Smart App Control or an antivirus program, blocked a file of the new {provider} version. OpenBot keeps using the current version.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode could not open its database because a newer OpenCode version changed it. Update OpenCode to version 2 or later, then try again.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -609,6 +612,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.customAgentWindowsScript":
     "A .cmd or .bat command can take only letters, numbers and - _ . , : = @ + / \\ in its arguments.",
   "error.provider.customAgentNotFound": "OpenBot cannot find {command}. Enter the full path of the command.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot cannot find the program of {agent}. In Server settings → Providers, install it again from the ACP registry, or change its command in Custom agents.",
   "error.provider.customAgentCheckTimedOut": "The agent did not answer in 20 seconds.",
   "error.provider.customAgentCheckStopped": "The agent stopped before it answered.",
   "error.provider.customAgentProtocolVersion": "The agent uses ACP version {version}. OpenBot uses version 1.",
@@ -685,6 +690,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.piSessionIdentity": "Pi returned a different session. The saved session was not replaced.",
   "error.provider.piExtensionFailed":
     "Pi stopped because it could not load an extension. Remove or update this extension, then try again. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi stopped because Workspace only blocks a file that it uses. Try Full access.",
   "error.provider.piThreadStopped": "Pi stopped unexpectedly before it finished this turn. Send a message to continue.",
   "error.provider.piModelInvalid": "Select a Pi model that includes its provider.",
   "error.provider.piToolInvalid": "The tool returned an invalid result.",

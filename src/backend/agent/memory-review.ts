@@ -556,7 +556,7 @@ export class MemoryReview {
               description: options.redact(written.description),
               instructions: options.redact(written.instructions),
             };
-      const event = yield* learner.save(agent.id, draft);
+      const event = yield* learner.save(agent.id, draft, userAsked ? "manual" : "automatic");
       const line: ConversationMessage = {
         id: `${turnId}:skill-${event.action}`,
         turnId,
@@ -620,6 +620,7 @@ function redactedMessage(message: ConversationMessage, redact: (text: string) =>
             steps: trace.steps.map((step) => ({
               ...step,
               ...(step.text === undefined ? {} : { text: redact(step.text) }),
+              ...(step.toolName === undefined ? {} : { toolName: redact(step.toolName) }),
               ...(step.command === undefined ? {} : { command: redact(step.command) }),
               ...(step.error === undefined ? {} : { error: redact(step.error) }),
             })),

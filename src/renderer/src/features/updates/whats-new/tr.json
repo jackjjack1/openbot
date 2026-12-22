@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [
+      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.94.1 sürümüne güncelleyin."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir Claude ajanının arka plan işini durdurun. Ajanın bunu beklediğini gösteren satırda “Arka plan işini durdur” seçeneğine tıklayın. Ajan sohbetini korur.",
+          "Katıldığınız sunucuyu dışa aktarırken ilerlemeyi ve kalan süreyi Sunucunun ayarları › Aktarım bölümünde görün.",
+          "Ses modeli indirilirken mesaj yazıp gönderin. Sesli girişi de iptal edebilirsiniz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar maliyeti gösterir ve Higgsfield gibi bağlı bir uygulamada kredilerinizi kullanmadan önce onayınızı bekler. Bu bir harcama sınırı değildir.",
+          "Excalidraw artık Uygulamalar kataloğunda yer almıyor. Ajanlar artık sohbette görebileceğiniz diyagramlar çizer. Yüklü Excalidraw uygulaması uygulamalarınızda kalır.",
+          "“Metin içerir” seçeneğiyle metin kullanan bir Telegram iş akışı artık botla özel sohbetten de başlar."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Rutinler sayfası, bir sunucuda çok sayıda rutin çalıştırması olduğunda uygulamayı artık durdurmaz.",
+          "Taslaktaki dosyalar, pencere yeniden yüklendiğinde veya uygulama yeniden başladığında artık kaybolmaz.",
+          "Barındırılan bir sunucu, ajanlar büyük geçici dosyalar bıraktığında artık sürekli yeniden başlamaz.",
+          "Katıldığınız sunucuya yapılan aktarımlar ve büyük ekler, bağlantı geri geldiğinde kaldıkları yerden devam eder.",
+          "Gmail, Google Drive ve Linear gibi bağlı uygulamalar artık yavaş bir ağda da çalışır.",
+          "Bir ajandan gelen giriş, kart veya iletişim formu, yeni bir mesaj yazdığınızda açık kalır.",
+          "Eski mesajlar yüklendiğinde sohbetteki mesajlar artık zıplamaz.",
+          "OpenBot, boştayken çok daha az CPU ve GPU kullanır."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": [

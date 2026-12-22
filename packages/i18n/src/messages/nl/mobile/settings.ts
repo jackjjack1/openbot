@@ -196,7 +196,7 @@ export const messages = {
     "Toont de notities die Gemini, Grok en andere ACP-agents tussen stappen schrijven als chatberichten. Sommige notities bevatten het denken van de agent.",
   "mobile.settings.appearance.fullVisuals": "Volledige visuele voorbeelden tonen",
   "mobile.settings.appearance.fullVisualsFooter":
-    "Een visual van een agent staat op volle hoogte in de chat. Als dit uit staat, wordt een hoge visual afgekapt. Tik erop om alles te zien.",
+    "Een visual, HTML-voorvertoning of diagram van een agent staat op volle hoogte in de chat. Als dit uit staat, wordt een hoog item afgekapt. Tik erop om alles te zien.",
   "mobile.settings.gestures.title": "Gebaren",
   "mobile.settings.gestures.drawerSwipe": "Veeg terug om de zijbalk te openen",
   "mobile.settings.gestures.drawerSwipeFooter":

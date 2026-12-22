@@ -143,6 +143,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "{done} dari {total} balasan diterima",
   "chat.awaiting.ended": "Permintaan berakhir",
+  "chat.awaiting.allIn": "Semua balasan diterima",
   "chat.awaiting.endedCount": "{done} membalas · {failed} gagal",
   "chat.awaiting.endedSummary": "{done} membalas, {failed} gagal",
   "chat.awaiting.state.asked": "Bertanya",
@@ -618,4 +619,14 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "Ditampilkan tanpa skrip dan konten jarak jauh karena konten jarak jauh dinonaktifkan di server ini.",
   "chat.remoteContent.runPage": "Jalankan halaman",
+  "chat.teammateReply.status": "Status",
+  "chat.teammateReply.result": "Hasil",
+  "chat.teammateReply.evidence": "Bukti",
+  "chat.teammateReply.unblock": "Untuk membuka blokir",
+  "chat.teammateReply.next": "Langkah berikutnya",
+  "chat.teammateReply.done": "selesai",
+  "chat.teammateReply.partial": "sebagian",
+  "chat.teammateReply.blocked": "terhambat",
+  "chat.teammateReply.paused": "dijeda",
+  "chat.teammateReply.noReply": "tidak ada balasan",
 } as const satisfies PartialTranslation<typeof source>;

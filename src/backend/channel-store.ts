@@ -16,6 +16,7 @@ import {
   isChannelFolderPaths,
   isChannelMessage,
   isChannelTask,
+  MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
   MCP_SIGN_IN_ITEM_TYPE_PREFIX,
   SETTING_LINK_ITEM_TYPE_PREFIX,
   SIGNED_OUT_CHANNEL_MEMBER_ID,
@@ -53,7 +54,8 @@ function verbatimJsonPart(value: string): string {
 const PREVIEW_MESSAGE_SQL = `${SHOWN_MESSAGE_SQL.replaceAll("message_json", "m.message_json")}
       AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'plan'
       AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'subagents'
-      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'`;
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'
+      AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE '${MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX}%'`;
 
 const CHANNEL_SUMMARY_SELECT = `SELECT c.channel_json AS channel_json,
   (SELECT m.message_json FROM projection_channel_messages AS m
@@ -108,6 +110,7 @@ const UNREAD_COUNT_SQL = `SELECT COUNT(*) AS unread FROM projection_channel_mess
     AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'channel-change'
     AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'context-reset'
     AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') != 'commentary'
+    AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?
     AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?
     AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?
     AND COALESCE(json_extract(m.message_json, '$.message.itemType'), '') NOT LIKE ?`;
@@ -367,6 +370,7 @@ export class ChannelStore {
       `${CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX}%`,
       `${MCP_SIGN_IN_ITEM_TYPE_PREFIX}%`,
       `${SETTING_LINK_ITEM_TYPE_PREFIX}%`,
+      `${MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX}%`,
     ];
     const connection = this.database.connection;
     const row = databaseRow(
@@ -421,9 +425,10 @@ export class ChannelStore {
   archivedIds(): ReadonlySet<string> {
     return new Set(
       databaseRows(
-        this.database.connection
-          .prepare("SELECT channel_id FROM projection_channels WHERE json_extract(channel_json, '$.archived') = 1")
-          .all(),
+        cachedStatement(
+          this.database.connection,
+          "SELECT channel_id FROM projection_channels WHERE json_extract(channel_json, '$.archived') = 1",
+        ).all(),
       ).map((row) => requiredStringColumn(row, "channel_id")),
     );
   }

@@ -317,7 +317,11 @@ actions and resources that each app or peer can use. The agents can be any agent
 also agents with Full access, Computer Use or added folders. Such an agent can act on this computer
 for the app as it does for you. The listener runs on loopback. If you
 configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
-credentials, responses and files. Only use a proxy that you trust. When you accept an invitation,
+credentials, responses and files. Only use a proxy that you trust. On an OpenBot Cloud server, a key
+can use a public HTTPS address of OpenBot instead. This is off until the owner or an admin selects it for
+a key. The requests, the key, the replies and the files then pass through OpenBot Signal, which can read
+them in transit. Signal does not store or log them. The account service stores only the random ID of the
+address and its server. When you accept an invitation,
 the host contacts the address in the link and saves a disabled MCP connection with a bearer token.
 
 The receiving host saves private token and grant files in your OpenBot profile. Apps running as

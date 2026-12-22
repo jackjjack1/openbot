@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.relayHint": "Запросы и ответы проходят через OpenBot. OpenBot их не хранит.",
   "mobile.server.drawer.local": "Локальный",
   "mobile.server.remoteDesktop.title": "Управление компьютером",
   "mobile.server.remoteDesktop.unlockPrompt": "Разблокируйте, чтобы управлять компьютером",
@@ -432,7 +433,7 @@ export const messages = {
   "mobile.server.settings.leave": "Выйти с сервера",
   "mobile.server.settings.removeTitle": "Удалить «{name}»?",
   "mobile.server.settings.removeBody":
-    "Сервер будет удалён из сервиса аккаунтов для всех участников. Файлы и чаты на его компьютере останутся. Чтобы снова использовать сервер, зарегистрируйте его с того компьютера.",
+    "Сервер будет удалён из вашего аккаунта на всех ваших устройствах и для всех участников. Файлы и чаты на его компьютере останутся. Чтобы снова использовать сервер, включите «Сделать этот сервер публичным» в разделе Параметры сервера > Участники в приложении OpenBot на том компьютере. Если на том компьютере нет окна OpenBot, запустите на нём openbot mobile-connect. Другим участникам понадобится новое приглашение.",
   "mobile.server.settings.remove": "Удалить сервер",
   "mobile.server.settings.hide": "Скрыть сервер",
   "mobile.server.settings.show": "Показать сервер",
@@ -1238,6 +1239,8 @@ export const messages = {
     "WhatsApp удалил этот сервер из связанных устройств. Привяжите номер заново.",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot не может связаться с WhatsApp на этом номере. Переподключите или отключите номер.",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot потерял связь с WhatsApp и сам подключается снова. Сообщения агентов ждут несколько минут.",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable":
     "OpenBot не может прочитать сохранённые ключи этого номера. Привяжите номер заново.",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp попросил OpenBot подождать. Следующая попытка в {time}.",
@@ -1556,6 +1559,8 @@ export const messages = {
   "mobile.server.providers.disconnectTitle": "Отключить {name}?",
   "mobile.server.providers.disconnectBody":
     "OpenBot выходит из {provider} на сервере. Агенты ждут, пока вы снова не подключите {provider}.",
+  "mobile.server.providers.disconnectUsesKeyBody":
+    "OpenBot выходит из {provider} на сервере. Затем агенты используют сохранённый API-ключ, и Anthropic списывает API-кредит ключа.",
   "mobile.server.providers.resetUsage": "Сбросить использование",
   "mobile.server.providers.resettingUsage": "Сброс…",
   "mobile.server.providers.resetUsageTitle": "Сбросить использование {name}?",
@@ -1580,7 +1585,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini использует этот ключ, а не ваш план Google AI. Расход по плану не показывается.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic списывает API-кредит ключа, а не ваш план Claude. Выберите аккаунт API-ключа в меню моделей агента. Если в Claude не выполнен вход, все агенты используют ключ.",
+    "Anthropic списывает API-кредит ключа, а не ваш план Claude. Выберите аккаунт API-ключа в меню моделей агента. Если вы никогда не входили в Claude или отключили его, все агенты используют ключ. Если срок входа в Claude истечёт, агенты этого аккаунта остановятся, пока вы не войдёте снова.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT использует этот ключ, а не ваш план ChatGPT. OpenAI списывает оплату за каждый запрос с ключа. Расход по плану не показывается.",
   "mobile.server.providers.codexKeyAlternative":

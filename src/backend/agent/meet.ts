@@ -23,6 +23,7 @@ import type { WebContents } from "electron";
 import type { AgentStore } from "../agent-store";
 import { browserCall, browserFailure, browserSync } from "../browser-effects";
 import type { BrowserHost } from "../browser-host";
+import { waitForLoading } from "../browser-navigation";
 import { installMeetListener } from "../meet-audio";
 import { createAvatarStream, type MeetAvatar } from "../meet-avatar-stream";
 import { meetAvatar } from "./meet-avatar";
@@ -31,8 +32,11 @@ import type { MeetWork } from "./meet-work";
 
 const logger = createOpenBotLogger("meet");
 const origin = "https://meet.google.com";
+const avatarPage = `${origin}/robots.txt`;
 const retry = /^(?:try again(?: now)?|retry|join again|spr[óo]buj (?:ponownie|jeszcze raz))[.!]?$/iu;
 const retryWindowMs = 30 * 60 * 1000;
+const pageLoadMs = 120000;
+const joinStepMs = 45000;
 
 function invitation(message: ConversationMessage | undefined) {
   if (
@@ -659,7 +663,7 @@ export class AgentMeet {
     let step = "open";
     const progress = (text: string) => browserSync(() => this.#chat.publish(agentId, text, false, undefined, id));
     yield* Effect.acquireUseRelease(
-      browser.openPrivate(origin, "call"),
+      browser.openPrivate(avatarPage, "call"),
       (tab) =>
         Effect.gen({ self: this }, function* () {
           const page = yield* browser.controlPrivateCall(tab.id);
@@ -670,21 +674,19 @@ export class AgentMeet {
           step = "load";
           yield* progress(sourceText("status.agent.meetStepOpen"));
           yield* browser.loadUrl(tab.id, url.href, "ready");
+          yield* waitForLoading(page, pageLoadMs, () => true).pipe(Effect.ignore);
           step = "form";
           yield* Effect.gen(function* () {
             yield* evaluate(page, path, "openbotListener.resume()");
             yield* waitForPage(page, path, guestForm);
-            step = "ask";
+          }).pipe(Effect.timeoutOrElse({ duration: joinStepMs, orElse: () => Effect.fail(new MeetFormTimeout()) }));
+          step = "ask";
+          yield* Effect.gen(function* () {
             yield* progress(sourceText("status.agent.meetStepName", { guest }));
             yield* askToJoin(page, path, guest);
             yield* progress(sourceText("status.agent.meetStepRequest", { guest }));
             yield* waitForPage(page, path, `${waitingForHost} || (${connected})`);
-          }).pipe(
-            Effect.timeoutOrElse({
-              duration: 45000,
-              orElse: () => Effect.fail(step === "form" ? new MeetFormTimeout() : new MeetRequestTimeout()),
-            }),
-          );
+          }).pipe(Effect.timeoutOrElse({ duration: joinStepMs, orElse: () => Effect.fail(new MeetRequestTimeout()) }));
           step = "admit";
           if (yield* evaluate(page, path, waitingForHost))
             yield* progress(sourceText("status.agent.meetStepAdmit", { guest }));

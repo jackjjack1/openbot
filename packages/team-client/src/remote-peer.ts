@@ -629,6 +629,7 @@ export function createRemoteTeamPeer(
   let active = true;
   let waitForHost = options.waitForHost ?? false;
   let inactiveSince: number | null = null;
+  let resumedAt = 0;
   let peer: PeerState | null = null;
   let openingSocket: WebSocket | null = null;
   let signalRetryAt = 0;
@@ -779,6 +780,7 @@ export function createRemoteTeamPeer(
       const now = Date.now();
       const away = value && !active && inactiveSince !== null ? now - inactiveSince : 0;
       if (!value && active) inactiveSince = now;
+      if (value && !active) resumedAt = now;
       if (value) inactiveSince = null;
       active = value;
       files.setActive(value);
@@ -2227,6 +2229,7 @@ export function createRemoteTeamPeer(
                       channelSeenSubtasks: true,
                       channelTaskWaits: true,
                       channelTaskWaitsV2: true,
+                      channelTaskWaitsV3: true,
                       channelTaskStarts: true,
                       mcpManyServers: true,
                       providerManyAccounts: true,
@@ -2960,7 +2963,8 @@ export function createRemoteTeamPeer(
         const onAbort = () =>
           finish(Effect.fail(new RemotePeerError({ message: sourceText("error.remote.serverDisconnected") })));
         const checkDrain = () => {
-          if (channel.bufferedAmount >= lowestBuffered) {
+          const paused = !active || Date.now() - resumedAt < CHANNEL_DRAIN_IDLE_MS;
+          if (!paused && channel.bufferedAmount >= lowestBuffered) {
             finish(Effect.fail(new RemotePeerError({ message: sourceText("error.remote.channelBackpressure") })));
             return;
           }

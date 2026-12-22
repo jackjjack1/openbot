@@ -59,6 +59,10 @@ class FakeSocket {
     this.frames.push(message);
   }
 
+  bufferedBytes(): number {
+    return 0;
+  }
+
   close(code: number, reason: string): void {
     this.closed = { code, reason };
   }

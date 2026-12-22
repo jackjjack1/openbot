@@ -7,6 +7,7 @@ import {
   d1RequestReplicaTarget,
   d1RequestShowsClientWrites,
   d1RequestTarget,
+  d1RequestWriteTarget,
 } from "./d1-request-session";
 
 type D1FailureClass = "overloaded" | "constraint" | "schema" | "network" | "other";
@@ -148,6 +149,10 @@ class ObservedStatement implements D1PreparedStatement {
   }
 }
 
+function isReadOnlyBatch(statements: readonly D1PreparedStatement[]): boolean {
+  return statements.every((statement) => statement instanceof ObservedStatement && isReadOnlySql(statement.sql));
+}
+
 function observedBatch<T>(
   target: D1Database | D1DatabaseSession,
   statements: D1PreparedStatement[],
@@ -155,10 +160,7 @@ function observedBatch<T>(
   const sources = statements.map((statement) =>
     statement instanceof ObservedStatement ? statement.source : statement,
   );
-  const readOnly = statements.every(
-    (statement) => statement instanceof ObservedStatement && isReadOnlySql(statement.sql),
-  );
-  return observedCall("batch", readOnly, () => target.batch<T>(sources));
+  return observedCall("batch", isReadOnlyBatch(statements), () => target.batch<T>(sources));
 }
 
 class ObservedSession implements D1DatabaseSession {
@@ -187,8 +189,8 @@ class ObservedDatabase implements D1Database {
     readonly sampler?: D1ReadSampler,
   ) {}
 
-  #target(): D1Database | D1DatabaseSession {
-    if (this.reads === "primary") return this.source;
+  #target(readOnly: boolean): D1Database | D1DatabaseSession {
+    if (this.reads === "primary") return (readOnly ? null : d1RequestWriteTarget(this.source)) ?? this.source;
     if (this.reads === "replica") {
       return d1RequestReplicaTarget(this.source) ?? this.source.withSession("first-unconstrained");
     }
@@ -196,11 +198,11 @@ class ObservedDatabase implements D1Database {
   }
 
   prepare(query: string): D1PreparedStatement {
-    return new ObservedStatement(this.#target().prepare(query), query, this.sampler);
+    return new ObservedStatement(this.#target(isReadOnlySql(query)).prepare(query), query, this.sampler);
   }
 
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
-    return observedBatch(this.#target(), statements);
+    return observedBatch(this.#target(isReadOnlyBatch(statements)), statements);
   }
 
   exec(query: string): Promise<D1ExecResult> {

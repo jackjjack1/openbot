@@ -233,6 +233,7 @@ export const messages = {
   "mobile.chat.composer.voiceSettings": "음성 설정",
   "mobile.chat.composer.stopDictation": "음성 입력 중지",
   "mobile.chat.composer.mention": "{name} 멘션",
+  "mobile.chat.composer.everyone": "모두",
   "mobile.chat.composer.skills": "스킬",
   "mobile.chat.composer.useSkill": "스킬 {name} 사용",
   "mobile.chat.composer.apps": "앱",

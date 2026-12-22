@@ -369,6 +369,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "Der Anmeldeserver braucht ein Client-Secret. Gib das Client-Secret in der Anmelde-App dieses Servers ein und melde dich dann erneut an.",
   "error.backend.mcpCommandNotFound": "Befehl nicht gefunden: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot hat Paper nicht gefunden. Installiere Paper Desktop auf dem Computer, auf dem OpenBot läuft. Starte Paper Desktop, öffne eine Datei und verbinde Paper erneut. Oder verbinde die App Paper Cloud, die ohne Paper Desktop funktioniert.",
   "error.backend.mcpProviderLimit":
     "Dieser Agent kann nur eine begrenzte Anzahl von MCP-Servern nutzen. Um diesen Server zu nutzen, schalte einen MCP-Server aus, den der Agent nicht braucht.",
   "error.backend.mcpRegistrationRefused":
@@ -386,6 +388,8 @@ export const messages = {
     "Dieser Server verlangt eine Anmeldung. Wähle „Anmelden“, um im Browser fortzufahren.",
   "error.backend.mcpSignInOnHost":
     "Dieser Server verlangt eine Anmeldung. Melde dich in OpenBot auf dem Host-Computer bei ihm an.",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot konnte die Anmeldung bei diesem Server gerade nicht erneuern, weil sein Anmeldedienst nicht geantwortet hat. Du bist weiterhin angemeldet. Versuche es in ein paar Minuten noch einmal.",
   "error.backend.mcpSignInNeedsHttps":
     "Dieser Server verlangt eine Anmeldung, und OpenBot meldet sich nur über https an. Ändere die URL in {url}.",
   "error.backend.mcpSignInOtherAddress":
@@ -440,6 +444,8 @@ export const messages = {
     "OpenBot konnte die lokale Anmeldeverbindung für diesen Server nicht starten. Starte OpenBot neu und versuche es dann erneut.",
   "error.backend.mcpOAuthSignInNeeded":
     "Die Anmeldung bei diesem MCP-Server ist beendet. Der Benutzer muss sich in OpenBot erneut anmelden.",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot konnte die Anmeldung bei diesem MCP-Server gerade nicht erneuern. Die Anmeldung bleibt erhalten, und die nächste Anfrage versucht es erneut. Wenn dieser Fehler bleibt, kann sich der Nutzer in OpenBot vom Server abmelden und erneut anmelden.",
   "error.backend.mcpOAuthScopeUnavailable":
     "Der MCP-Server braucht für diese Anfrage mehr Zugriff, als die Google-Anmeldung von OpenBot geben kann. Die Anmeldung bleibt für die anderen Werkzeuge bestehen, und eine neue Anmeldung kann diesen Zugriff nicht geben. Der Nutzer kann diese Aktion in der App selbst ausführen, zum Beispiel auf ihrer Webseite, oder in OpenBot eine eigene Anmelde-App für diesen Server speichern.",
   "error.backend.mcpServerUnreachable": "OpenBot konnte den Server nicht erreichen. Prüfe die URL und dein Netzwerk.",

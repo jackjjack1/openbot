@@ -1,5 +1,5 @@
 import { TRANSLATED_LOCALES } from "@openbot/i18n/locale";
-import { fixedErrorTexts, sourceTranslateFor } from "@openbot/i18n/source";
+import { fixedErrorTexts, sourceTranslateOnce } from "@openbot/i18n/source";
 import { CANCEL_TEXT, chatFailureReason } from "../messaging-types";
 import { whatsAppText } from "./whatsapp-render";
 
@@ -21,7 +21,7 @@ let groupFailures: ReadonlySet<string> | undefined;
 
 export function isWhatsAppGroupFailure(text: string): boolean {
   groupFailures ??= new Set(
-    TRANSLATED_LOCALES.map((locale) => sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")),
+    TRANSLATED_LOCALES.map((locale) => sourceTranslateOnce(locale)("status.messaging.whatsappGroupFailed")),
   );
   return groupFailures.has(text.trim());
 }
@@ -35,7 +35,7 @@ function openBotPosts() {
   const menus = new Set<string>();
   const named: { start: string; end: string }[] = [];
   for (const locale of TRANSLATED_LOCALES) {
-    const t = sourceTranslateFor(locale);
+    const t = sourceTranslateOnce(locale);
     for (const key of [
       "status.messaging.stopped",
       "status.messaging.queued",

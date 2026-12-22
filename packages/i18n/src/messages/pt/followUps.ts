@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "Em aberto",
   "followUps.history": "Histórico",
   "followUps.data": "Dados de proatividade",
-  "followUps.how": "Como funciona a proatividade",
   "followUps.topicSettings": "Tópicos",
   "followUps.topics": "Escolha o que seus agentes acompanham em todos os seus servidores.",
   "followUps.silent": "Seus agentes salvam os acompanhamentos sem enviar alertas.",

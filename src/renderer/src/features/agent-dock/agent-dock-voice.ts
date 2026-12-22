@@ -63,7 +63,8 @@ export function createAgentDockVoice(serverId: () => string): AgentDockVoice {
     setConversationErrors: (update) => showError(update({})[key()] ?? null),
     setComposerError: showError,
     setComposerFocusRequest: () => target()?.focus(),
-    clearConversationError: () => {},
+    clearConversationError: () => target()?.clearError(),
+    replaceConversationError: (_target, shown, next) => target()?.replaceError(shown, next),
     setConversationError: (_target, message) => showError(message),
     viewIsMounted: () => mounted,
     setVoiceStopNotice: (_target, notice) => {

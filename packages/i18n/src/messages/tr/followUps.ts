@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "Açık olanlar",
   "followUps.history": "Geçmiş",
   "followUps.data": "Proaktiflik verileri",
-  "followUps.how": "Proaktiflik nasıl çalışır?",
   "followUps.topicSettings": "Konular",
   "followUps.topics": "Tüm sunucularında ajanlarının hangi konuları takip edeceğini seç.",
   "followUps.silent": "Ajanların takip edilecek işleri bildirim göndermeden kaydeder.",

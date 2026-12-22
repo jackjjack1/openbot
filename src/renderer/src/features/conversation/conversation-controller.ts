@@ -53,7 +53,7 @@ import type { SidePanelsState } from "./stores/panels-store";
 import { createPendingSendStore } from "./stores/pending-send-store";
 import type { SideQuestionState } from "./stores/side-question-store";
 import { createVoiceSessions } from "./stores/voice-session-store";
-import type { VoiceCloudStream } from "./stores/voice-store";
+import type { KeptVoiceRecordings, VoiceCloudStream } from "./stores/voice-store";
 import type { VoiceStopNotice } from "./voice-status";
 
 export interface FeedbackFix {
@@ -91,6 +91,7 @@ interface ConversationResources {
   voiceElapsedTimer: ReturnType<typeof setInterval> | undefined;
   voiceChunks: Blob[];
   voiceLiveRequest: Promise<void> | undefined;
+  keptVoiceRecordings: KeptVoiceRecordings;
   voiceCloudStream: VoiceCloudStream | undefined;
   voiceMeterStop: (() => void) | undefined;
   voiceAgentId: string | undefined;
@@ -291,6 +292,24 @@ export function createStableConversationState(
     readStoredBounds(BROWSER_WINDOW_STORAGE_KEY),
   );
   const [sidePanelWidth, setSidePanelWidth] = createSignal(readSidePanelWidth());
+  const [keptVoiceRecordingsVersion, setKeptVoiceRecordingsVersion] = createSignal(0);
+  const keptVoiceRecordings: KeptVoiceRecordings = {
+    entries: new Map(),
+    version: keptVoiceRecordingsVersion,
+    changed: () => setKeptVoiceRecordingsVersion((version) => version + 1),
+  };
+  createEffect(conversationErrors, (errors) => {
+    const restored: Record<string, string> = {};
+    for (const [key, kept] of keptVoiceRecordings.entries) {
+      if (errors[key] === undefined) restored[key] = kept.message;
+    }
+    if (Object.keys(restored).length > 0) setConversationErrors((current) => ({ ...current, ...restored }));
+  });
+  function forgetKeptVoiceRecordings(): void {
+    if (keptVoiceRecordings.entries.size === 0) return;
+    keptVoiceRecordings.entries.clear();
+    keptVoiceRecordings.changed();
+  }
   const resources: ConversationResources = {
     agentActivityLabels: new Map(),
     turnRuntimes: new Map(),
@@ -305,6 +324,7 @@ export function createStableConversationState(
     voiceElapsedTimer: undefined,
     voiceChunks: [],
     voiceLiveRequest: undefined,
+    keptVoiceRecordings,
     voiceCloudStream: undefined,
     voiceMeterStop: undefined,
     voiceAgentId: undefined,
@@ -426,6 +446,7 @@ export function createStableConversationState(
     restoredAttachmentDraftKeys,
     conversationErrors,
     setConversationErrors,
+    forgetKeptVoiceRecordings,
     conversationErrorRuns,
     setConversationErrorRuns,
     composerErrors,

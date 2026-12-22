@@ -72,7 +72,7 @@ const REGISTRATION_REFUSALS = {
     error_description: "No dynamic client registration template matched this request.",
   },
 } as const;
-type RegistrationRefusal = keyof typeof REGISTRATION_REFUSALS;
+type RegistrationRefusal = keyof typeof REGISTRATION_REFUSALS | "invalid_client_metadata" | "invalid_redirect_uri";
 
 const REGISTRATION_FORBIDDEN = {
   error: "registration_not_supported",
@@ -170,7 +170,10 @@ async function fakeServer(
         if (methodRequired && asked.token_endpoint_auth_method === undefined)
           return json(response, 400, METHOD_REQUIRED);
         const method = asked.token_endpoint_auth_method ?? "client_secret_basic";
-        if (registrationRefused) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
+        if (registrationRefused === "invalid_client_metadata" || registrationRefused === "invalid_redirect_uri") {
+          if (asked.redirect_uris[0] !== "http://127.0.0.1:28417/callback")
+            return json(response, 400, { error: registrationRefused });
+        } else if (registrationRefused) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
         if (!authMethods.includes(method))
           return json(response, 400, {
             code: "SC400",
@@ -558,12 +561,26 @@ async function main(): Promise<void> {
     check(omnisend, !omnisend.signedIn, "a token is stored after a refused registration");
     report.cases.push(omnisend);
 
+    const callback = "http://127.0.0.1:28417/callback";
+    const localhost = "http://localhost:28417/mcp-auth";
+    const loopback = "http://127.0.0.1:28417/mcp-auth";
     const tessie = await runCase("registration-refused-no-template", ["none"], 1, { registrationRefused: "tessie" });
     const [tessieAttempt] = tessie.attempts;
     check(tessie, tessieAttempt?.error === registrationRefused, `the attempt reported: ${tessieAttempt?.error}`);
     check(tessie, tessie.pagesOpened === 0, "a sign-in page opened with no registered client");
     check(tessie, !tessie.storedClient, "a client is stored after a refused registration");
     check(tessie, !tessie.signedIn, "a token is stored after a refused registration");
+    check(
+      tessie,
+      tessie.redirects.join() ===
+        [
+          `register ${callback}`,
+          "register http://localhost:28417/callback",
+          `register ${loopback}`,
+          `register ${localhost}`,
+        ].join(),
+      `the addresses were ${tessie.redirects.join()}`,
+    );
     report.cases.push(tessie);
 
     const accountRefused = sourceText("error.backend.mcpSignInAccountRefused");
@@ -617,7 +634,6 @@ async function main(): Promise<void> {
     check(tokenRefused, !tokenRefused.signedIn, "a token is stored after a refused grant");
     report.cases.push(tokenRefused);
 
-    const callback = "http://127.0.0.1:28417/callback";
     const dropbox = await runCase("registration-forbidden-except-callback", ["none"], 1, {
       registrationForbidden: "dropbox",
     });
@@ -772,8 +788,43 @@ async function main(): Promise<void> {
       { name: "no-scope-in-resource-metadata", scopes: { resource: [], server: entraScopes }, expected: null },
       { name: "no-scope-anywhere", scopes: { resource: null }, expected: null },
     ];
-    const loopback = "http://127.0.0.1:28417/mcp-auth";
-    const localhost = "http://localhost:28417/mcp-auth";
+    const remoteRegistrations = [`register ${loopback}`, `register ${localhost}`, `register ${callback}`];
+    for (const error of ["invalid_client_metadata", "invalid_redirect_uri"] as const) {
+      const entry = await runCase(`opened-elsewhere-callback-after-${error}`, ["none"], 1, {
+        registrationRefused: error,
+        relayDeepLink: null,
+      });
+      check(entry, entry.attempts[0]?.error === null, `the sign-in failed: ${entry.attempts[0]?.error}`);
+      check(
+        entry,
+        entry.redirects.join() === [...remoteRegistrations, `page ${callback}`, `token ${callback}`].join(),
+        `the addresses were ${entry.redirects.join()}`,
+      );
+      check(entry, entry.signedIn, "no token is stored after the sign-in");
+      report.cases.push(entry);
+    }
+
+    const refusedElsewhere = await runCase("opened-elsewhere-callback-also-refused", ["none"], 1, {
+      registrationRefused: "omnisend",
+      relayDeepLink: null,
+    });
+    check(
+      refusedElsewhere,
+      refusedElsewhere.redirects.join() === remoteRegistrations.join(),
+      `the addresses were ${refusedElsewhere.redirects.join()}`,
+    );
+    check(
+      refusedElsewhere,
+      refusedElsewhere.attempts[0]?.error === registrationRefused,
+      `the attempt reported: ${refusedElsewhere.attempts[0]?.error}`,
+    );
+    check(
+      refusedElsewhere,
+      !refusedElsewhere.storedClient && !refusedElsewhere.signedIn,
+      "a refusal saved credentials",
+    );
+    report.cases.push(refusedElsewhere);
+
     const deepLink = "openbot://mcp-auth";
     const pages = (entry: Case) =>
       entry.redirects.filter((line) => line.startsWith("page ")).map((line) => line.slice("page ".length));

@@ -50,7 +50,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Cambia {name} in {plan}",
   "billing.planChange.keepTitle": "Mantieni {name} su {plan}",
   "billing.planChange.moveNote":
-    "Il server passa alla macchina più grande quando nessuno lo usa. Resta offline per qualche minuto.",
+    "Il server passa alla macchina più grande quando nessuno lo usa. Resta offline di solito per 5-30 minuti.",
   "billing.planChange.keepsUntil": "{name} mantiene {plan} fino al {date}.",
   "billing.planChange.keepDescription": "Il passaggio a {plan} del {date} è annullato.",
   "billing.planChange.restOfPeriod": "{plan}, resto di questo periodo",
@@ -70,11 +70,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Impossibile caricare il prezzo. Riprova.",
   "billing.planChange.moveTitle": "Sposta {name} sulla macchina {plan}",
   "billing.planChange.moveChoice":
-    "Spostalo ora, oppure si sposterà da solo quando nessuno lo usa. Durante lo spostamento resta offline per qualche minuto.",
+    "Spostalo ora, oppure si sposterà da solo quando nessuno lo usa. Durante lo spostamento resta offline di solito per 5-30 minuti.",
   "billing.planChange.moveNow": "Sposta ora",
   "billing.planChange.moveLater": "Più tardi",
   "billing.planChange.movingDescription":
-    "Il server resta offline per qualche minuto. Puoi chiudere questa finestra: lo spostamento continua.",
+    "Il server resta offline di solito per 5-30 minuti. Puoi chiudere questa finestra: lo spostamento continua.",
   "billing.planChange.moveWaiting": "In attesa dell’inizio dello spostamento",
   "billing.planChange.movedTitle": "{name} gira sulla macchina {plan}",
   "billing.planChange.movedDescription": "I tuoi agenti, chat e file sono sulla nuova macchina.",

@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.relayHint": "요청과 응답은 OpenBot을 거칩니다. OpenBot은 이를 저장하지 않습니다.",
   "mobile.server.drawer.local": "로컬",
   "mobile.server.remoteDesktop.title": "컴퓨터 제어",
   "mobile.server.remoteDesktop.unlockPrompt": "컴퓨터를 제어하려면 잠금 해제",
@@ -373,7 +374,7 @@ export const messages = {
   "mobile.server.settings.leave": "서버 나가기",
   "mobile.server.settings.removeTitle": "{name}을(를) 삭제할까요?",
   "mobile.server.settings.removeBody":
-    "모든 멤버의 계정 서비스에서 이 서버가 삭제돼요. 해당 컴퓨터의 파일과 채팅은 그대로 유지돼요. 다시 사용하려면 그 컴퓨터에서 서버를 등록하세요.",
+    "내 모든 기기와 모든 멤버에게서 이 서버가 계정에서 삭제돼요. 해당 컴퓨터의 파일과 채팅은 그대로 유지돼요. 다시 사용하려면 그 컴퓨터의 OpenBot 앱에서 서버 설정 > 멤버로 이동해 이 서버 게시를 켜세요. 그 컴퓨터에 OpenBot 창이 없으면 그곳에서 openbot mobile-connect를 실행하세요. 다른 멤버는 새 초대가 필요해요.",
   "mobile.server.settings.remove": "서버 삭제",
   "mobile.server.settings.hide": "서버 숨기기",
   "mobile.server.settings.show": "서버 표시",
@@ -1078,6 +1079,8 @@ export const messages = {
     "WhatsApp이 연결된 기기에서 이 서버를 삭제했어요. 번호를 다시 연결해 주세요.",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot이 이 번호로 WhatsApp에 접근할 수 없어요. 다시 연결하거나 번호 연결을 해제해 주세요.",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot이 WhatsApp 연결을 잃어서 자동으로 다시 연결하고 있어요. 에이전트 게시물은 몇 분 동안 기다려요.",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable":
     "OpenBot이 이 번호에 저장된 키를 읽을 수 없어요. 번호를 다시 연결해 주세요.",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp이 OpenBot에 기다리라고 요청했어요. {time}에 다시 시도해요.",
@@ -1385,6 +1388,8 @@ export const messages = {
   "mobile.server.providers.disconnectTitle": "{name} 연결을 해제할까요?",
   "mobile.server.providers.disconnectBody":
     "OpenBot이 서버에서 {provider} 로그아웃을 합니다. 에이전트는 {provider}에 다시 연결할 때까지 기다립니다.",
+  "mobile.server.providers.disconnectUsesKeyBody":
+    "OpenBot이 서버에서 {provider} 로그아웃을 해요. 그러면 에이전트는 저장된 API 키를 사용하고, Anthropic은 키의 API 크레딧으로 청구해요.",
   "mobile.server.providers.resetUsage": "사용량 재설정",
   "mobile.server.providers.resettingUsage": "재설정 중…",
   "mobile.server.providers.resetUsageTitle": "{name}의 사용량을 재설정할까요?",
@@ -1409,7 +1414,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini가 Google AI 요금제가 아닌 이 키를 사용해요. 요금제의 사용량은 표시되지 않아요.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic은 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인하지 않은 경우 모든 에이전트가 키를 사용해요.",
+    "Anthropic은 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인한 적이 없거나 Claude 연결을 해제하면 모든 에이전트가 키를 사용해요. Claude 로그인이 만료되면 해당 계정의 에이전트는 다시 로그인할 때까지 멈춰요.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT는 ChatGPT 요금제가 아니라 이 키를 사용해요. OpenAI는 요청마다 키에 요금을 청구해요. 요금제 사용량은 표시되지 않아요.",
   "mobile.server.providers.codexKeyAlternative":

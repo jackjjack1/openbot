@@ -230,6 +230,7 @@ export const messages = {
   "mobile.chat.composer.voiceSettings": "語音設定",
   "mobile.chat.composer.stopDictation": "結束聽寫",
   "mobile.chat.composer.mention": "@{name}",
+  "mobile.chat.composer.everyone": "所有人",
   "mobile.chat.composer.skills": "技能",
   "mobile.chat.composer.useSkill": "呼叫技能 {name}",
   "mobile.chat.composer.apps": "應用",

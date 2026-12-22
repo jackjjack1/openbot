@@ -22,6 +22,17 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "Retour à {model} pour un nouvel essai. Le fournisseur n’indique pas si la limite d’utilisation est terminée.",
   "status.agent.routineSkippedRunOpen": "Non exécutée : la dernière exécution n’était pas terminée",
+  "status.agent.routineSkippedRunQueued": "Non exécutée : la dernière exécution attend encore dans la file",
+  "status.agent.routineSkippedRunWaitsOtherWork":
+    "Non exécutée : la dernière exécution attend la fin d’autres travaux de l’agent",
+  "status.agent.routineSkippedRunWaitsUsageLimit":
+    "Non exécutée : la dernière exécution attend la fin de la limite d’utilisation",
+  "status.agent.routineSkippedRunWaitsSignIn":
+    "Non exécutée : la dernière exécution attend une connexion au fournisseur",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Non exécutée : la dernière exécution attend de la capacité libre sur l’ordinateur qui exécute OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider":
+    "Non exécutée : la dernière exécution attend le démarrage du fournisseur",
   "status.agent.routineSkippedUsageLimit": "Non exécutée : limite d’utilisation atteinte",
   "status.agent.modelSwitchedForError": "Erreur du fournisseur. Passage à {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -55,6 +66,8 @@ export const messages = {
   "status.agent.screenCaptureWindow": "Capturer la fenêtre {name} et envoyer l’image au modèle de l’agent.",
   "status.agent.screenCaptureRegion":
     "Capturer la zone de l’écran à {x}, {y}, {width} × {height} points et envoyer l’image au modèle de l’agent.",
+  "status.agent.solveSecurityCheck":
+    "Autoriser cet agent à résoudre les contrôles de sécurité (CAPTCHA) de {site}. Après votre accord, il le fera aussi dans les tâches et routines suivantes. Pour l’arrêter, supprimez le souvenir de {site} dans les réglages de l’agent. Refusez pour résoudre ce contrôle vous-même.",
   "status.agent.reportProblem":
     "Ceci devient une issue GitHub publique, avec la version de l'app et ton système. Ton nom n'apparaît pas.",
   "status.agent.reportPhoneProblem":

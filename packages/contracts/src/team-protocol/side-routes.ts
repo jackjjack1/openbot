@@ -16,6 +16,7 @@ import { channelRetryRequest, withChannelRetry } from "./channel-task-retry-v1";
 import { withChannelTaskStarts } from "./channel-task-starts-v1";
 import { withChannelTaskWaits } from "./channel-task-waits-v1";
 import { withChannelTaskWaitsV2 } from "./channel-task-waits-v2";
+import { withChannelTaskWaitsV3 } from "./channel-task-waits-v3";
 import { CHANNEL_ROUTES, channelRequest, channelResponse, isChannelRoute } from "./channels-v1";
 import { isChannelHistoryExtentRoute, withChannelHistoryExtent } from "./history-extent-v1";
 import { isMcpSignInListRoute, mcpManyServersResponse, mcpManySignInsResponse } from "./mcp-many-servers-v1";
@@ -49,6 +50,7 @@ export interface TeamSideRouteOptions {
   channelSeenSubtasks?: boolean;
   channelTaskWaits?: boolean;
   channelTaskWaitsV2?: boolean;
+  channelTaskWaitsV3?: boolean;
   channelTaskStarts?: boolean;
   mcpManyServers?: boolean;
   providerManyAccounts?: boolean;
@@ -90,11 +92,13 @@ const CHANNEL_CODEC: TeamSideRouteCodec = {
     const waited =
       status >= 400
         ? seen
-        : options?.channelTaskWaitsV2
-          ? withChannelTaskWaitsV2(path, seen, value, options.channelTaskStarts === true)
-          : options?.channelTaskWaits
-            ? withChannelTaskWaits(path, seen, value, options.channelTaskStarts === true)
-            : seen;
+        : options?.channelTaskWaitsV3
+          ? withChannelTaskWaitsV3(path, seen, value, options.channelTaskStarts === true)
+          : options?.channelTaskWaitsV2
+            ? withChannelTaskWaitsV2(path, seen, value, options.channelTaskStarts === true)
+            : options?.channelTaskWaits
+              ? withChannelTaskWaits(path, seen, value, options.channelTaskStarts === true)
+              : seen;
     const waits = options?.channelTaskStarts && status < 400 ? withChannelTaskStarts(path, waited, value) : waited;
     const multiSelect =
       options?.promptMultiSelect && status < 400 ? withChannelPromptMultiSelect(path, waits, value) : waits;

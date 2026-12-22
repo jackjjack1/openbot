@@ -115,6 +115,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "{total} yanıtın {done} tanesi geldi",
   "chat.awaiting.ended": "İstekler sona erdi",
+  "chat.awaiting.allIn": "Tüm yanıtlar alındı",
   "chat.awaiting.endedCount": "{done} yanıtlandı · {failed} başarısız",
   "chat.awaiting.endedSummary": "{done} yanıtlandı, {failed} başarısız",
   "chat.awaiting.state.asked": "Soru iletildi",
@@ -612,4 +613,14 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "Bu sunucuda uzak içerik kapalı olduğu için betikler ve uzak içerik olmadan gösteriliyor.",
   "chat.remoteContent.runPage": "Sayfayı çalıştır",
+  "chat.teammateReply.status": "Durum",
+  "chat.teammateReply.result": "Sonuç",
+  "chat.teammateReply.evidence": "Kanıt",
+  "chat.teammateReply.unblock": "Engeli kaldırmak için",
+  "chat.teammateReply.next": "Sonraki adım",
+  "chat.teammateReply.done": "tamamlandı",
+  "chat.teammateReply.partial": "kısmen",
+  "chat.teammateReply.blocked": "engellendi",
+  "chat.teammateReply.paused": "duraklatıldı",
+  "chat.teammateReply.noReply": "yanıt yok",
 } as const satisfies PartialTranslation<typeof source>;

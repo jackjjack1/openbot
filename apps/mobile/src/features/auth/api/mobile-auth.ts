@@ -428,9 +428,8 @@ async function refreshMobileProfile(session: MobileSession): Promise<MobileSessi
   }
   const user = decodeUser(body);
   if (user.id !== session.user.id) throw new Error("The account service returned an invalid user.");
-  const updated = sameUser(user, session.user) ? session : { ...session, user };
-  await saveMobileSessionIfCurrent(updated);
-  return updated;
+  const updated = await saveMobileSessionIfCurrent({ ...session, user });
+  return sameUser(updated.user, session.user) ? session : updated;
 }
 
 const accountSessionSchema = z.object({
@@ -635,9 +634,7 @@ export async function logoutMobileSession(session: MobileSession): Promise<void>
 async function saveUpdatedUser(session: MobileSession, body: DynamicRecord | null): Promise<MobileSession> {
   const user = decodeUser(body);
   if (user.id !== session.user.id) throw new Error("The account service returned an invalid user.");
-  const updated = { ...session, user };
-  await saveMobileSessionIfCurrent(updated);
-  return updated;
+  return saveMobileSessionIfCurrent({ ...session, user });
 }
 
 export function sameCredential(left: MobileCredential, right: MobileCredential): boolean {
@@ -803,17 +800,27 @@ async function saveMobileSession(session: MobileSession): Promise<void> {
   await serializeMobileSessionStorage(() => LockedKeychain.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session)));
 }
 
-async function saveMobileSessionIfCurrent(session: MobileSession): Promise<void> {
-  await serializeMobileSessionStorage(async () => {
+async function saveMobileSessionIfCurrent(session: MobileSession): Promise<MobileSession> {
+  return serializeMobileSessionStorage(async () => {
     const stored = await LockedKeychain.getItemAsync(MOBILE_SESSION_KEY);
-    if (!stored) return;
+    if (!stored) return session;
+    let saved: MobileSession;
     try {
-      if (decodeStoredMobileSession(JSON.parse(stored)).sessionToken !== session.sessionToken) return;
+      saved = decodeStoredMobileSession(JSON.parse(stored));
     } catch {
-      return;
+      return session;
     }
-    await LockedKeychain.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(session));
+    if (saved.sessionToken !== session.sessionToken) return session;
+    const updated = { ...session, user: withNewestFollowUpPreferences(session.user, saved.user) };
+    await LockedKeychain.setItemAsync(MOBILE_SESSION_KEY, JSON.stringify(updated));
+    return updated;
   });
+}
+
+function withNewestFollowUpPreferences(user: CentralAuthUser, saved: CentralAuthUser): CentralAuthUser {
+  const known = saved.followUpPreferences;
+  if (!known || user.id !== saved.id || (user.followUpPreferences?.revision ?? 0) >= known.revision) return user;
+  return { ...user, followUpPreferences: known };
 }
 
 async function deleteMobileSessionIfCurrent(sessionToken: string): Promise<void> {

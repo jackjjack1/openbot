@@ -5,7 +5,14 @@ import type {
   RoutineRunStatus,
   UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
-import { databaseRow, databaseRows, requiredStringColumn } from "./database/database-rows";
+import {
+  databaseRow,
+  databaseRows,
+  optionalNumberColumn,
+  requiredNumberColumn,
+  requiredStringColumn,
+} from "./database/database-rows";
+import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
 import {
   type DueRoutine,
@@ -30,6 +37,8 @@ export interface DueRoutineTrigger {
 }
 
 export class AgentRoutineStore extends RoutineStore {
+  readonly #legacyChat = new Map<string, { sequence: number; legacyChat: boolean }>();
+
   constructor(database: OpenBotDatabase) {
     super(database, ROUTINE_TABLES.agent);
   }
@@ -39,18 +48,39 @@ export class AgentRoutineStore extends RoutineStore {
   }
 
   mainChatRoutineIds(agentId: string, routineId?: string): ReadonlySet<string> {
-    const rows = this.database.connection
-      .prepare(
-        `SELECT routine_id FROM projection_agent_routines AS routine
-       WHERE agent_id = ? AND run_in = 'chat' AND (? IS NULL OR routine_id = ?)
-         AND (SELECT json_extract(payload_json, '$.legacyChat') FROM orchestration_events
-              WHERE aggregate_type = 'agent-routine' AND aggregate_id = routine.routine_id
-                AND event_type IN ('routine.created', 'routine.updated')
-                AND json_type(payload_json, '$.legacyChat') IS NOT NULL
-              ORDER BY sequence DESC LIMIT 1) = 1`,
-      )
-      .all(agentId, routineId ?? null, routineId ?? null);
-    return new Set(databaseRows(rows).map((row) => requiredStringColumn(row, "routine_id")));
+    const rows = databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT routine_id, last_event_sequence FROM projection_agent_routines
+         WHERE agent_id = ? AND run_in = 'chat' AND (? IS NULL OR routine_id = ?)`,
+      ).all(agentId, routineId ?? null, routineId ?? null),
+    );
+    const ids = new Set<string>();
+    for (const row of rows) {
+      const id = requiredStringColumn(row, "routine_id");
+      if (this.#isLegacyChat(id, requiredNumberColumn(row, "last_event_sequence"))) ids.add(id);
+    }
+    return ids;
+  }
+
+  #isLegacyChat(routineId: string, sequence: number): boolean {
+    const known = this.#legacyChat.get(routineId);
+    if (known?.sequence === sequence) return known.legacyChat;
+    const readFrom = known && known.sequence < sequence ? known.sequence : -1;
+    const row = databaseRow(
+      cachedStatement(
+        this.database.connection,
+        `SELECT json_extract(payload_json, '$.legacyChat') AS legacy_chat FROM orchestration_events
+         WHERE aggregate_type = 'agent-routine' AND aggregate_id = ? AND sequence > ?
+           AND event_type IN ('routine.created', 'routine.updated')
+           AND json_type(payload_json, '$.legacyChat') IS NOT NULL
+         ORDER BY sequence DESC LIMIT 1`,
+      ).get(routineId, readFrom),
+    );
+    const earlier = readFrom >= 0 && known?.legacyChat === true;
+    const legacyChat = row ? optionalNumberColumn(row, "legacy_chat") === 1 : earlier;
+    if (!this.database.connection.isTransaction) this.#legacyChat.set(routineId, { sequence, legacyChat });
+    return legacyChat;
   }
 
   get(agentId: string, routineId: string): Routine | null {

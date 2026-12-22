@@ -47,7 +47,7 @@ import {
   copyBranchMessages,
   type ThreadListPosition,
 } from "../agent-threads/agent-thread-store";
-import type { MailboxStore, TaskWork } from "../mailbox-store";
+import { type MailboxStore, SKIPPABLE_TASK_REPORT_KEY_PREFIX, type TaskWork } from "../mailbox-store";
 import type { DynamicToolCallParams } from "../protocol";
 import { storedSync } from "../stored-state-effects";
 
@@ -83,6 +83,7 @@ const DIRECT_REPORTS_KEPT = 200;
 const BRIEF_TURNS_KEPT = 200;
 
 const SHOWN_TASK_REPORT_PREFIX = "task-report:";
+const TASK_REPORT_KEY_PREFIX = "task-report:";
 
 const OPEN_THREADS_IN_TURN_NOTE = 12;
 
@@ -1281,7 +1282,7 @@ export class AgentTasks implements TaskLanes {
         text,
         replyToMessageId: null,
         expectsReply: false,
-        idempotencyKey: `task-report:${event.turnId}`,
+        idempotencyKey: this.#reportKey(task, event),
       })
       .pipe(
         Effect.tap((receipt) => Effect.sync(() => this.#rememberReportResults(task, receipt.messageId, resultsShown))),
@@ -1295,6 +1296,20 @@ export class AgentTasks implements TaskLanes {
       );
     if (queued) this.#hooks.queued(task.agentId);
   });
+
+  #reportKey(task: AgentThreadRecord, event: AgentTurnCompletedEvent): string {
+    const skippableKey = `${SKIPPABLE_TASK_REPORT_KEY_PREFIX}${event.turnId}`;
+    return this.#skippableReport(task, event) || this.#mailbox.deliveryForKey(skippableKey) !== null
+      ? skippableKey
+      : `${TASK_REPORT_KEY_PREFIX}${event.turnId}`;
+  }
+
+  #skippableReport(task: AgentThreadRecord, event: AgentTurnCompletedEvent): boolean {
+    if (event.status !== "completed") return false;
+    const { messages } = this.#conversation.ensureSnapshot(task.agentId, task.threadId);
+    const turnEnd = messages.findLastIndex((message) => message.turnId === event.turnId) + 1;
+    return turnEnd > 0 && runResults(messages.slice(0, turnEnd)).results.length === 0;
+  }
 
   #decideDirectReport(task: AgentThreadRecord, event: AgentTurnCompletedEvent): boolean {
     if (event.status !== "completed" || !this.#hooks.agent(task.agentId)?.threadId) return false;
@@ -1677,7 +1692,7 @@ function taskTitle(text: string): string {
   return fitAgentTaskTitle(line);
 }
 
-function publicHold(reason: string | null): AgentTaskHold | null {
+export function publicHold(reason: string | null): AgentTaskHold | null {
   switch (reason) {
     case null:
     case "providers-not-ready":

@@ -185,6 +185,7 @@ export const messages = {
   "error.provider.codeLoginNotWaiting": "沒有正在等待驗證碼的登入。請重新開始登入。",
   "error.provider.codeLoginBadCode": "請貼上登入頁面顯示的驗證碼。",
   "error.provider.codeLoginRefused": "該供應商不接受此驗證碼。請重新開始登入。",
+  "error.provider.codeLoginNotFinished": "登入未完成。請重新開始登入。",
   "error.provider.codeLoginUnsupported": "該伺服器無法透過貼上的驗證碼登入。請在伺服器電腦上用它的瀏覽器登入。",
   "error.provider.claudeLoginNotSaved":
     "Claude 無法在 Mac 上儲存登入資訊。請重新啟動執行 OpenBot 的 Mac，然後重新連線 Claude。",
@@ -294,6 +295,8 @@ export const messages = {
   "error.provider.ipv6Missing":
     "此供應商需要 IPv6，但這台電腦上的 IPv6 已關閉。請開啟 IPv6 後重試。在 WSL 中，請從 .wslconfig 中刪除 ipv6.disable=1，然後執行 wsl --shutdown。",
   "error.provider.windowsBlocked": "Windows 安全設定（例如智慧應用控制）阻止了此供應商啟動。請使用其他供應商。",
+  "error.provider.windowsBlockedUpdate":
+    "Windows 或此電腦上的安全程式（例如智慧應用控制或防毒軟體）阻止了 {provider} 新版本的一個檔案。OpenBot 會繼續使用目前版本。",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode 無法開啟它的資料庫，因為更新版本的 OpenCode 已更改了它。請將 OpenCode 更新到 2 或更高版本，然後重試。",
   "error.provider.grokDefaultModelNotAllowed":
@@ -553,6 +556,8 @@ export const messages = {
   "error.provider.customAgentArgsInvalid": "引數不能包含換行。最多使用 32 個引數。",
   "error.provider.customAgentWindowsScript": ".cmd 或 .bat 命令的引數只能包含字母、數字和 - _ . , : = @ + / \\。",
   "error.provider.customAgentNotFound": "OpenBot 找不到 {command}。請輸入該命令的完整路徑。",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot 找不到 {agent} 的程式。請在「伺服器設定 → 供應商」中從 ACP 登錄檔重新安裝，或在「自定義助手」中更改它的命令。",
   "error.provider.customAgentCheckTimedOut": "該助手在 20 秒內沒有響應。",
   "error.provider.customAgentCheckStopped": "該助手在響應之前就停止了。",
   "error.provider.customAgentProtocolVersion": "該助手使用 ACP 版本 {version}。OpenBot 使用版本 1。",
@@ -618,6 +623,7 @@ export const messages = {
   "error.provider.piResumeCancelled": "Pi 取消了會話恢復。請重試。",
   "error.provider.piSessionIdentity": "Pi 返回了另一個會話。已儲存的會話沒有被替換。",
   "error.provider.piExtensionFailed": "Pi 無法載入某個擴充功能，因此已停止。請移除或更新該擴充功能，然後重試。{detail}",
+  "error.provider.piWorkspaceOnlyBlocked": "「僅工作區」阻止了 Pi 使用的檔案，因此 Pi 已停止。請嘗試「完全訪問」。",
   "error.provider.piThreadStopped": "Pi 在完成本輪之前意外停止。傳送一條訊息以繼續。",
   "error.provider.piModelInvalid": "請選擇包含供應商資訊的 Pi 模型。",
   "error.provider.piToolInvalid": "該工具返回了無效的結果。",

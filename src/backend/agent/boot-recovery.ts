@@ -35,7 +35,7 @@ import { closedQuestionTitle } from "./prompts";
 import type { ProviderRuntime } from "./provider-runtime";
 import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
-import { isCodexMissingRollout, isCodexRolloutPending, providerForAgent } from "./thread-items";
+import { isCodexMissingRollout, isCodexRolloutPending, isTextBeforeWake, providerForAgent } from "./thread-items";
 import type { ThreadLifecycle } from "./thread-lifecycle";
 
 type UnresolvedDelivery = DeliveryContext["delivery"];
@@ -186,10 +186,18 @@ export class BootRecovery {
         (context) =>
           (context?.delivery.status !== "starting" && context?.delivery.status !== "running") || fromPerson(context),
       ) &&
-      !this.#conversation
-        .ensureSnapshot(agentId, threadId)
-        .messages.some((message) => message.turnId === turnId && isAgentAnswer(message))
+      !this.#answeredTurn(agentId, threadId, turnId)
     );
+  }
+
+  #answeredTurn(agentId: string, threadId: string, turnId: string): boolean {
+    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+    const wakesInTurn = agent !== undefined && providerForAgent(agent) === "antigravity";
+    return this.#conversation
+      .ensureSnapshot(agentId, threadId)
+      .messages.some(
+        (message) => message.turnId === turnId && isAgentAnswer(message) && !(wakesInTurn && isTextBeforeWake(message)),
+      );
   }
 
   isOrphanedDelivery(deliveryId: string): boolean {
@@ -233,9 +241,7 @@ export class BootRecovery {
   ): boolean {
     return (
       this.#personMessageInOwnChat(delivery, agent, threadId) &&
-      !this.#conversation
-        .ensureSnapshot(agent.id, threadId)
-        .messages.some((message) => turnId !== null && message.turnId === turnId && isAgentAnswer(message))
+      (turnId === null || !this.#answeredTurn(agent.id, threadId, turnId))
     );
   }
 
@@ -669,6 +675,9 @@ export class BootRecovery {
         );
       }
     }
+  });
+
+  readonly compactImportedHistory = Effect.fn("BootRecovery.compactImportedHistory")(function* (this: BootRecovery) {
     if (this.#historyCompacted) return;
     this.#historyCompacted = true;
     yield* compactImportedProviderHistory(this.#store.database).pipe(
@@ -828,6 +837,7 @@ export class BootRecovery {
         const run = requestId ? this.#mailbox.routineDeliveryOfRequest(agentId, requestId) : null;
         return run !== null && this.#hooks.quietRunDelivery(run.delivery.id);
       },
+      skippableTaskReport: (deliveryId) => this.#mailbox.isSkippableTaskReport(deliveryId),
       requestAnswered: (deliveryId) =>
         this.#mailbox.hasOwnReplyFrom(deliveryId) || this.#mailbox.hasSentResultFor(deliveryId),
       requestReplied: (deliveryId) => this.#mailbox.hasOwnReplyFrom(deliveryId),

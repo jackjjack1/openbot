@@ -392,18 +392,27 @@ submenu. "Stop all Computer Use" shows when 2 or more agents work. The tray stay
 active, also when the app does not keep running in the background.
 
 A stop (`stopAgentComputerUse`) does not stop the turn and does not reset the agent or its thread.
-The tap sends `session_end` for the agent's driver sessions on a separate connection, and keeps the
-proxy's sockets open: when the tap closes them, the proxy stops and the provider gets
-"Not connected". Each later tool call of that agent gets a local refusal
+The tap calls the driver's `end_session` tool for each driver session that the agent used, the unnamed
+one and each `session` name, on a separate connection. This runs the driver's cleanup: it releases a
+held mouse button and ends the agent's own recording, but not the recording of another agent. The tap
+does not send `session_end`: the driver reads it as "the proxy has closed" and then refuses each name
+from that proxy, also in `start_session` (#25276). The tap keeps the proxy's sockets open: when it
+closes them, the proxy stops and the provider gets "Not connected". Each later tool call of that agent gets a local refusal
 (`error.computerUse.stoppedByUser`) in answer order, and does not reach the driver. The agent
 reads the refusal and continues without Computer Use. The tap follows the agent's running threads
 from the `turn-started` and `turn-completed` events. A stop applies to the threads that run at the
 time of the stop, and ends when the last of them completes without a continuation. A driver restart keeps the stop in effect.
 Another thread of the same agent that ends does not end the stop. When the agent runs no turn, a stop does nothing,
-so a late menu click cannot refuse the next turn. When the stop ends, at the
-agent's next tool call, the tap first sends `start_session` with the old session ID on the proxy's
-connection, which revives the session, and drops that answer. A `session_begin` from another
-connection does not revive it.
+so a late menu click cannot refuse the next turn. When the stop ends, the
+tap sends `start_session` on the proxy's connection before the agent's next call in each session that
+the stop ended, and drops that answer. It does this until one succeeds, because the driver refuses it
+while a call from before the stop still runs. The driver keeps a name that `end_session` ended after
+its proxy closes, so the tap keeps the names for each agent: a new provider process, or the next
+session on a shared computer, can use the old name. A session that the agent ended itself stays ended.
+The driver lets one connection end the session of another. So the tap ends only sessions that the
+agent's own live proxies use: it forgets a name when the driver refuses it, because another agent can
+hold it, and when the proxy that used it closes, because another agent can take it over.
+A `session_begin` from another connection does not revive a session.
 
 When the user turns off Computer Use in the agent's settings, `AgentService` sends the same stop
 (`stopComputerUse`), so a running turn loses Computer Use at once. The next turn starts without

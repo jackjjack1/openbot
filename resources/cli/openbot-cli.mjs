@@ -195,7 +195,8 @@ async function deliveryState(target, agent, id, wait) {
       if (wait === undefined) return { data: current, code: EXIT.done };
       if (["queued", "running"].includes(current.status)) {
         const pending = await request(target, "GET", `${path}/pending`);
-        if (pending.approvals.length || pending.prompts.length || pending.browserTakeovers.length) {
+        const holdsTurn = pending.prompts.some((/** @type {{ detached?: true }} */ prompt) => !prompt.detached);
+        if (pending.approvals.length || holdsTurn || pending.browserTakeovers.length) {
           return { data: { ...current, pending, state: "needs-person" }, code: EXIT.needsPerson };
         }
       }

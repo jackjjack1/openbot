@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.relayHint": "Verzoeken en antwoorden gaan via OpenBot. OpenBot slaat ze niet op.",
   "mobile.server.drawer.local": "Lokaal",
   "mobile.server.remoteDesktop.title": "Computer bedienen",
   "mobile.server.remoteDesktop.unlockPrompt": "Ontgrendel om de computer te bedienen",
@@ -379,7 +380,7 @@ export const messages = {
   "mobile.server.settings.leave": "Server verlaten",
   "mobile.server.settings.removeTitle": "{name} verwijderen?",
   "mobile.server.settings.removeBody":
-    "Hiermee verwijder je de server uit de accountdienst voor alle leden. Bestanden en chats op de computer blijven bewaard. Registreer de server vanaf die computer om hem weer te gebruiken.",
+    "Hiermee verwijder je de server uit je account op al je apparaten en voor alle leden. Bestanden en chats op de computer blijven bewaard. Zet Publiceer deze server aan in Serverinstellingen > Leden in de OpenBot-app op die computer om hem weer te gebruiken. Heeft die computer geen OpenBot-venster, voer daar dan openbot mobile-connect uit. Andere leden hebben een nieuwe uitnodiging nodig.",
   "mobile.server.settings.remove": "Server verwijderen",
   "mobile.server.settings.hide": "Server verbergen",
   "mobile.server.settings.show": "Server tonen",
@@ -1099,6 +1100,8 @@ export const messages = {
     "WhatsApp heeft deze server uit de gekoppelde apparaten verwijderd. Koppel het nummer opnieuw.",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot kan WhatsApp op dit nummer niet bereiken. Verbind opnieuw of koppel het nummer los.",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot is de verbinding met WhatsApp kwijt en maakt zelf opnieuw verbinding. Berichten van agents wachten een paar minuten.",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable":
     "OpenBot kan de opgeslagen sleutels van dit nummer niet lezen. Koppel het nummer opnieuw.",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp vroeg OpenBot te wachten. Het probeert het opnieuw om {time}.",
@@ -1412,6 +1415,8 @@ export const messages = {
   "mobile.server.providers.disconnectTitle": "{name} ontkoppelen?",
   "mobile.server.providers.disconnectBody":
     "OpenBot meldt {provider} af op de server. De agents wachten tot je {provider} opnieuw koppelt.",
+  "mobile.server.providers.disconnectUsesKeyBody":
+    "OpenBot meldt {provider} af op de server. De agents gebruiken daarna de opgeslagen API-sleutel en Anthropic brengt het API-tegoed van de sleutel in rekening.",
   "mobile.server.providers.resetUsage": "Gebruik resetten",
   "mobile.server.providers.resettingUsage": "Resetten…",
   "mobile.server.providers.resetUsageTitle": "Het gebruik van {name} resetten?",
@@ -1437,7 +1442,7 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini gebruikt deze sleutel, niet je Google AI-abonnement. Het gebruik van het abonnement wordt niet getoond.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic brengt het API-tegoed van de sleutel in rekening, niet je Claude-abonnement. Kies het API-sleutelaccount in het modelmenu van een agent. Als Claude niet is ingelogd, gebruiken alle agents de sleutel.",
+    "Anthropic brengt het API-tegoed van de sleutel in rekening, niet je Claude-abonnement. Kies het API-sleutelaccount in het modelmenu van een agent. Als je nooit bij Claude bent ingelogd, of als je de verbinding met Claude verbreekt, gebruiken alle agents de sleutel. Als je inlog bij Claude verloopt, stoppen de agents op dat account tot je opnieuw inlogt.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT gebruikt deze sleutel, niet je ChatGPT-abonnement. OpenAI rekent elk verzoek af op de sleutel. Het gebruik van het abonnement wordt niet getoond.",
   "mobile.server.providers.codexKeyAlternative":

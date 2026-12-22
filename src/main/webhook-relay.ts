@@ -1,3 +1,4 @@
+import { MCP_RELAY_PATH } from "@openbot/contracts/signal-protocol/mcp-relay";
 import { WEBHOOK_EVENTS_PATH } from "@openbot/contracts/signal-protocol/webhook-route";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -98,6 +99,21 @@ export class WebhookRelay implements HostWebhookRelay {
   }
 
   readonly registerRoute = Effect.fn("WebhookRelay.registerRoute")(function* (this: WebhookRelay, routeId: string) {
+    const hostId = yield* this.#register(routeId);
+    const domain = this.#options.domain();
+    if (domain !== null) return webhookDomainUrl(domain, routeId);
+    return `${yield* this.#origin(hostId)}${WEBHOOK_EVENTS_PATH}/${encodeURIComponent(routeId)}`;
+  }).bind(this);
+
+  readonly registerMcpRoute = Effect.fn("WebhookRelay.registerMcpRoute")(function* (
+    this: WebhookRelay,
+    routeId: string,
+  ) {
+    const hostId = yield* this.#register(routeId);
+    return `${yield* this.#origin(hostId)}${MCP_RELAY_PATH}/${encodeURIComponent(routeId)}`;
+  }).bind(this);
+
+  readonly #register = Effect.fn("WebhookRelay.register")(function* (this: WebhookRelay, routeId: string) {
     const hostId = yield* this.#host();
     const register = this.#options.account.registerWebhookRoute(hostId, routeId);
     yield* register.pipe(
@@ -114,19 +130,18 @@ export class WebhookRelay implements HostWebhookRelay {
     );
     this.#removed = false;
     this.#credentialReplaced = false;
-    const domain = this.#options.domain();
-    if (domain !== null) return webhookDomainUrl(domain, routeId);
+    return hostId;
+  });
+
+  readonly #origin = Effect.fn("WebhookRelay.origin")(function* (this: WebhookRelay, hostId: string) {
     if (this.#publicOrigin?.hostId !== hostId) {
       const ticket = yield* this.#options.account.issueRemoteHostTicket(hostId);
       const url = new URL(ticket.signalUrl);
       url.protocol = url.protocol === "ws:" ? "http:" : "https:";
-      url.pathname = WEBHOOK_EVENTS_PATH;
-      url.search = "";
-      url.hash = "";
-      this.#publicOrigin = { hostId, url: url.toString() };
+      this.#publicOrigin = { hostId, url: url.origin };
     }
-    return `${this.#publicOrigin.url}/${encodeURIComponent(routeId)}`;
-  }).bind(this);
+    return this.#publicOrigin.url;
+  });
 
   readonly revokeRoute = Effect.fn("WebhookRelay.revokeRoute")(function* (this: WebhookRelay, routeId: string) {
     const hostId = yield* this.#host();

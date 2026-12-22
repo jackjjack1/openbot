@@ -319,6 +319,9 @@ start old provider processes to get work steps. Existing stored conversations an
 Two deferred tools recover omitted text without model calls for search or summarization:
 
 - `history_search` searches the calling conversation, with five results by default and ten maximum.
+  A query can also match a saved tool name, its status and its redacted error in the same step.
+  `matchedTools` gives up to three matching steps, completed steps first. Message offsets still
+  refer to the chat text. Search reads the trace on the message and does not open provider files.
   Each excerpt is at most 400 characters. Its serialized tool result is at most 8,000 characters.
 - `history_read` returns recent messages, a named message, or a page before a returned cursor or
   a returned `messageId` of the same conversation.
@@ -579,6 +582,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
   idle Codex app server 30 minutes after its last use, not after the 10 minutes of the other
   provider CLIs (#16388). A Workspace only Codex process still stops after 10 minutes.
+- Each provider that is on starts at launch, to read its sign-in state and models. `ProviderRuntime`
+  stops a provider that no agent uses 60 s after its start, and does not wait for the next idle check.
+  Its state and models stay in the app. While no agent has a provider, such as in the first setup, the
+  slower idle check applies. `bun run test:provider-unused-release` checks this.
 - A message to a provider CLI that stopped for idleness is stored at once
   (`ProviderRuntime.wakesAfterIdleStop`), and the drain starts the CLI again, so the chat shows the
   agent working during the start. After a failed start, or after any other stop, a send waits for
@@ -2581,7 +2588,8 @@ that is already added.
 ### Disconnect the own sign-in
 
 Settings > Providers shows **Disconnect** in the ⋯ menu of the connected own sign-in of Claude,
-Codex, Grok, Muse, Cursor, Devin, GitHub Copilot, Mistral and Gemini (issue #3487). Claude and Codex have an `accounts.signOut` command
+Codex, Grok, Muse, Cursor, Devin, GitHub Copilot, Mistral and Gemini (issue #3487). Claude also shows it
+when its own sign-in ended and an API key is saved. Claude and Codex have an `accounts.signOut` command
 (`claude auth logout`, `codex logout`), which also signs out an account folder before its removal.
 Grok, Muse, Cursor, Devin, GitHub Copilot, Mistral and Gemini have a driver `signOut` (`grok logout`, `muse logout`,
 `cursor-agent logout`, `devin auth logout`, the ACP `logout` method of `copilot --acp` and of

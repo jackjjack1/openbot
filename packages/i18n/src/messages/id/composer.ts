@@ -152,6 +152,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Gagal menyiapkan model suara. Coba lagi.",
   "composer.voice.noSpeechRecorded": "Tidak ada ucapan yang direkam.",
   "composer.voice.noSpeechDetected": "Tidak ada ucapan yang terdeteksi.",
+  "composer.voice.transcriptTooShort": "Hanya sebagian kecil rekaman ini yang ditranskripsikan.",
   "composer.voice.silentMicrophone": "Mikrofon “{microphone}” tidak mengirim suara.",
   "composer.voice.silentMicrophoneUnnamed": "Mikrofon tidak mengirim suara.",
   "composer.voice.silentMicrophoneHelp.mac":

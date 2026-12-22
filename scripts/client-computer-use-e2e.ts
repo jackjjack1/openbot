@@ -30,6 +30,7 @@ const SESSION_ID = "session-bob-desktop";
 const AGENT = { id: "agent-ada", name: "Ada" };
 const AGENT_COLOR = "#3B82F6";
 const TAP_ID = remoteComputerUseId(SERVER_ID, AGENT.id);
+const NAMED_SESSION = { session: "read" };
 const TRAY_LABELS = {
   heading: "Computer Use",
   more: "More agents",
@@ -300,6 +301,7 @@ async function main() {
       { afterAlways: summary(afterAlways), failing: summary(failing), asked: asked.length },
     );
 
+    await tool({ action: "computer_use", tool: "list_windows", arguments: NAMED_SESSION });
     await Effect.runPromise(bridge.stop(TAP_ID));
     const trayAfterStop = await until(() => !trayLabels().some((label) => label.includes("Ada")));
     const endedByStop = await until(
@@ -319,10 +321,11 @@ async function main() {
 
     answers.push("allow");
     const resumed = await tool({ action: "computer_use", tool: "list_windows", arguments: {} });
+    const resumedNamed = await tool({ action: "computer_use", tool: "list_windows", arguments: NAMED_SESSION });
     check(
-      "after a new approval the agent can use the computer again in a new session",
-      resumed.success && asked.length === 5 && bridge.active(),
-      { resumed: summary(resumed) },
+      "after a new approval the agent can use the computer again in a new session, also with its old session name",
+      resumed.success && resumedNamed.success && asked.length === 5 && bridge.active(),
+      { resumed: summary(resumed), resumedNamed: summary(resumedNamed) },
     );
 
     const parallel = await Promise.all([

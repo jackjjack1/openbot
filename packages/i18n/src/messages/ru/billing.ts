@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Сменить тариф {name} на {plan}",
   "billing.planChange.keepTitle": "Оставить {name} на {plan}",
   "billing.planChange.moveNote":
-    "Сервер переедет на более мощную машину, когда им никто не пользуется. Он будет недоступен несколько минут.",
+    "Сервер переедет на более мощную машину, когда им никто не пользуется. Он будет недоступен обычно от 5 до 30 минут.",
   "billing.planChange.keepsUntil": "{name} остаётся на {plan} до {date}.",
   "billing.planChange.keepDescription": "Переход на {plan} {date} отменён.",
   "billing.planChange.restOfPeriod": "{plan}, остаток этого периода",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Не удалось загрузить цену. Повторите попытку.",
   "billing.planChange.moveTitle": "Перенести {name} на машину {plan}",
   "billing.planChange.moveChoice":
-    "Перенесите его сейчас, или он перенесётся сам, когда им никто не пользуется. Во время переноса он будет недоступен несколько минут.",
+    "Перенесите его сейчас, или он перенесётся сам, когда им никто не пользуется. Во время переноса он будет недоступен обычно от 5 до 30 минут.",
   "billing.planChange.moveNow": "Перенести сейчас",
   "billing.planChange.moveLater": "Позже",
   "billing.planChange.movingDescription":
-    "Сервер будет недоступен несколько минут. Это окно можно закрыть: перенос продолжится.",
+    "Сервер будет недоступен обычно от 5 до 30 минут. Это окно можно закрыть: перенос продолжится.",
   "billing.planChange.moveWaiting": "Ожидание начала переноса",
   "billing.planChange.movedTitle": "{name} работает на машине {plan}",
   "billing.planChange.movedDescription": "Ваши агенты, чаты и файлы на новой машине.",

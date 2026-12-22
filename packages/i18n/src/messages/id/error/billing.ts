@@ -50,6 +50,7 @@ export const messages = {
   "error.billing.mediaBusy": "Layanan pembuatan sedang sibuk. Coba lagi sebentar lagi.",
   "error.billing.mediaJobNotFound": "Proses pembuatan ini tidak ditemukan.",
   "error.billing.mediaResultUnavailable": "Hasil pembuatan ini sedang tidak tersedia. Coba lagi nanti.",
+  "error.billing.mediaResultInvalid": "Model mengirim file yang bukan gambar atau video. Coba model lain.",
   "error.billing.mediaSignInRequired": "Masuk atau gunakan server untuk membuat konten dengan kredit.",
   "error.billing.licenseOneUser": "Lisensi ini untuk 1 pengguna. Beralihlah ke Team untuk menambah pengguna.",
   "error.billing.licensePlanChange":

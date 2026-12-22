@@ -81,6 +81,7 @@ export const messages = {
     "النموذج «{model}» لا يدعم مستوى الاستدلال «{effort}». المستويات المدعومة: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "النموذج «{model}» ليس له إعداد لمستوى الاستدلال، لذلك لا يمكنك تغيير مستواه.",
+  "error.agent.providerNotConnected": "{provider} غير متصل. اربطه في إعدادات الخادم ← المزوّدون.",
   "error.agent.noStartingModelInSettings":
     "لا يتوفر نموذج لدى {provider}، ولا لدى أي مزوّد آخر مسجّل الدخول. سجّل الدخول إلى مزوّد، أو غيّر المزوّد الافتراضي في إعدادات الخادم ← المزوّدون.",
   "error.agent.noStartingModel":

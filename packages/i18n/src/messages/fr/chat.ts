@@ -115,6 +115,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "{done} réponses reçues sur {total}",
   "chat.awaiting.ended": "Demandes terminées",
+  "chat.awaiting.allIn": "Toutes les réponses reçues",
   "chat.awaiting.endedCount": "{done} réponses · {failed} échecs",
   "chat.awaiting.endedSummary": "{done} réponses, {failed} échecs",
   "chat.awaiting.state.asked": "Demandé",
@@ -615,4 +616,14 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "Affichée sans scripts ni contenu distant, car le contenu distant est désactivé sur ce serveur.",
   "chat.remoteContent.runPage": "Lancer la page",
+  "chat.teammateReply.status": "Statut",
+  "chat.teammateReply.result": "Résultat",
+  "chat.teammateReply.evidence": "Preuve",
+  "chat.teammateReply.unblock": "Pour débloquer",
+  "chat.teammateReply.next": "Étape suivante",
+  "chat.teammateReply.done": "terminé",
+  "chat.teammateReply.partial": "partiel",
+  "chat.teammateReply.blocked": "bloqué",
+  "chat.teammateReply.paused": "en pause",
+  "chat.teammateReply.noReply": "sans réponse",
 } as const satisfies PartialTranslation<typeof source>;

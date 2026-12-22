@@ -21,6 +21,12 @@ export const messages = {
   "status.agent.modelReturnedAfterLimit": "用量上限已結束。已切換回 {model}。",
   "status.agent.modelTriedAfterLimit": "已切換回 {model} 以重試。供應商未顯示用量上限是否已結束。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
+  "status.agent.routineSkippedRunQueued": "已跳過：上一次執行仍在佇列中等待",
+  "status.agent.routineSkippedRunWaitsOtherWork": "已跳過：上一次執行在等待智慧體的其他工作完成",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "已跳過：上一次執行在等待用量上限結束",
+  "status.agent.routineSkippedRunWaitsSignIn": "已跳過：上一次執行在等待登入供應商",
+  "status.agent.routineSkippedRunWaitsComputer": "已跳過：上一次執行在等待執行 OpenBot 的電腦空出資源",
+  "status.agent.routineSkippedRunWaitsProvider": "已跳過：上一次執行在等待供應商啟動",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
   "status.agent.modelSwitchedForError": "供應商出錯。已切換到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
@@ -53,6 +59,8 @@ export const messages = {
     "擷取位於 {x}, {y}、大小為 {width} × {height} 點的螢幕區域，並把圖片傳送給該助手的模型。",
   "status.agent.vaultCardFill":
     "在 {site} 上填寫已儲存的銀行卡 {card}。你批准後，助手可以在此網站上填寫此卡而無需再次批准。可在「伺服器設定 > 保險庫」中移除該網站。",
+  "status.agent.solveSecurityCheck":
+    "允許此助手完成 {site} 的安全驗證（CAPTCHA）。批准後，它在以後的任務和自動化任務中也會這樣做。要停止，請在助手的設定中刪除 {site} 的記憶。如果想自己完成此驗證，請拒絕。",
   "status.agent.reportProblem": "這會成為一個公開的 GitHub issue，附帶應用版本和你的系統資訊。不會顯示你的名字。",
   "status.agent.reportPhoneProblem":
     "這會成為一個公開的 GitHub issue，附帶應用版本、你的系統資訊，以及手機的版本、系統資訊和支援日誌。不會顯示你的名字。",

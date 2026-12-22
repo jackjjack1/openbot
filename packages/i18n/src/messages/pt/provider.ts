@@ -203,7 +203,7 @@ export const messages = {
   "provider.geminiKey.label": "Chave de API do Gemini",
   "provider.claudeKey.title": "Chave de API da Anthropic",
   "provider.claudeKey.description":
-    'Salve uma chave de API da Anthropic no host. A Anthropic cobra cada solicitação no crédito de API da chave, não no seu plano do Claude. Para usá-la em um agente, selecione a conta "Chave de API" no menu de modelos do agente. Quando o Claude não está conectado, todos os agentes usam a chave.',
+    'Salve uma chave de API da Anthropic no host. A Anthropic cobra cada solicitação no crédito de API da chave, não no seu plano do Claude. Para usá-la em um agente, selecione a conta "Chave de API" no menu de modelos do agente. Se você nunca entrou no Claude, ou se o desconectar, todos os agentes usam a chave. Se o seu login no Claude expirar, os agentes dessa conta param até você entrar novamente.',
   "provider.claudeKey.label": "Chave de API da Anthropic",
   "provider.codexAccountKey.description":
     "O Codex salva a chave neste computador só para esta conta. A OpenAI cobra cada solicitação na chave, não em um plano do ChatGPT. Suas outras contas não mudam.",

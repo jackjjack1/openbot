@@ -21,6 +21,7 @@ import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } 
 import { registerProviderProcess } from "./provider-processes";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { createDiagnosticStream } from "./stderr-diagnostics";
+import { reportsWindowsFileBlock } from "./windows-file-block";
 import { endProcessTree } from "./windows-process-tree";
 
 const EXIT_REPORT_WAIT_MS = 2_000;
@@ -119,7 +120,9 @@ export class AcpConnection {
     const wrote = () => {
       this.#lastOutputAt = Date.now();
     };
+    let answered = false;
     child.stdout.on("data", () => {
+      answered = true;
       wrote();
       this.#lastStdoutAt = this.#lastOutputAt;
     });
@@ -181,7 +184,9 @@ export class AcpConnection {
       emit: (message) => {
         lastDiagnostic = message;
         if (crashDiagnostic === null && CRASH_LINE.test(message)) crashDiagnostic = message;
-        if (causeDiagnostic === null && this.options.causeLine?.(message)) causeDiagnostic = message;
+        const blockedBeforeAnswer = !answered && reportsWindowsFileBlock(message);
+        if (causeDiagnostic === null && (blockedBeforeAnswer || this.options.causeLine?.(message)))
+          causeDiagnostic = message;
         this.options.diagnostic(message, { duringStop: this.#stoppedProcesses.has(child), stderr: true });
       },
     });

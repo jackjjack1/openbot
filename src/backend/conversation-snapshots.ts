@@ -454,7 +454,10 @@ export function isClaudeCompactionSummary(text: string): boolean {
 }
 
 export function isClaudeLocalCommand(text: string): boolean {
-  return /^<(?:command-name|local-command-stdout|local-command-stderr)>/.test(text.trimStart());
+  return (
+    /^<(?:command-name|local-command-stdout|local-command-stderr)>/.test(text.trimStart()) ||
+    /\n<command-name>\/[^<\n]+<\/command-name>\n\s*<command-message>/.test(text)
+  );
 }
 
 export function isClaudeInterruptMarker(text: string): boolean {

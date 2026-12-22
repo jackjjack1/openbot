@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { type WebContents, webContents } from "electron";
+import { nativeImage, type WebContents, webContents } from "electron";
 import { z } from "zod";
 import type { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -377,6 +377,127 @@ async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
   }
 }
 
+const CAPTCHA_PAGE_VARIANTS = {
+  separate: { visible: true, body: "" },
+  "password-text": { visible: false, body: "document.querySelector('#puzzle').append(value);" },
+  "split-password-text": {
+    visible: false,
+    body: "for (const letter of value) { const span = document.createElement('span'); span.textContent = letter; document.querySelector('#puzzle').append(span); }",
+  },
+  "password-field": {
+    visible: false,
+    body: "document.querySelector('#password').style.cssText = 'position:absolute;left:220px;top:220px';",
+  },
+  "other-frame": {
+    visible: false,
+    body: "const frame = document.createElement('iframe'); frame.srcdoc = value; frame.style.cssText = 'position:absolute;left:220px;top:220px;width:60px;height:40px'; document.body.append(frame);",
+  },
+  "vendor-name-in-address": {
+    visible: false,
+    body: "const frame = document.createElement('iframe'); frame.src = 'https://login.openbot.test/frame-form?next=hcaptcha.com/recaptcha/api2/'; frame.style.cssText = 'position:absolute;left:220px;top:220px;width:60px;height:40px'; document.body.append(frame);",
+  },
+  "no-captcha": { visible: false, body: "document.querySelector('#captcha-box').remove();" },
+} as const;
+
+function captchaAfterPasswordPage(variant: string): string {
+  const body = Object.entries(CAPTCHA_PAGE_VARIANTS).find(([name]) => name === variant)?.[1].body ?? "";
+  return `<!doctype html><body style="margin:0;background:#f00;height:700px">
+    <label>Password<input id="password" type="password"></label>
+    <button id="sign-in" onclick="signIn()">Sign in</button>
+    <div id="captcha-box" hidden style="position:absolute;left:200px;top:200px;width:300px;height:200px;background:#0f0">
+      <div id="puzzle"></div>
+      <button id="tile" onclick="document.title = 'Solved'" style="position:absolute;left:240px;top:150px;width:40px;height:30px;border:0;background:#0f0"></button>
+    </div>
+    <script>function signIn() { const value = document.querySelector('#password').value; document.querySelector('#captcha-box').hidden = false; ${body} }</script></body>`;
+}
+
+async function runCaptchaAfterPasswordScenario(browser: BrowserHost): Promise<void> {
+  const secret = "fixture-password-318846";
+  const results: object[] = [];
+  let passed = true;
+  for (const [variant, { visible }] of Object.entries(CAPTCHA_PAGE_VARIANTS)) {
+    const tab = await runCauseEffect(
+      browser.open(
+        `https://authentication.openbot.test/captcha-after-password?variant=${variant}`,
+        "secret-thread",
+        "secret-agent",
+      ),
+    );
+    try {
+      const contents = webContents.getAllWebContents().find((candidate) => candidate.getURL() === tab.url);
+      if (!contents) throw new Error("Missing CAPTCHA fixture.");
+      await waitForPresentedFrame(contents);
+      const params = (tool: string, args: DynamicToolCallParams["arguments"]): DynamicToolCallParams => ({
+        namespace: "openbot_browser",
+        tool,
+        threadId: "secret-thread",
+        ownerAgentId: "secret-agent",
+        turnId: "secret-turn",
+        callId: `captcha-${variant}-${tool}`,
+        arguments: args,
+      });
+      const handoff = await runCauseEffect(
+        browser.prepareSecret(
+          params("submit_secret", {
+            tabId: tab.id,
+            method: "password",
+            targets: [{ kind: "css", selector: "#password" }],
+            submission: "click",
+            submitTarget: { kind: "css", selector: "#sign-in" },
+          }),
+        ),
+      );
+      const outcome = await runCauseEffect(handoff.submit(secret, false));
+      const shot = await runCauseEffect(browser.handleDynamicTool(params("screenshot", { tabId: tab.id }))).then(
+        (result) => (result.success ? result : null),
+        () => null,
+      );
+      const full = await runCauseEffect(browser.screenshot(tab.id)).then(
+        () => true,
+        () => false,
+      );
+      const item = shot?.contentItems.find((content) => content.type === "inputImage");
+      const text = shot?.contentItems.find((content) => content.type === "inputText")?.text ?? "";
+      const image = item ? nativeImage.createFromDataURL(item.imageUrl) : null;
+      const size = image?.getSize() ?? null;
+      const pixels = image?.toBitmap();
+      const outside = pixels
+        ? Array.from({ length: pixels.length / 4 }, (_, index) => index * 4).filter(
+            (offset) => (pixels[offset + 1] ?? 0) < 200 || (pixels[offset + 2] ?? 0) > 80,
+          ).length
+        : null;
+      const offset = /at x (\d+), y (\d+) of the page/u.exec(text);
+      let solved = false;
+      if (offset) {
+        await runCauseEffect(
+          browser.handleDynamicTool(
+            params("click", {
+              tabId: tab.id,
+              target: { kind: "point", x: Number(offset[1]) + 260, y: Number(offset[2]) + 165 },
+            }),
+          ),
+        );
+        solved = (await contents.executeJavaScript("document.title", true)) === "Solved";
+      }
+      const ok =
+        !full &&
+        (visible
+          ? shot !== null && size?.width === 300 && size.height === 200 && outside === 0 && solved
+          : shot === null);
+      if (!ok) passed = false;
+      results.push({ variant, ok, outcome, shown: shot !== null, fullPageShown: full, size, outside, solved });
+    } finally {
+      await runCauseEffect(browser.close(tab.id));
+    }
+  }
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(
+    ".openbot-build/browser-captcha-after-password.json",
+    JSON.stringify({ status: passed ? "passed" : "issues_found", variants: results }, null, 2),
+  );
+  if (!passed) throw new Error(`The CAPTCHA image after a password was wrong: ${JSON.stringify(results)}`);
+}
+
 async function runStayedCodeScenario(browser: BrowserHost): Promise<void> {
   const tab = await runCauseEffect(
     browser.open("https://authentication.openbot.test/wrong-code", "secret-thread", "secret-agent"),
@@ -455,6 +576,10 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         { headers: { "Content-Type": "text/html" } },
       );
     if (url.hostname !== "authentication.openbot.test") return new Response("Not found", { status: 404 });
+    if (url.pathname === "/captcha-after-password")
+      return new Response(captchaAfterPasswordPage(url.searchParams.get("variant") ?? "separate"), {
+        headers: { "Content-Type": "text/html" },
+      });
     if (url.pathname === "/wrong-code")
       return new Response(
         `<!doctype html><body>
@@ -603,6 +728,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
   await runCauseEffect(browser.close(seed.id));
   try {
     await runStayedCodeScenario(browser);
+    await runCaptchaAfterPasswordScenario(browser);
     await runBitwardenBrowserSmoke(browser);
     for (const [method, path] of [
       ["password", "login"],

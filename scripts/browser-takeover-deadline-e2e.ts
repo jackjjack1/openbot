@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Deferred, Effect, Schema } from "effect";
+import { NO_APPROVAL_AUTOMATION } from "../src/backend/agent/approval-automation";
 import { AttentionRegistry, type AttentionRegistryOptions } from "../src/backend/agent/attention-registry";
 import { ownerCardWaitingResult, vaultRequestFormSpec } from "../src/backend/agent/prompts";
 import { DIRECT_BROWSER_TOOL_DEFINITIONS, discoverTools } from "../src/backend/agent/tool-catalog";
@@ -1045,6 +1046,60 @@ try {
     assert.equal(limitedCards().length, 0, "the message did not close the card");
     assert.equal(releasedAnswers.length, late, "the agent got a late answer for the user's own message");
     return "closed";
+  });
+
+  await step("a message of a script closes a released card and leaves an open question", async () => {
+    await callOn(limited, "request_takeover", "turn-limit-script");
+    limited.clearForTurn(THREAD, "turn-limit-script", true);
+    assert.equal(limitedCards().length, 1);
+    const id = nextRequest++;
+    limited.surfaceDynamicPrompt(client, {
+      id,
+      method: "item/tool/call",
+      params: {
+        threadId: THREAD,
+        turnId: "turn-limit-script-question",
+        callId: `call-${id}`,
+        namespace: "openbot",
+        tool: "ask_user",
+        arguments: { questions: [{ id: "q1", header: "Plan", question: "Which plan?" }] },
+      },
+    });
+    assert.equal(answerOf(await client.answered(id)).status, "waiting");
+    limited.cancelReleasedTakeovers(AGENT, THREAD);
+    assert.equal(limitedCards().length, 0, "the script message did not close the card");
+    assert.equal(limited.runtimeAttention().pendingPrompts.length, 1, "the script message closed the question");
+    limited.closeDetachedForUserMessage(AGENT, THREAD);
+    assert.equal(limited.runtimeAttention().pendingPrompts.length, 0, "the message of the user left the question");
+    return "closed";
+  });
+
+  await step("a question of a background subagent holds only its own turn", async () => {
+    const registry = limitedRegistry(() => null);
+    const id = nextRequest++;
+    const before = snapshot.activeTurnId;
+    snapshot.activeTurnId = "turn-subagent";
+    registry.surfaceDynamicPrompt(client, {
+      id,
+      method: "item/tool/call",
+      subagent: true,
+      params: {
+        threadId: THREAD,
+        turnId: "turn-subagent",
+        callId: `call-${id}`,
+        namespace: "openbot",
+        tool: "ask_user",
+        arguments: { questions: [{ id: "q1", header: "Plan", question: "Which plan?" }] },
+      },
+    });
+    assert.equal(registry.localAttention(AGENT).prompts[0]?.detached, undefined, "the open turn has no mark");
+    registry.clearForTurn(THREAD, "turn-subagent", true);
+    snapshot.activeTurnId = null;
+    assert.equal(registry.localAttention(AGENT).prompts[0]?.detached, true, "the ended turn still holds the wait");
+    registry.clearForTurn(THREAD, "turn-subagent", false);
+    assert.equal(registry.localAttention(AGENT).prompts.length, 0);
+    snapshot.activeTurnId = before;
+    return "marked after the turn";
   });
 
   await step("a chat with no late answer target closes the card at the limit", async () => {
@@ -2216,6 +2271,74 @@ try {
     } finally {
       await runCauseEffect(connector.disconnect());
     }
+  });
+
+  await step("an untried security check asks for approval before a takeover", async () => {
+    const approved: string[] = [];
+    let checkHost: string | undefined = "shop.example.test";
+    let routineRun = false;
+    const checks = new AttentionRegistry({
+      ...registryOptions,
+      browser: { ...registryOptions.browser, untriedCheckHost: () => checkHost },
+      routines: { ...registryOptions.routines, runsTurn: () => routineRun },
+      approvalAutomation: { ...NO_APPROVAL_AUTOMATION, autoApproves: () => true },
+      securityChecks: {
+        needed: (_agentId, hostname) => !approved.includes(hostname),
+        approve: (_agentId, hostname) => approved.push(hostname),
+      },
+    });
+    const card = async () => {
+      let open = checks.runtimeAttention().pendingApprovals[0];
+      while (!open) {
+        await new Promise((done) => setImmediate(done));
+        open = checks.runtimeAttention().pendingApprovals[0];
+      }
+      return open;
+    };
+    const takeovers = () => checks.runtimeAttention().pendingBrowserTakeovers.length;
+    const decide = (requestId: RequestId, decision: "accept" | "decline") =>
+      runCauseEffect(checks.respondToApproval({ requestId, decision }));
+    const takeoverOpens = async (turnId: string) => {
+      const waiting = callOn(checks, "request_takeover", turnId);
+      while (takeovers() === 0) await new Promise((done) => setImmediate(done));
+      const open = checks.runtimeAttention();
+      assert.equal(open.pendingApprovals.length, 0, "a takeover showed the approval card again");
+      const requestId = open.pendingBrowserTakeovers[0]?.requestId;
+      assert(requestId !== undefined);
+      await runCauseEffect(checks.respondToBrowserTakeover({ requestId, decision: "cancel" }));
+      return answerOf(await waiting);
+    };
+
+    const refused = callOn(checks, "request_takeover", "check-turn-1");
+    const refusedCard = await card();
+    assert.match(refusedCard.reason ?? "", /shop\.example\.test/u);
+    await decide(refusedCard.requestId, "decline");
+    const declined = answerOf(await refused);
+    assert.match(declined.next ?? "", /Do not try it yourself/u);
+    assert.deepEqual(approved, []);
+    await takeoverOpens("check-turn-1");
+
+    const late = answerOf(await callOn(checks, "request_takeover", "check-turn-2", DEADLINE_MS));
+    assert.equal(late.status, "waiting");
+    const lateCard = await card();
+    const again = callOn(checks, "request_takeover", "check-turn-2", USER_ANSWER_LIMIT_MS * 10);
+    await new Promise((done) => setImmediate(done));
+    assert.equal(checks.runtimeAttention().pendingApprovals.length, 1, "the second call showed a second card");
+    await decide(lateCard.requestId, "accept");
+    const allowed = answerOf(await again);
+    assert.match(allowed.next ?? "", /The user allows you/u);
+    assert.deepEqual(approved, ["shop.example.test"]);
+    assert.equal(takeovers(), 0, "an approval started a takeover");
+    await takeoverOpens("check-turn-3");
+
+    checkHost = "other.example.test";
+    routineRun = true;
+    await takeoverOpens("check-turn-4");
+    routineRun = false;
+    checkHost = undefined;
+    await takeoverOpens("check-turn-5");
+    assert.deepEqual(approved, ["shop.example.test"]);
+    return { declined, late, allowed };
   });
 
   await writeFile(

@@ -234,6 +234,7 @@ export const messages = {
   "mobile.chat.composer.voiceSettings": "Ses ayarları",
   "mobile.chat.composer.stopDictation": "Dikteyi bitir",
   "mobile.chat.composer.mention": "{name} etiketle",
+  "mobile.chat.composer.everyone": "Herkes",
   "mobile.chat.composer.skills": "Beceriler",
   "mobile.chat.composer.useSkill": "{name} becerisini kullan",
   "mobile.chat.composer.apps": "Uygulamalar",

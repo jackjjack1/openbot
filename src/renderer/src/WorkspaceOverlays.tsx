@@ -39,6 +39,7 @@ import { ProviderSignInDialogs } from "./components/ProviderSignInDialogs";
 import { useAuth } from "./features/account/account-context";
 import { ExtensionSignInPrompt, type ExtensionSignInPromptCalls } from "./features/account/ExtensionSignInPrompt";
 import { useAgents } from "./features/agents/agents-context";
+import { listAgentsWithAccounts } from "./features/agents/host-provider-accounts";
 import { desktopBrowserProfileCalls } from "./features/browser/browser-profiles-port";
 import { createBrowserProfilesStore } from "./features/browser/stores/browser-profiles-store";
 import { useConnectors } from "./features/connectors/connectors-context";
@@ -668,6 +669,12 @@ function ServerSettings() {
     customAgentsServerId,
     hostCustomAgents,
   } = useProviders();
+  const listModelAgents = (serverId: string) =>
+    listAgentsWithAccounts(
+      servers().find((candidate) => candidate.id === serverId),
+      () => appPort().agent.listAgents(serverId),
+      appPort().providerAdmin.accounts,
+    );
   const localEndpoints = useCustomProviders();
   const localAgents = useCustomAgents();
   const detection = useProviderDetection();
@@ -1129,7 +1136,18 @@ function ServerSettings() {
           openbotMcp={appPort().agent}
           linkServers={servers}
           serverAudit={{ listAgents: () => appPort().agent.listAgents(server().id) }}
-          agentDefaults={{ listAgents: () => appPort().agent.listAgents(server().id) }}
+          agentDefaults={{
+            listAgents: () => listModelAgents(server().id),
+            models: {
+              calls: { ...appPort().agent, listAgents: listModelAgents },
+              get agentStatus() {
+                return providerSettings(server())?.agentStatus;
+              },
+              get customProviders() {
+                return providerSettings(server())?.customProviders;
+              },
+            },
+          }}
           initialSection={serverSettingsSection()}
           initialSectionRequest={serverSettingsOpenRequest()}
           onSectionChange={setServerSettingsShownSection}

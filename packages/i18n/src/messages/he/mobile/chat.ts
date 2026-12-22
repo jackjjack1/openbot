@@ -239,6 +239,7 @@ export const messages = {
   "mobile.chat.composer.voiceSettings": "הגדרות קול",
   "mobile.chat.composer.stopDictation": "עצירת ההכתבה",
   "mobile.chat.composer.mention": "אזכור {name}",
+  "mobile.chat.composer.everyone": "כולם",
   "mobile.chat.composer.skills": "מיומנויות",
   "mobile.chat.composer.useSkill": "שימוש במיומנות {name}",
   "mobile.chat.composer.apps": "אפליקציות",

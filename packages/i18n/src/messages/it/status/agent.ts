@@ -22,6 +22,15 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "Tornato a {model} per riprovare. Il provider non indica se il limite di utilizzo è terminato.",
   "status.agent.routineSkippedRunOpen": "Saltata: l'ultima esecuzione non era finita",
+  "status.agent.routineSkippedRunQueued": "Saltata: l'ultima esecuzione è ancora in coda",
+  "status.agent.routineSkippedRunWaitsOtherWork":
+    "Saltata: l'ultima esecuzione attende che finisca altro lavoro dell'agente",
+  "status.agent.routineSkippedRunWaitsUsageLimit":
+    "Saltata: l'ultima esecuzione attende la fine del limite di utilizzo",
+  "status.agent.routineSkippedRunWaitsSignIn": "Saltata: l'ultima esecuzione attende un accesso al provider",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Saltata: l'ultima esecuzione attende capacità libera sul computer che esegue OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider": "Saltata: l'ultima esecuzione attende l'avvio del provider",
   "status.agent.routineSkippedUsageLimit": "Saltata: limite di utilizzo raggiunto",
   "status.agent.modelSwitchedForError": "Errore del provider. Passato a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -59,6 +68,8 @@ export const messages = {
     "Acquisizione della finestra {name} e invio dell'immagine al modello dell'agente.",
   "status.agent.screenCaptureRegion":
     "Acquisizione dell'area dello schermo a {x}, {y}, {width} × {height} punti e invio dell'immagine al modello dell'agente.",
+  "status.agent.solveSecurityCheck":
+    "Consenti a questo agente di risolvere i controlli di sicurezza (CAPTCHA) di {site}. Dopo l'approvazione, lo farà anche nelle attività e nelle routine successive. Per interrompere, elimina la memoria di {site} nelle impostazioni dell'agente. Rifiuta per risolvere tu questo controllo.",
   "status.agent.reportProblem":
     "Diventerà una issue pubblica su GitHub, con la versione dell'app e il tuo sistema. Il tuo nome non viene mostrato.",
   "status.agent.reportPhoneProblem":

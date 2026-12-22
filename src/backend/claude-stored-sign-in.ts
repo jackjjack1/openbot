@@ -212,10 +212,21 @@ const settingsSignIn = Effect.fn("ClaudeStoredSignIn.settingsSignIn")(function* 
   );
 });
 
+function claudeConfigDirectory(environment: NodeJS.ProcessEnv): string {
+  return (environment.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")).normalize("NFC");
+}
+
+export const claudeRemembersSignIn = Effect.fn("ClaudeStoredSignIn.remembers")(function* (
+  environment: NodeJS.ProcessEnv,
+) {
+  const { account } = yield* readSettings(environment, claudeConfigDirectory(environment));
+  return account !== null;
+});
+
 export const readClaudeStoredSignIn = Effect.fn("ClaudeStoredSignIn.read")(function* (environment: NodeJS.ProcessEnv) {
   if (AUTH_OVERRIDE_VARIABLES.some((name) => environment[name])) return Option.none<DynamicRecord>();
   const customConfigDirectory = Boolean(environment.CLAUDE_CONFIG_DIR);
-  const configDirectory = (environment.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")).normalize("NFC");
+  const configDirectory = claudeConfigDirectory(environment);
   if (yield* settingsSignIn(configDirectory)) return Option.none<DynamicRecord>();
   const settings = yield* readSettings(environment, configDirectory);
   const text = yield* readCredentialText(

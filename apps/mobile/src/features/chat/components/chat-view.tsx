@@ -73,6 +73,7 @@ import type { MobileAgentActivity } from "@/features/workspace/model/agent-activ
 import type { PendingApproval } from "@/features/workspace/model/pending-approvals";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { composerBottomGap, composerKeyboardOffset } from "@/shared/lib/composer-metrics";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -361,7 +362,7 @@ export function ChatView({
   const reducedTransparency = useReducedTransparency();
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === target.serverId));
   const insets = useSafeAreaInsets();
-  const keyboardOffset = Math.max(insets.bottom, 10) - 10;
+  const keyboardOffset = composerKeyboardOffset(insets.bottom);
   const [foreground, muted, fieldBackground, raised, action, actionForeground, background] = useThemeColor([
     "foreground",
     "muted",
@@ -1543,7 +1544,7 @@ export function ChatView({
                     style={{
                       paddingLeft: insets.left + 24,
                       paddingRight: insets.right + 24,
-                      paddingBottom: Math.max(insets.bottom, 10) + 6,
+                      paddingBottom: composerBottomGap(insets.bottom) + 6,
                     }}
                   >
                     {notice}
@@ -1584,6 +1585,7 @@ export function ChatView({
                     handoffFocusVersion={handoffFocusVersion}
                     onCancelReply={cancelReply}
                     mentionAgents={mentionAgents}
+                    mentionEveryone={target.kind === "channel" && mentionAgents.length > 1}
                     mentionSkills={mentionSkills}
                     mentionReferences={mentionReferences}
                     skillPickerVersion={skillPickerVersion}

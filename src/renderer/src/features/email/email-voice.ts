@@ -194,6 +194,7 @@ export function createEmailVoice(
     setComposerError: showError,
     setComposerFocusRequest: () => target()?.focus(),
     clearConversationError: () => {},
+    replaceConversationError: (_target, _shown, next) => showError(next),
     setConversationError: (_target, message) => showError(message),
     viewIsMounted: () => mounted,
     hooks: {

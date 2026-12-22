@@ -332,7 +332,7 @@ export const messages = {
     "Подготовь передачу файла оформления заказа: перечисли экраны, компоненты и стили.",
   "marketplace.plugin.figma.prompt.audit": "Проверь этот файл на непоследовательные отступы и использование цвета.",
   "marketplace.plugin.figma.prompt.assets": "Выгрузи маркетинговые значки в масштабе 2x для пакета приложения.",
-  "marketplace.plugin.paper.tagline": "Дизайн-холст на основе HTML и CSS",
+  "marketplace.plugin.paper.tagline": "Использует Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper позволяет агентам читать и записывать файл дизайна, открытый в Paper Desktop: изучать артборды, выделения, вычисленные стили, JSX и токены, а также создавать и менять фреймы, текст и стили. Установите Paper Desktop, один раз откройте его и откройте файл, прежде чем начинать. OpenBot запускает Paper CLI, который устанавливает Paper Desktop. Ключ для Paper не нужен. Инструменты записи меняют открытый файл, поэтому проверяйте каждую запись, прежде чем одобрить её.",
   "marketplace.plugin.paper.app":
@@ -343,6 +343,13 @@ export const messages = {
     "Возьми стили из этого репозитория и спроектируй в Paper страницу настроек.",
   "marketplace.plugin.paper.prompt.tokens":
     "Перечисли токены дизайна в открытом файле Paper и сравни их с нашей темой.",
+  "marketplace.plugin.paperCloud.tagline": "Без Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper позволяет агентам читать и изменять ваши файлы дизайна в Paper: изучать артборды, выделение, вычисленные стили, JSX и токены, а также создавать и менять фреймы, текст и стили. Войдите со своей учётной записью Paper. OpenBot подключается к удалённому серверу MCP Paper, поэтому Paper Desktop не нужен, даже когда ваши агенты работают на сервере. Paper называет этот сервер ранним доступом. Инструменты записи меняют ваш файл, поэтому проверяйте каждое изменение перед тем, как его одобрить.",
+  "marketplace.plugin.paperCloud.app":
+    "Читает и изменяет ваши файлы Paper через удалённый сервер MCP Paper. Каждый пользователь входит со своей учётной записью Paper.",
+  "marketplace.plugin.paperCloud.prompt.tokens":
+    "Перечислите токены дизайна в моём файле Paper и сравните их с нашей темой.",
   "marketplace.plugin.higgsfield.tagline": "ИИ-изображения, видео и аудио",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield позволяет агентам создавать изображения, видео, персонажей и аудио моделями Higgsfield, такими как Seedance, Kling, Veo и MiniMax Hailuo, проверять баланс кредитов и просматривать Asset Library. Результаты сохраняются в Assets Higgsfield пользователя. Каждый пользователь входит в свой аккаунт Higgsfield в браузере. Каждая генерация расходует кредиты этого аккаунта по стандартному тарифу, даже на безлимитном плане.",

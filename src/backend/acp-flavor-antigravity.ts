@@ -283,6 +283,14 @@ function logTail(file: string, size: number): string {
   }
 }
 
+const COMMAND_HOOK_WAIT_MS = 1_000;
+
+function antigravityCommandWaitMs(argv: readonly string[], input: unknown): number | null {
+  if (argv.some((arg) => arg.startsWith("--add-dir="))) return COMMAND_HOOK_WAIT_MS;
+  const wait = isRecord(input) ? input.WaitMsBeforeAsync : undefined;
+  return typeof wait === "number" ? wait : null;
+}
+
 function antigravityLogFolder(argv: readonly string[]): string | null {
   const home = flagValue(argv, GEMINI_DIR_FLAG);
   const appData = flagValue(argv, APP_DATA_DIR_FLAG);
@@ -565,6 +573,8 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   steerByPromptSince: "1.5.0",
   interruptToolsOnStop: true,
   streamAnswerBeforePromptReturns: true,
+  usageUpdatePerResponse: true,
+  commandBackgroundWaitMs: antigravityCommandWaitMs,
   resumesAnswerAfterThought: {
     report:
       /^\s*(?:⚠️?\s*)?(?:Error: )?The stream was interrupted\. Please continue the task you were working on\.\s*$/u,

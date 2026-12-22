@@ -7,6 +7,7 @@ import {
   agentProviderName,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONVERSATION_TRACE_TEXT_LIMIT,
+  type ConversationMessage,
   DEFAULT_PROVIDER_ACCOUNT_ID,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -22,6 +23,7 @@ import {
 } from "../agent-client";
 import { AppServerError } from "../app-server-client";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
+import { piOpenBotToolName } from "../pi-mcp-names";
 import {
   bridgedToolName,
   type DynamicToolCallParams,
@@ -547,6 +549,32 @@ function acpBridgedTool(item: ThreadItem) {
     : BUILTIN_TOOL_CATALOG.find((entry) => `${entry.namespace}_${entry.tool}` === named);
 }
 
+function acpMcpToolName(item: ThreadItem): string | null {
+  if (item.type !== "toolCall" || getString(item, "toolKind") === null) return null;
+  const args = getRecord(item, "arguments");
+  const argsServer = getString(args, "ServerName");
+  const argsTool = getString(args, "ToolName");
+  if (argsServer && argsTool) return `${argsServer}.${argsTool}`;
+  const title = getString(item, "name")?.trim() ?? "";
+  const run = ACP_MCP_TITLE.exec(title)?.[1];
+  if (run) return run;
+  const mcp = /^mcp__(.+?)__(.+)$/u.exec(title);
+  if (mcp?.[1] && mcp[2]) return `${mcp[1]}.${mcp[2]}`;
+  const separator = title.lastIndexOf(": ");
+  if (separator < 0) return null;
+  const titleTool = title.slice(separator + 2);
+  const name = title.slice(0, separator);
+  if (!titleTool || !name.endsWith(`-${titleTool}`)) return null;
+  const titleServer = name.slice(0, -(titleTool.length + 1));
+  return titleServer ? `${titleServer}.${titleTool}` : null;
+}
+
+function toolTraceName(item: ThreadItem): string | null {
+  if (item.type !== "toolCall" || getString(item, "toolKind") === null) return toolCallName(item);
+  const usage = toolUsage(item);
+  return usage?.server && usage.tool ? `${usage.server}.${usage.tool}` : (acpMcpToolName(item) ?? toolCallName(item));
+}
+
 function bridgedTool(item: ThreadItem) {
   const name = bridgedToolName(item);
   return name ? BUILTIN_TOOL_CATALOG.find((entry) => entry.name === name) : acpBridgedTool(item);
@@ -573,7 +601,9 @@ export function openBotTool(item: ThreadItem): string | null {
   if (acp) return acp.namespace === "openbot" ? acp.tool : null;
   if (item.type === "toolCall") return /^mcp__openbot__(.+)$/u.exec(getString(item, "name") ?? "")?.[1] ?? null;
   if (item.type === "mcpToolCall" && getString(item, "server") !== "openbot") return null;
-  return item.type === "dynamicToolCall" || item.type === "mcpToolCall" ? getString(item, "tool") : null;
+  if (item.type !== "dynamicToolCall" && item.type !== "mcpToolCall") return null;
+  const tool = getString(item, "tool");
+  return piOpenBotToolName(tool) ?? tool;
 }
 
 const TOOL_LOADING_NAMES: ReadonlySet<string> = new Set(["toolsearch", "tool_search", "tool_describe"]);
@@ -632,10 +662,12 @@ function messageRecipients(item: ThreadItem): string[] {
     .slice(0, INPUT_LIMITS.messageRecipients);
 }
 
-export function toolTraceDetail(item: ThreadItem): { command: string | null; recipientAgentIds: string[] | null } {
+export function toolTraceDetail(item: ThreadItem, redact: (text: string) => string) {
   const command = getString(item, "command");
   const recipients = openBotTool(item) === "send_message" ? messageRecipients(item) : [];
-  return { command, recipientAgentIds: recipients.length > 0 ? recipients : null };
+  const name = toolTraceName(item);
+  const toolName = name && /^[\p{L}\p{N}_.:-]+$/u.test(name) ? redactText(redact(name)) : null;
+  return { command, toolName, recipientAgentIds: recipients.length > 0 ? recipients : null };
 }
 
 export function toolFailed(item: ThreadItem): boolean {
@@ -890,6 +922,14 @@ export function toolActivity(item: ThreadItem, completed: boolean): AgentStepAct
 export function agentProviderAccount(agent: { providerAccountId?: string | undefined }): string | null {
   const accountId = agent.providerAccountId;
   return accountId && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID ? accountId : null;
+}
+
+export const TEXT_BEFORE_WAKE_ITEM_TYPE = "agentMessage";
+
+export function isTextBeforeWake(message: ConversationMessage): boolean {
+  return (
+    message.author === "assistant" && message.itemType === TEXT_BEFORE_WAKE_ITEM_TYPE && message.status === "completed"
+  );
 }
 
 export function providerForAgent(agent: { provider: AgentProvider }): AgentProvider {

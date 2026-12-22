@@ -130,9 +130,11 @@ interface ToolLog {
 }
 
 const namesSchema = z.record(z.string(), z.record(z.string(), z.string()));
+const placesSchema = z.array(z.object({ title: z.string(), place: z.string(), about: z.string() }));
 const answerSchema = z.object({
   status: z.string(),
-  serverPlaces: z.array(z.object({ title: z.string(), place: z.string(), about: z.string() })).optional(),
+  serverPlaces: placesSchema.optional(),
+  phonePlaces: placesSchema.optional(),
   appNames: z.object({ computer: namesSchema, phone: namesSchema }).optional(),
   next: z.string(),
 });
@@ -264,6 +266,34 @@ try {
       assert.equal(answer.status, "matches");
       assert.equal(answer.appNames, undefined);
       assert.ok(!answer.next.includes("appNames"));
+    });
+  }
+
+  const phoneSearches: Record<string, string[]> = {
+    CarPlay: ["CarPlay"],
+    "recognize only my voice speaker identification": ["Only my voice"],
+    "car driving mode voice isolation my voice only": ["Only my voice", "CarPlay"],
+    "only my voice": ["Only my voice"],
+    "Android Auto": ["CarPlay"],
+    Siri: ["Shortcuts"],
+    voice: [],
+    "change the voice": [],
+    "other voices": [],
+    "voice speed": [],
+    "voice server": [],
+    "profile picture": [],
+    "auto update": [],
+    "credit card": [],
+  };
+  for (const [setting, titles] of Object.entries(phoneSearches)) {
+    const answer = await ask(setting);
+    check(`Phone places for: ${setting}`, () => {
+      assert.deepEqual(
+        (answer.phonePlaces ?? []).map(({ title }) => title),
+        titles,
+      );
+      assert.equal(answer.next.includes("A phone place is only in the OpenBot phone app"), titles.length > 0);
+      if (titles.length > 0) assert.equal(answer.status, "matches");
     });
   }
   report.passed = true;

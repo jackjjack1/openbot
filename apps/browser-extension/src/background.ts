@@ -28,6 +28,7 @@ import {
   type XRequest,
 } from "./x-messages";
 import { type QueuedPost, readOutbox, retryWait, stillSendable, writeOutbox } from "./x-outbox";
+import { askPanels } from "./x-panel-route";
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 installPanelWindows();
@@ -135,9 +136,11 @@ const clientBrowser = startClientBrowser({
   closeOffscreenIfIdle,
 });
 
-async function ask<T>(request: XRequest, decode: (value: unknown) => T): Promise<T> {
-  const panel = await chrome.runtime.sendMessage({ ...request, kind: X_PANEL_MESSAGE }).catch(() => undefined);
-  if (isDynamicRecord(panel)) return decode(panel);
+async function ask<T>(request: XRequest, decode: (value: unknown) => T, windowId?: number): Promise<T> {
+  const panel = await askPanels(decode, [...panelWindows.values()], windowId, (panel) =>
+    chrome.runtime.sendMessage({ ...request, kind: X_PANEL_MESSAGE, panel }),
+  );
+  if (panel) return panel.answer;
   activeOffscreenRequests += 1;
   try {
     await ensureOffscreen();
@@ -342,7 +345,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (request.action === "status") {
-    void ask(request, decodeXStatus).then(
+    void ask(request, decodeXStatus, sender.tab.windowId).then(
       (status) => {
         if (status.labels) void chrome.storage.local.set({ [LABELS_KEY]: { ...status.labels } }).catch(() => undefined);
         sendResponse(status);

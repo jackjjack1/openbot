@@ -356,6 +356,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "De inlogserver heeft een clientgeheim nodig. Voer het clientgeheim in bij de inlog-app van deze server en log daarna opnieuw in.",
   "error.backend.mcpCommandNotFound": "Opdracht niet gevonden: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot kan Paper niet vinden. Installeer Paper Desktop op de computer waarop OpenBot draait. Start Paper Desktop, open een bestand en maak opnieuw verbinding. Of verbind de app Paper Cloud, die zonder Paper Desktop werkt.",
   "error.backend.mcpProviderLimit":
     "Deze agent kan maar een beperkt aantal MCP-servers gebruiken. Zet een MCP-server uit die de agent niet nodig heeft om deze server te gebruiken.",
   "error.backend.mcpRegistrationRefused":
@@ -372,6 +374,8 @@ export const messages = {
   "error.backend.mcpSignInRequired":
     "Deze server vraagt je om in te loggen. Kies Inloggen om verder te gaan in je browser.",
   "error.backend.mcpSignInOnHost": "Deze server vraagt om in te loggen. Log in via OpenBot op de hostcomputer.",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot kon de aanmelding bij deze server nu niet vernieuwen, omdat de aanmeldservice niet antwoordde. Je bent nog steeds aangemeld. Probeer het over een paar minuten opnieuw.",
   "error.backend.mcpSignInNeedsHttps":
     "Deze server vraagt om in te loggen, en OpenBot logt alleen in via https. Wijzig de URL in {url}.",
   "error.backend.mcpSignInOtherAddress":
@@ -425,6 +429,8 @@ export const messages = {
     "OpenBot kon de lokale inlogverbinding voor deze server niet starten. Start OpenBot opnieuw en probeer het nog eens.",
   "error.backend.mcpOAuthSignInNeeded":
     "De inlog bij deze MCP-server is verlopen. De gebruiker moet opnieuw inloggen in OpenBot.",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot kon de aanmelding bij deze MCP-server nu niet vernieuwen. De aanmelding blijft bewaard en de volgende aanvraag probeert het opnieuw. Blijft deze fout, dan kan de gebruiker zich in OpenBot afmelden bij de server en opnieuw aanmelden.",
   "error.backend.mcpOAuthScopeUnavailable":
     "De MCP-server heeft voor dit verzoek meer toegang nodig dan de Google-inlog van OpenBot kan geven. De inlog blijft behouden voor de andere tools, en een nieuwe inlog kan deze toegang niet geven. De gebruiker kan deze actie in de app zelf doen, bijvoorbeeld op de webpagina, of in OpenBot een eigen inlog-app voor deze server opslaan.",
   "error.backend.mcpServerUnreachable": "OpenBot kan de server niet bereiken. Controleer de URL en je netwerk.",

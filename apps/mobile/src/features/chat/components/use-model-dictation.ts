@@ -15,7 +15,7 @@ import { speechNative } from "@/features/voice/model/speech-native";
 import { transcribeWithVoiceServer, useVoiceServer, VoiceServerError } from "@/features/voice/model/voice-server";
 import { readElevenLabsKey, useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
-import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { requestMicrophoneAccess, requestRecognitionAccess, speechRecognition } from "@/shared/lib/speech-recognition";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText } from "@/shared/lib/text";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
@@ -392,8 +392,8 @@ export function useModelDictation({
       void (async () => {
         try {
           const permission = await (engine === "speech"
-            ? recognizer.requestPermissionsAsync()
-            : recognizer.requestMicrophonePermissionsAsync());
+            ? requestRecognitionAccess(recognizer)
+            : requestMicrophoneAccess(recognizer));
           if (!stillCurrent()) return;
           if (!permission.granted) {
             current.ending = "permission_denied";

@@ -5,6 +5,34 @@ The host that does the work owns the grant. It checks each tool call. Give each 
 a separate grant with the fewest actions, agents and resources it needs. API keys and peer
 credentials stay valid until you revoke them. A client can start paid work if its grant permits it.
 
+## Cloud servers
+
+An OpenBot Cloud server has a public HTTPS address and needs no proxy or domain.
+
+1. In **Server Settings → MCP access**, select **New connection**. Choose the permissions and targets.
+2. Select **Use the public HTTPS address for this key**, then **Create**.
+3. Copy the URL and API key into the client. The client must use Streamable HTTP and send the key as
+   a bearer token in the `Authorization` header.
+
+All public keys of one server have the same URL. It opens with the first public key and closes when you
+revoke the last one. The next key then gets a new URL. If the server sleeps, the first request gets
+`503` and starts the server. Try again after a few minutes. Requests start a server at most once in
+30 minutes, as for webhooks.
+
+| Limit | Value |
+| --- | --- |
+| Request | 512 KiB |
+| Reply | 1.5 MiB. A larger reply gets `502`, so `read_task_file` works for files up to about 1 MiB. |
+| Open requests for each server | 16. The next one gets `429`. A large request also gets `429` while the server still reads earlier ones. |
+| Time for one reply | 45 seconds |
+
+Requests, keys and replies pass through OpenBot Signal, which can read them in transit. It does not
+store or log them. OAuth sign-in, one-time invitations and progress messages do not work on this
+address. To connect another OpenBot server, add the URL there as a custom MCP server with an
+`Authorization` header.
+
+The rest of this page is for a server that you host yourself.
+
 ## Set up the receiving host
 
 1. Set `OPENBOT_MCP_PUBLIC_ORIGIN` in the OpenBot host environment. Use a canonical HTTPS
@@ -96,6 +124,9 @@ codes. To stop serving all remote clients, remove the public origin and restart 
 Revoke the grants too if access must stay off when you restore the origin.
 
 ## Check the connection protocol
+
+Run `bun run test:openbot-mcp-public-address` to check the Cloud address with two local Signal homes. It
+writes `.openbot-build/openbot-mcp-public-address/report.json`.
 
 Run `bun scripts/openbot-mcp-remote-e2e.ts` with Node.js and OpenSSL installed. The check
 uses a temporary TLS certificate on loopback. It writes the results to

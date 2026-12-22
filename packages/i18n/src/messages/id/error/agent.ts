@@ -96,6 +96,7 @@ export const messages = {
     "Model “{model}” tidak mendukung tingkat upaya penalaran “{effort}”. Tingkat yang didukung: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "Model “{model}” tidak memiliki pengaturan upaya penalaran sehingga tingkat upayanya tidak dapat diubah.",
+  "error.agent.providerNotConnected": "{provider} belum terhubung. Hubungkan di Pengaturan server → Penyedia.",
   "error.agent.noStartingModelInSettings":
     "Tidak ada model yang tersedia di {provider} maupun di penyedia lain yang sudah Anda masuki. Masuk ke penyedia atau ubah penyedia bawaan di Pengaturan server → Penyedia.",
   "error.agent.noStartingModel":

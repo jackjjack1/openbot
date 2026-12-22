@@ -10,6 +10,21 @@ export interface RetentionPruneResult {
 export interface RetentionPruneCursor {
   scope: "thread" | "channel";
   afterOwnerId: string | null;
+  progress?: OwnerPruneProgress;
+}
+
+interface OwnerPruneProgress {
+  ownerId: string;
+  records: "activities" | "tombstones";
+  cutoffSequence: number;
+  afterSequence: number;
+  afterRowId: number;
+  scanned: number;
+}
+
+interface OwnerPruneStep {
+  removed: number;
+  next: OwnerPruneProgress | null;
 }
 
 export interface RetentionPruneBatch extends RetentionPruneResult {
@@ -21,7 +36,7 @@ const MAX_ACTIVITIES_PER_THREAD = 500;
 const ACTIVITY_SCAN_ROWS = 4_096;
 const MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
 const OWNERS_PER_BATCH = 25;
-const ROWS_PER_DELETE = 2_000;
+const ROWS_PER_STEP = 256;
 const BATCH_MILLISECONDS = 15;
 
 export const FIRST_RETENTION_PRUNE_CURSOR: RetentionPruneCursor = { scope: "thread", afterOwnerId: null };
@@ -39,31 +54,35 @@ export function pruneDatabaseRetention(core: DatabaseCore): RetentionPruneResult
 }
 
 export function pruneDatabaseRetentionBatch(core: DatabaseCore, cursor: RetentionPruneCursor): RetentionPruneBatch {
-  const db = core.connection;
   const owners = ownersAfter(core, cursor);
   const batch: RetentionPruneBatch = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0, next: null };
   const cutoffIso = new Date(Date.now() - RETENTION_MS).toISOString();
-  const started = performance.now();
+  const deadline = performance.now() + BATCH_MILLISECONDS;
+  let afterOwnerId = cursor.afterOwnerId;
   for (const ownerId of owners) {
-    const removed = withTransaction(db, () => {
-      const activities = cursor.scope === "thread" ? pruneThreadActivities(core, ownerId, cutoffIso) : 0;
-      const tombstones = pruneSyncTombstones(core, cursor.scope, ownerId);
-      return { activities, tombstones };
-    });
-    batch.threadActivitiesRemoved += removed.activities;
-    batch.syncTombstonesRemoved += removed.tombstones;
-    if (removed.activities >= ROWS_PER_DELETE || removed.tombstones >= ROWS_PER_DELETE) {
-      batch.next = { scope: cursor.scope, afterOwnerId: ownerBefore(owners, ownerId, cursor.afterOwnerId) };
-      return batch;
+    let progress = cursor.progress?.ownerId === ownerId ? cursor.progress : firstProgress(core, cursor.scope, ownerId);
+    while (progress) {
+      if (progress.records === "activities") {
+        const step = pruneActivityStep(core, progress, cutoffIso, deadline);
+        batch.threadActivitiesRemoved += step.removed;
+        progress = step.next ?? tombstoneProgress(core, cursor.scope, ownerId);
+      } else {
+        const step = pruneTombstoneStep(core, cursor.scope, progress, deadline);
+        batch.syncTombstonesRemoved += step.removed;
+        progress = step.next;
+      }
+      if (progress && performance.now() >= deadline) {
+        batch.next = { scope: cursor.scope, afterOwnerId, progress };
+        return batch;
+      }
     }
-    if (performance.now() - started >= BATCH_MILLISECONDS) {
-      batch.next = { scope: cursor.scope, afterOwnerId: ownerId };
+    afterOwnerId = ownerId;
+    if (performance.now() >= deadline) {
+      batch.next = { scope: cursor.scope, afterOwnerId };
       return batch;
     }
   }
-  const last = owners.at(-1);
-  if (owners.length === OWNERS_PER_BATCH && last !== undefined)
-    batch.next = { scope: cursor.scope, afterOwnerId: last };
+  if (owners.length === OWNERS_PER_BATCH) batch.next = { scope: cursor.scope, afterOwnerId };
   else if (cursor.scope === "thread") batch.next = { scope: "channel", afterOwnerId: null };
   return batch;
 }
@@ -80,12 +99,15 @@ function ownersAfter(core: DatabaseCore, cursor: RetentionPruneCursor): string[]
   return databaseRows(rows).map((row) => requiredStringColumn(row, column));
 }
 
-function ownerBefore(owners: readonly string[], ownerId: string, afterOwnerId: string | null): string | null {
-  const index = owners.indexOf(ownerId);
-  return index > 0 ? (owners[index - 1] ?? afterOwnerId) : afterOwnerId;
+function firstProgress(
+  core: DatabaseCore,
+  scope: RetentionPruneCursor["scope"],
+  ownerId: string,
+): OwnerPruneProgress | null {
+  return (scope === "thread" ? activityProgress(core, ownerId) : null) ?? tombstoneProgress(core, scope, ownerId);
 }
 
-function pruneThreadActivities(core: DatabaseCore, threadId: string, cutoffIso: string): number {
+function activityProgress(core: DatabaseCore, threadId: string): OwnerPruneProgress | null {
   const boundary = databaseRow(
     core
       .statement(
@@ -96,28 +118,14 @@ function pruneThreadActivities(core: DatabaseCore, threadId: string, cutoffIso: 
       )
       .get(threadId, MAX_ACTIVITIES_PER_THREAD - 1),
   );
-  if (!boundary) return 0;
-  const cutoffSequence = requiredNumberColumn(boundary, "last_event_sequence");
-  return Number(
-    core
-      .statement(
-        `DELETE FROM projection_thread_activities
-         WHERE rowid IN (
-           SELECT rowid FROM (
-             SELECT rowid, created_at FROM projection_thread_activities
-             WHERE thread_id = ? AND last_event_sequence < ?
-             ORDER BY last_event_sequence
-             LIMIT ?
-           )
-           WHERE created_at < ?
-           LIMIT ?
-         )`,
-      )
-      .run(threadId, cutoffSequence, ACTIVITY_SCAN_ROWS, cutoffIso, ROWS_PER_DELETE).changes,
-  );
+  return boundary ? startAt(threadId, "activities", requiredNumberColumn(boundary, "last_event_sequence")) : null;
 }
 
-function pruneSyncTombstones(core: DatabaseCore, scope: "thread" | "channel", ownerId: string): number {
+function tombstoneProgress(
+  core: DatabaseCore,
+  scope: RetentionPruneCursor["scope"],
+  ownerId: string,
+): OwnerPruneProgress | null {
   const boundary = databaseRow(
     core
       .statement(
@@ -128,18 +136,121 @@ function pruneSyncTombstones(core: DatabaseCore, scope: "thread" | "channel", ow
       )
       .get(scope, ownerId, MAX_SYNC_TOMBSTONES_PER_OWNER),
   );
-  if (!boundary) return 0;
-  const cutoffSequence = requiredNumberColumn(boundary, "sequence");
-  return Number(
+  return boundary ? startAt(ownerId, "tombstones", requiredNumberColumn(boundary, "sequence")) : null;
+}
+
+function startAt(ownerId: string, records: OwnerPruneProgress["records"], cutoffSequence: number): OwnerPruneProgress {
+  return { ownerId, records, cutoffSequence, afterSequence: -1, afterRowId: -1, scanned: 0 };
+}
+
+function pruneActivityStep(
+  core: DatabaseCore,
+  progress: OwnerPruneProgress,
+  cutoffIso: string,
+  deadline: number,
+): OwnerPruneStep {
+  const rows = readUntil(
     core
       .statement(
-        `DELETE FROM sync_message_changes
-         WHERE sequence IN (
-           SELECT sequence FROM sync_message_changes
-           WHERE scope = ? AND owner_id = ? AND sequence < ? AND deleted = 1
-           LIMIT ?
-         )`,
+        `SELECT rowid AS row_id, last_event_sequence AS sequence, created_at < ? AS expired
+         FROM projection_thread_activities
+         WHERE thread_id = ? AND last_event_sequence < ? AND (last_event_sequence, rowid) > (?, ?)
+         ORDER BY last_event_sequence, rowid
+         LIMIT ?`,
       )
-      .run(scope, ownerId, cutoffSequence, ROWS_PER_DELETE).changes,
+      .iterate(
+        cutoffIso,
+        progress.ownerId,
+        progress.cutoffSequence,
+        progress.afterSequence,
+        progress.afterRowId,
+        ROWS_PER_STEP,
+      ),
+    deadline,
   );
+  const step = removeExpired(
+    core,
+    "DELETE FROM projection_thread_activities WHERE rowid = ?",
+    progress,
+    rows,
+    deadline,
+  );
+  return step.next && step.next.scanned >= ACTIVITY_SCAN_ROWS ? { removed: step.removed, next: null } : step;
+}
+
+function pruneTombstoneStep(
+  core: DatabaseCore,
+  scope: RetentionPruneCursor["scope"],
+  progress: OwnerPruneProgress,
+  deadline: number,
+): OwnerPruneStep {
+  const rows = readUntil(
+    core
+      .statement(
+        `SELECT sequence AS row_id, sequence, deleted = 1 AS expired
+         FROM sync_message_changes
+         WHERE scope = ? AND owner_id = ? AND sequence < ? AND sequence > ?
+         ORDER BY sequence
+         LIMIT ?`,
+      )
+      .iterate(scope, progress.ownerId, progress.cutoffSequence, progress.afterSequence, ROWS_PER_STEP),
+    deadline,
+  );
+  return removeExpired(core, "DELETE FROM sync_message_changes WHERE sequence = ?", progress, rows, deadline);
+}
+
+interface PrunableRow {
+  rowId: number;
+  sequence: number;
+  expired: boolean;
+}
+
+function readUntil(source: Iterable<unknown>, deadline: number): { rows: PrunableRow[]; ended: boolean } {
+  const rows: PrunableRow[] = [];
+  for (const value of source) {
+    const row = databaseRow(value);
+    if (!row) continue;
+    rows.push({
+      rowId: requiredNumberColumn(row, "row_id"),
+      sequence: requiredNumberColumn(row, "sequence"),
+      expired: requiredNumberColumn(row, "expired") === 1,
+    });
+    if (rows.length < ROWS_PER_STEP && performance.now() >= deadline) return { rows, ended: false };
+  }
+  return { rows, ended: rows.length < ROWS_PER_STEP };
+}
+
+function removeExpired(
+  core: DatabaseCore,
+  deleteSql: string,
+  progress: OwnerPruneProgress,
+  read: { rows: readonly PrunableRow[]; ended: boolean },
+  deadline: number,
+): OwnerPruneStep {
+  let handled = read.rows.length;
+  let removed = 0;
+  if (read.rows.some((row) => row.expired)) {
+    withTransaction(core.connection, () => {
+      const remove = core.statement(deleteSql);
+      for (const [index, row] of read.rows.entries()) {
+        if (!row.expired) continue;
+        removed += Number(remove.run(row.rowId).changes);
+        if (performance.now() >= deadline) {
+          handled = index + 1;
+          return;
+        }
+      }
+    });
+  }
+  const last = read.rows[handled - 1];
+  if (!last || (read.ended && handled === read.rows.length)) return { removed, next: null };
+  return {
+    removed,
+    next: {
+      ...progress,
+      afterSequence: last.sequence,
+      afterRowId: last.rowId,
+      scanned: progress.scanned + handled - removed,
+    },
+  };
 }

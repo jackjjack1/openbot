@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "Semua yang terbuka",
   "followUps.history": "Riwayat",
   "followUps.data": "Data mode proaktif",
-  "followUps.how": "Cara kerja mode proaktif",
   "followUps.topicSettings": "Topik",
   "followUps.topics": "Pilih hal yang perlu ditindaklanjuti agen di semua server Anda.",
   "followUps.silent": "Agen menyimpan tindak lanjut tanpa mengirim peringatan.",

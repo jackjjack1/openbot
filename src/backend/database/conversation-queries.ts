@@ -289,8 +289,8 @@ export class ConversationQueries {
   readActiveTurnId(agentId: string, threadId: string | null): string | null {
     if (!threadId) return null;
     const row = databaseRow(
-      this.#core.connection
-        .prepare("SELECT active_turn_id FROM projection_threads WHERE thread_id = ? AND agent_id = ?")
+      this.#core
+        .statement("SELECT active_turn_id FROM projection_threads WHERE thread_id = ? AND agent_id = ?")
         .get(threadId, agentId),
     );
     return row ? optionalStringColumn(row, "active_turn_id") : null;
@@ -299,8 +299,8 @@ export class ConversationQueries {
   readLatestMessageTimes(notAfter: string): Map<string, number> {
     const times = new Map<string, number>();
     for (const row of databaseRows(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT thread.agent_id AS agent_id, MAX((
              SELECT message.created_at FROM projection_thread_messages AS message
              WHERE message.thread_id = thread.thread_id AND message.author IN ('user', 'assistant')
@@ -320,7 +320,7 @@ export class ConversationQueries {
   readRunningTurnIds(): Map<string, string[]> {
     const turns = new Map<string, string[]>();
     for (const row of databaseRows(
-      this.#core.connection.prepare("SELECT thread_id, turn_id FROM projection_turns WHERE status = 'running'").all(),
+      this.#core.statement("SELECT thread_id, turn_id FROM projection_turns WHERE status = 'running'").all(),
     )) {
       const threadId = requiredStringColumn(row, "thread_id");
       turns.set(threadId, [...(turns.get(threadId) ?? []), requiredStringColumn(row, "turn_id")]);
@@ -389,8 +389,8 @@ export class ConversationQueries {
       return { activeTurnId, latestMessage: known.message };
     }
     const row = databaseRow(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT message.message_json AS latest_message_json
                    FROM projection_thread_messages message
                    WHERE message.thread_id = ?
@@ -486,8 +486,8 @@ export class ConversationQueries {
 
   readConversationMessagesOfItemType(agentId: string, threadId: string, itemType: string): ConversationMessage[] {
     return databaseRows(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT message_json FROM projection_thread_messages INDEXED BY thread_messages_shown_order
            WHERE thread_id = ? AND item_type = ?
            AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)

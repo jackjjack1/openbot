@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [
+      "Aktualisiere deinen verbundenen Server auf 0.94.1, um die neuen Serverfunktionen und Korrekturen zu nutzen."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stoppe die Hintergrundarbeit eines Claude-Agenten. Klicke in der Zeile, die sagt, dass der Agent darauf wartet, auf „Hintergrundarbeit stoppen“. Der Agent behält seinen Chat.",
+          "Sieh dir den Fortschritt und die verbleibende Zeit an, wenn du einen verbundenen Server in Servereinstellungen › Übertragung exportierst.",
+          "Schreibe und sende eine Nachricht, während das Sprachmodell lädt. Du kannst auch die Spracheingabe abbrechen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten zeigen die Kosten und warten auf dein Ja, bevor sie deine Credits in einer verbundenen App nutzen, zum Beispiel in Higgsfield. Das ist kein Ausgabenlimit.",
+          "Excalidraw ist nicht mehr im Apps-Katalog. Agenten zeichnen jetzt Diagramme, die du im Chat siehst. Eine installierte Excalidraw-App bleibt in deinen Apps.",
+          "Ein Telegram-Workflow mit Text unter „Text enthält“ startet jetzt auch aus einem Direktchat mit dem Bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Die Seite Zeitplan bringt die App nicht mehr zum Stillstand, wenn ein Server viele Routinen-Ausführungen hat.",
+          "Dateien in einem Entwurf verschwinden nicht mehr, wenn das Fenster neu lädt oder die App neu startet.",
+          "Ein gehosteter Server startet nicht mehr immer wieder neu, wenn Agenten große temporäre Dateien hinterlassen.",
+          "Übertragungen und große Anhänge an einen verbundenen Server werden fortgesetzt, wo sie aufgehört haben, wenn die Verbindung zurückkehrt.",
+          "Verbundene Apps wie Gmail, Google Drive und Linear funktionieren jetzt auch in einem langsamen Netzwerk.",
+          "Ein Anmelde-, Karten- oder Kontaktformular eines Agenten bleibt offen, wenn du eine neue Nachricht schreibst.",
+          "Nachrichten in einem Chat springen nicht mehr, wenn ältere Nachrichten geladen werden.",
+          "OpenBot nutzt im Leerlauf viel weniger CPU und GPU."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": [

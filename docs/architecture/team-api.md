@@ -14,6 +14,10 @@ Native JavaScript runtime (`native-team-transport.ts`): the shared Team client
 events, sync, file transfers, browser views and Remote Desktop streams. A server makes no peer
 connection while it is not active, so the active server connects first. The wire protocol is the
 same as on the web view path, so hosts need no change.
+`react-native-webrtc` stores the bytes that the native channel just sent as `bufferedAmount`, not the
+bytes that wait. `countQueuedBytes` (`apps/mobile/src/features/workspace/model/channel-send-queue.ts`)
+counts the waiting bytes instead, so an upload pauses at 4 MB. Without it, WebRTC closes the channel
+when more than 16 MB waits. Check it when you update `react-native-webrtc`.
 The web view path stays as the fallback: an Expo DOM component owns the browser `RTCPeerConnection`
 inside a hidden WebView and passes only serializable, validated commands and events to the native
 React UI. The app uses it in Expo Go (no native WebRTC module), when the account service turns on the
@@ -59,8 +63,10 @@ Each record uses ChaCha20-Poly1305. Its 12-byte nonce starts with eight zero byt
 the big-endian record number, starting at zero in each direction. The peer closes before reuse.
 An invalid tag, replay or missing record breaks the connection. The encrypted first byte selects
 RPC, events, files, desktop or browser egress (0 to 4). Bit 7 marks text. Binary messages use
-the same chunk framing and size limits as WebRTC. Control bytes 253, 254 and 255 mean pong, ping
-and byte acknowledgement. After a frame brings the unacknowledged total to 16 KiB or more,
+the same chunk framing and size limits as WebRTC. On both paths, a receiver keeps a partly received
+message during a pause. It drops one with no new chunk for 30 seconds only when a new message does
+not fit in the limits (16 messages and 8 MiB for each channel). Control bytes 253, 254 and 255 mean
+pong, ping and byte acknowledgement. After a frame brings the unacknowledged total to 16 KiB or more,
 the receiver sends that total as a four-byte big-endian count. The sender waits at 512 KiB
 and closes after 60 seconds without progress. An idle peer checks the path every 20 seconds
 and closes after 40 seconds without a record.
@@ -423,8 +429,9 @@ Worker runs it once more on a `first-primary` session and sends that answer, so 
 does not have yet does not cause a refusal. A refusal from an upstream service, after replica reads that
 found their rows, is sent at once and does not call that service again. Other methods use a `first-primary` session. In them, the bearer check of the session and the
 checks above read the replica first, and read the primary when the replica has no row. The own account
-(`/v1/me` and the browser session) without a bookmark, and the other session checks that ask for the
-primary, also read the replica first while the session change list of the isolate is loaded (its last
+(`/v1/me`, `/v1/mobile-auth/session` and the browser session) reads the account object of the user, with
+or without a bookmark ([Read of the own account](session-truth.md#read-of-the-own-account)). When D1 is
+the session source, the own account, and the other session checks that ask for the primary, also read the replica first while the session change list of the isolate is loaded (its last
 primary read is less than 60 s old). They read the primary when the replica has no row, when the list
 or this isolate shows a recent change of the session or its user, or when the list is not loaded. So
 a session revoked in another isolate can pass for the replica lag, but not after the list shows the

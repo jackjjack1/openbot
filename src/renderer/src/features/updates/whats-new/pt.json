@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [
+      "Atualize o servidor em que você entrou para a versão 0.94.1 para usar os novos recursos e correções do servidor."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pare o trabalho em segundo plano de um agente Claude. Clique em “Parar tarefas em segundo plano” na linha que diz que o agente espera por ele. O agente mantém o chat.",
+          "Veja o progresso e o tempo restante ao exportar um servidor em que você entrou em Configurações de servidor › Transferência.",
+          "Escreva e envie uma mensagem enquanto o modelo de voz é baixado. Você também pode cancelar a entrada de voz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Os agentes mostram o custo e esperam o seu sim antes de usar seus créditos em um app conectado, como o Higgsfield. Isso não é um limite de gastos.",
+          "O Excalidraw não está mais no catálogo de apps. Agora os agentes desenham diagramas que você vê no chat. Um app Excalidraw já instalado continua nos seus apps.",
+          "Um fluxo de trabalho do Telegram com texto em “O texto contém” agora também começa em um chat direto com o bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A página Agenda não trava mais o app quando um servidor tem muitas execuções de rotinas.",
+          "Os arquivos em um rascunho não somem mais quando a janela é recarregada ou o app é iniciado de novo.",
+          "Um servidor hospedado não reinicia mais sem parar quando os agentes deixam arquivos temporários grandes.",
+          "As transferências e os anexos grandes para um servidor em que você entrou continuam de onde pararam quando a conexão volta.",
+          "Os apps conectados, como Gmail, Google Drive e Linear, agora funcionam em uma rede lenta.",
+          "Um formulário de login, de cartão ou de contato de um agente continua aberto quando você escreve uma nova mensagem.",
+          "As mensagens de um chat não pulam mais quando as mensagens mais antigas são carregadas.",
+          "O OpenBot usa muito menos CPU e GPU quando está ocioso."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": [

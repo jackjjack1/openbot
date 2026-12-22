@@ -16,6 +16,7 @@ import { registerIpcGroup } from "../src/main/ipc/define-ipc-group";
 import { dynamicIslandIpcHandlers } from "../src/main/ipc/dynamic-island-handlers";
 import { aboveAppsWindowKind, usesX11Windows } from "../src/main/linux-wayland-output";
 import { createDynamicIslandWindow, loadDynamicIslandRenderer } from "../src/main/main-window";
+import { readShape, SHAPE_BOUNDING, SHAPE_INPUT } from "./linux-x11-shape-reader";
 
 process.stdout.on("error", () => undefined);
 process.stderr.on("error", () => undefined);
@@ -76,6 +77,8 @@ function aboveAppsWindows(): number {
 const CommandSchema = Schema.Union([
   Schema.Struct({ id: Schema.Number, op: Schema.Literal("island") }),
   Schema.Struct({ id: Schema.Number, op: Schema.Literal("stats") }),
+  Schema.Struct({ id: Schema.Number, op: Schema.Literal("shapes") }),
+  Schema.Struct({ id: Schema.Number, op: Schema.Literal("hideIdleIsland") }),
   Schema.Struct({ id: Schema.Number, op: Schema.Literal("publish"), presentation: Schema.Unknown }),
   Schema.Struct({
     id: Schema.Number,
@@ -104,6 +107,17 @@ async function run(command: Command): Promise<void> {
       );
       return;
     }
+    case "shapes": {
+      const window = islandWindow();
+      if (!window) throw new Error("No island window.");
+      const xid = window.getNativeWindowHandle().readUInt32LE(0);
+      answer(command.id, { bounding: readShape(xid, SHAPE_BOUNDING), input: readShape(xid, SHAPE_INPUT) });
+      return;
+    }
+    case "hideIdleIsland":
+      await Effect.runPromise(controller.setPreference({ ...controller.preference, idleVisible: false }));
+      answer(command.id, null);
+      return;
     case "publish":
       if (!isDynamicIslandPresentation(command.presentation)) throw new Error("The presentation is invalid.");
       controller.publish(command.presentation);

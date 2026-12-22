@@ -228,6 +228,7 @@ export const messages = {
   "mobile.chat.composer.voiceSettings": "การตั้งค่าเสียง",
   "mobile.chat.composer.stopDictation": "หยุดพูดเพื่อพิมพ์",
   "mobile.chat.composer.mention": "กล่าวถึง {name}",
+  "mobile.chat.composer.everyone": "ทุกคน",
   "mobile.chat.composer.skills": "สกิล",
   "mobile.chat.composer.useSkill": "ใช้สกิล {name}",
   "mobile.chat.composer.apps": "แอป",

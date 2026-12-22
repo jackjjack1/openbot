@@ -200,7 +200,7 @@ export const messages = {
     "Muestra como mensajes del chat las notas que Gemini, Grok y otros agentes ACP escriben entre pasos. Algunas notas contienen el razonamiento del agente.",
   "mobile.settings.appearance.fullVisuals": "Mostrar vistas visuales completas",
   "mobile.settings.appearance.fullVisualsFooter":
-    "Un visual de un agente se muestra en el chat con toda su altura. Si está desactivado, un visual alto se recorta y puedes tocarlo para verlo entero.",
+    "Un visual, una vista previa de HTML o un diagrama de un agente se muestra en el chat con toda su altura. Si está desactivado, un elemento alto se recorta y puedes tocarlo para verlo entero.",
   "mobile.settings.gestures.title": "Gestos",
   "mobile.settings.gestures.drawerSwipe": "Deslizar para abrir la barra lateral",
   "mobile.settings.gestures.drawerSwipeFooter":

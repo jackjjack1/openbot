@@ -290,6 +290,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "登录服务器需要客户端密钥。请在该服务器的登录应用中输入客户端密钥，然后重新登录。",
   "error.backend.mcpCommandNotFound": "找不到命令：{command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot 找不到 Paper。请在运行 OpenBot 的计算机上安装 Paper Desktop。启动 Paper Desktop，打开一个文件，然后重新连接。也可以连接 Paper Cloud 应用，它无需 Paper Desktop 即可使用。",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
   "error.backend.mcpRegistrationRefused":
@@ -305,6 +307,8 @@ export const messages = {
   "error.backend.mcpSignInNotWebPage": "登录地址指向的不是网页。",
   "error.backend.mcpSignInRequired": "该服务器要求你登录。选择“登录”，在浏览器中继续。",
   "error.backend.mcpSignInOnHost": "此服务器要求登录。请在主机电脑上的 OpenBot 中登录。",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot 暂时无法续期此服务器的登录，因为它的登录服务没有响应。你仍处于登录状态。请过几分钟再试。",
   "error.backend.mcpSignInNeedsHttps": "该服务器要求登录，而 OpenBot 只通过 https 登录。请把 URL 改为 {url}。",
   "error.backend.mcpSignInOtherAddress": "此服务器只能在 {url} 登录。请将 URL 改为此地址，然后重新登录。",
   "error.backend.mcpSignInCancelled": "已取消登录。",
@@ -350,6 +354,8 @@ export const messages = {
     "{provider} 无法启动 Computer Use，所以智能体现在无法使用其他应用。请开始新的聊天再试一次。如果再次失败，请重启 OpenBot，并在 设置、Computer Use 中检查设置。",
   "error.backend.mcpOAuthProxyUnavailable": "OpenBot 无法为该服务器启动本地登录连接。请重启 OpenBot 后重试。",
   "error.backend.mcpOAuthSignInNeeded": "该 MCP 服务器的登录已结束。用户必须在 OpenBot 中重新登录。",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot 暂时无法续期此 MCP 服务器的登录。登录信息已保留，下一次请求会重试。如果此错误持续出现，用户可以在 OpenBot 中退出该服务器的登录，然后重新登录。",
   "error.backend.mcpOAuthScopeUnavailable":
     "该 MCP 服务器处理这个请求需要的访问权限超出了 OpenBot Google 登录能提供的范围。登录会为其他工具保留，重新登录也无法获得该权限。用户可以在该应用本身中完成这个操作，例如在其网页上，或在 OpenBot 中为该服务器保存自己的登录应用。",
   "error.backend.mcpServerUnreachable": "OpenBot 无法连接该服务器。请检查 URL 和你的网络。",

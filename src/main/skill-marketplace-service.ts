@@ -35,6 +35,7 @@ import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "@openbo
 import { sourceText } from "@openbot/i18n/source";
 import { Cache, Effect, Exit, Result, Schema, Semaphore } from "effect";
 import { parse as parseYaml } from "yaml";
+import type { SkillInstallSource } from "../backend/agent/skill-learning";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
 import { isHeldTargetError, writeFileAtomically } from "../backend/atomic-json-file";
 import { causeHelpers } from "../backend/effect-boundary";
@@ -101,8 +102,10 @@ export class SkillMarketplaceService {
   constructor(
     private readonly auth: Pick<CentralAuthManager, "requestAuthorized" | "downloadAuthorized" | "resolveApiUrl">,
     private readonly listAgents: () => AgentSummary[],
-    private readonly refreshAgentRuntime: (agentId: string) => Effect.Effect<void, AgentLifecycleFailed> = () =>
-      Effect.void,
+    private readonly skillsChanged: (
+      agentId: string,
+      source: SkillInstallSource,
+    ) => Effect.Effect<void, AgentLifecycleFailed> = () => Effect.void,
     readonly localLibrary?: LocalSkillLibrary,
     private readonly github?: GithubSkillSourceReader,
   ) {}
@@ -456,8 +459,9 @@ export class SkillMarketplaceService {
     detail: MarketplaceSkillDetail,
     bundle: Uint8Array,
     replaceModified = false,
+    source: SkillInstallSource = "manual",
   ) {
-    return this.serialize(agent.id, this.writeResolvedEffect(agent, detail, bundle, replaceModified));
+    return this.serialize(agent.id, this.writeResolvedEffect(agent, detail, bundle, replaceModified, source));
   }
 
   private savedRevisionFolders(
@@ -488,7 +492,8 @@ export class SkillMarketplaceService {
     agent: AgentSummary,
     detail: MarketplaceSkillDetail,
     bundle: Uint8Array,
-    replaceModified = false,
+    replaceModified: boolean,
+    source: SkillInstallSource,
   ): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
       if (sha256(bundle) !== detail.bundleSha256)
@@ -585,7 +590,7 @@ export class SkillMarketplaceService {
       lock.skills[detail.id] = entry;
       yield* writeLock(agent.workspacePath, lock);
       yield* this.#reportInstall(detail.id, receiptId);
-      yield* this.refreshAgentRuntime(agent.id).pipe(toSkillMarketplaceFailure);
+      yield* this.skillsChanged(agent.id, source).pipe(toSkillMarketplaceFailure);
       return toInstalledSkill(entry, detail.version, "installed", entry.description);
     });
   }
@@ -607,7 +612,7 @@ export class SkillMarketplaceService {
         yield* removeFolder(agent.workspacePath, folder, entry.enabled !== false);
       delete lock.skills[input.skillId];
       yield* writeLock(agent.workspacePath, lock);
-      yield* this.refreshAgentRuntime(input.agentId).pipe(toSkillMarketplaceFailure);
+      yield* this.skillsChanged(input.agentId, "manual").pipe(toSkillMarketplaceFailure);
     });
   }
 
@@ -747,7 +752,7 @@ export class SkillMarketplaceService {
         }
         yield* skillIO(() => rm(removing, { recursive: true, force: true })).pipe(Effect.catch(() => Effect.void));
       }
-      yield* this.refreshAgentRuntime(input.agentId).pipe(toSkillMarketplaceFailure);
+      yield* this.skillsChanged(input.agentId, "manual").pipe(toSkillMarketplaceFailure);
       return toInstalledSkill(
         entry,
         entry.version,
@@ -773,11 +778,14 @@ export class SkillMarketplaceService {
     return this.localLibrary;
   }
 
-  installLocal(input: {
-    agentId: string;
-    skillId: string;
-    revision: number;
-  }): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
+  installLocal(
+    input: {
+      agentId: string;
+      skillId: string;
+      revision: number;
+    },
+    source: SkillInstallSource = "manual",
+  ): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
       const detail = yield* this.requireLocalLibrary()
         .get(input.skillId, input.revision)
@@ -785,7 +793,13 @@ export class SkillMarketplaceService {
       const bundle = yield* this.requireLocalLibrary()
         .bundle(input.skillId, input.revision)
         .pipe(toSkillMarketplaceFailure);
-      return yield* this.installResolved(yield* skillSync(() => this.requireAgent(input.agentId)), detail, bundle);
+      return yield* this.installResolved(
+        yield* skillSync(() => this.requireAgent(input.agentId)),
+        detail,
+        bundle,
+        false,
+        source,
+      );
     });
   }
 

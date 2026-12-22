@@ -511,7 +511,7 @@ export function OpenBotMcpPanel(props: {
               />
             </Field>
           </Show>
-          <Show when={panel.state?.publicOrigin}>
+          <Show when={panel.state?.publicOrigin || panel.state?.publicRelay}>
             <label class="mcp-grant-option" for="mcp-remote-key">
               <Checkbox
                 id="mcp-remote-key"
@@ -526,7 +526,16 @@ export function OpenBotMcpPanel(props: {
               />
               {t("server.mcp.remoteKey")}
             </label>
-            <Show when={!panel.draft.remoteKey && (panel.draft.more || panel.draft.redirectUri.trim())}>
+            <Show when={panel.state?.publicRelay}>
+              <ItemDescription>{t("server.mcp.relayHint")}</ItemDescription>
+            </Show>
+            <Show
+              when={
+                panel.state?.publicOrigin &&
+                !panel.draft.remoteKey &&
+                (panel.draft.more || panel.draft.redirectUri.trim())
+              }
+            >
               <Field label={t("server.mcp.redirect")}>
                 <Input
                   type="url"

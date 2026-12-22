@@ -258,7 +258,7 @@ function decodeWorkspaceFields(value: DynamicRecord) {
 }
 
 function releasedChannelPage(page: ChannelPage): ChannelPage {
-  const waits = page.waits?.filter((wait) => wait.reason !== "agent-working");
+  const waits = page.waits?.filter((wait) => wait.reason !== "agent-working" && wait.reason !== "queue-held");
   const { waits: _waits, ...rest } = page;
   return waits?.length ? { ...rest, waits } : rest;
 }

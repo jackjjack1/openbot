@@ -211,6 +211,7 @@ export const messages = {
   "error.provider.codeLoginNotWaiting": "Ни один вход не ждёт код. Начните вход заново.",
   "error.provider.codeLoginBadCode": "Вставьте код, который показала страница входа.",
   "error.provider.codeLoginRefused": "Провайдер отверг код. Начните вход с самого начала.",
+  "error.provider.codeLoginNotFinished": "Вход не завершён. Начните вход с самого начала.",
   "error.provider.codeLoginUnsupported":
     "Этот сервер не поддерживает вход со вставленным кодом. Выполните вход на компьютере сервера, в его браузере.",
   "error.provider.claudeLoginNotSaved":
@@ -328,6 +329,8 @@ export const messages = {
     "Этому провайдеру нужен IPv6, а на этом компьютере IPv6 выключен. Включите IPv6 и повторите попытку. В WSL удалите ipv6.disable=1 из .wslconfig и выполните wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Параметры безопасности Windows, например интеллектуальное управление приложениями, не дали запустить этого провайдера. Используйте другого провайдера.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows или программа безопасности на этом компьютере, например интеллектуальное управление приложениями или антивирус, заблокировала файл новой версии {provider}. OpenBot продолжает использовать текущую версию.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode не смог открыть свою базу данных, потому что её изменила более новая версия OpenCode. Обновите OpenCode до версии 2 или новее и повторите попытку.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -618,6 +621,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "В аргументах команды .cmd или .bat допустимы только буквы, цифры и символы - _ . , : = @ + / \\",
   "error.provider.customAgentNotFound": "OpenBot не может найти {command}. Укажите команду с полным путём.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot не может найти программу {agent}. В разделе «Настройки сервера → Провайдеры» установите её снова из реестра ACP или измените её команду в разделе «Свои агенты».",
   "error.provider.customAgentCheckTimedOut": "За 20 секунд агент не дал ответа.",
   "error.provider.customAgentCheckStopped": "Агент завершил работу, не успев ответить.",
   "error.provider.customAgentProtocolVersion": "Агент работает по ACP версии {version}, а OpenBot — по версии 1.",
@@ -699,6 +704,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi вернул другую сессию. Сохранённая сессия не заменена.",
   "error.provider.piExtensionFailed":
     "Pi остановился, потому что не смог загрузить расширение. Удалите или обновите это расширение и повторите попытку. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "Pi остановился, потому что режим «Рабочее пространство» блокирует нужный ему файл. Попробуйте «Полный доступ».",
   "error.provider.piThreadStopped":
     "Pi неожиданно остановился, не завершив этот ход. Отправьте сообщение, чтобы продолжить.",
   "error.provider.piModelInvalid": "Выберите модель Pi с указанием её провайдера.",

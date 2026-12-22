@@ -24,6 +24,8 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-database-host-start-e2e");
 const HOST = resolve(import.meta.dirname, "../src/backend/agent-data/agent-database-host.ts");
 const STATEMENT_DEADLINE_MS = 1_000;
+const WRITE_DEADLINE_MS = 4_000;
+const SLOW_REPLY_MS = 2_000;
 const READY_DELAY_MS = 2_000;
 const START_DEADLINE_MS = 3_000;
 const NOT_STARTED = "The database process did not start. Nothing was run. Try the call again.";
@@ -55,6 +57,7 @@ interface Report {
   pages?: Awaited<ReturnType<typeof checkQueryPages>>;
   deletedOwner?: { refusedWhileOwnerExists: string[]; listed: unknown; afterDelete: string[] };
   twoProfiles?: { refusedForOtherProfile: string; afterDelete: string };
+  deadlines?: Awaited<ReturnType<typeof checkDeadlines>>;
   concurrentCatalog?: { createdOwner: string | null; afterRemoval: number };
   failure?: string;
 }
@@ -265,7 +268,7 @@ async function checkQueryPages(tables: AgentTables) {
   return { hostBytes, reads, wideTables: shared.length, maskedRows: expanded.returnedRows };
 }
 
-function stdioHost(args: string[], readyDelayMs = 0): AgentDatabaseHostProcess {
+function stdioHost(args: string[], readyDelayMs = 0, replyDelayMs = 0): AgentDatabaseHostProcess {
   const child = spawn(process.platform === "win32" ? "node.exe" : "node", args, {
     stdio: ["pipe", "pipe", "inherit"],
   });
@@ -276,7 +279,8 @@ function stdioHost(args: string[], readyDelayMs = 0): AgentDatabaseHostProcess {
     const deliver = () => {
       for (const listener of listeners) listener(message);
     };
-    if ("kind" in message && readyDelayMs > 0) setTimeout(deliver, readyDelayMs);
+    const delayMs = "kind" in message ? readyDelayMs : replyDelayMs;
+    if (delayMs > 0) setTimeout(deliver, delayMs);
     else deliver();
   });
   return {
@@ -300,6 +304,55 @@ function select(supervisor: AgentDatabaseSupervisor): Promise<AgentDatabaseOutco
       limits: AGENT_DATABASE_LIMITS,
     }),
   );
+}
+
+async function checkDeadlines() {
+  const openSupervisor = (replyDelayMs: number) =>
+    new AgentDatabaseSupervisor({
+      spawnHost: () => stdioHost(["--disable-warning=ExperimentalWarning", HOST], 0, replyDelayMs),
+      statementDeadlineMs: STATEMENT_DEADLINE_MS,
+      writeDeadlineMs: WRITE_DEADLINE_MS,
+    });
+  const send = async (supervisor: AgentDatabaseSupervisor, mode: "read" | "write", sql: string) => {
+    const outcome = await Effect.runPromise(
+      supervisor.send({
+        kind: "statement",
+        databasePath: join(root, "deadlines.db"),
+        mode,
+        provision: mode === "write",
+        protectedTables: [],
+        sql,
+        parameters: [],
+        limits: AGENT_DATABASE_LIMITS,
+      }),
+    );
+    return outcome.ok ? `ok ${JSON.stringify(outcome.result.rows)}` : outcome.failure.message;
+  };
+  const endless = "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq)";
+
+  const slow = openSupervisor(SLOW_REPLY_MS);
+  const slowWrite = await send(slow, "write", "CREATE TABLE notes (id INTEGER PRIMARY KEY)");
+  const slowRead = await send(slow, "read", "SELECT count(*) FROM notes");
+  slow.dispose();
+
+  const normal = openSupervisor(0);
+  const [stoppedWrite, queuedRead] = await Promise.all([
+    send(normal, "write", `${endless} INSERT INTO notes (id) SELECT n FROM seq WHERE n < 0`),
+    send(normal, "read", "SELECT count(*) FROM notes"),
+  ]);
+  normal.dispose();
+  await waitForExits();
+
+  assert.equal(slowWrite, "ok []", "a write that is slower than the read limit was stopped");
+  assert.match(slowRead, /ran longer than allowed/, "a read got the write limit");
+  assert.match(stoppedWrite, /may have been saved.*read the rows it writes.*disk can be slow/);
+  assert.equal(queuedRead, "ok [[0]]", "a call that waited behind a stopped write failed");
+  assert.ok(
+    AGENT_DATABASE_LIMITS.queueWaitMs >
+      AGENT_DATABASE_LIMITS.writeDeadlineMs + AGENT_DATABASE_LIMITS.hostStartDeadlineMs,
+    "a call can be refused as busy behind one stopped write and a new start",
+  );
+  return { slowWrite, slowRead, stoppedWrite, queuedRead };
 }
 
 function alive(): number {
@@ -377,6 +430,9 @@ try {
   report.prewarm = prewarm;
   assert.equal(prewarm.failure, null);
   assert.equal(prewarm.starts, 1, "the statement after a prewarm started a second host");
+
+  children.length = 0;
+  report.deadlines = await checkDeadlines();
 
   children.length = 0;
   let failingStarts = 0;

@@ -1,18 +1,17 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { extname, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import type { AgentDockAgent, AgentDockInputRect, AgentDockPresentation } from "@openbot/contracts/ipc";
 import { IPC_ENDPOINTS } from "@openbot/contracts/ipc";
 import { Effect, Schema } from "effect";
 import { app, BrowserWindow, ipcMain, screen } from "electron";
-import type * as Koffi from "koffi";
 import { AgentDockWindowController } from "../src/main/agent-dock-window";
 import { agentDockIpcHandlers } from "../src/main/ipc/agent-dock-handlers";
 import { registerIpcGroup } from "../src/main/ipc/define-ipc-group";
 import { aboveAppsWindowKind, usesX11Windows } from "../src/main/linux-wayland-output";
 import { createAgentDockWindow, loadAgentDockRenderer } from "../src/main/main-window";
+import { readShape, SHAPE_BOUNDING, SHAPE_INPUT } from "./linux-x11-shape-reader";
 
 process.stdout.on("error", () => undefined);
 process.stderr.on("error", () => undefined);
@@ -97,42 +96,6 @@ const PRESENTATION: AgentDockPresentation = {
   })),
   results: [],
 };
-
-const SHAPE_BOUNDING = 0;
-const SHAPE_INPUT = 2;
-const requireModule = createRequire(import.meta.url);
-let readShapeAfterFirstUse: ((xid: number, kind: number) => unknown[]) | undefined;
-
-function readShape(xid: number, kind: number): unknown[] {
-  readShapeAfterFirstUse ??= (() => {
-    const koffi: typeof Koffi = requireModule("koffi");
-    const x11 = koffi.load("libX11.so.6");
-    const xext = koffi.load("libXext.so.6");
-    const rectangle = koffi.struct("E2EXShapeRectangle", {
-      x: "short",
-      y: "short",
-      width: "unsigned short",
-      height: "unsigned short",
-    });
-    const display = x11.func("void *XOpenDisplay(const char *name)")(null);
-    if (!display) throw new Error("The harness cannot open the X display to read the dock shapes.");
-    const free = x11.func("int XFree(void *data)");
-    const sync = x11.func("int XSync(void *display, int discard)");
-    const rectangles = xext.func(
-      "E2EXShapeRectangle *XShapeGetRectangles(void *display, unsigned long window, int kind, _Out_ int *count, _Out_ int *ordering)",
-    );
-    return (window: number, shapeKind: number) => {
-      sync(display, 0);
-      const count = [0];
-      const first = rectangles(display, window, shapeKind, count, [0]);
-      if (!count[0]) return [];
-      const shape = koffi.decode(first, rectangle, count[0]);
-      free(first);
-      return shape;
-    };
-  })();
-  return readShapeAfterFirstUse(xid, kind);
-}
 
 const sent: string[] = [];
 const regions: { at: number; rects: AgentDockInputRect[] }[] = [];

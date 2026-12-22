@@ -1,0 +1,46 @@
+diff --git a/react-native.js b/react-native.js
+index af10db77da05c2d83874c90ab512332a165d2636..0c09f5a1c917783ea81be131f07a6abbf708cfdf 100644
+--- a/react-native.js
++++ b/react-native.js
+@@ -2093,15 +2093,16 @@ function prepareMVCP(ctx, dataChanged, adjustmentSource) {
+       });
+       const follow = state.props.maintainScrollAtEnd;
+       const shouldMaintainEnd = follow && !follow.animated && (dataChanged ? shouldMaintainScrollAtEndOnDataChange(state) : adjustmentSource === "item-size" ? follow.onItemLayout : adjustmentSource === "layout" && follow.onLayout) && state.didFinishInitialScroll && !state.isDragging && state.userScrollContentSize === void 0 && !state.visibleContentAnchor && !state.scrollingTo && !((_a5 = ctx.scrollRequestTracker) == null ? void 0 : _a5.isWaitingToRun()) && peek$(ctx, "isFollowingEnd");
++      const holdsContentShrink = !isWeb && !dataChanged && !!state.props.anchoredEndSpace && !!state.props.contentExtentComponentInternal;
+       if (shouldMaintainEnd) {
+         const endOffset = getScrollRangeEnd(ctx);
+-        if (state.scroll > endOffset) {
++        if (state.scroll > endOffset && !holdsContentShrink) {
+           state.scroll = endOffset;
+           state.scrollPending = endOffset;
+         }
+         positionDiff = endOffset - state.scroll;
+       }
+-      if (Platform.OS === "android" && !dataChanged && scrollTarget === void 0) {
++      if (Platform.OS === "android" && !dataChanged && !holdsContentShrink && scrollTarget === void 0) {
+         const maxScroll = getScrollRangeEnd(ctx);
+         if (state.scroll > maxScroll + MVCP_POSITION_EPSILON) {
+           const targetScroll = Math.max(0, Math.min(state.scroll + positionDiff, maxScroll));
+diff --git a/react-native.mjs b/react-native.mjs
+index f662b799069ad5c63efc3ffb6a1bdd04034b157a..5b38f0b1a0edae47632ad6314e5cd65a4b5ea6fe 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -2072,15 +2072,16 @@ function prepareMVCP(ctx, dataChanged, adjustmentSource) {
+       });
+       const follow = state.props.maintainScrollAtEnd;
+       const shouldMaintainEnd = follow && !follow.animated && (dataChanged ? shouldMaintainScrollAtEndOnDataChange(state) : adjustmentSource === "item-size" ? follow.onItemLayout : adjustmentSource === "layout" && follow.onLayout) && state.didFinishInitialScroll && !state.isDragging && state.userScrollContentSize === void 0 && !state.visibleContentAnchor && !state.scrollingTo && !((_a5 = ctx.scrollRequestTracker) == null ? void 0 : _a5.isWaitingToRun()) && peek$(ctx, "isFollowingEnd");
++      const holdsContentShrink = !isWeb && !dataChanged && !!state.props.anchoredEndSpace && !!state.props.contentExtentComponentInternal;
+       if (shouldMaintainEnd) {
+         const endOffset = getScrollRangeEnd(ctx);
+-        if (state.scroll > endOffset) {
++        if (state.scroll > endOffset && !holdsContentShrink) {
+           state.scroll = endOffset;
+           state.scrollPending = endOffset;
+         }
+         positionDiff = endOffset - state.scroll;
+       }
+-      if (Platform.OS === "android" && !dataChanged && scrollTarget === void 0) {
++      if (Platform.OS === "android" && !dataChanged && !holdsContentShrink && scrollTarget === void 0) {
+         const maxScroll = getScrollRangeEnd(ctx);
+         if (state.scroll > maxScroll + MVCP_POSITION_EPSILON) {
+           const targetScroll = Math.max(0, Math.min(state.scroll + positionDiff, maxScroll));

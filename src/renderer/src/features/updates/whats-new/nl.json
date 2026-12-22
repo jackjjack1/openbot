@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": ["Werk je aangesloten server bij naar 0.94.1 om de nieuwe serverfuncties en oplossingen te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stop het achtergrondwerk van een Claude-agent. Klik op “Achtergrondwerk stoppen” op de regel die zegt dat de agent erop wacht. De agent behoudt zijn chat.",
+          "Bekijk de voortgang en de resterende tijd wanneer je een aangesloten server exporteert in Serverinstellingen › Overdracht.",
+          "Schrijf en verstuur een bericht terwijl het spraakmodel wordt gedownload. Je kunt ook de spraakinvoer annuleren."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten tonen de kosten en wachten op je ja voordat ze je credits gebruiken in een verbonden app, zoals Higgsfield. Dit is geen uitgavenlimiet.",
+          "Excalidraw staat niet meer in de catalogus met apps. Agenten tekenen nu diagrammen die je in de chat ziet. Een geïnstalleerde Excalidraw-app blijft in je apps.",
+          "Een Telegram-workflow met tekst in “Tekst bevat” start nu ook vanuit een directe chat met de bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "De pagina Schema stopt de app niet meer wanneer een server veel routineruns heeft.",
+          "Bestanden in een concept verdwijnen niet meer wanneer het venster opnieuw laadt of de app opnieuw start.",
+          "Een gehoste server start niet meer steeds opnieuw op wanneer agenten grote tijdelijke bestanden achterlaten.",
+          "Overdrachten en grote bijlagen naar een aangesloten server gaan verder waar ze stopten wanneer de verbinding terugkomt.",
+          "Verbonden apps zoals Gmail, Google Drive en Linear werken nu ook op een trage netwerkverbinding.",
+          "Een login-, kaart- of contactformulier van een agent blijft open wanneer je een nieuw bericht schrijft.",
+          "Berichten in een chat springen niet meer wanneer oudere berichten worden geladen.",
+          "OpenBot gebruikt veel minder CPU en GPU wanneer het inactief is."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": ["Werk je aangesloten server bij naar 0.94.0 om de nieuwe serverfuncties en oplossingen te gebruiken."],

@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": ["Zaktualizuj dołączony serwer do wersji 0.94.1, aby korzystać z nowych funkcji serwera i poprawek."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Zatrzymaj pracę w tle agenta Claude. Kliknij „Zatrzymaj pracę w tle” w wierszu, który mówi, że agent na nią czeka. Agent zachowuje swój czat.",
+          "Zobacz postęp i pozostały czas, gdy eksportujesz dołączony serwer w sekcji Ustawienia serwera › Przeniesienie.",
+          "Napisz i wyślij wiadomość, gdy model głosowy się pobiera. Możesz też anulować wprowadzanie głosowe."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenci pokazują koszt i czekają na Twoją zgodę, zanim użyją Twoich kredytów w połączonej aplikacji, na przykład Higgsfield. To nie jest limit wydatków.",
+          "Excalidraw nie jest już w katalogu aplikacji. Agenci teraz rysują diagramy, które widzisz w czacie. Zainstalowana aplikacja Excalidraw pozostaje w Twoich aplikacjach.",
+          "Przepływ pracy Telegram z tekstem w „Tekst zawiera” uruchamia się teraz także z czatu prywatnego z botem."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Strona Harmonogram nie zatrzymuje już aplikacji, gdy serwer ma wiele uruchomień rutyn.",
+          "Pliki w szkicu już nie znikają, gdy okno się przeładowuje albo aplikacja uruchamia się ponownie.",
+          "Hostowany serwer nie uruchamia się już w kółko, gdy agenci zostawiają duże pliki tymczasowe.",
+          "Transfery i duże załączniki do dołączonego serwera wznawiają się od miejsca, w którym się zatrzymały, gdy połączenie wraca.",
+          "Połączone aplikacje, takie jak Gmail, Google Drive i Linear, działają teraz także w wolnej sieci.",
+          "Formularz logowania, karty lub kontaktu od agenta pozostaje otwarty, gdy piszesz nową wiadomość.",
+          "Wiadomości w czacie już nie przeskakują, gdy ładują się starsze wiadomości.",
+          "OpenBot zużywa dużo mniej CPU i GPU, gdy jest bezczynny."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": ["Zaktualizuj dołączony serwer do wersji 0.94.0, aby korzystać z nowych funkcji serwera i poprawek."],

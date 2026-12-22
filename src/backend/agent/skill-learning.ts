@@ -17,9 +17,15 @@ export type LearnedSkillDraft =
   | { action: "create"; name: string; description: string; instructions: string }
   | { action: "update"; skillId: string; expectedRevision: number; description: string; instructions: string };
 
+export type SkillInstallSource = "automatic" | "manual";
+
 export interface SkillLearner {
   read(skillId: string): Effect.Effect<LearnedSkillSource, unknown>;
-  save(agentId: string, draft: LearnedSkillDraft): Effect.Effect<SkillConversationEvent, unknown>;
+  save(
+    agentId: string,
+    draft: LearnedSkillDraft,
+    source: SkillInstallSource,
+  ): Effect.Effect<SkillConversationEvent, unknown>;
 }
 
 const LESSON_ROOM_CHARACTERS = 2_000;

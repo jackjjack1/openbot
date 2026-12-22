@@ -22,6 +22,17 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "Zurück zu {model} gewechselt, um es erneut zu versuchen. Der Anbieter zeigt nicht, ob das Nutzungslimit beendet ist.",
   "status.agent.routineSkippedRunOpen": "Übersprungen: Die letzte Ausführung war noch nicht fertig",
+  "status.agent.routineSkippedRunQueued": "Übersprungen: Die letzte Ausführung wartet noch in der Warteschlange",
+  "status.agent.routineSkippedRunWaitsOtherWork":
+    "Übersprungen: Die letzte Ausführung wartet, bis andere Arbeit des Agenten fertig ist",
+  "status.agent.routineSkippedRunWaitsUsageLimit":
+    "Übersprungen: Die letzte Ausführung wartet auf das Ende des Nutzungslimits",
+  "status.agent.routineSkippedRunWaitsSignIn":
+    "Übersprungen: Die letzte Ausführung wartet auf eine Anmeldung beim Anbieter",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Übersprungen: Die letzte Ausführung wartet auf freie Kapazität auf dem Computer, auf dem OpenBot läuft",
+  "status.agent.routineSkippedRunWaitsProvider":
+    "Übersprungen: Die letzte Ausführung wartet auf den Start des Anbieters",
   "status.agent.routineSkippedUsageLimit": "Übersprungen: Nutzungslimit erreicht",
   "status.agent.modelSwitchedForError": "Anbieterfehler. Zu {model} gewechselt.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -57,6 +68,8 @@ export const messages = {
   "status.agent.screenCaptureWindow": "Das Fenster {name} aufnehmen und das Bild an das Modell des Agenten senden.",
   "status.agent.screenCaptureRegion":
     "Den Bildschirmbereich bei {x}, {y}, {width} × {height} Punkten aufnehmen und das Bild an das Modell des Agenten senden.",
+  "status.agent.solveSecurityCheck":
+    "Diesen Agenten die Sicherheitsprüfungen (CAPTCHAs) von {site} lösen lassen. Nach deiner Zustimmung macht er das auch in späteren Aufgaben und Routinen. Um das zu beenden, lösche die Erinnerung für {site} in den Einstellungen des Agenten. Lehne ab, um diese Prüfung selbst zu lösen.",
   "status.agent.reportProblem":
     "Daraus wird ein öffentliches GitHub-Issue mit der App-Version und deinem System. Dein Name wird nicht angezeigt.",
   "status.agent.reportPhoneProblem":

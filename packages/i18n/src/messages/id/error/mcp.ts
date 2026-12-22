@@ -4,6 +4,7 @@ import type { messages as source } from "../../en/error/mcp";
 export const messages = {
   "error.mcp.managementFailed":
     "OpenBot gagal memperbarui akses MCP. Periksa nama koneksi, izin, dan batas, lalu coba lagi.",
+  "error.mcp.publicAddressUnavailable": "Alamat HTTPS publik belum siap. Coba lagi dalam satu menit.",
   "error.mcp.linkUnavailable":
     "Server ini tidak dapat ditautkan dengan server lain. Publikasikan ke akun Anda terlebih dahulu.",
   "error.mcp.redirectByName": "Alamat ini tidak dapat dijangkau melalui namanya.",

@@ -320,6 +320,7 @@ export const messages = {
   "mobile.chat.composer.voiceSettings": "إعدادات الصوت",
   "mobile.chat.composer.stopDictation": "إيقاف الإملاء",
   "mobile.chat.composer.mention": "الإشارة إلى {name}",
+  "mobile.chat.composer.everyone": "الجميع",
   "mobile.chat.composer.skills": "المهارات",
   "mobile.chat.composer.useSkill": "استخدام المهارة {name}",
   "mobile.chat.composer.apps": "التطبيقات",

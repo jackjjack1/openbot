@@ -12,7 +12,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { VoicePhase } from "@openbot/ui/features/conversation/VoicePill";
 import { currentText } from "@openbot/ui/text";
-import { encodePcm16, recordingToSamples, recordingToWav } from "@openbot/ui/voice-recording";
+import { encodePcm16, isDigitallySilent, recordingToSamples, recordingToWav } from "@openbot/ui/voice-recording";
 import { createEffect, createStore, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
 import { holdSpeech, releaseSpeech, SPEECH_LEVEL_COUNT, speechReading } from "../../speech/speech-playback";
@@ -211,9 +211,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     });
   }
 
-  function showSilentMicrophone(current: Turn): void {
+  function showSilentMicrophone(stream: MediaStream): void {
     if (state.error !== null) return;
-    const notice = silentMicrophoneText(microphoneName(current.stream));
+    const notice = silentMicrophoneText(microphoneName(stream));
     silentMicrophoneNotice = notice;
     setState((draft) => {
       draft.error = notice;
@@ -596,7 +596,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
           db > DIGITAL_SILENCE_DB || current.spoke || talk.push() || step !== "listening"
             ? 0
             : digitalSilenceFor + LEVEL_INTERVAL_MS;
-        if (digitalSilenceFor >= SILENT_MICROPHONE_MS) showSilentMicrophone(current);
+        if (digitalSilenceFor >= SILENT_MICROPHONE_MS) showSilentMicrophone(current.stream);
         const range = Math.max(MIN_RANGE_DB, peakDb - noiseDb - NOISE_MARGIN_DB);
         const loudness = Math.min(1, Math.max(0, (db - noiseDb - NOISE_MARGIN_DB) / range));
         const level = loudness * loudness;
@@ -739,6 +739,9 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         duration_ms: transcribedMs,
         failure_code: "no_speech",
       });
+      const silent = await isDigitallySilent(recording);
+      if (own !== generation || disposed) return;
+      if (silent) showSilentMicrophone(current.recorder.stream);
       if (held) await resumeReply();
       else resumeListening();
       return;

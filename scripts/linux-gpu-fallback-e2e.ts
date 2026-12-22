@@ -221,12 +221,34 @@ await linuxProbeSuite("gpu-fallback", { steps }, async (root, spawn) => {
   );
   steps.push({ step: "server", ready: launch.ready, gpuProcess: serverGpuProcess });
   process.kill(serverGpuProcess, "SIGSEGV");
-  await until(() => existsSync(join(server, GPU_CRASH_FILE)), "a server GPU crash writes the crash file");
+  await until(() => gpuChild(launch.ready.pid, serverGpuProcess), "a new server GPU process after a crash");
+  assert.equal(existsSync(join(server, GPU_CRASH_FILE)), false, "a server GPU crash writes no crash file");
   await quit(launch);
+  await writeFile(join(server, GPU_CRASH_FILE), JSON.stringify({ version: 2, chromium: crashRecord.chromium }));
   launch = await start(server, 1_000, {}, ["--server"]);
-  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "gpu-process-crash" });
-  assert.equal(launch.ready.hardwareAccelerationEnabled, false);
-  steps.push({ step: "server after gpu crash", ready: launch.ready });
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "server" });
+  assert.match(launch.ready.webglRenderer ?? "", /SwiftShader/iu, "a server keeps WebGL with an old crash file");
+  steps.push({ step: "server with an old crash file", ready: launch.ready });
+  let serverLoopGpuProcess = await until(() => gpuChild(launch.ready.pid), "a server GPU process");
+  let serverLooping = true;
+  void launch.exited.then(() => {
+    serverLooping = false;
+  });
+  while (serverLooping) {
+    process.kill(serverLoopGpuProcess, "SIGKILL");
+    const previous = serverLoopGpuProcess;
+    const next = await until(
+      () => !serverLooping || gpuChild(launch.ready.pid, previous),
+      "a new server GPU process or the quit",
+    );
+    if (typeof next === "number") serverLoopGpuProcess = next;
+  }
+  assert.equal(await launch.exited, 0, "a server GPU process restart loop ends with a clean quit");
+  assert(existsSync(join(server, "gpu-restart-loop.json")), "a server GPU process restart loop writes its record");
+  launch = await start(server, 1_000, {}, ["--server"]);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "server-gpu-restart-loop" });
+  assert.equal(launch.ready.webglRenderer, null, "a server after a GPU process restart loop starts with no WebGL");
+  steps.push({ step: "server after a GPU process restart loop", ready: launch.ready });
   await quit(launch);
   launch = await start(join(root, "server-forced-software"), 1_000, { OPENBOT_DISABLE_GPU: "1" }, ["--server"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "environment-off" });

@@ -50,7 +50,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name} auf {plan} umstellen",
   "billing.planChange.keepTitle": "{plan} für {name} behalten",
   "billing.planChange.moveNote":
-    "Der Server zieht auf die größere Maschine um, wenn ihn niemand nutzt. Er ist dann einige Minuten offline.",
+    "Der Server zieht auf die größere Maschine um, wenn ihn niemand nutzt. Er ist dann meist 5 bis 30 Minuten offline.",
   "billing.planChange.keepsUntil": "{name} behält {plan} bis zum {date}.",
   "billing.planChange.keepDescription": "Der Wechsel zu {plan} am {date} entfällt.",
   "billing.planChange.restOfPeriod": "{plan}, Rest dieses Zeitraums",
@@ -70,11 +70,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Der Preis konnte nicht geladen werden. Versuche es erneut.",
   "billing.planChange.moveTitle": "{name} auf den {plan}-Rechner umziehen",
   "billing.planChange.moveChoice":
-    "Zieh ihn jetzt um, oder er zieht von selbst um, wenn ihn niemand nutzt. Während des Umzugs ist er einige Minuten offline.",
+    "Zieh ihn jetzt um, oder er zieht von selbst um, wenn ihn niemand nutzt. Während des Umzugs ist er meist 5 bis 30 Minuten offline.",
   "billing.planChange.moveNow": "Jetzt umziehen",
   "billing.planChange.moveLater": "Später",
   "billing.planChange.movingDescription":
-    "Der Server ist einige Minuten offline. Du kannst dieses Fenster schließen: Der Umzug läuft weiter.",
+    "Der Server ist meist 5 bis 30 Minuten offline. Du kannst dieses Fenster schließen: Der Umzug läuft weiter.",
   "billing.planChange.moveWaiting": "Warten auf den Start des Umzugs",
   "billing.planChange.movedTitle": "{name} läuft auf dem {plan}-Rechner",
   "billing.planChange.movedDescription": "Deine Agenten, Chats und Dateien sind auf dem neuen Rechner.",

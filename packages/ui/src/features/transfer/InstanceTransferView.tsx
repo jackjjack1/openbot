@@ -36,6 +36,7 @@ import { createMemo, createSignal, createUniqueId, For, onCleanup, Show, untrack
 import { RollingPrice } from "../../rolling-price";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
+import { agentTint } from "../agents/agent-tint";
 
 export type InstanceTransferScreen = "home" | "export" | "import";
 export type InstanceExportPhase = "options" | "exporting" | "saved";
@@ -317,6 +318,7 @@ function ExportScreen(props: InstanceTransferViewProps) {
               key: agent.id,
               name: agent.name,
               avatar: <AgentAvatar agent={agent} class="storage-row-avatar" />,
+              tint: agentTint(agent),
               skillCount: agent.skillCount,
               routineCount: agent.routineCount,
               memoryCount: agent.memoryCount,
@@ -515,6 +517,7 @@ function ImportReview(props: {
             key: agent.key,
             name: agent.name,
             avatar: <AgentAvatar seed={agent.key} url={agent.avatarUrl} class="storage-row-avatar" />,
+            tint: agentTint({ avatarSeed: agent.key, avatarHue: null, avatarUrl: agent.avatarUrl }),
             skillCount: agent.skillCount,
             routineCount: agent.routineCount,
             memoryCount: agent.memoryCount,
@@ -695,6 +698,7 @@ interface ChecklistAgent {
   key: string;
   name: string;
   avatar: JSX.Element;
+  tint: string | undefined;
   skillCount: number;
   routineCount: number;
   memoryCount: number;
@@ -721,6 +725,7 @@ function AgentChecklist(props: {
               <Checkbox
                 id={`${id}-${agent.key}`}
                 checked={!props.excluded.has(agent.key)}
+                tint={agent.tint}
                 disabled={props.disabled}
                 aria-label={t("settings.transfer.includeAgent", { name: agent.name })}
                 onChange={(event) => props.onToggle(agent.key, event.currentTarget.checked)}

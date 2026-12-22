@@ -16,6 +16,7 @@ import { limitProcessOutputDrain, type ProcessLaunch } from "./process-launch";
 import { launchedProcessOutput } from "./process-launch-output";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
+import { isWindowsFileBlock } from "./windows-file-block";
 
 export { compareReleases, isVersion, olderVersion } from "@openbot/contracts/cli-version";
 
@@ -23,6 +24,7 @@ const execFileAsync = promisify(execFile);
 const logger = createOpenBotLogger("provider-runtime");
 const loggedStartFailures = new Set<string>();
 const managedStartFailures = new Map<string, symbol>();
+const windowsBlockedCopies = new Set<string>();
 const MINIMUM_CODEX_VERSION = [0, 156, 0] as const;
 const MINIMUM_CLAUDE_VERSION = [2, 1, 232] as const;
 const MINIMUM_GROK_VERSION = [1, 0, 5] as const;
@@ -862,7 +864,7 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
     else if (isCliTimeout(cause)) return yield* Effect.fail(attempt.failure);
     else {
       failedSource ??= candidate.source;
-      windowsBlocked ||= isWindowsSpawnBlock(cause);
+      windowsBlocked ||= isWindowsFileBlock(cause);
       const failure = startFailure(cause);
       const logged = `${candidate.executable}\0${failure.code}\0${failure.signal ?? ""}`;
       if (!loggedStartFailures.has(logged)) {
@@ -885,16 +887,6 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
     ),
   );
 });
-
-function isWindowsSpawnBlock(cause: unknown): boolean {
-  return (
-    process.platform === "win32" &&
-    isDynamicRecord(cause) &&
-    cause.code === "UNKNOWN" &&
-    typeof cause.syscall === "string" &&
-    cause.syscall.startsWith("spawn")
-  );
-}
 
 function startFailure(cause: unknown): { code: string | number | null; signal?: string } {
   if (cause instanceof CodexCliError) return { code: cause.code };
@@ -1764,8 +1756,14 @@ function versionOutput(
     : execFileVersionOutput(target, { ...options, env });
 }
 
-export function noteManagedStartFailure(executable: string): void {
+export function noteManagedStartFailure(executable: string, windowsBlocked = false): void {
   managedStartFailures.set(executable, Symbol(executable));
+  if (windowsBlocked) windowsBlockedCopies.add(executable);
+  else windowsBlockedCopies.delete(executable);
+}
+
+export function isWindowsBlockedCopy(executable: string | null | undefined): boolean {
+  return executable != null && windowsBlockedCopies.has(executable);
 }
 
 export function managedStartFailure(executable: string): symbol | null {
@@ -1796,7 +1794,7 @@ const readCliVersion = Effect.fn("Cli.readVersion")(function* (
   ).pipe(
     Effect.mapError((failure) => {
       if (!(isDynamicRecord(failure.cause) && failure.cause.killed === true)) {
-        if (source === "managed") noteManagedStartFailure(candidate);
+        if (source === "managed") noteManagedStartFailure(candidate, isWindowsFileBlock(failure.cause));
         return failure;
       }
       if (slow) slowVersionReads.delete(candidate);
@@ -1810,8 +1808,10 @@ const readCliVersion = Effect.fn("Cli.readVersion")(function* (
     }),
   );
   if (source === "managed") {
-    if (/\d+\.\d+/u.test(output.stdout)) managedStartFailures.delete(candidate);
-    else noteManagedStartFailure(candidate);
+    if (/\d+\.\d+/u.test(output.stdout)) {
+      managedStartFailures.delete(candidate);
+      windowsBlockedCopies.delete(candidate);
+    } else noteManagedStartFailure(candidate);
   }
   if (keptKey !== null) keepVersionRead(keptKey, output.stdout);
   return { stdout: output.stdout, launch };

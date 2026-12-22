@@ -43,6 +43,9 @@ import {
   TEAM_REASONING_EFFORTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
 import { STOPPED_NOTICE_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/stopped-notice-turn-v1";
+import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-health-v1";
+import { TEAM_UI_BLOCK_LOCATION_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-location-v1";
+import { TEAM_UI_BLOCK_VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-vault-v1";
 import {
   decodeTeamProtocolV8BaseCurrentEvent,
   encodeTeamProtocolV8BaseCurrentEvent,
@@ -980,6 +983,118 @@ try {
     } finally {
       modern.socket.close();
       older.socket.close();
+    }
+  });
+
+  await step("a thread event keeps the request of a Health, Vault or location card", async () => {
+    const owner = await http(
+      port,
+      { protocol: TEAM_PROTOCOL_V1, method: "POST", path: "/v1/auth/login", body: OWNER },
+      v1Headers,
+    );
+    const ownerToken = text(record(owner.body, "owner login").sessionToken, "owner session token");
+    const requests = {
+      health: {
+        action: "read",
+        types: ["steps"],
+        start: "2026-12-21T00:00:00.000Z",
+        end: "2026-12-22T00:00:00.000Z",
+        interval: "day",
+      },
+      vault: { kind: "login" },
+      location: true,
+    } as const;
+    const kinds = ["health", "vault", "location"] as const;
+    const messages: ConversationMessage[] = kinds.map((kind) => ({
+      id: `card-${kind}`,
+      turnId: "turn-card",
+      author: "assistant",
+      source: "assistant",
+      text: "Private answer",
+      status: "completed",
+      createdAt: "2026-12-22T00:14:00.000Z",
+      itemType: "question_prompt",
+      uiBlock: {
+        version: 1,
+        blockId: `block-${kind}`,
+        spec: {
+          type: "form",
+          title: "Daily summary",
+          fields: [{ id: kind, kind: "text", label: "Private answer", secret: true }],
+          submit: "Send",
+        },
+        state: { status: "pending" },
+        ...(kind === "health"
+          ? { health: { ...requests.health, types: [...requests.health.types] } }
+          : kind === "vault"
+            ? { vault: requests.vault }
+            : { location: requests.location }),
+      },
+    }));
+    const cardRequests = (value: unknown) => {
+      const event = optionalTeamEvent(value, { agentTaskUiBlocks: true });
+      if (event?.type !== "agent-task-conversation" || !isRecord(value) || !isRecord(value.snapshot)) return null;
+      const sent = value.snapshot.messages;
+      assert.ok(Array.isArray(sent), "The thread event has no messages.");
+      return kinds.map((kind, index) => {
+        const block = record(record(sent[index], kind).uiBlock, `${kind} card`);
+        return block[kind] ?? null;
+      });
+    };
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+      (capability) => capability !== "agent-runtime-snapshots",
+    );
+    const cardCapabilities: readonly string[] = [
+      TEAM_UI_BLOCK_HEALTH_CAPABILITY,
+      TEAM_UI_BLOCK_VAULT_CAPABILITY,
+      TEAM_UI_BLOCK_LOCATION_CAPABILITY,
+    ];
+    const listen = async (declared: readonly string[]) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${ownerToken}`,
+      ]);
+      const scoped = Promise.withResolvers<void>();
+      const cards = Promise.withResolvers<ReturnType<typeof cardRequests>>();
+      socket.addEventListener("message", (message) => {
+        const frame = JSON.parse(String(message.data));
+        if (!isRecord(frame)) return;
+        if (frame.type === "chat-colors-changed") scoped.resolve();
+        if (frame.type === "agent-task-conversation") cards.resolve(cardRequests(frame));
+      });
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      socket.send(JSON.stringify({ type: "agent-event-scope", includeConversations: true, capabilities: declared }));
+      await scoped.promise;
+      return { socket, cards: cards.promise };
+    };
+    const [current, without] = await Promise.all([
+      listen(capabilities),
+      listen(capabilities.filter((capability) => !cardCapabilities.includes(capability))),
+    ]);
+    try {
+      hostAgents.emit("event", {
+        type: "agent-task-conversation",
+        taskId: "task-cards",
+        snapshot: {
+          agentId: source.id,
+          threadId: "thread-task-cards",
+          activeTurnId: "turn-card",
+          revision: 1,
+          messages,
+        },
+      });
+      const received = { current: await current.cards, without: await without.cards };
+      assert.deepEqual(received, {
+        current: [requests.health, requests.vault, requests.location],
+        without: [null, null, null],
+      });
+      return received;
+    } finally {
+      current.socket.close();
+      without.socket.close();
     }
   });
 

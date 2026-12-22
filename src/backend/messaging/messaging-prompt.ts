@@ -103,7 +103,12 @@ export function messagingPromptText(input: MessagingPromptInput): string {
     lines.push(
       `Every message of this group reaches you, also when it does not mention you or reply to you. Answer only when the message asks you or the group for something that you can help with. When it is not for you, or needs no answer, such as people talking to each other, a greeting or thanks, answer only ${QUIET_ANSWER}: nothing is posted.`,
     );
-  if (input.mentioned) lines.push(`This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`);
+  if (input.mentioned)
+    lines.push(
+      input.platform === "whatsapp" && !input.everyMessage
+        ? "This message mentions the linked WhatsApp number directly."
+        : `This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`,
+    );
   lines.push("--- message ---", input.text || "(The message has no text.)");
   if (input.skippedFiles.length) lines.push(`Files that were not given to you: ${input.skippedFiles.join(", ")}.`);
   return lines.filter((line) => line !== null).join("\n");

@@ -327,6 +327,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "로그인 서버에 클라이언트 시크릿이 필요해요. 이 서버의 로그인 앱에 클라이언트 시크릿을 입력한 후 다시 로그인하세요.",
   "error.backend.mcpCommandNotFound": "명령을 찾을 수 없어요: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot이 Paper를 찾지 못했어요. OpenBot을 실행하는 컴퓨터에 Paper Desktop을 설치하세요. Paper Desktop을 실행하고 파일을 연 다음 다시 연결하세요. 또는 Paper Desktop 없이 작동하는 Paper Cloud 앱을 연결하세요.",
   "error.backend.mcpProviderLimit":
     "이 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어요. 이 서버를 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
   "error.backend.mcpRegistrationRefused":
@@ -342,6 +344,8 @@ export const messages = {
   "error.backend.mcpSignInNotWebPage": "로그인 주소가 웹 페이지가 아니에요.",
   "error.backend.mcpSignInRequired": "이 서버에 로그인해야 해요. 로그인을 선택해 브라우저에서 계속하세요.",
   "error.backend.mcpSignInOnHost": "이 서버에 로그인해야 해요. 호스트 컴퓨터의 OpenBot에서 로그인하세요.",
+  "error.backend.mcpSignInRenewalUnreached":
+    "이 서버의 로그인 서비스가 응답하지 않아 OpenBot이 지금 로그인을 갱신하지 못했어요. 로그인은 그대로 유지돼요. 몇 분 후에 다시 시도하세요.",
   "error.backend.mcpSignInNeedsHttps":
     "이 서버에 로그인해야 하는데, OpenBot은 https로만 로그인해요. URL을 {url}(으)로 변경하세요.",
   "error.backend.mcpSignInOtherAddress":
@@ -394,6 +398,8 @@ export const messages = {
     "OpenBot이 이 서버용 로컬 로그인 연결을 시작할 수 없었어요. OpenBot을 다시 시작한 후 시도해 주세요.",
   "error.backend.mcpOAuthSignInNeeded":
     "이 MCP 서버의 로그인이 종료되었어요. 사용자가 OpenBot에서 다시 로그인해야 해요.",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot이 지금 이 MCP 서버의 로그인을 갱신하지 못했어요. 로그인은 유지되며 다음 요청에서 다시 시도해요. 이 오류가 계속되면 사용자는 OpenBot에서 이 서버에서 로그아웃한 다음 다시 로그인할 수 있어요.",
   "error.backend.mcpOAuthScopeUnavailable":
     "이 요청에는 OpenBot Google 로그인이 줄 수 있는 것보다 더 많은 접근 권한이 MCP 서버에 필요해요. 로그인은 다른 도구를 위해 유지되며, 다시 로그인해도 이 권한을 받을 수 없어요. 사용자는 앱 자체(예: 해당 웹 페이지)에서 이 작업을 하거나, OpenBot에서 이 서버용 자체 로그인 앱을 저장할 수 있어요.",
   "error.backend.mcpServerUnreachable": "OpenBot이 서버에 연결할 수 없었어요. URL과 네트워크를 확인하세요.",

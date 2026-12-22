@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name}을(를) {plan}(으)로 전환",
   "billing.planChange.keepTitle": "{name}의 {plan} 유지",
   "billing.planChange.moveNote":
-    "아무도 사용하지 않을 때 서버가 더 큰 머신으로 옮겨져요. 몇 분 동안 오프라인 상태가 돼요.",
+    "아무도 사용하지 않을 때 서버가 더 큰 머신으로 옮겨져요. 보통 5~30분 동안 오프라인 상태가 돼요.",
   "billing.planChange.keepsUntil": "{name}은(는) {date}까지 {plan}을(를) 유지해요.",
   "billing.planChange.keepDescription": "{date}에 예정된 {plan}(으)로의 전환이 취소돼요.",
   "billing.planChange.restOfPeriod": "{plan}, 이번 기간의 남은 기간",
@@ -69,10 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "가격을 불러올 수 없어요. 다시 시도해 주세요.",
   "billing.planChange.moveTitle": "{name}을(를) {plan} 머신으로 이동",
   "billing.planChange.moveChoice":
-    "지금 이동하거나, 아무도 사용하지 않을 때 자동으로 이동합니다. 이동하는 동안 몇 분간 오프라인 상태가 됩니다.",
+    "지금 이동하거나, 아무도 사용하지 않을 때 자동으로 이동합니다. 이동하는 동안 보통 5~30분간 오프라인 상태가 됩니다.",
   "billing.planChange.moveNow": "지금 이동",
   "billing.planChange.moveLater": "나중에",
-  "billing.planChange.movingDescription": "서버가 몇 분간 오프라인 상태가 됩니다. 이 창을 닫아도 이동은 계속됩니다.",
+  "billing.planChange.movingDescription":
+    "서버가 보통 5~30분간 오프라인 상태가 됩니다. 이 창을 닫아도 이동은 계속됩니다.",
   "billing.planChange.moveWaiting": "이동이 시작되기를 기다리는 중",
   "billing.planChange.movedTitle": "{name}이(가) {plan} 머신에서 실행 중입니다",
   "billing.planChange.movedDescription": "에이전트, 채팅, 파일이 새 머신에 있습니다.",

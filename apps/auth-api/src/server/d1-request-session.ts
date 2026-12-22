@@ -113,9 +113,13 @@ class D1RequestSession {
   }
 
   target(): D1DatabaseSession {
-    if (this.reads === "primary") return this.#track(this.source.withSession("first-primary"));
+    if (this.reads === "primary") return this.writeTarget();
     this.#shared ??= this.#sharedSession();
     return this.#shared;
+  }
+
+  writeTarget(): D1DatabaseSession {
+    return this.#track(this.source.withSession("first-primary"));
   }
 
   replicaTarget(): D1DatabaseSession | null {
@@ -168,6 +172,10 @@ function requestBookmark(request: Request, header: BookmarkHeader): D1SessionBoo
 
 export function d1RequestTarget(source: D1Database): D1DatabaseSession | null {
   return sessionOf(source)?.target() ?? null;
+}
+
+export function d1RequestWriteTarget(source: D1Database): D1DatabaseSession | null {
+  return sessionOf(source)?.writeTarget() ?? null;
 }
 
 export function d1RequestReplicaTarget(source: D1Database): D1DatabaseSession | null {

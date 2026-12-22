@@ -22,6 +22,13 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "O modelo voltou para {model} para tentar de novo. O provedor não mostrou se o limite de uso terminou.",
   "status.agent.routineSkippedRunOpen": "Pulada: a última execução ainda não tinha terminado",
+  "status.agent.routineSkippedRunQueued": "Pulada: a última execução ainda espera na fila",
+  "status.agent.routineSkippedRunWaitsOtherWork": "Pulada: a última execução espera outro trabalho do agente terminar",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "Pulada: a última execução espera o limite de uso acabar",
+  "status.agent.routineSkippedRunWaitsSignIn": "Pulada: a última execução espera um login no provedor",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Pulada: a última execução espera capacidade livre no computador que executa o OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider": "Pulada: a última execução espera o provedor iniciar",
   "status.agent.routineSkippedUsageLimit": "Pulada: o limite de uso foi atingido",
   "status.agent.modelSwitchedForError": "Erro do provedor. O modelo mudou para {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -55,6 +62,8 @@ export const messages = {
   "status.agent.screenCaptureWindow": "Capturar a janela {name} e enviar a imagem ao modelo do agente.",
   "status.agent.screenCaptureRegion":
     "Capturar a área da tela em {x}, {y}, {width} × {height} pontos e enviar a imagem ao modelo do agente.",
+  "status.agent.solveSecurityCheck":
+    "Permitir que este agente resolva as verificações de segurança (CAPTCHAs) de {site}. Depois da sua aprovação, ele também fará isso em tarefas e rotinas futuras. Para interromper, exclua a memória de {site} nas configurações do agente. Recuse para resolver esta verificação por conta própria.",
   "status.agent.reportProblem":
     "Isto será uma issue pública no GitHub, com a versão do app e o seu sistema. O seu nome não aparece.",
   "status.agent.reportPhoneProblem":

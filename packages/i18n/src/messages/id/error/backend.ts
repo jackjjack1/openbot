@@ -342,6 +342,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "Server masuk memerlukan rahasia klien. Masukkan rahasia klien di aplikasi masuk server ini, lalu masuk lagi.",
   "error.backend.mcpCommandNotFound": "Perintah tidak ditemukan: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot tidak dapat menemukan Paper. Instal Paper Desktop di komputer yang menjalankan OpenBot. Jalankan Paper Desktop, buka file, lalu hubungkan lagi. Atau hubungkan aplikasi Paper Cloud, yang berfungsi tanpa Paper Desktop.",
   "error.backend.mcpProviderLimit":
     "Jumlah server MCP yang dapat digunakan agen ini terbatas. Untuk menggunakan server ini, nonaktifkan server MCP yang tidak dibutuhkan agen.",
   "error.backend.mcpRegistrationRefused":
@@ -358,6 +360,8 @@ export const messages = {
   "error.backend.mcpSignInRequired": "Server ini meminta Anda masuk. Pilih Masuk untuk melanjutkan di browser.",
   "error.backend.mcpSignInOnHost":
     "Server ini meminta Anda masuk. Masuk ke server ini melalui OpenBot di komputer host.",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot tidak dapat memperbarui sesi masuk ke server ini sekarang karena layanan masuknya tidak menjawab. Anda masih masuk. Coba lagi dalam beberapa menit.",
   "error.backend.mcpSignInNeedsHttps":
     "Server ini meminta Anda masuk dan OpenBot hanya dapat masuk melalui https. Ubah URL menjadi {url}.",
   "error.backend.mcpSignInOtherAddress":
@@ -421,6 +425,8 @@ export const messages = {
     "OpenBot gagal memulai koneksi masuk lokal untuk server ini. Mulai ulang OpenBot, lalu coba lagi.",
   "error.backend.mcpOAuthSignInNeeded":
     "Sesi masuk ke server MCP ini telah berakhir. Pengguna harus masuk lagi ke server melalui OpenBot.",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot tidak dapat memperbarui sesi masuk ke server MCP ini sekarang. Sesi masuk tetap disimpan, dan permintaan berikutnya akan mencoba lagi. Jika kesalahan ini terus terjadi, pengguna dapat keluar dari server di OpenBot lalu masuk lagi.",
   "error.backend.mcpOAuthRequestRefused":
     "Server MCP menolak permintaan ini, tetapi sesi masuknya masih aktif. Akun mungkin tidak dapat menggunakan alat ini atau izin yang diberikan saat masuk belum lengkap. Pengguna dapat memeriksa paket dan akses akun di layanan tersebut atau masuk lagi ke server melalui OpenBot dan mengizinkan semua akses yang diminta.",
   "error.backend.mcpOAuthScopeNeeded":

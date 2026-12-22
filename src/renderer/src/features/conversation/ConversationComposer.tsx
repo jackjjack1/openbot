@@ -64,6 +64,7 @@ import {
 } from "@openbot/ui/features/conversation/ContextUsage";
 import { type OpenWaitItem, OpenWaits } from "@openbot/ui/features/conversation/OpenWaits";
 import { SpeakingBar } from "@openbot/ui/features/conversation/SpeakingBar";
+import { localizeTeammateAnswer, teammateTurnIds } from "@openbot/ui/features/conversation/teammate-reply-labels";
 import { ComposerVoiceControls } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
 import { usesTouchLayout } from "@openbot/ui/utils";
@@ -114,6 +115,7 @@ export function ConversationComposer() {
     currentChatErrorDetails,
     currentChatErrorNotice,
     currentChatErrorRetry,
+    currentVoiceRetry,
     currentRetryModels,
     currentRetriedTurn,
     retryingTurn,
@@ -193,7 +195,7 @@ export function ConversationComposer() {
   } = useConversationViewScope();
   const { t, format, errorMessage, sourceText: localizeSourceText } = useText();
   const connectableApps = createMemo(() =>
-    props.onOpenMarketplaceApp
+    props.onOpenMarketplaceApp && !channel
       ? appsToConnect({
           connectors: props.connectors,
           plugins: marketplacePluginsForServer(props.server),
@@ -416,6 +418,19 @@ export function ConversationComposer() {
   };
   const errorBannerAction = () => {
     if (currentChatErrorRetry()) return retryActions(currentRetryModels());
+    const retryVoice = currentVoiceRetry();
+    if (retryVoice)
+      return (
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          disabled={sharedVoicePhase() !== "idle"}
+          onClick={() => void retryVoice()}
+        >
+          {t("common.tryAgain")}
+        </Button>
+      );
     const updateKey = updateOpenCodeKey();
     if (updateKey)
       return (
@@ -887,7 +902,7 @@ export function ConversationComposer() {
           <ComposerStackCard when={replyTarget()}>
             {(message) => (
               <ComposerReplyPreview
-                message={message()}
+                message={localizeTeammateAnswer(message(), teammateTurnIds(props.messages), t)}
                 agents={props.agents}
                 skills={installedSkills()}
                 disabled={voicePhase() === "transcribing"}

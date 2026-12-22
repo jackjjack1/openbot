@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.publicAddressUnavailable": "公共 HTTPS 地址尚未就绪。请在一分钟后重试。",
   "error.mcp.redirectByName": "无法通过名称访问此地址。",
   "error.mcp.redirectNotSignIn": "此地址不属于任何登录流程。",
   "error.mcp.redirectRefused": "登录被拒绝。请回到 OpenBot 后重试。",

@@ -166,6 +166,7 @@ import {
   agentComputerUseEnabled,
   agentMemoryAppServerId,
   agentNewChatAllowed,
+  agentOpenBotMemoryActive,
   agentTaskLimit,
   type BusyMessageMode,
   browserElementNotes,
@@ -336,6 +337,7 @@ import {
   workflowProvider,
 } from "./agent/model-choice";
 import { providerCanRun } from "./agent/model-tools";
+import { newAgentRefusal } from "./agent/new-agent-refusal";
 import {
   type AgentFeedback,
   type AgentMessageSteer,
@@ -392,7 +394,7 @@ import type { ScreenCaptureHost } from "./agent/screen-capture";
 import { SessionSettings } from "./agent/session-settings";
 import { SIDE_QUESTION_CHAT_MESSAGES, sideQuestionPrompt } from "./agent/side-question";
 import type { AgentSidebar } from "./agent/sidebar-tools";
-import type { SkillLearner } from "./agent/skill-learning";
+import type { SkillInstallSource, SkillLearner } from "./agent/skill-learning";
 import type { LocalSkillTools } from "./agent/skill-tools";
 import type { NewChatStart } from "./agent/start-new-chat-tool";
 import {
@@ -441,7 +443,7 @@ import {
   type ImportHistoryThreadInput,
 } from "./agent-history-transfer";
 import type { AgentStore } from "./agent-store";
-import { type AgentTaskBranchFailed, AgentTasks, type ShownTaskReport } from "./agent-tasks/agent-tasks";
+import { type AgentTaskBranchFailed, AgentTasks, publicHold, type ShownTaskReport } from "./agent-tasks/agent-tasks";
 import { type AgentThreadRecord, AgentThreadStore } from "./agent-threads/agent-thread-store";
 import { AgentWaitStore } from "./agent-waits/agent-wait-store";
 import { AgentWaits } from "./agent-waits/agent-waits";
@@ -480,6 +482,7 @@ import { type HostMemory, lowMemoryStopText } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
 import {
+  channelLane,
   KEPT_DRAFT_SWEEP_INTERVAL_MS,
   type MailboxStore,
   MESSAGING_LANE,
@@ -517,6 +520,7 @@ import {
 } from "./routine-store";
 import { type RoutineDueSource, RoutineTimer } from "./routine-timer";
 import type { SidebarLayoutStore } from "./sidebar-layout-store";
+import { isCompactCommand } from "./slash-command";
 import { shortenDiagnostic } from "./stderr-diagnostics";
 import { extractJsonObject } from "./structured-output";
 import type { UserBrowsingLog } from "./user-browsing-log";
@@ -626,6 +630,7 @@ export interface AgentServiceOptions {
   sendsVoiceAudio?: (provider: string) => boolean;
   marketplaceAppServer?: (appId: string) => MarketplaceAppServer | null;
   listedMarketplaceApps?: () => readonly string[];
+  loadMarketplaceApps?: () => Effect.Effect<void>;
   passwordManagerConnected?: (manager: PasswordManagerId) => boolean;
   feedbackFacts?: FeedbackFacts | null;
   feedback?: AgentFeedback | null;
@@ -780,7 +785,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #backfillProviderHistory = coalescedPasses(() =>
     this.#boot.backfillProviderHistory().pipe(
       Effect.catchCause((cause) => (Cause.hasInterruptsOnly(cause) ? Effect.interrupt : Effect.void)),
-      Effect.andThen(this.#boot.compactThreadEvents().pipe(Effect.forkIn(this.#scope), Effect.asVoid)),
+      Effect.andThen(
+        this.#boot
+          .compactImportedHistory()
+          .pipe(Effect.andThen(this.#boot.compactThreadEvents()), Effect.forkIn(this.#scope), Effect.asVoid),
+      ),
     ),
   );
   readonly #warmGenerations = new WarmGenerations({
@@ -1185,7 +1194,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? {
             skillLearner: {
               read: (skillId) => Effect.suspend(() => skillLearner().read(skillId)),
-              save: (agentId, draft) => Effect.suspend(() => skillLearner().save(agentId, draft)),
+              save: (agentId, draft, source) => Effect.suspend(() => skillLearner().save(agentId, draft, source)),
             },
           }
         : {}),
@@ -1327,13 +1336,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         listAgents: () => this.listAgents(),
         excludedAgents: () => new Set([...this.#duplication.pendingAgents(), ...this.#removal.deleting()]),
         isRunning: () => this.#initialized && !this.#stopping,
-        usageLimited: (agentId) => !this.#usageLimits.mayDrain(agentId) && this.#waitsForLimit(agentId),
+        usageLimited: (agentId) =>
+          !this.#usageLimits.mayDrain(agentId) &&
+          !this.#usageLimits.waitsForBackup(agentId) &&
+          this.#waitsForLimit(agentId),
+        waitsForBackup: (agentId) => this.#usageLimits.waitsForBackup(agentId),
         awaitsRecovery: (deliveryId) => this.#boot.awaitsRecovery(deliveryId),
         routineThread: (agentId, routineId, routineName) => this.#tasks.routineThread(agentId, routineId, routineName),
         archiveFinishedRoutine: (agentId, taskId) => this.#tasks.archiveFinishedRoutine(agentId, taskId),
         waitThread: (agentId, taskId) => this.#tasks.waitThread(agentId, taskId),
-        queueHold: (agentId, taskId) =>
-          taskId === null ? this.#drain.ownChatHold(agentId) : this.#drain.taskHold(agentId, taskId),
+        queueHold: (agentId, taskId) => this.#drain.laneHold(agentId, taskId),
         endNoticeShown: (report) => this.#reportShown(report),
         checkScriptSkips: (run, checkScript) => {
           const agent = this.listAgents().find((entry) => entry.id === run.agentId);
@@ -1775,6 +1787,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.vaultItems === undefined ? {} : { vaultItems: options.vaultItems }),
       linkWallet: options.linkWallet ?? null,
       nearWallet: options.nearWallet ?? null,
+      securityChecks: {
+        needed: (agentId, hostname) => {
+          const agent = store.get(agentId);
+          return (
+            agent !== undefined &&
+            agentOpenBotMemoryActive(agent) &&
+            !this.#memories.securityChecksAllowed(agentId, hostname)
+          );
+        },
+        approve: (agentId, hostname) => this.#memories.allowSecurityChecks(agentId, hostname),
+      },
       agentName: (agentId) => store.get(agentId)?.name,
       noteVaultChange: (agentId, threadId, turnId, text) => this.#tools.postVaultNote(agentId, threadId, turnId, text),
       apiKeys: options.agentApiKeys ?? null,
@@ -1927,6 +1950,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       mcpEndpoint: (config, agentId) => this.#mcp.endpoint(config, agentId).pipe(toMcpOperationError),
       mcpProxyFingerprint: (configs) => this.#mcp.proxyFingerprint(configs).pipe(toMcpOperationError),
       mcpProxiedServerIds: (configs) => this.#mcp.proxiedServerIds(configs),
+      releaseMcpToolSessions: (externalThreadId) => this.#mcp.releaseToolSessions(externalThreadId),
       ...(credentials.agentEnvironment ? { agentEnvironment: credentials.agentEnvironment } : {}),
       ...(credentials.serverEnvironment?.SSL_CERT_FILE
         ? {
@@ -2187,8 +2211,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#mailbox.laneActive(agentId, null) ||
             this.#conversation.workingTaskSnapshots(agentId).some((snapshot) => snapshot.activeTurnId))),
       usageLimited: (agentId) => this.#channelHeld(agentId),
+      queueHold: (agentId, channelId) => publicHold(this.#drain.taskHold(agentId, channelLane(channelId))),
       retry: (agentId) => this.#usageLimits.retry(agentId),
-      skipAtLimit: (task) => this.#channelRoutines.skipAtLimit(task.channelId, task.requestMessageId),
+      skipAtLimit: (task) => {
+        const agentId =
+          task.ownerAgentId ??
+          (this.channels.store.exists(task.channelId) ? this.channels.store.get(task.channelId).leadAgentId : null);
+        if (agentId !== null && this.#usageLimits.waitsForBackup(agentId)) return false;
+        return this.#channelRoutines.skipAtLimit(task.channelId, task.requestMessageId);
+      },
       quietRoutineRequest: (requestMessageId) => this.#channelRoutines.quietRun(requestMessageId),
       usageLimitBackup: (agentId) => this.#usageLimitBackup(agentId) !== undefined || this.#poolBackup(agentId),
       failedOver: (agentId) => {
@@ -2299,7 +2330,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         excludedChannels: () => new Set(),
         usageLimited: (channelId) => {
           const lead = this.channels.store.get(channelId).leadAgentId;
-          return lead !== null && !this.#usageLimits.mayDrain(lead);
+          return lead !== null && !this.#usageLimits.mayDrain(lead) && !this.#usageLimits.waitsForBackup(lead);
         },
         forkRun: this.#forkRoutineRun,
       },
@@ -2656,7 +2687,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
         poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
-        requeueChannelDelivery: (deliveryId, continueWork) => this.channels.requeueForLimit(deliveryId, continueWork),
+        requeueChannelDelivery: (deliveryId, continueWork, backupWait) =>
+          this.channels.requeueForLimit(deliveryId, continueWork, backupWait),
         keepChannelDelivery: (deliveryId, costUsd) => this.channels.keepForRetry(deliveryId, costUsd),
         quietRoutineDelivery: (deliveryId) => this.#routines.quietRunForDelivery(deliveryId),
         routineRunEndedQuiet: (turnId) => {
@@ -2850,6 +2882,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       ...(options.listedMarketplaceApps === undefined ? {} : { listedMarketplaceApps: options.listedMarketplaceApps }),
+      ...(options.loadMarketplaceApps === undefined ? {} : { loadMarketplaceApps: options.loadMarketplaceApps }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
       threadMissesGitHub: (threadId) => this.#threadMissesGitHub(threadId),
       ...(options.passwordManagerConnected === undefined
@@ -3809,8 +3842,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
   }
 
-  notifySkillsChanged(agentId: string): void {
-    this.#emit({ type: "skills-changed", agentId });
+  skillsChanged(agentId: string, source: SkillInstallSource): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#threads
+      .refreshAgentRuntime(agentId, source)
+      .pipe(Effect.ensuring(Effect.sync(() => this.#emit({ type: "skills-changed", agentId }))));
   }
 
   notifyRoutineResultsChanged(agentId: string): void {
@@ -4621,16 +4656,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
     );
     if (Result.isSuccess(result)) return result.success;
+    const provider = providerForAgent(agent);
+    const signedOut =
+      result.failure.operation === ENSURE_MESSAGE_PROVIDER && this.#providers.signInRequired(provider)
+        ? provider
+        : null;
+    const failure = newAgentRefusal(result.failure.cause, signedOut) ?? result.failure.cause;
     const rollback = yield* Effect.result(this.#removal.deleteData(agent));
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
     return yield* new AgentLifecycleFailed({
       operation: "create agent",
       cause: Result.isFailure(rollback)
-        ? new AggregateError(
-            [result.failure.cause, rollback.failure.cause],
-            sourceText("error.agent.setupCleanupFailed"),
-          )
-        : result.failure.cause,
+        ? new AggregateError([failure, rollback.failure.cause], sourceText("error.agent.setupCleanupFailed"))
+        : failure,
     });
   }, Effect.uninterruptible).bind(this);
 
@@ -6200,10 +6238,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return agent;
   }).bind(this);
 
-  refreshAgentRuntime(agentId: string): Effect.Effect<void, AgentLifecycleFailed> {
-    return this.#threads.refreshAgentRuntime(agentId);
-  }
-
   #mainChatBusy(agent: AgentSummary, queuedRuns: readonly string[] = []): boolean {
     const activeTurn =
       this.#conversation.workingSnapshot(agent.id)?.activeTurnId ??
@@ -7562,9 +7596,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     install: () => Effect.Effect<string, AgentLifecycleFailed>,
     signal: AbortSignal,
     onWait: () => void,
+    keepsWorkingCopy = false,
   ): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
     return this.#providers
-      .updateProviderCli(provider, () => install().pipe(toProviderOperationFailed), signal, onWait)
+      .updateProviderCli(provider, () => install().pipe(toProviderOperationFailed), signal, onWait, keepsWorkingCopy)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "updateProviderCli", cause: failure.cause }),
@@ -8920,7 +8955,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           .filter((routine) => routine.limitPolicy === "skip")
           .map((routine) => routine.id),
       );
-      if (skipped.size === 0) continue;
+      if (skipped.size === 0 || this.#usageLimits.waitsForBackup(agentId)) continue;
       for (const delivery of [...this.listQueue(agentId).deliveries, ...this.#mailbox.taskRoutineDeliveries(agentId)]) {
         if (delivery.status !== "queued" || delivery.sender.kind !== "routine") continue;
         if (skipped.has(delivery.sender.routineId))
@@ -9044,7 +9079,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: SendMessageInput,
     sender: ConversationMessageSender | undefined,
     timezone: string | undefined,
-    queueWhenBusy = false,
+    fromScript = false,
     privileged = true,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
     const sendUserMessage = (idempotencyKey?: string) =>
@@ -9057,7 +9092,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         false,
         undefined,
         false,
-        queueWhenBusy,
+        fromScript,
         privileged,
       );
     if (!input.clientMessageId) return yield* sendUserMessage();
@@ -9085,7 +9120,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agentSetup = false,
     relayed?: LiveVoiceRelayed,
     lateAnswer = false,
-    queueWhenBusy = false,
+    fromScript = false,
     privileged = true,
     reaction = false,
   ) {
@@ -9117,7 +9152,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           () => Effect.void,
         ),
         Effect.mapError(
-          (failure) => new AgentLifecycleFailed({ operation: "ensure message provider", cause: failure.cause }),
+          (failure) => new AgentLifecycleFailed({ operation: ENSURE_MESSAGE_PROVIDER, cause: failure.cause }),
         ),
       );
     yield* lifecycleStep("validate message recipient", validateRecipient);
@@ -9186,16 +9221,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#attention.asksUserInTurn(agent.id, targetThreadId, waitingTurnId, fromOwner);
     const spoken = relayed !== undefined || input.spoken === true;
     if (targetThreadId) {
-      if (!welcome && !agentSetup && !lateAnswer)
+      if (fromScript) this.#attention.cancelReleasedTakeovers(agent.id, targetThreadId);
+      else if (!welcome && !agentSetup && !lateAnswer)
         this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId, privileged, spoken);
       this.#noteClosedQuestions(
         delivery.delivery.id,
         targetThreadId,
-        this.#attention.takeClosedQuestions(agent.id, targetThreadId),
+        agent.provider === "claude" && isCompactCommand(delivery.delivery.text)
+          ? []
+          : this.#attention.takeClosedQuestions(agent.id, targetThreadId),
       );
     }
     const releaseQuestions = Effect.sync(() => {
-      if (!targetThreadId) return;
+      if (!targetThreadId || fromScript) return;
       if (waitingTurnId && !this.#stopHolds(agent.id, task?.taskId ?? null, waitingTurnId))
         this.#attention.releaseForUserMessage(agent.id, targetThreadId, waitingTurnId, privileged, spoken, fromOwner);
     });
@@ -9207,7 +9245,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const steerFirst = providerForAgent(agent) === "claude";
     if (!steerFirst) yield* releaseQuestions;
     yield* this.#steerWhenBusy(
-      queueWhenBusy || openWelcome ? { ...agent, busyMessageMode: "queue" } : agent,
+      fromScript || openWelcome ? { ...agent, busyMessageMode: "queue" } : agent,
       task,
       snapshot,
       delivery.delivery.id,
@@ -10349,6 +10387,7 @@ export class AgentLifecycleFailed extends Schema.TaggedError<AgentLifecycleFaile
   cause: Schema.Defect(),
 }) {}
 
+const ENSURE_MESSAGE_PROVIDER = "ensure message provider";
 const POOL_READ_INTERVAL_MS = 4 * 60_000;
 const PROVIDER_ACCOUNT_REMOVAL_POLL_MS = 1_000;
 

@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [
+      "Actualiza a 0.94.1 el servidor al que te has unido para usar las nuevas funciones del servidor y las correcciones."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Detén el trabajo en segundo plano de un agente de Claude. Haz clic en «Detener tareas en segundo plano» en la línea que dice que el agente lo espera. El agente conserva su chat.",
+          "Consulta el progreso y el tiempo restante cuando exportes un servidor al que te has unido en Ajustes del servidor › Transferir.",
+          "Escribe y envía un mensaje mientras se descarga el modelo de voz. También puedes cancelar la entrada de voz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Los agentes muestran cuánto cuesta y esperan tu sí antes de usar tus créditos en una app conectada, como Higgsfield. Esto no es un límite de gasto.",
+          "Excalidraw ya no está en el catálogo de Apps. Ahora los agentes dibujan diagramas que puedes ver en el chat. Una app de Excalidraw instalada sigue en tus apps.",
+          "Un flujo de trabajo de Telegram con texto en «El texto contiene» ahora también se inicia desde un chat directo con el bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "La página Programación ya no detiene la app cuando un servidor tiene muchas ejecuciones de rutinas.",
+          "Los archivos de un borrador ya no desaparecen cuando la ventana se recarga o la app se vuelve a iniciar.",
+          "Un servidor alojado ya no se reinicia una y otra vez cuando los agentes dejan archivos temporales grandes.",
+          "Las transferencias y los adjuntos grandes a un servidor al que te has unido continúan donde se detuvieron cuando vuelve la conexión.",
+          "Las apps conectadas, como Gmail, Google Drive y Linear, ya funcionan con una red lenta.",
+          "Un formulario de inicio de sesión, de tarjeta o de contacto de un agente sigue abierto cuando escribes un mensaje nuevo.",
+          "Los mensajes de un chat ya no saltan cuando se cargan mensajes más antiguos.",
+          "OpenBot usa mucha menos CPU y GPU cuando está inactivo."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": [

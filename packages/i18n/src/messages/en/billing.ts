@@ -48,7 +48,7 @@ export const messages = defineMessages("billing", {
   "billing.planChange.switchTitle": "Switch {name} to {plan}",
   "billing.planChange.keepTitle": "Keep {name} on {plan}",
   "billing.planChange.moveNote":
-    "The server moves to the bigger machine when no one uses it. It is offline for a few minutes.",
+    "The server moves to the bigger machine when no one uses it. It is offline for 5 to 30 minutes in most cases.",
   "billing.planChange.keepsUntil": "{name} keeps {plan} until {date}.",
   "billing.planChange.keepDescription": "The switch to {plan} on {date} is canceled.",
   "billing.planChange.restOfPeriod": "{plan}, rest of this period",
@@ -68,11 +68,11 @@ export const messages = defineMessages("billing", {
   "billing.planChange.previewFailed": "The price could not be loaded. Try again.",
   "billing.planChange.moveTitle": "Move {name} to the {plan} machine",
   "billing.planChange.moveChoice":
-    "Move it now, or it moves by itself when no one uses it. It is offline for a few minutes during the move.",
+    "Move it now, or it moves by itself when no one uses it. It is offline for 5 to 30 minutes in most cases.",
   "billing.planChange.moveNow": "Move now",
   "billing.planChange.moveLater": "Later",
   "billing.planChange.movingDescription":
-    "The server is offline for a few minutes. You can close this window: the move goes on.",
+    "The server is offline for 5 to 30 minutes in most cases. You can close this window: the move goes on.",
   "billing.planChange.moveWaiting": "Waiting for the move to start",
   "billing.planChange.movedTitle": "{name} runs on the {plan} machine",
   "billing.planChange.movedDescription": "Your agents, chats and files are on the new machine.",

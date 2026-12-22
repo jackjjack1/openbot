@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, defaultProviderModel } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -16,11 +17,12 @@ import type { ReadProviderHistory } from "../src/backend/provider-history";
 import { completeLines } from "./complete-lines";
 
 const HELD = process.argv.find((arg) => arg.startsWith("--held="))?.slice("--held=".length) ?? null;
-if (HELD !== null && !["takeover", "api-key", "thinking", "reply", "bash", "bash-early", "bash-refused"].includes(HELD))
-  throw new Error(`Unknown --held=${HELD}.`);
+const HELD_CASES = ["takeover", "api-key", "thinking", "reply", "write", "bash", "bash-early", "bash-refused"];
+if (HELD !== null && !HELD_CASES.includes(HELD)) throw new Error(`Unknown --held=${HELD}.`);
 const HELD_BASH = HELD === "bash" || HELD === "bash-early" || HELD === "bash-refused";
 const HELD_TAKEOVER = HELD === "takeover";
-const HELD_STREAM = HELD === "thinking" || HELD === "reply";
+const HELD_WRITE = HELD === "write";
+const HELD_STREAM = HELD === "thinking" || HELD === "reply" || HELD_WRITE;
 const HELD_API_KEY = HELD === "api-key";
 const WAITS_FOR_PERSON = HELD_TAKEOVER || HELD_API_KEY;
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-steer-now-e2e");
@@ -54,6 +56,9 @@ const BACKGROUND_RESULT = HELD_BASH
   ? { backgroundTaskId: "bash-held", backgroundedByUser: true, stdout: "", stderr: "", interrupted: false }
   : { isAsync: true, status: "async_launched", agentId: "agent-held", description: "Long research" };
 const heldToolEvents: Array<{ method: string; turnId: string | null; status: string | null }> = [];
+const progressEvents: Array<{ detail: string; activity: string | null; running: boolean }> = [];
+const WRITE_PROGRESS = { detail: sourceText("status.agent.changesMaking"), activity: "editing", running: true };
+const STOPPED_WRITE_PROGRESS = { detail: sourceText("status.messaging.working"), activity: null, running: false };
 const KEY_CARD_TITLE = "Key for the steer check";
 const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : HELD_API_KEY ? "request_api_key" : "list_agents";
 const HELD_HOST_ARGUMENTS = HELD_TAKEOVER
@@ -141,6 +146,15 @@ const holdStream = (message) => {
   write(frame({ type: "stream_event", uuid: randomUUID(), user_message_uuid: message.uuid, user_message_uuids: [message.uuid],
     event: { type: "message_start", message: { id: "msg_" + message.uuid, type: "message", role: "assistant", content: [] } } }));
   stage = ${JSON.stringify(HELD)};
+  if (stage === "write") {
+    write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_start", index: 0,
+      content_block: { type: "tool_use", id: ${JSON.stringify(HELD_TOOL_ID)}, name: "Write", input: {} } } }));
+    write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_delta", index: 0,
+      delta: { type: "input_json_delta", partial_json: "{\\"file_path\\": \\"report.md\\", \\"content\\": \\"First" } } }));
+    held = message;
+    fs.writeFileSync(${JSON.stringify(holdMarker)}, message.uuid);
+    return;
+  }
   write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_start", index: 0,
     content_block: stage === "thinking" ? { type: "thinking", thinking: "" } : { type: "text", text: "" } } }));
   write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_delta", index: 0,
@@ -369,6 +383,7 @@ const report: {
   deliveries?: Array<{ id: string; status: string }>;
   shown?: string[];
   heldToolEvents?: typeof heldToolEvents;
+  progressEvents?: typeof progressEvents;
   heldHostToolCallAborted?: boolean;
   keyCardStatus?: string | null;
   hostResults?: string[];
@@ -455,6 +470,14 @@ function startService() {
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 const service = startService();
+service.agents.on("event", (event) => {
+  if (event.type === "turn-progress")
+    progressEvents.push({
+      detail: event.detail,
+      activity: event.activity ?? null,
+      running: event.running === true,
+    });
+});
 try {
   await runCauseEffect(service.agents.initialize());
   const agent = await runCauseEffect(
@@ -472,6 +495,7 @@ try {
   const threadId = service.store.list().find((item) => item.id === agent.id)?.threadId;
   assert.ok(threadId, "The agent has a chat thread.");
   if (!HELD_STREAM) await waitFor("the held tool call to start", () => heldToolEvents.length > 0);
+  if (HELD_WRITE) await waitFor("the file change to show while Claude writes it", () => progressEvents.length > 0);
   if (WAITS_FOR_PERSON) await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
   if (HELD_API_KEY) await waitFor("the key card", () => service.keyCard(agent.id, threadId)?.status === "pending");
   const receipt = await runCauseEffect(service.agents.sendMessage({ agentId: agent.id, text: STEERED_MESSAGE }));
@@ -502,6 +526,7 @@ try {
   report.deliveries = service.deliveries(agent.id);
   report.shown = service.shown(agent.id, threadId);
   report.heldToolEvents = heldToolEvents;
+  report.progressEvents = progressEvents;
   report.heldHostToolCallAborted = heldHostToolCalls.some((call) => call.signal.aborted);
   report.backgroundMoves = existsSync(backgroundLog)
     ? readFileSync(backgroundLog, "utf8")
@@ -516,9 +541,9 @@ try {
     assert.equal(report.priorities[1]?.priority, "now", "The steer stops the model step.");
     assert.equal(
       report.priorities[1]?.stage,
-      HELD === "thinking" ? "thinking" : "tool-input",
-      HELD === "thinking"
-        ? "The steer reaches Claude while it thinks."
+      HELD === "reply" ? "tool-input" : HELD,
+      HELD !== "reply"
+        ? "The steer reaches Claude while it thinks or writes a tool call."
         : "The steer waits for the visible reply and reaches Claude when it starts a tool call.",
     );
   } else assert.equal(report.priorities[1]?.priority, null, "The steer does not stop the running tool calls.");
@@ -537,13 +562,19 @@ try {
   );
   assert.deepEqual(
     report.shown,
-    HELD === "thinking"
+    HELD === "thinking" || HELD_WRITE
       ? [STEERED_MESSAGE, STEERED_ANSWER]
       : HELD === "reply"
         ? [STEERED_MESSAGE, WORKING_TEXT, STEERED_ANSWER]
         : [WORKING_TEXT, STEERED_MESSAGE, STEERED_ANSWER],
     "The chat shows the steered message and then its answer.",
   );
+  if (HELD_WRITE)
+    assert.deepEqual(
+      report.progressEvents,
+      [WRITE_PROGRESS, STOPPED_WRITE_PROGRESS],
+      "The chat shows the file change while Claude writes it, and the steer ends it.",
+    );
   if (HELD_STREAM) assert.deepEqual(report.heldToolEvents, [], "Claude starts no tool call before the steer.");
   else {
     assert.deepEqual(

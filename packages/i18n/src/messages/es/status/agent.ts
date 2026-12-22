@@ -22,6 +22,15 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "Se volvió a {model} para probarlo de nuevo. El proveedor no indica si terminó el límite de uso.",
   "status.agent.routineSkippedRunOpen": "Omitida: la última ejecución no había terminado",
+  "status.agent.routineSkippedRunQueued": "Omitida: la última ejecución sigue en la cola",
+  "status.agent.routineSkippedRunWaitsOtherWork":
+    "Omitida: la última ejecución espera a que termine otro trabajo del agente",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "Omitida: la última ejecución espera a que termine el límite de uso",
+  "status.agent.routineSkippedRunWaitsSignIn":
+    "Omitida: la última ejecución espera un inicio de sesión en el proveedor",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Omitida: la última ejecución espera capacidad libre en el equipo que ejecuta OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider": "Omitida: la última ejecución espera a que se inicie el proveedor",
   "status.agent.routineSkippedUsageLimit": "Omitida: se alcanzó el límite de uso",
   "status.agent.modelSwitchedForError": "Error del proveedor. Se cambió a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -55,6 +64,8 @@ export const messages = {
   "status.agent.screenCaptureWindow": "Capturar la ventana {name} y enviar la imagen al modelo del agente.",
   "status.agent.screenCaptureRegion":
     "Capturar el área de la pantalla en {x}, {y}, de {width} × {height} puntos, y enviar la imagen al modelo del agente.",
+  "status.agent.solveSecurityCheck":
+    "Permitir que este agente resuelva las comprobaciones de seguridad (CAPTCHA) de {site}. Si lo apruebas, también lo hará en tareas y rutinas posteriores. Para impedirlo, elimina el recuerdo de {site} en los ajustes del agente. Rechaza para resolver esta comprobación tú mismo.",
   "status.agent.reportProblem":
     "Esto será un issue público en GitHub, con la versión de la app y tu sistema. Tu nombre no aparece.",
   "status.agent.reportPhoneProblem":

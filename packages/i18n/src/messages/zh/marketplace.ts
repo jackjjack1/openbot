@@ -288,7 +288,7 @@ export const messages = {
   "marketplace.plugin.figma.prompt.handoff": "交付结账文件：列出界面、组件和样式。",
   "marketplace.plugin.figma.prompt.audit": "检查此文件中间距和颜色使用不一致的地方。",
   "marketplace.plugin.figma.prompt.assets": "为应用包提取 2 倍尺寸的营销图标。",
-  "marketplace.plugin.paper.tagline": "基于 HTML 和 CSS 的设计画布",
+  "marketplace.plugin.paper.tagline": "使用 Paper Desktop",
   "marketplace.plugin.paper.description":
     "Paper 让智能体读写 Paper Desktop 中打开的设计文件：检查画板、选区、计算样式、JSX 和设计令牌，并创建或更改画框、文字和样式。开始前请安装 Paper Desktop，打开一次，并打开一个文件。OpenBot 会启动 Paper Desktop 安装的 Paper CLI。Paper 不需要密钥。写入工具会更改打开的文件，请在批准前审查每次写入。",
   "marketplace.plugin.paper.app":
@@ -296,6 +296,12 @@ export const messages = {
   "marketplace.plugin.paper.prompt.implement": "按我们的代码规范，在此代码库中实现所选的 Paper 画框。",
   "marketplace.plugin.paper.prompt.codeToDesign": "使用此仓库中的样式，在 Paper 中设计一个设置页面。",
   "marketplace.plugin.paper.prompt.tokens": "列出打开的 Paper 文件中的设计令牌，并与我们的主题对比。",
+  "marketplace.plugin.paperCloud.tagline": "无需 Paper Desktop",
+  "marketplace.plugin.paperCloud.description":
+    "Paper 让助手读写你的 Paper 设计文件：检查画板、选区、计算样式、JSX 与 token，并创建或修改画框、文本和样式。请用你的 Paper 账号登录。OpenBot 连接 Paper 的远程 MCP 服务器，因此不需要 Paper Desktop，助手在服务器上运行时也一样。Paper 将这个服务器列为抢先体验。写入类工具会改动你的文件，因此每次批准前请先核对。",
+  "marketplace.plugin.paperCloud.app":
+    "通过 Paper 的远程 MCP 服务器读写你的 Paper 文件。每位用户用自己的 Paper 账号登录。",
+  "marketplace.plugin.paperCloud.prompt.tokens": "列出我的 Paper 文件中的设计 token，并与我们的主题对比。",
   "marketplace.plugin.higgsfield.tagline": "AI 图片、视频和音频",
   "marketplace.plugin.higgsfield.description":
     "Higgsfield 让助手使用 Seedance、Kling、Veo 和 MiniMax Hailuo 等 Higgsfield 模型生成图片、视频、角色和音频，查看积分余额，并浏览 Asset Library。结果保存到用户的 Higgsfield Assets。每个用户在浏览器中登录自己的 Higgsfield 账户。每次生成都按标准费率消耗该账户的积分，无限套餐也一样。",

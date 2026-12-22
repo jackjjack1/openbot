@@ -94,6 +94,7 @@ export interface McpOAuthProxyOptions {
     scope: string | null,
   ) => Effect.Effect<McpScopeRefusal, McpOperationError>;
   signInEnded: (url: string) => boolean;
+  signInNeeded: (url: string) => boolean;
   googleAppsStopped?: (agentKey: string, stop: GoogleAppsStopEvent) => void;
   hidesElicitation?: (agentKey: string) => boolean;
   approve?: McpApprovalHandler;
@@ -341,9 +342,11 @@ export class McpOAuthProxy {
         signInActive: !ended,
       });
       const message =
-        ended || !upstream.renewed
+        ended || (!upstream.renewed && this.#options.signInNeeded(target.url))
           ? sourceText("error.backend.mcpOAuthSignInNeeded")
-          : sourceText("error.backend.mcpOAuthRequestRefused");
+          : !upstream.renewed
+            ? sourceText("error.backend.mcpOAuthRenewalFailed")
+            : sourceText("error.backend.mcpOAuthRequestRefused");
       return refuseRequests(response, method, body, message);
     }
     const refused = upstream.status === 400 && method === "POST" ? notificationMethods(body) : null;

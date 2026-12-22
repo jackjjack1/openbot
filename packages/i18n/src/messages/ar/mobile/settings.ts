@@ -217,7 +217,7 @@ export const messages = {
     "يعرض الملاحظات التي يكتبها Gemini وGrok ووكلاء ACP الآخرون بين الخطوات كرسائل في الدردشة. قد تحتوي بعض الملاحظات على تفكير الوكيل.",
   "mobile.settings.appearance.fullVisuals": "إظهار المعاينات المرئية كاملة",
   "mobile.settings.appearance.fullVisualsFooter":
-    "يظهر العرض المرئي من الوكيل في الدردشة بارتفاعه الكامل. عند إيقاف هذا الخيار، يُقص العرض الطويل، ويمكنك النقر عليه لرؤيته كاملًا.",
+    "يظهر العرض المرئي أو معاينة HTML أو المخطط من الوكيل في الدردشة بارتفاعه الكامل. عند إيقاف هذا الخيار، يُقص العنصر الطويل، ويمكنك النقر عليه لرؤيته كاملًا.",
   "mobile.settings.gestures.title": "الإيماءات",
   "mobile.settings.gestures.drawerSwipe": "السحب للرجوع يفتح الشريط الجانبي",
   "mobile.settings.gestures.drawerSwipeFooter":

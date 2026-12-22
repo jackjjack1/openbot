@@ -189,7 +189,7 @@ class Probe {
   async step(
     name: string,
     isolate: Isolate,
-    request: Extract<ProbeRequest, { op: "lookup" | "store" | "forget" }>,
+    request: Extract<ProbeRequest, { op: "lookup" | "linked" | "store" | "forget" }>,
   ): Promise<StepRecord> {
     const answer = await this.send(isolate, request);
     const record: StepRecord = {
@@ -226,6 +226,7 @@ class Probe {
 }
 
 const tokenKey = (name: string): SessionCacheKey => `token:${name}`;
+const sessionKey = (id: string): SessionCacheKey => `session:${id}`;
 
 function cachedSession(sessionId: string, userId: string): CachedSession {
   return {
@@ -320,8 +321,41 @@ async function scenario(mode: Mode) {
       now: at(530),
     });
     await probe.step("second isolate caches three", "b", { op: "lookup", key: k3, now: at(531) });
+    await seed(probe, "u6", "s6", start);
+    const k6 = tokenKey("hash-s6");
+    const link6 = { op: "linked", tokenHash: "hash-s6", sessionId: "s6", userId: "u6" } as const;
+    const load6 = await probe.step("load for six", "a", { op: "lookup", key: sessionKey("s6"), now: at(532) });
+    await probe.step("store six", "a", {
+      op: "store",
+      key: sessionKey("s6"),
+      session: { ...cachedSession("s6", "u6"), tokenHash: "hash-s6" },
+      mark: load6.answers?.[0]?.mark ?? 0,
+      now: at(532),
+    });
+    await probe.step("six linked", "b", { ...link6, now: at(533) });
+    await probe.sql("UPDATE auth_sessions SET revoked_at = ? WHERE id = ?", [Date.now(), "s6"]);
     await probe.sql("UPDATE users SET email = ? WHERE id = ?", ["moved@example.test", "u3"]);
     await probe.step("user change at bound in second isolate", "b", { op: "lookup", key: k3, now: at(652) });
+
+    await probe.step("six token key at revoke bound in second isolate", "b", { op: "lookup", key: k6, now: at(653) });
+    await probe.step("six token key at revoke bound in first isolate", "a", { op: "lookup", key: k6, now: at(653) });
+    await probe.step("six linked at revoke bound", "a", { ...link6, now: at(653) });
+
+    await seed(probe, "u7", "s7", start);
+    const link7 = { op: "linked", tokenHash: "hash-s7", sessionId: "s7", userId: "u7" } as const;
+    const load7 = await probe.step("load for seven", "a", { op: "lookup", key: sessionKey("s7"), now: at(660) });
+    await probe.step("store seven", "a", {
+      op: "store",
+      key: sessionKey("s7"),
+      session: { ...cachedSession("s7", "u7"), tokenHash: "hash-s7" },
+      mark: load7.answers?.[0]?.mark ?? 0,
+      now: at(660),
+    });
+    await probe.step("seven in memory of second isolate", "b", { op: "lookup", key: sessionKey("s7"), now: at(661) });
+    await probe.sql("UPDATE auth_sessions SET revoked_at = ? WHERE id = ?", [Date.now(), "s7"]);
+    await probe.step("forget seven", "a", { op: "forget", keys: [], subjects: ["session:s7"], now: at(662) });
+    await probe.step("seven linked after the revoke in first isolate", "a", { ...link7, now: at(663) });
+    await probe.step("seven linked after the revoke in second isolate", "b", { ...link7, now: at(663) });
 
     const k4 = tokenKey("four");
     await seed(probe, "u4", "s4", start);
@@ -336,6 +370,30 @@ async function scenario(mode: Mode) {
     await probe.step("four before the cache time ends", "b", { op: "lookup", key: k4, now: at(1299) });
     await probe.step("four after 10 minutes", "a", { op: "lookup", key: k4, now: at(1301) });
     await probe.step("four after 10 minutes in second isolate", "b", { op: "lookup", key: k4, now: at(1302) });
+    await seed(probe, "u5", "s5", start);
+    const k5 = tokenKey("hash-s5");
+    const link5 = { op: "linked", tokenHash: "hash-s5", sessionId: "s5", userId: "u5" } as const;
+    const load5 = await probe.step("load for five", "a", { op: "lookup", key: sessionKey("s5"), now: at(1310) });
+    await probe.step("five linked with no session copy", "a", { ...link5, now: at(1310) });
+    await probe.step("store five", "a", {
+      op: "store",
+      key: sessionKey("s5"),
+      session: { ...cachedSession("s5", "u5"), tokenHash: "hash-s5" },
+      mark: load5.answers?.[0]?.mark ?? 0,
+      now: at(1310),
+    });
+    await probe.step("five linked with another token", "a", { ...link5, tokenHash: "hash-other", now: at(1311) });
+    await probe.step("five linked with another user", "a", { ...link5, userId: "u4", now: at(1311) });
+    await probe.step("five token key before the link", "b", { op: "lookup", key: k5, now: at(1312) });
+    await probe.step("five linked in second isolate", "b", { ...link5, now: at(1800) });
+    await probe.step("five token key after the link", "a", { op: "lookup", key: k5, now: at(1801) });
+    await probe.step("five token key after 10 minutes", "a", { op: "lookup", key: k5, now: at(1911) });
+    await probe.step("five token key after 10 minutes in second isolate", "b", {
+      op: "lookup",
+      key: k5,
+      now: at(1911),
+    });
+    await probe.step("five linked after 10 minutes", "b", { ...link5, now: at(1911) });
     await probe.step("four after 35 minutes", "b", { op: "lookup", key: k4, now: at(2800) });
     return probe.steps;
   } finally {
@@ -453,6 +511,36 @@ for (const mode of ["off", "on"] as const) {
     ["four after 10 minutes", "four after 10 minutes in second isolate", "four after 35 minutes"].map((name) =>
       get(steps, name),
     ),
+  );
+  check(
+    `mode ${mode}: a session copy answers for its own token in both isolates`,
+    cached(get(steps, "five linked in second isolate")) && cached(get(steps, "five token key after the link")),
+  );
+  check(
+    `mode ${mode}: a session copy does not answer when it is absent, for another token or for another user`,
+    refused(get(steps, "five linked with no session copy")) &&
+      refused(get(steps, "five linked with another token")) &&
+      refused(get(steps, "five linked with another user")) &&
+      refused(get(steps, "five token key before the link")),
+  );
+  check(
+    `mode ${mode}: a link does not make the 10 minutes of a session copy longer`,
+    refused(get(steps, "five token key after 10 minutes")) &&
+      refused(get(steps, "five token key after 10 minutes in second isolate")) &&
+      refused(get(steps, "five linked after 10 minutes")),
+  );
+  check(
+    `mode ${mode}: a revoke of a linked session is refused in 120 s in both isolates`,
+    cached(get(steps, "six linked")) &&
+      refused(get(steps, "six token key at revoke bound in second isolate")) &&
+      refused(get(steps, "six token key at revoke bound in first isolate")) &&
+      refused(get(steps, "six linked at revoke bound")),
+  );
+  check(
+    `mode ${mode}: a revoke deletes the session copy, so it answers for no token at once in both isolates`,
+    cached(get(steps, "seven in memory of second isolate")) &&
+      refused(get(steps, "seven linked after the revoke in first isolate")) &&
+      refused(get(steps, "seven linked after the revoke in second isolate")),
   );
   check(
     `mode ${mode}: a user change is refused in 120 s`,

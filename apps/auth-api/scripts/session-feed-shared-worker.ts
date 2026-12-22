@@ -26,6 +26,7 @@ export type ProbeRequest =
   | { op: "lookup"; key: SessionCacheKey; now: number; parallel?: number; failFeed?: boolean; failCache?: boolean }
   | { op: "store"; key: SessionCacheKey; session: CachedSession; mark: number; now: number }
   | { op: "forget"; keys: SessionCacheKey[]; subjects: SessionCacheSubject[]; now: number }
+  | { op: "linked"; tokenHash: string; sessionId: string; userId: string; now: number }
   | { op: "peek" }
   | { op: "sql"; sql: string; params: (string | number)[] };
 
@@ -82,6 +83,11 @@ async function run(request: ProbeRequest, env: ProbeEnv, calls: D1Call[]): Promi
           miss: answer.miss ?? null,
         }),
       );
+    }
+    case "linked": {
+      const { tokenHash, sessionId, userId, now } = request;
+      const linked = await Effect.runPromise(cache.linked({ tokenHash, sessionId, userId }, now));
+      return [{ cached: linked !== null, mark: null, miss: null }];
     }
     case "store":
       await Effect.runPromise(cache.store(request.key, request.session, request.mark, request.now));

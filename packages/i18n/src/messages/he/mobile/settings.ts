@@ -195,7 +195,7 @@ export const messages = {
     "מציג כהודעות בצ׳אט את ההערות ש-Gemini, Grok וסוכני ACP אחרים כותבים בין הצעדים. חלק מההערות כוללות את החשיבה של הסוכן.",
   "mobile.settings.appearance.fullVisuals": "הצגת תצוגות חזותיות מלאות",
   "mobile.settings.appearance.fullVisualsFooter":
-    "תצוגה חזותית של סוכן מוצגת בצ׳אט בגובה המלא שלה. כשהאפשרות כבויה, תצוגה גבוהה נחתכת, ואפשר להקיש עליה כדי לראות את כולה.",
+    "תצוגה חזותית, תצוגה מקדימה של HTML או תרשים של סוכן מוצגים בצ׳אט בגובה המלא שלהם. כשהאפשרות כבויה, פריט גבוה נחתך, ואפשר להקיש עליו כדי לראות את כולו.",
   "mobile.settings.gestures.title": "מחוות",
   "mobile.settings.gestures.drawerSwipe": "החלקה חזרה פותחת את סרגל הצד",
   "mobile.settings.gestures.drawerSwipeFooter": "כשהאפשרות כבויה, החלקה חזרה מלשונית ראשית מחזירה אותך אל «סוכנים».",

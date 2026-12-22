@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.publicAddressUnavailable": "O endereço HTTPS público não está pronto. Tente novamente em um minuto.",
   "error.mcp.redirectByName": "Não é possível acessar este endereço pelo nome.",
   "error.mcp.redirectNotSignIn": "Este endereço não faz parte de um login.",
   "error.mcp.redirectRefused": "O login foi recusado. Volte ao OpenBot e tente novamente.",

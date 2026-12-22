@@ -5,8 +5,8 @@ import {
   SETTING_LINK_IDS,
   type SettingLinkId,
 } from "@openbot/contracts/ipc";
-import { type AppTextKey, TRANSLATED_LOCALES, type TranslatedLocale, translateFor } from "@openbot/i18n";
-import { type MobileTextKey, mobileTranslateFor } from "@openbot/i18n/mobile";
+import { TRANSLATED_LOCALES, type TranslatedLocale } from "@openbot/i18n/locale";
+import { type PhoneSettingNameKey, type SettingNameKey, settingName } from "@openbot/i18n/setting-names";
 
 interface SettingLinkEntry {
   title: string;
@@ -469,10 +469,9 @@ const proactivityNames = [
   "proactive",
   "follow up",
   "followup",
-  ...TRANSLATED_LOCALES.flatMap((locale) => {
-    const t = translateFor(locale);
-    return [t("followUps.title"), t("followUps.list")].map(normalized);
-  }),
+  ...TRANSLATED_LOCALES.flatMap((locale) =>
+    [settingName("followUps.title", locale), settingName("followUps.list", locale)].map(normalized),
+  ),
 ];
 
 export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary[] {
@@ -496,8 +495,8 @@ const PHONE_SERVERS = "On the phone app: in Servers, touch and hold the server";
 export type ServerPlace = Omit<SettingLinkEntry, "words">;
 
 interface NameKeys {
-  computer: AppTextKey;
-  phone?: MobileTextKey;
+  computer: SettingNameKey;
+  phone?: PhoneSettingNameKey;
 }
 
 const SERVER_SETTINGS_NAME: NameKeys = {
@@ -562,7 +561,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     section: GENERAL_SECTION,
     place: `${SERVER_LIST} > Remove server, or ${SERVER_SETTINGS} > General > Remove server. ${PHONE_SERVERS} > Remove server.`,
     about:
-      "Only the owner. Removes the server from the account for all members and ends remote access, for example the server of an old computer that is not used now. It works also when that computer is off. Files and chats on that computer stay. It does not show for a hosted server or for the server on this computer.",
+      "Only the owner. Removes the server from the account for all members and ends remote access, for example the server of an old computer that is not used now. It works also when that computer is off. Files and chats on that computer stay. To use it again: turn on Publish this server on that computer, or, when it has no OpenBot window, run `openbot mobile-connect` there. Other members need a new invitation. It does not show for a hosted server or for the server on this computer.",
     words: "delete forget rid replace unregister old previous",
   },
   {
@@ -613,7 +612,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     section: MCP_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > MCP access. On the phone app: Server settings > MCP access. For an external app, select New connection. For another OpenBot server, look for Server links (Linked servers on the phone).`,
     about:
-      "Only the owner or an admin can let an external app send tasks to OpenBot agents and read their replies. Choose only the agents and permissions the app needs. For an app on another computer, first set up a public HTTPS address on the server, then select Use the public HTTPS address for this key. Create the connection and copy the URL and API key into the app. The key is shown only once. To let OpenBot use an external app instead, go to Marketplace > Apps.",
+      "Only the owner or an admin can let an external app send tasks to OpenBot agents and read their replies. Choose only the agents and permissions the app needs. For an app on another computer, select Use the public HTTPS address for this key. An OpenBot Cloud server has this option; on another server, first set up a public HTTPS address. Create the connection and copy the URL and API key into the app. The key is shown only once. To let OpenBot use an external app instead, go to Marketplace > Apps.",
     words: "incoming inbound connection endpoint external app apps api key keys scopes https origin link",
     matchesQuery: (query) =>
       (query.includes("mcp") && !query.includes("marketplace")) ||
@@ -712,7 +711,27 @@ const CHAT_PLACES: readonly SettingLinkEntry[] = [
   },
 ];
 
-const PHONE_PLACES: readonly SettingLinkEntry[] = [
+interface PhonePlaceEntry extends SettingLinkEntry {
+  matchesQuery?: (query: readonly string[]) => boolean;
+}
+
+const CAR_WORDS = ["carplay", "car", "cars", "driving"];
+const ONE_SPEAKER_WORDS = [
+  "only",
+  "recognize",
+  "recognise",
+  "identify",
+  "identification",
+  "verification",
+  "isolate",
+  "isolation",
+  "filter",
+  "profile",
+  "noise",
+  "people",
+];
+
+const PHONE_PLACES: readonly PhonePlaceEntry[] = [
   {
     title: "Shortcuts",
     place:
@@ -720,6 +739,25 @@ const PHONE_PLACES: readonly SettingLinkEntry[] = [
     about:
       "The OpenBot actions of the Apple Shortcuts app, Siri and the Action Button: Send Message sends a message without opening the app, Talk to Agent starts a voice conversation, and Open Agent opens the chat. They use the agent chosen in Settings > Shortcuts, and so does the Ask your agent widget.",
     words: "shortcut shortcuts siri",
+  },
+  {
+    title: "Only my voice",
+    place:
+      "On the phone app: Settings > Voice > Conversation > Only my voice. Download the voice model there, then tap Record my voice and read the text aloud. The desktop app does not have it.",
+    about:
+      "In a voice conversation, OpenBot listens only to the user's voice, not to a TV or other people. It is off until the user records their voice. The voice profile stays on that phone. GPT live voice does not use it. The car has its own recording, in the CarPlay row.",
+    words: ["voice voices speaker speakers", ...ONE_SPEAKER_WORDS].join(" "),
+    matchesQuery: (query) =>
+      query.some((term) => hits(term, ["voice", "speaker"])) && query.some((term) => hits(term, ONE_SPEAKER_WORDS)),
+  },
+  {
+    title: "CarPlay",
+    place:
+      "On the iPhone app: Settings > Voice > Conversation > CarPlay. Download the voice model there, connect the iPhone to CarPlay while the car is parked, then tap Record my voice and read the text aloud. The Android app from Google Play has no Android Auto and no such row for now.",
+    about:
+      "OpenBot shows on the CarPlay screen with the agents, channels and workflows of the server selected on the iPhone. CarPlay needs iOS 26.4 or later. Voice conversations in the car stay off until Only my voice in the car is on in this row: OpenBot then listens only to the user's voice from the car microphone.",
+    words: ["android auto", ...CAR_WORDS].join(" "),
+    matchesQuery: (query) => query.some((term) => hits(term, CAR_WORDS)) || query.join(" ").includes("android auto"),
   },
 ];
 
@@ -731,8 +769,10 @@ function rankPlaces(entries: readonly SettingLinkEntry[], queryTerms: readonly s
   }));
 }
 
-export function searchPhonePlaces(query: string, limit = 1): ServerPlace[] {
-  return rankPlaces(PHONE_PLACES, terms(query), limit);
+export function searchPhonePlaces(query: string, limit = 2): ServerPlace[] {
+  const queryTerms = terms(query);
+  const places = PHONE_PLACES.filter(({ matchesQuery }) => !matchesQuery || matchesQuery(queryTerms));
+  return rankPlaces(places, queryTerms, limit);
 }
 
 export function searchChatPlaces(query: string, limit = 1): ServerPlace[] {
@@ -778,11 +818,11 @@ export function serverPlaceNames(places: readonly ServerPlace[]): ServerPlaceNam
   if (sections.length === 0) return null;
   const names: ServerPlaceNames = { computer: {}, phone: {} };
   for (const { computer, phone } of new Set([SERVER_SETTINGS_NAME, ...sections])) {
-    const computerName = (locale: TranslatedLocale) => translateFor(locale)(computer);
+    const computerName = (locale: TranslatedLocale) => settingName(computer, locale);
     const english = computerName("en");
     names.computer[english] = namesByLanguage(computerName, () => english);
     if (!phone) continue;
-    const phoneName = (locale: TranslatedLocale) => mobileTranslateFor(locale)(phone);
+    const phoneName = (locale: TranslatedLocale) => settingName(phone, locale);
     const phoneEnglish = phoneName("en");
     const different = namesByLanguage(phoneName, phoneEnglish === english ? computerName : () => phoneEnglish);
     if (Object.keys(different).length > 0) names.phone[phoneEnglish] = different;

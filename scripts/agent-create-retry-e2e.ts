@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -38,10 +38,12 @@ const MEMBER = { username: "member-user", password: "member-password-123" };
 const STEP_DEADLINE_MS = 30_000;
 
 const root = await mkdtemp(join(tmpdir(), "openbot-agent-create-retry-"));
-const userData = join(root, "user-data");
+const readyUserData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const fakeState = join(root, "codex-state");
+const PRIVATE_REASON = "Unexpected reply from private-host.example";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -49,12 +51,13 @@ process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
+const { appendFileSync, readFileSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
 }
 const LOG = ${JSON.stringify(fakeLog)};
+const STATE = readFileSync(${JSON.stringify(fakeState)}, "utf8");
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -68,9 +71,13 @@ const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
+    case "account/read": {
+      if (STATE === "broken") return write({ id: message.id, error: { code: -32000, message: ${JSON.stringify(PRIVATE_REASON)} } });
+      if (STATE === "signed-out") return write({ id: message.id, result: { account: null, requiresOpenaiAuth: true } });
+      return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
+    }
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
+    case "model/list": return write({ id: message.id, result: { data: STATE === "no-models" ? [] : [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
@@ -116,9 +123,11 @@ process.stdin.on("data", (chunk) => {
 });
 `;
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+await writeFile(fakeState, "ready");
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { newAgentRefusal } = await import("../src/backend/agent/new-agent-refusal");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -261,7 +270,7 @@ interface Host {
 let host: Host | null = null;
 let agentLimit = 500;
 
-async function startHost(): Promise<Host> {
+async function startHost(userData = readyUserData, codexOff = false): Promise<Host> {
   const database = new OpenBotDatabase(userData);
   const agentStore = new AgentStore(userData, home, database, undefined, undefined, () => agentLimit);
   const mailbox = new MailboxStore(userData, agentStore.sharedRoot, agentStore.database);
@@ -276,7 +285,7 @@ async function startHost(): Promise<Host> {
     browser: agentBrowser,
     sidebarLayout: sidebar,
     preferredProvider: "codex",
-    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+    offProviders: AGENT_PROVIDERS.filter((provider) => codexOff || provider !== "codex"),
     timezone: () => "UTC",
   });
   const events: AgentEvent[] = [];
@@ -582,6 +591,59 @@ try {
       return { limit: before, refused: refused.status, refusedError, allowed: allowed.status };
     },
   );
+
+  const provider = "ChatGPT";
+  const PROVIDER_STATES = [
+    { state: "signed-out", status: 409, error: sourceText("error.agent.providerNotConnected", { provider }) },
+    { state: "off", status: 409, error: sourceText("error.provider.off", { provider }) },
+    { state: "no-models", status: 409, error: sourceText("error.agent.noStartingModelInSettings", { provider }) },
+    { state: "missing", status: 409, error: sourceText("error.provider.codexMissing") },
+    { state: "broken", status: 500, error: sourceText("error.team.requestFailed") },
+  ] as const;
+  for (const expected of PROVIDER_STATES)
+    await step(`provider ${expected.state}: the host refuses a new agent with ${expected.status}`, async () => {
+      await stopHost();
+      if (expected.state === "missing") rmSync(fakeCodex);
+      else await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+      await writeFile(fakeState, expected.state);
+      host = await startHost(join(root, `user-data-${expected.state}`), expected.state === "off");
+      const token = await login(OWNER);
+      const refused = await call("POST", TEAM_API_ROUTES.agents.all, {
+        token,
+        body: {
+          name: "Refused",
+          description: "",
+          avatarSeed: "refused",
+          avatarHue: null,
+          initialMessage: "Say hello.",
+        },
+      });
+      assert.deepEqual(refused, { status: expected.status, body: { error: expected.error } });
+      assert.equal(JSON.stringify(refused).includes(PRIVATE_REASON), false, "The host sent an unknown reason.");
+      assert.equal(agentIds().length, 0, "The refused create left an agent.");
+      return refused;
+    });
+
+  await step("a signed-out provider keeps its own catalog instruction", async () => {
+    const instruction = sourceText("error.provider.deepseekSignIn");
+    assert.equal(newAgentRefusal(new Error(instruction), "deepseek")?.message, instruction);
+    assert.equal(
+      newAgentRefusal(new Error(PRIVATE_REASON), "deepseek")?.message,
+      sourceText("error.agent.providerNotConnected", { provider: "DeepSeek" }),
+    );
+    assert.equal(newAgentRefusal(new Error(instruction), null), null);
+    return { instruction };
+  });
+
+  await step("after the provider signs in, the same host makes the agent", async () => {
+    await stopHost();
+    await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+    await writeFile(fakeState, "ready");
+    host = await startHost(join(root, "user-data-signed-out"));
+    const created = await create(await login(OWNER), "signed-in");
+    assert.equal(created.status, 201);
+    return { status: created.status };
+  });
 
   report.passed = true;
 } finally {

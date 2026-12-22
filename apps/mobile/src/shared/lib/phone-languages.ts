@@ -22,3 +22,11 @@ export function phoneCalendar(): string | null {
     return null;
   }
 }
+
+export function phoneUses24HourClock(): boolean | null {
+  try {
+    return localization?.getCalendars()[0]?.uses24hourClock ?? null;
+  } catch {
+    return null;
+  }
+}

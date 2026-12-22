@@ -441,7 +441,11 @@ export function SettingsModal(props: SettingsModalProps) {
         </Show>
 
         <Tabs.Content value="computer-use" class="settings-modal-tab-panel" data-tab="computer-use">
-          <ComputerUseSetup variant="settings" canChangeBrowserProfileAccess={!props.chatWindow} />
+          <ComputerUseSetup
+            variant="settings"
+            canChangeBrowserProfileAccess={!props.chatWindow}
+            onRestartWhenIdle={props.onRestartWhenIdle}
+          />
         </Tabs.Content>
 
         <Tabs.Content value="profile" class="settings-modal-tab-panel profile-panel" data-tab="profile">

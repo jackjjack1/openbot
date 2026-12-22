@@ -18,12 +18,14 @@ import {
   canAdministerServer,
   channelPageTasks,
   isReleasedRoutineSchedule,
+  marketplaceSuggestionEvent,
   parseChannelCommand,
   parseChannelRead,
   settingLinkEvent,
   type TeamRole,
 } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
+import { CHANNEL_APP_SUGGESTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-app-suggestions-v1";
 import {
   CHANNEL_PICTURE_CAPABILITY,
   CHANNEL_PICTURE_ROUTES,
@@ -35,6 +37,7 @@ import {
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
+  CHANNEL_TASK_WAITS_V3_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -192,7 +195,6 @@ export function channelReadPage(
   const seenSubtasks = capabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY);
   const taskWaits = capabilities.has(CHANNEL_TASK_WAITS_CAPABILITY) && beforeSequence === undefined;
   const taskStarts = capabilities.has(CHANNEL_TASK_STARTS_CAPABILITY) && beforeSequence === undefined;
-  const settingLinks = capabilities.has(SETTING_LINK_MARKERS_CAPABILITY);
   const pageTasksOnly = capabilities.has(CHANNEL_PAGE_TASKS_CAPABILITY);
   const initialLimit = channelPageSize(channels.store, channelId, memberId, beforeSequence);
   const newest = channels.store.pageWithoutExtent(channelId, beforeSequence, initialLimit);
@@ -204,22 +206,25 @@ export function channelReadPage(
       : newest.tasks,
     channelHiddenAgentIds,
   );
+  const hostWaits = taskWaits || taskStarts ? channels.taskWaits(channelId, newest.tasks) : [];
   const waits = taskWaits
     ? visibleWaits(
         channels,
-        channels.taskWaits(channelId, newest.tasks),
+        hostWaits,
         hiddenAgentIds,
         channelHiddenAgentIds,
         capabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
         taskStarts,
+        capabilities.has(CHANNEL_TASK_WAITS_V3_CAPABILITY),
       )
     : [];
+  const unshownHeldStarts = hostWaits.flatMap((wait) =>
+    wait.reason === "queue-held" && !waits.some((shown) => shown.taskId === wait.taskId) ? [wait.taskId] : [],
+  );
   const starting = taskStarts
-    ? channels
-        .startingTaskIds(channelId, newest.tasks)
-        .filter((taskId) =>
-          newest.tasks.some((task) => task.id === taskId && !hiddenAgentIds.has(task.ownerAgentId ?? "")),
-        )
+    ? [...channels.startingTaskIds(channelId, newest.tasks), ...unshownHeldStarts].filter((taskId) =>
+        newest.tasks.some((task) => task.id === taskId && !hiddenAgentIds.has(task.ownerAgentId ?? "")),
+      )
     : [];
   const withWaits = <Page extends { tasks: ChannelTask[] }>(
     value: Page,
@@ -236,7 +241,7 @@ export function channelReadPage(
     const messages = newest.messages.slice(-limit);
     const hasOlder = newest.olderCursor !== null || newest.messages.length > limit;
     const olderCursor = hasOlder ? (messages[0]?.sequence ?? null) : null;
-    const shown = messages.filter((item) => shownChannelMessage(item, hiddenAgentIds, settingLinks));
+    const shown = messages.filter((item) => shownChannelMessage(item, hiddenAgentIds, capabilities));
     const base = {
       ...newest,
       tasks: pageTasksOnly ? channelPageTasks(tasks, shown) : tasks,
@@ -361,10 +366,17 @@ function visibleWaits(
   channelHiddenAgentIds: ReadonlySet<string>,
   blockers: boolean,
   agentWorking: boolean,
+  queueHolds: boolean,
 ): ChannelTaskWait[] {
   return waits.flatMap((wait): ChannelTaskWait[] => {
     if (hiddenAgentIds.has(wait.agentId)) return [];
     if (wait.reason === "agent-working") return agentWorking ? [wait] : [];
+    if (wait.reason === "queue-held") {
+      if (queueHolds) return [wait];
+      return agentWorking && wait.hold === "agent-busy"
+        ? [{ taskId: wait.taskId, agentId: wait.agentId, reason: "agent-working" }]
+        : [];
+    }
     if (wait.reason === "agent-busy") {
       if (seesChannel(channels.store.get(wait.channelId).members, channelHiddenAgentIds)) return [wait];
       return agentWorking ? [{ taskId: wait.taskId, agentId: wait.agentId, reason: "agent-working" }] : [];
@@ -405,9 +417,13 @@ export function hiddenAuthor(message: ChannelMessage, hiddenAgentIds: ReadonlySe
 export function shownChannelMessage(
   item: ChannelMessage,
   hiddenAgentIds: ReadonlySet<string>,
-  settingLinks: boolean,
+  capabilities: ReadonlySet<string>,
 ): boolean {
-  return !hiddenAuthor(item, hiddenAgentIds) && (settingLinks || settingLinkEvent(item.message) === null);
+  return (
+    !hiddenAuthor(item, hiddenAgentIds) &&
+    (capabilities.has(SETTING_LINK_MARKERS_CAPABILITY) || settingLinkEvent(item.message) === null) &&
+    (capabilities.has(CHANNEL_APP_SUGGESTIONS_CAPABILITY) || marketplaceSuggestionEvent(item.message) === null)
+  );
 }
 
 function restoreOmittedMembers(

@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name} overzetten naar {plan}",
   "billing.planChange.keepTitle": "{plan} behouden voor {name}",
   "billing.planChange.moveNote":
-    "De server verhuist naar de grotere machine wanneer niemand hem gebruikt. Hij is dan een paar minuten offline.",
+    "De server verhuist naar de grotere machine wanneer niemand hem gebruikt. Hij is dan meestal 5 tot 30 minuten offline.",
   "billing.planChange.keepsUntil": "{name} houdt {plan} tot {date}.",
   "billing.planChange.keepDescription": "De overstap naar {plan} op {date} is geannuleerd.",
   "billing.planChange.restOfPeriod": "{plan}, rest van deze periode",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "De prijs kan niet worden geladen. Probeer het opnieuw.",
   "billing.planChange.moveTitle": "{name} naar de {plan}-machine verhuizen",
   "billing.planChange.moveChoice":
-    "Verhuis hem nu, of hij verhuist vanzelf als niemand hem gebruikt. Tijdens de verhuizing is hij een paar minuten offline.",
+    "Verhuis hem nu, of hij verhuist vanzelf als niemand hem gebruikt. Tijdens de verhuizing is hij meestal 5 tot 30 minuten offline.",
   "billing.planChange.moveNow": "Nu verhuizen",
   "billing.planChange.moveLater": "Later",
   "billing.planChange.movingDescription":
-    "De server is een paar minuten offline. Je kunt dit venster sluiten: de verhuizing gaat door.",
+    "De server is meestal 5 tot 30 minuten offline. Je kunt dit venster sluiten: de verhuizing gaat door.",
   "billing.planChange.moveWaiting": "Wachten tot de verhuizing begint",
   "billing.planChange.movedTitle": "{name} draait op de {plan}-machine",
   "billing.planChange.movedDescription": "Je agents, chats en bestanden staan op de nieuwe machine.",

@@ -25,11 +25,26 @@ import { EMPTY_DRAFT } from "../composer-draft";
 import { composerDraftKey } from "../conversation-keys";
 import { type ConversationRuntime, conversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget, VoiceLiveTranscript } from "../conversation-types";
-import { type VoiceStopNotice, voiceCaptureError, voiceTranscriptionError } from "../voice-status";
+import {
+  microphoneName,
+  noSpeechText,
+  silentMicrophoneText,
+  type VoiceStopNotice,
+  voiceCaptureError,
+  voiceTranscriptionError,
+} from "../voice-status";
 import { conversationOwnerId } from "./composer-store";
 
 const LIVE_TRANSCRIPT_INTERVAL_MS = 1_000;
 const STREAM_INTERVAL_MS = 250;
+const SHORT_TRANSCRIPT_CHECK_SECONDS = 60;
+const MINIMUM_TRANSCRIPT_LETTERS_PER_MINUTE = 5;
+
+function transcriptTooShortForRecording(text: string, recordingSeconds: number): boolean {
+  if (recordingSeconds < SHORT_TRANSCRIPT_CHECK_SECONDS) return false;
+  const letters = [...text.replace(/[\s\p{P}\p{S}]/gu, "")].length;
+  return letters * 60 < recordingSeconds * MINIMUM_TRANSCRIPT_LETTERS_PER_MINUTE;
+}
 
 export { VOICE_LEVEL_COUNT } from "@openbot/ui/voice-recording";
 
@@ -83,6 +98,7 @@ export interface VoiceStoreDeps {
     voiceElapsedTimer: ReturnType<typeof setInterval> | undefined;
     voiceChunks: Blob[];
     voiceLiveRequest: Promise<void> | undefined;
+    keptVoiceRecordings?: KeptVoiceRecordings;
     voiceCloudStream: VoiceCloudStream | undefined;
     voiceMeterStop: (() => void) | undefined;
     voiceAgentId: string | undefined;
@@ -104,6 +120,7 @@ export interface VoiceStoreDeps {
   setComposerError: (error: string | null, targetOverride?: ConversationTarget) => void;
   setComposerFocusRequest: (update: (current: number) => number) => void;
   clearConversationError: (target: ConversationTarget) => void;
+  replaceConversationError: (target: ConversationTarget, shown: string | null, next: string | null) => void;
   setConversationError: (target: ConversationTarget, message: string) => void;
   viewIsMounted: () => boolean;
   setVoiceStopNotice?: (target: ConversationTarget, notice: VoiceStopNotice | null) => void;
@@ -117,12 +134,28 @@ interface VoiceThreadHooks {
   besideDraftKey?: () => string | undefined;
   appendTranscript: (key: string, text: string) => void;
   send: (key: string) => Promise<void>;
-  reportError: (message: string) => void;
+  reportError: (message: string, retry?: () => void) => void;
   reportStop: (notice: VoiceStopNotice) => void;
+}
+
+export interface KeptVoiceRecording {
+  target: ConversationTarget;
+  threadKey: string | undefined;
+  voice: ReturnType<typeof conversationRuntime>["voice"];
+  audio: Uint8Array;
+  earlierText: string;
+  message: string;
+}
+
+export interface KeptVoiceRecordings {
+  entries: Map<string, KeptVoiceRecording>;
+  version: () => number;
+  changed: () => void;
 }
 
 export function createVoiceStore(deps: VoiceStoreDeps) {
   const { resources } = deps;
+  const keptRecordings = resources.keptVoiceRecordings;
   let preparingModelId: VoiceModelId | null = null;
   let stopNotice: VoiceStopNotice | null = null;
   let usesDefaultParakeet = false;
@@ -148,6 +181,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         (threadKey !== undefined && deps.thread?.besideDraftKey?.() === threadKey));
     if (threadKey === undefined) {
       deps.setVoiceStopNotice?.(target, null);
+      forgetKeptRecording(target);
       deps.clearConversationError(target);
       deps.setComposerError(null);
     }
@@ -232,10 +266,10 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
           stopNotice = "microphone";
           deps.setVoicePhase("transcribing");
         }
-        void finishVoiceRecording(recorder.mimeType);
+        void finishVoiceRecording(recorder);
       });
       recorder.start(cloud ? STREAM_INTERVAL_MS : LIVE_TRANSCRIPT_INTERVAL_MS);
-      startVoiceMeter(stream);
+      startVoiceMeter(stream, target, threadKey);
       startVoiceElapsedTimer();
       deps.setVoicePhase("recording");
       resources.voiceRecordingTimer = setTimeout(stopVoiceRecordingAtLimit, VOICE_AUDIO_LIMITS.maximumSeconds * 1_000);
@@ -391,12 +425,17 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     deps.setVoicePhase("idle");
   }
 
-  function startVoiceMeter(stream: MediaStream): void {
+  function startVoiceMeter(stream: MediaStream, target: ConversationTarget, threadKey: string | undefined): void {
     resources.voiceMeterStop?.();
-    const stop = startLevelMeter(stream, deps.setVoiceLevels);
+    const notice = silentMicrophoneText(microphoneName(stream));
+    const showNotice = () =>
+      threadKey === undefined ? deps.replaceConversationError(target, null, notice) : deps.thread?.reportError(notice);
+    const clearNotice = () => deps.replaceConversationError(target, notice, null);
+    const stop = startLevelMeter(stream, deps.setVoiceLevels, (silent) => (silent ? showNotice() : clearNotice()));
     if (!stop) return;
     resources.voiceMeterStop = () => {
       stop();
+      if (!resources.voiceDisposed) clearNotice();
       resources.voiceMeterStop = undefined;
     };
   }
@@ -421,7 +460,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     } catch {}
   }
 
-  async function finishVoiceRecording(mimeType: string): Promise<void> {
+  async function finishVoiceRecording(recorder: Pick<MediaRecorder, "mimeType" | "stream">): Promise<void> {
+    const mimeType = recorder.mimeType;
     const targetAgentId = resources.voiceAgentId;
     const targetServerId = resources.voiceServerId;
     const threadKey = deps.voiceThreadKey();
@@ -458,6 +498,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     const analytics = desktopAnalytics.scope();
     const audioDurationSeconds = deps.voiceElapsedSeconds();
     const startedAt = performance.now();
+    let retryable: Omit<KeptVoiceRecording, "message"> | undefined;
     try {
       await resources.voiceLiveRequest;
       const voice = conversationRuntime(deps.props).voice;
@@ -474,10 +515,22 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       } else {
         if (chunks.length === 0) throw new Error(currentText().t("composer.voice.noSpeechRecorded"));
         const samples = await recordingToSamples(new Blob(chunks, { type: mimeType }));
-        const rest = await voice.transcribe({ audio: samplesToWav(samples.subarray(segments.samples)) });
+        const audio = samplesToWav(samples.subarray(segments.samples));
+        retryable = {
+          target: { agentId: targetAgentId, serverId: targetServerId },
+          threadKey,
+          voice,
+          audio,
+          earlierText: segments.text,
+        };
+        const rest = await voice.transcribe({ audio });
         result = { text: joinTranscriptText(segments.text, rest.text.trim()) };
       }
-      if (!result.text.trim()) throw new Error(currentText().t("composer.voice.noSpeechDetected"));
+      if (!result.text.trim())
+        throw new Error(await noSpeechText(new Blob(chunks, { type: mimeType }), microphoneName(recorder.stream)));
+      if (retryable && keptRecordings && transcriptTooShortForRecording(result.text, audioDurationSeconds))
+        throw new Error(currentText().t("composer.voice.transcriptTooShort"));
+      retryable = undefined;
       analytics.track("voice_transcription", {
         result: "succeeded",
         audio_duration_seconds: audioDurationSeconds,
@@ -536,7 +589,9 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         duration_ms: Math.max(0, Math.round(performance.now() - startedAt)),
         failure_code: "transcription_failed",
       });
-      if (!resources.voiceDisposed && threadKey !== undefined) deps.thread?.reportError(voiceTranscriptionError(error));
+      if (retryable) reportFailure(retryable, error);
+      else if (!resources.voiceDisposed && threadKey !== undefined)
+        deps.thread?.reportError(voiceTranscriptionError(error));
       else if (!resources.voiceDisposed) {
         const target = { agentId: targetAgentId, serverId: targetServerId };
         deps.setConversationErrors((current) => ({
@@ -550,6 +605,78 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         deps.setVoiceLiveTranscript(null);
         deps.setVoicePhase("idle");
       }
+    }
+  }
+
+  function reportFailure(recording: Omit<KeptVoiceRecording, "message">, error: unknown): void {
+    if (resources.voiceDisposed) return;
+    const message = voiceTranscriptionError(error);
+    const kept = { ...recording, message };
+    if (recording.threadKey !== undefined) {
+      deps.thread?.reportError(message, () => void retryKeptRecording(kept));
+      return;
+    }
+    if (keptRecordings) {
+      keptRecordings.entries.set(composerDraftKey(recording.target), kept);
+      keptRecordings.changed();
+    }
+    deps.setConversationErrors((current) => ({ ...current, [composerDraftKey(recording.target)]: message }));
+  }
+
+  function keptRecordingFor(target: ConversationTarget): KeptVoiceRecording | null {
+    keptRecordings?.version();
+    return keptRecordings?.entries.get(composerDraftKey(target)) ?? null;
+  }
+
+  function keepsErrorFor(target: ConversationTarget, shownError: string | undefined): boolean {
+    const kept = keptRecordings?.entries.get(composerDraftKey(target));
+    return kept !== undefined && kept.message === shownError;
+  }
+
+  function forgetKeptRecording(target: ConversationTarget, recording?: KeptVoiceRecording): void {
+    const key = composerDraftKey(target);
+    const kept = keptRecordings?.entries.get(key);
+    if (!keptRecordings || !kept || (recording && kept !== recording)) return;
+    keptRecordings.entries.delete(key);
+    keptRecordings.changed();
+  }
+
+  async function retryKeptRecording(kept: KeptVoiceRecording): Promise<void> {
+    if (deps.voicePhase() !== "idle") {
+      if (kept.threadKey !== undefined) deps.thread?.reportError(kept.message, () => void retryKeptRecording(kept));
+      return;
+    }
+    const { target, threadKey } = kept;
+    forgetKeptRecording(target, kept);
+    if (threadKey === undefined) deps.clearConversationError(target);
+    deps.setVoiceThreadKey(threadKey);
+    deps.setVoicePhase("transcribing");
+    try {
+      const rest = await kept.voice.transcribe({ audio: kept.audio }).catch((error: unknown) => {
+        reportFailure(kept, error);
+        return null;
+      });
+      if (!rest || resources.voiceDisposed) return;
+      const text = joinTranscriptText(kept.earlierText, rest.text.trim());
+      if (!text.trim()) {
+        reportFailure(kept, new Error(currentText().t("composer.voice.noSpeechDetected")));
+        return;
+      }
+      if (threadKey !== undefined) {
+        deps.thread?.appendTranscript(threadKey, text);
+        return;
+      }
+      if (!deps.props.runtime)
+        noteDictatedMessage(target, text, { channel: deps.props.channel?.id === target.agentId });
+      const key = composerDraftKey(target);
+      deps.setDrafts((current) => {
+        const draft = current[key] ?? EMPTY_DRAFT;
+        return { ...current, [key]: { ...draft, text: appendVoiceTranscript(draft.text, text) } };
+      });
+      if (conversationOwnerId(deps.props) === target.agentId && (deps.props.server?.id ?? "local") === target.serverId)
+        deps.setComposerFocusRequest((current) => current + 1);
+    } finally {
+      if (!resources.voiceDisposed) deps.setVoicePhase("idle");
     }
   }
 
@@ -580,6 +707,10 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   }
 
   return {
+    keptRecordingFor,
+    keepsErrorFor,
+    retryKeptRecording,
+    forgetKeptRecording,
     startVoiceRecording,
     stopVoiceRecording,
     stopVoiceRecordingAndSend,

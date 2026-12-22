@@ -9,6 +9,7 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { sourceText } from "@openbot/i18n/source";
 import {
   type ConversationMarkerExclusions,
+  conversationMarkerSqlFilter,
   ORDER_KEY_COLUMNS,
   ORDER_KEY_DESC,
   ORDERED_THREAD_MESSAGES,
@@ -31,6 +32,7 @@ const UNREAD_MEMO_THREADS = 4096;
 interface ThreadUnreadMemo {
   readonly changeSequence: number | null;
   readonly states: Map<string | null, ConversationReadState>;
+  readonly supportedCursors: Map<string, string | null>;
 }
 
 export class ConversationReadStore {
@@ -177,8 +179,37 @@ export class ConversationReadStore {
   ): ConversationReadState {
     return {
       ...state,
-      throughMessageId: this.database.supportedConversationCursor(threadId, state.throughMessageId, options),
+      throughMessageId: this.#supportedCursor(threadId, state.throughMessageId, options),
     };
+  }
+
+  #supportedCursor(
+    threadId: string,
+    throughMessageId: string | null,
+    options: ConversationMarkerExclusions,
+  ): string | null {
+    if (!throughMessageId) return null;
+    if (this.database.connection.isTransaction) {
+      return this.database.supportedConversationCursor(threadId, throughMessageId, options);
+    }
+    const { supportedCursors } = this.#threadMemo(threadId);
+    const key = `${throughMessageId}\n${conversationMarkerSqlFilter(options)}`;
+    const known = supportedCursors.get(key);
+    if (known !== undefined) return known;
+    const supported = this.database.supportedConversationCursor(threadId, throughMessageId, options);
+    if (supportedCursors.size >= UNREAD_MEMO_CURSORS_PER_THREAD) supportedCursors.clear();
+    supportedCursors.set(key, supported);
+    return supported;
+  }
+
+  #threadMemo(threadId: string): ThreadUnreadMemo {
+    const changeSequence = this.database.threadMessageChangeSequence(threadId);
+    const known = this.#unreadMemo.get(threadId);
+    if (known?.changeSequence === changeSequence) return known;
+    const memo: ThreadUnreadMemo = { changeSequence, states: new Map(), supportedCursors: new Map() };
+    if (this.#unreadMemo.size >= UNREAD_MEMO_THREADS) this.#unreadMemo.clear();
+    this.#unreadMemo.set(threadId, memo);
+    return memo;
   }
 
   #storedCursor(threadId: string, memberId: string): string | null | undefined {
@@ -231,25 +262,23 @@ export class ConversationReadStore {
   #isAfter(threadId: string, candidateMessageId: string, boundary: MessageOrderKey | undefined): boolean {
     if (!boundary) return false;
     return Boolean(
-      this.database.connection
-        .prepare(
-          `${ORDERED_THREAD_MESSAGES}
+      cachedStatement(
+        this.database.connection,
+        `${ORDERED_THREAD_MESSAGES}
            SELECT 1 FROM ordered
            WHERE message_id = ? AND (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .get(threadId, candidateMessageId, ...boundary),
+      ).get(threadId, candidateMessageId, ...boundary),
     );
   }
 
   #messageBefore(threadId: string, boundary: MessageOrderKey): string | null {
-    const row = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
+    const row = cachedStatement(
+      this.database.connection,
+      `${ORDERED_THREAD_MESSAGES}
          SELECT message_id FROM ordered
          WHERE (${ORDER_KEY_COLUMNS}) < (?, ?, ?, ?, ?, ?, ?)
          ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
-      )
-      .get(threadId, ...boundary);
+    ).get(threadId, ...boundary);
     if (row === undefined) return null;
     if (!isDynamicRecord(row) || !isString(row.message_id)) {
       throw new Error("The previous conversation message is malformed.");
@@ -258,12 +287,11 @@ export class ConversationReadStore {
   }
 
   #latestMessageId(threadId: string): string | null {
-    const row = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
+    const row = cachedStatement(
+      this.database.connection,
+      `${ORDERED_THREAD_MESSAGES}
          SELECT message_id FROM ordered ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
-      )
-      .get(threadId);
+    ).get(threadId);
     if (row === undefined) return null;
     if (!isDynamicRecord(row) || !isString(row.message_id)) {
       throw new Error("The latest conversation message is malformed.");
@@ -273,13 +301,7 @@ export class ConversationReadStore {
 
   #stateFromDatabase(threadId: string, throughMessageId: string | null): ConversationReadState {
     if (this.database.connection.isTransaction) return this.#unreadStateFromDatabase(threadId, throughMessageId);
-    const changeSequence = this.database.threadMessageChangeSequence(threadId);
-    let memo = this.#unreadMemo.get(threadId);
-    if (memo?.changeSequence !== changeSequence) {
-      memo = { changeSequence, states: new Map() };
-      if (this.#unreadMemo.size >= UNREAD_MEMO_THREADS) this.#unreadMemo.clear();
-      this.#unreadMemo.set(threadId, memo);
-    }
+    const memo = this.#threadMemo(threadId);
     const known = memo.states.get(throughMessageId);
     if (known) return { ...known };
     const state = this.#unreadStateFromDatabase(threadId, throughMessageId);
@@ -311,12 +333,11 @@ export class ConversationReadStore {
   }
 
   #migrationCursor(threadId: string): string | null {
-    const row = this.database.connection
-      .prepare(
-        `SELECT through_message_id FROM projection_thread_read_baselines
+    const row = cachedStatement(
+      this.database.connection,
+      `SELECT through_message_id FROM projection_thread_read_baselines
          WHERE thread_id = ?`,
-      )
-      .get(threadId);
+    ).get(threadId);
     if (row === undefined) return null;
     if (!isDynamicRecord(row)) {
       throw new Error("The conversation read baseline is malformed.");

@@ -1216,9 +1216,9 @@ export class ProviderAccounts {
   readonly signOutDefault = Effect.fn("ProviderAccounts.signOutDefault")(function* (
     this: ProviderAccounts,
     provider: AgentProviderId,
+    cli = this.#host.cli(provider),
   ) {
     const command = ProviderAccounts.signOutCommand(provider);
-    const cli = this.#host.cli(provider);
     if (!command || !cli)
       return yield* accountFailure(
         sourceText("error.provider.signOutUnsupported", { provider: providerLabel(provider) }),

@@ -666,6 +666,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
         ref={(element) => (popover = element)}
         class={cx("provider-model-popover", props.portalClass)}
         aria-hidden={open() ? undefined : "true"}
+        data-kb-top-layer={props.portalClass === undefined ? undefined : ""}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
           event.preventDefault();

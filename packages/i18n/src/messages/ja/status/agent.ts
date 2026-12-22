@@ -22,6 +22,13 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "{model} に戻して再試行します。使用量の上限が解除されたかどうかは、プロバイダーが示していません。",
   "status.agent.routineSkippedRunOpen": "スキップ: 前回の実行がまだ終わっていませんでした",
+  "status.agent.routineSkippedRunQueued": "スキップ: 前回の実行はまだキューで待機中です",
+  "status.agent.routineSkippedRunWaitsOtherWork": "スキップ: 前回の実行はエージェントの他の作業の完了を待っています",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "スキップ: 前回の実行は使用上限の解除を待っています",
+  "status.agent.routineSkippedRunWaitsSignIn": "スキップ: 前回の実行はプロバイダーへのサインインを待っています",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "スキップ: 前回の実行は OpenBot を実行しているコンピューターの空きを待っています",
+  "status.agent.routineSkippedRunWaitsProvider": "スキップ: 前回の実行はプロバイダーの起動を待っています",
   "status.agent.routineSkippedUsageLimit": "スキップ: 使用量の上限に達しました",
   "status.agent.modelSwitchedForError": "プロバイダーのエラーが発生しました。{model} に切り替えました。",
   "status.agent.modelSwitchedForSpentBalance":
@@ -56,6 +63,8 @@ export const messages = {
   "status.agent.screenCaptureWindow": "ウィンドウ {name} をキャプチャし、その画像をエージェントのモデルに送信します。",
   "status.agent.screenCaptureRegion":
     "画面の {x}, {y}, {width} × {height} ポイントの領域をキャプチャし、その画像をエージェントのモデルに送信します。",
+  "status.agent.solveSecurityCheck":
+    "このエージェントに {site} のセキュリティチェック（CAPTCHA）を解くことを許可します。承認すると、以降のタスクやルーティンでも同じように解きます。やめるには、エージェントの設定で {site} のメモリを削除してください。自分で解く場合は拒否してください。",
   "status.agent.reportProblem":
     "アプリのバージョンとシステム情報付きで、公開の GitHub issue になります。あなたの名前は表示されません。",
   "status.agent.reportPhoneProblem":

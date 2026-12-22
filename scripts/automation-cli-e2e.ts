@@ -110,6 +110,7 @@ const routines = new Map<string, Routine>();
 const instructions = new Map<string, string>([["agent-ada", "# Ada\nBe brief."]]);
 let busy = false;
 let approvalCommand: string | null = null;
+let openQuestion: { detached?: true } | null = null;
 let automationRunsPerHour = DEFAULT_AGENT_DEFAULTS.automationRunsPerHour;
 let turnedOff: ReadonlySet<string> | undefined;
 
@@ -206,7 +207,16 @@ const options: AutomationServerOptions = {
   getLocalAttention: (agentId) => {
     const waiting = Array.from(deliveries.values()).at(-1)?.attention === agentId;
     return {
-      prompts: [],
+      prompts: openQuestion
+        ? [
+            {
+              requestId: "prompt-1",
+              requiresOpenBot: false,
+              questions: [{ id: "build", header: "Build", question: "Which build?", isSecret: false, options: null }],
+              ...openQuestion,
+            },
+          ]
+        : [],
       approvals:
         waiting && approvalCommand
           ? [
@@ -426,6 +436,20 @@ try {
     3,
     (run) => parsed(run).state === "needs-person",
   );
+  openQuestion = { detached: true };
+  await jsonCase(
+    "A question that no longer holds the turn does not stop the wait",
+    ["run", "Ada", "go on", "--wait"],
+    0,
+    {
+      status: "completed",
+    },
+  );
+  openQuestion = {};
+  await jsonCase("A question with no mark stops the wait", ["run", "Ada", "hold", "--wait"], 3, {
+    state: "needs-person",
+  });
+  openQuestion = null;
   await check("status of an unknown delivery exits 1", ["status", "Ada", "delivery-404"], 1, (run) => {
     return run.stderr.length > 0;
   });

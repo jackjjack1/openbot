@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { BoatFetch } from "./boat-client";
 
+export const BACKEND_TEAM_ROLE_ID = "885535120361140275";
 const SEND_TIMEOUT_MS = 10_000;
 let warnedBadUrl = false;
 

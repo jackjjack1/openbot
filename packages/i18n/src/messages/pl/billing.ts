@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Zmień plan serwera {name} na {plan}",
   "billing.planChange.keepTitle": "Zachowaj plan {plan} dla {name}",
   "billing.planChange.moveNote":
-    "Serwer przenosi się na większą maszynę, gdy nikt z niego nie korzysta. Przez kilka minut jest offline.",
+    "Serwer przenosi się na większą maszynę, gdy nikt z niego nie korzysta. Zwykle jest offline od 5 do 30 minut.",
   "billing.planChange.keepsUntil": "{name} ma plan {plan} do {date}.",
   "billing.planChange.keepDescription": "Zmiana na {plan} zaplanowana na {date} została anulowana.",
   "billing.planChange.restOfPeriod": "{plan}, reszta tego okresu",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Nie udało się wczytać ceny. Spróbuj ponownie.",
   "billing.planChange.moveTitle": "Przenieś {name} na maszynę {plan}",
   "billing.planChange.moveChoice":
-    "Przenieś go teraz albo przeniesie się sam, gdy nikt z niego nie korzysta. Podczas przenoszenia będzie offline przez kilka minut.",
+    "Przenieś go teraz albo przeniesie się sam, gdy nikt z niego nie korzysta. Podczas przenoszenia będzie offline zwykle od 5 do 30 minut.",
   "billing.planChange.moveNow": "Przenieś teraz",
   "billing.planChange.moveLater": "Później",
   "billing.planChange.movingDescription":
-    "Serwer będzie offline przez kilka minut. Możesz zamknąć to okno: przenoszenie trwa dalej.",
+    "Serwer będzie offline zwykle od 5 do 30 minut. Możesz zamknąć to okno: przenoszenie trwa dalej.",
   "billing.planChange.moveWaiting": "Czekanie na rozpoczęcie przenoszenia",
   "billing.planChange.movedTitle": "{name} działa na maszynie {plan}",
   "billing.planChange.movedDescription": "Twoi agenci, czaty i pliki są na nowej maszynie.",

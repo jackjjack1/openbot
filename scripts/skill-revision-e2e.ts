@@ -233,13 +233,17 @@ async function main(): Promise<void> {
 
       const description = "Check the release: tags, notes and assets";
       const learned = await Effect.runPromiseExit(
-        localSkillLearner(service).save("caller", {
-          action: "update",
-          skillId: legacyId,
-          expectedRevision: 1,
-          description,
-          instructions: "Check the tag and the assets.",
-        }),
+        localSkillLearner(service).save(
+          "caller",
+          {
+            action: "update",
+            skillId: legacyId,
+            expectedRevision: 1,
+            description,
+            instructions: "Check the tag and the assets.",
+          },
+          "automatic",
+        ),
       );
       assert.ok(Exit.isSuccess(learned));
       assert.equal(learned.value.revision, 2);

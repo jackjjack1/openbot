@@ -59,6 +59,9 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { CODEX_PLACEHOLDER_COMMAND, codexMcpServerKey } = await import("../src/backend/mcp-provider-shapes");
 const { CURRENT_MESSAGE_SEPARATOR, HANDOFF_START } = await import("../src/backend/agent/delivery-content");
+const { localSkillLearner } = await import("../src/main/local-skill-learner");
+const { LocalSkillLibrary } = await import("../src/main/local-skill-library");
+const { SkillMarketplaceService } = await import("../src/main/skill-marketplace-service");
 
 const GROUP_CHILD = `const socket = require("node:net").connect(${JSON.stringify(groupSocket)});
 socket.on("error", () => process.exit(1));
@@ -814,6 +817,78 @@ try {
     );
   }
 
+  await runCase("antigravity-automatic-skills", "antigravity", async (profile, details) => {
+    const { agents, store, sqlite } = profile;
+    const agent = await createAgent(agents, "Gemini skills", "antigravity");
+    const threadId = store.get(agent.id)?.threadId;
+    assert.ok(threadId);
+    const original = sessionRows(sqlite, threadId);
+    assert.equal(original.length, 1);
+    assert.equal(original[0]?.state, "active");
+    const prompts = () => entries<{ pid: number; sessionId: string; text: string }>(agyLog);
+    const first = prompts().find((entry) => entry.sessionId === original[0]?.session);
+    assert.ok(first);
+    const list = () => agents.listAgents();
+    const skills = new SkillMarketplaceService(
+      { requestAuthorized: unused, downloadAuthorized: unused, resolveApiUrl: (value) => value },
+      list,
+      (id, source) => agents.skillsChanged(id, source),
+      new LocalSkillLibrary(join(root, "local-skills"), list),
+    );
+    let changes = 0;
+    agents.on("event", (event) => {
+      if (event.type === "skills-changed" && event.agentId === agent.id) changes++;
+    });
+    const learner = localSkillLearner(skills);
+    const description = "Check a release.";
+    const created = await Effect.runPromise(
+      learner.save(
+        agent.id,
+        {
+          action: "create",
+          name: "release-check",
+          description,
+          instructions: "Check the tag.",
+        },
+        "automatic",
+      ),
+    );
+    const check = async (revision: number) => {
+      const installed = await runCauseEffect(skills.listInstalled(agent.id));
+      assert.equal(installed.find((skill) => skill.skillId === created.skillId)?.installedVersion, revision);
+      assert.equal(changes, revision);
+      assert.deepEqual(sessionRows(sqlite, threadId), original);
+      const message = `after-skill-revision-${revision}`;
+      await sendTurn(profile, agent.id, message);
+      const prompt = prompts().find((entry) => entry.text.includes(message));
+      assert.ok(prompt);
+      assert.equal(prompt.sessionId, first.sessionId);
+      assert.equal(prompt.pid, first.pid);
+      if (revision === 1) assert.ok(prompt.text.includes("release-check"));
+      assert.ok(!prompt.text.includes(HANDOFF_START));
+      details.sessionRows = sessionRows(sqlite, threadId);
+      assert.deepEqual(details.sessionRows, original);
+    };
+    await check(1);
+    await Effect.runPromise(
+      learner.save(
+        agent.id,
+        {
+          action: "update",
+          skillId: created.skillId,
+          expectedRevision: 1,
+          description,
+          instructions: "Check the tag and release notes.",
+        },
+        "automatic",
+      ),
+    );
+    await check(2);
+    await runCauseEffect(skills.installLocal({ agentId: agent.id, skillId: created.skillId, revision: 2 }));
+    assert.equal(sessionRows(sqlite, threadId)[0]?.state, "inactive");
+    assert.equal(changes, 3);
+  });
+
   await runCase("antigravity-channel-delta", "antigravity", async (profile, details) => {
     const { agents } = profile;
     const agent = await createAgent(agents, "Gemini reuse", "antigravity");
@@ -899,7 +974,7 @@ try {
   const stopService = (profile: Profile) => runCauseEffect(profile.agents.stop());
   await runGroupCase("codex-stop-ends-process-group", "codex", stopService);
 
-  report.passed = report.cases.length === 8 && report.cases.every((entry) => entry.passed);
+  report.passed = report.cases.length === 9 && report.cases.every((entry) => entry.passed);
 } finally {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

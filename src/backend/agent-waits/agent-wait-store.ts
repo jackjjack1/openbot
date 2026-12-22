@@ -9,6 +9,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { cachedStatement } from "../database/statement-cache";
 import type { OpenBotDatabase } from "../openbot-database";
 
 export class AgentWaitError extends Error {}
@@ -42,9 +43,10 @@ export class AgentWaitStore {
 
   list(agentId: string): AgentWait[] {
     return databaseRows(
-      this.#database.connection
-        .prepare("SELECT * FROM agent_waits WHERE agent_id = ? ORDER BY created_at, wait_id")
-        .all(agentId),
+      cachedStatement(
+        this.#database.connection,
+        "SELECT * FROM agent_waits WHERE agent_id = ? ORDER BY created_at, wait_id",
+      ).all(agentId),
     ).map(toWait);
   }
 

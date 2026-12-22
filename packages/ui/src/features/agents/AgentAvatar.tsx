@@ -74,10 +74,29 @@ const PLUSH_BODY_STYLE = { transform: "scale(1.15)" } as const;
 const avatarSizeListeners = new WeakMap<Element, (size: number) => void>();
 let avatarResizeObserver: ResizeObserver | undefined;
 
+const unmeasuredAvatars = new Set<Element>();
+
+function queueAvatarMeasure(element: Element) {
+  if (unmeasuredAvatars.size === 0) queueMicrotask(measureAvatars);
+  unmeasuredAvatars.add(element);
+}
+
+function measureAvatars() {
+  const avatars = [...unmeasuredAvatars];
+  unmeasuredAvatars.clear();
+  const widths = avatars.map((element) =>
+    element.clientWidth > 0 ? Number.parseFloat(getComputedStyle(element).width) : 0,
+  );
+  for (const [index, element] of avatars.entries()) {
+    const width = widths[index] ?? 0;
+    if (width > 0 || typeof ResizeObserver === "undefined") avatarSizeListeners.get(element)?.(width);
+  }
+}
+
 function observeAvatarSize(element: Element, setSize: (size: number) => void) {
-  const width = element.clientWidth > 0 ? Number.parseFloat(getComputedStyle(element).width) : 0;
-  if (width > 0 || typeof ResizeObserver === "undefined") setSize(width);
-  if (typeof ResizeObserver === "undefined") return;
+  avatarSizeListeners.set(element, setSize);
+  queueAvatarMeasure(element);
+  if (typeof ResizeObserver === "undefined") return () => avatarSizeListeners.delete(element);
   avatarResizeObserver ??= new ResizeObserver((entries) => {
     requestAnimationFrame(() => {
       for (const { target, contentRect } of entries) {
@@ -85,7 +104,6 @@ function observeAvatarSize(element: Element, setSize: (size: number) => void) {
       }
     });
   });
-  avatarSizeListeners.set(element, setSize);
   avatarResizeObserver.observe(element);
   return () => {
     avatarResizeObserver?.unobserve(element);

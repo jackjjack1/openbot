@@ -183,7 +183,7 @@ export const messages = {
     "将 Gemini、Grok 和其他 ACP 智能体在步骤之间写的笔记显示为聊天消息。部分笔记包含智能体的思考。",
   "mobile.settings.appearance.fullVisuals": "完整显示可视化预览",
   "mobile.settings.appearance.fullVisualsFooter":
-    "智能体的可视化内容在聊天中按完整高度显示。关闭时，较高的内容会被截断，轻点即可查看全部。",
+    "智能体的可视化内容、HTML 页面预览或流程图在聊天中按完整高度显示。关闭时，较高的内容会被截断，轻点即可查看全部。",
   "mobile.settings.gestures.title": "手势",
   "mobile.settings.gestures.drawerSwipe": "侧滑返回时打开侧边栏",
   "mobile.settings.gestures.drawerSwipeFooter": "关闭后，在主标签页侧滑返回时会回到助手列表。",

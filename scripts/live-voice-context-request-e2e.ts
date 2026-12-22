@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter, on, once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import type { AgentPromptQuestion, AgentSummary, VoiceLiveEvent } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -19,6 +20,7 @@ import {
   type RequestId,
   type ResponseDecoder,
 } from "../src/backend/protocol";
+import { ProviderClientOperationError } from "../src/backend/provider-client-effects";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/live-voice-context-request-e2e");
 const THREAD = "voice";
@@ -55,6 +57,7 @@ interface ClientEvents {
   interrupt: [string];
   delivery: [LiveVoiceRelayed];
   stopping: [];
+  speechWaiting: [];
 }
 
 interface CodexVoiceConfig {
@@ -76,6 +79,7 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
   threadModel: string | null = null;
   codexConfig: CodexVoiceConfig = {};
   managed = false;
+  speechGate: Deferred.Deferred<"say" | "refuse"> | null = null;
 
   start() {
     this.running = true;
@@ -104,6 +108,13 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
       if (method === "thread/realtime/appendSpeech") {
         const speech = getString(params, "text");
         assert.ok(speech);
+        const gate = this.speechGate;
+        if (gate) {
+          this.speechGate = null;
+          this.emit("speechWaiting");
+          if ((yield* Deferred.await(gate)) === "refuse")
+            return yield* new ProviderClientOperationError({ cause: new Error("The voice refused the speech.") });
+        }
         const final = speech.startsWith("Final answer: ");
         const text = final ? decodeQuotedAnswer(speech.slice("Final answer: ".length)) : speech;
         if (final) this.answers.push(text);
@@ -175,6 +186,8 @@ let sendGate: Deferred.Deferred<void> | null = null;
 let signedOut = false;
 const pendingCards = new Map<string | number, readonly AgentPromptQuestion[]>();
 const cardsSpoken: string[] = [];
+const updateCases: Record<string, string[]> = {};
+let deliveryTurn = "agent-turn";
 const voice = new LiveVoice({
   agent: () => agent,
   relay: () => Effect.succeed({ client: server, model: agent.model, effort: agent.reasoningEffort }),
@@ -193,11 +206,14 @@ const voice = new LiveVoice({
       return String(delivered.length);
     }),
   reply: () => answer,
-  turn: () => "agent-turn",
+  turn: () => deliveryTurn,
   questions: (agentId, turnId, requestId) =>
     agentId === agent.id && turnId === "agent-turn" ? (pendingCards.get(requestId) ?? null) : null,
   busy: () => busy,
-  answer: (_agentId, _threadId, turnId) => (turnId === "typed-turn" ? "Typed **private**-value." : "Already spoken."),
+  answer: (_agentId, _threadId, turnId) => {
+    if (turnId === "typed-turn") return "Typed **private**-value.";
+    return answer?.turnId === turnId ? answer.text : "Already spoken.";
+  },
   summarize: (_agentId, prompt) =>
     Effect.sync(() => {
       summaries.push(prompt);
@@ -230,6 +246,56 @@ async function refusedText() {
   const ended = events.at(-1);
   if (ended?.type !== "ended") return assert.fail("The refused call did not end.");
   return ended.error;
+}
+
+async function request(turnId: string, text: string) {
+  deliveryTurn = turnId;
+  answer = null;
+  server.userSays(text);
+  const sent = once(server, "delivery", { signal: AbortSignal.timeout(5_000) });
+  server.handoff(`${turnId}-request`, text);
+  await sent;
+  await setImmediate();
+}
+
+const update = (turnId: string, text: string, index = 0) =>
+  voice.observe({
+    type: "conversation",
+    snapshot: {
+      agentId: agent.id,
+      threadId: agent.threadId,
+      revision: 2,
+      activeTurnId: turnId,
+      messages: [
+        {
+          id: `${turnId}:narration:${index}`,
+          author: "assistant",
+          turnId,
+          status: "completed",
+          itemType: "commentary",
+          createdAt: new Date().toISOString(),
+          text,
+        },
+      ],
+    },
+  });
+
+async function holdSpeech(action: () => void) {
+  const gate = Deferred.makeUnsafe<"say" | "refuse">();
+  server.speechGate = gate;
+  const waiting = once(server, "speechWaiting", { signal: AbortSignal.timeout(5_000) });
+  action();
+  await waiting;
+  return (result: "say" | "refuse") => Deferred.doneUnsafe(gate, Effect.succeed(result));
+}
+
+async function spokenAfter(name: string, from: number, settle: () => void) {
+  const speeches = on(server, "speech", { signal: AbortSignal.timeout(5_000) });
+  settle();
+  for await (const [text] of speeches) if (text === "Already spoken.") break;
+  const spoken = server.spoken.slice(from, -1);
+  updateCases[name] = spoken.map((text) => (text.length > 120 ? `${text.slice(0, 120)}…` : text));
+  return spoken;
 }
 
 const completed = (turnId = "agent-turn") =>
@@ -562,6 +628,132 @@ try {
   assert.equal(summaries.length, beforeErrors);
   assert.equal(delivered.at(-1)?.shown, "Check my seat.");
 
+  const finish = (turnId: string, text: string) => {
+    answer = { success: true, text, turnId };
+    completed(turnId);
+    completed(`${turnId}-end`);
+  };
+
+  let from = server.spoken.length;
+  await request("same", "Move my meeting.");
+  await server.speechAfter(() => update("same", "I moved your **meeting** to Thursday."));
+  assert.deepEqual(
+    await spokenAfter("same text", from, () => finish("same", "I moved your meeting to Thursday")),
+    ["I moved your meeting to Thursday."],
+    "An update that becomes the answer is said once.",
+  );
+
+  from = server.spoken.length;
+  await request("other", "Move my lunch.");
+  await server.speechAfter(() => update("other", "I am moving your lunch."));
+  assert.deepEqual(await spokenAfter("other text", from, () => finish("other", "Your lunch is at two.")), [
+    "I am moving your lunch.",
+    "Your lunch is at two.",
+  ]);
+
+  from = server.spoken.length;
+  await request("again", "Move my lunch again.");
+  assert.deepEqual(
+    await spokenAfter("same text as an earlier request", from, () => finish("again", "I am moving your lunch.")),
+    ["I am moving your lunch."],
+    "Only the updates of the same request count.",
+  );
+
+  from = server.spoken.length;
+  await request("in-flight", "Check the train.");
+  const sayTrain = await holdSpeech(() => update("in-flight", "The train leaves at nine."));
+  assert.deepEqual(
+    await spokenAfter("update in flight", from, () => {
+      finish("in-flight", "The train leaves at nine.");
+      sayTrain("say");
+    }),
+    ["The train leaves at nine."],
+  );
+
+  from = server.spoken.length;
+  await request("refused", "Check the bus.");
+  const refuseBus = await holdSpeech(() => update("refused", "The bus leaves at ten."));
+  assert.deepEqual(
+    await spokenAfter("refused update", from, () => {
+      finish("refused", "The bus leaves at ten.");
+      refuseBus("refuse");
+    }),
+    ["The bus leaves at ten."],
+    "The answer is said when the voice refused the update.",
+  );
+  assert.equal(server.answers.at(-2), "The bus leaves at ten.");
+
+  from = server.spoken.length;
+  await request("queued", "Check the ferry.");
+  const sayFerry = await holdSpeech(() => update("queued", "I am checking the ferry."));
+  update("queued", "The ferry leaves at noon.", 1);
+  assert.deepEqual(
+    await spokenAfter("queued update", from, () => {
+      finish("queued", "The ferry leaves at noon.");
+      sayFerry("say");
+    }),
+    ["I am checking the ferry.", "The ferry leaves at noon."],
+  );
+  assert.equal(server.answers.at(-2), "The ferry leaves at noon.");
+
+  const prose = "You visit a new town and walk along its old harbor. ".repeat(20).trim();
+  from = server.spoken.length;
+  await request("prose", "Tell me about the trip.");
+  await server.speechAfter(() => update("prose", prose));
+  assert.deepEqual(await spokenAfter("long text", from, () => finish("prose", prose)), [prose]);
+
+  const table = `Here are the times.\n\n| Train | Time |\n| --- | --- |\n${"| Nine | 9:15 |\n".repeat(50)}`;
+  from = server.spoken.length;
+  await request("table", "Show the train times.");
+  await server.speechAfter(() => update("table", table));
+  const tableSpoken = await spokenAfter("long text with a table", from, () => finish("table", table));
+  assert.equal(tableSpoken.length, 2);
+  assert.ok(tableSpoken[1]?.startsWith("Long answer: "), "The voice still tells the user about the table.");
+
+  const journey = "The train waits for ten minutes near the river. ".repeat(100).trim();
+  from = server.spoken.length;
+  await request("journey", "Describe the whole journey.");
+  await server.speechAfter(() => update("journey", journey));
+  assert.deepEqual(await spokenAfter("text over the speech limit", from, () => finish("journey", journey)), [
+    journey,
+    "Summary with redacted.",
+  ]);
+
+  from = server.spoken.length;
+  await request("checked", "Fix the door.");
+  answer = { success: true, text: "I fixed the door.", turnId: "checked" };
+  await server.speechAfter(() =>
+    voice.observe({
+      type: "turn-completed",
+      agentId: agent.id,
+      threadId: agent.threadId,
+      turnId: "checked",
+      status: "completed",
+      continues: true,
+    }),
+  );
+  deliveryTurn = "checked-again";
+  const confirmed = "I checked again and my last answer stays correct.";
+  assert.deepEqual(
+    await spokenAfter("continuation that confirms the answer", from, () => finish("checked-again", confirmed)),
+    ["I fixed the door.", confirmed],
+    "A continuation does not hide the first answer.",
+  );
+
+  from = server.spoken.length;
+  await request("failed", "Check the plane.");
+  await server.speechAfter(() => update("failed", "I cannot find the plane."));
+  assert.deepEqual(
+    await spokenAfter("failed request", from, () => {
+      answer = { success: false, text: "I cannot find the plane.", turnId: "failed" };
+      completed("failed");
+      completed("failed-end");
+    }),
+    ["I cannot find the plane.", "I cannot find the plane."],
+    "A failure is always said.",
+  );
+  deliveryTurn = "agent-turn";
+
   const beforeStop = delivered.length;
   server.userSays("Unfinished", false);
   server.handoff("unfinished", "Unfinished sentence.");
@@ -614,6 +806,7 @@ const report = {
   delivered: delivered.map(({ shown, request }) => ({ shown, request })),
   spoken: server.spoken,
   cardsSpoken,
+  updateCases,
   summaries: summaries.length,
   stopped: !server.running,
   routes: routes.map(({ provider, model }) => ({ provider, model })),

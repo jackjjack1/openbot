@@ -1,0 +1,6 @@
+### Fixed
+
+- On a Linux server, the agents' browser keeps WebGL after a GPU process crash, so sites such as the Figma
+  editor still open after the server starts again. Before, one crash turned off WebGL at each later start.
+  If the GPU process of a server stops 10 times in a minute, the next start still turns off WebGL, so
+  the server does not restart without end. The server must also be on the new version.

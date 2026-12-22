@@ -6,7 +6,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createHotkey, getHotkeyManager, matchesKeyboardEvent } from "@tanstack/solid-hotkeys";
 import { flush, onSettled, Show } from "solid-js";
-import { insideOverlay } from "../../keyboard-shortcut-preference";
+import { insideOverlay, popupOpenIn } from "../../keyboard-shortcut-preference";
 
 export function SettingsPageFrame(props: {
   heading: JSX.Element;
@@ -38,7 +38,7 @@ export function SettingsPageFrame(props: {
   createHotkey(
     "Escape",
     (event) => {
-      if (event.defaultPrevented || insideOverlay(event.target)) return;
+      if (event.defaultPrevented || insideOverlay(event.target) || popupOpenIn(root)) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("[role=listbox]")) return;
       if (target && !root.contains(target) && target.closest("input, textarea, select, [contenteditable]")) return;

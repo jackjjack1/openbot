@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Le richieste e le risposte passano da OpenBot. OpenBot non le memorizza.",
   "server.connection.planEnded": "Il piano di {name} è scaduto",
   "server.connection.wakeFailed": "Non è stato possibile avviare {name}",
   "server.connection.startTimeout": "{name} non è partito in tempo",
@@ -524,9 +525,11 @@ export const messages = {
     "Elimina questo server dal servizio account per tutti i membri. Fallo quando il suo computer non è più disponibile.",
   "server.settings.removeConfirmTitle": "Vuoi rimuovere {name}?",
   "server.settings.removeConfirmDescription":
-    "Questo rimuove il server dal servizio account per tutti i membri e termina l’accesso remoto. File e chat sul suo computer restano intatti. Per usarlo di nuovo, registralo da quel computer.",
+    "Questo rimuove il server dal tuo account su tutti i tuoi dispositivi e per tutti i membri e termina l’accesso remoto. File e chat sul suo computer restano intatti. Per usarlo di nuovo, attiva Pubblica il server in Impostazioni server > Membri nell’app OpenBot su quel computer. Se quel computer non ha una finestra di OpenBot, esegui openbot mobile-connect su di esso. Gli altri membri hanno bisogno di un nuovo invito.",
   "server.settings.removing": "Rimozione in corso…",
   "server.settings.removedTitle": "{name} è stato rimosso",
+  "server.settings.removedDescription":
+    "Per usarlo di nuovo, attiva Pubblica il server in Impostazioni server > Membri nell’app OpenBot sul suo computer. Se quel computer non ha una finestra di OpenBot, esegui openbot mobile-connect su di esso.",
   "server.settings.leaveTitle": "Lascia il server",
   "server.settings.leaveDescription": "Rimuovi questo server dal tuo elenco. Il server e gli altri membri restano.",
   "server.settings.leaveConfirmTitle": "Lasciare {name}?",

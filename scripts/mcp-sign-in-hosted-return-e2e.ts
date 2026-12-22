@@ -30,7 +30,11 @@ const LOOPBACK = "http://127.0.0.1:28417/mcp-auth";
 const TOOLS = ["search_profiles", "read_posts"];
 const POLL_MS = 50;
 const PAGE_TIMEOUT_MS = 60_000;
+const CLIENT_DOCUMENT_URL = "https://openbot.run/oauth/mcp-client.json";
 const browserExecutable = process.env.OPENBOT_E2E_BROWSER;
+
+type ClientSupport = "registration" | "document" | "refused-registration";
+type ServedDocument = "current" | "loopback-only" | "unreachable";
 
 interface FakeServer {
   url: string;
@@ -107,7 +111,27 @@ function rpcId(value: unknown): { id?: number | string; method: string } {
   return id === undefined ? { method } : { id, method };
 }
 
-async function fakeServer(refuseHosted: 400 | 403 | null): Promise<FakeServer> {
+function serveClientDocument(origin: string): (served: ServedDocument) => void {
+  const network = globalThis.fetch;
+  let current: ServedDocument = "current";
+  const answer = async (...[input, init]: Parameters<typeof fetch>): Promise<Response> => {
+    const address = input instanceof Request ? input.url : String(input);
+    if (address !== CLIENT_DOCUMENT_URL) return network(input, init);
+    if (current === "unreachable") throw new TypeError("fetch failed");
+    if (current === "loopback-only")
+      return Response.json({ client_id: CLIENT_DOCUMENT_URL, redirect_uris: [LOOPBACK] });
+    return network(`${origin}/oauth/mcp-client.json`, init);
+  };
+  globalThis.fetch = Object.assign(answer, { preconnect: network.preconnect });
+  return (served) => {
+    current = served;
+  };
+}
+
+async function fakeServer(
+  refuseHosted: 400 | 403 | null,
+  clients: ClientSupport = "registration",
+): Promise<FakeServer> {
   let base = "";
   const registrations: string[][] = [];
   const codes = new Map<string, { clientId: string; redirectUri: string; challenge: string }>();
@@ -124,7 +148,8 @@ async function fakeServer(refuseHosted: 400 | 403 | null): Promise<FakeServer> {
           issuer: `${base}/`,
           authorization_endpoint: "https://auth.example/authorize",
           token_endpoint: `${base}/token`,
-          registration_endpoint: `${base}/register`,
+          ...(clients === "document" ? {} : { registration_endpoint: `${base}/register` }),
+          ...(clients === "registration" ? {} : { client_id_metadata_document_supported: true }),
           response_types_supported: ["code"],
           code_challenge_methods_supported: ["S256"],
           token_endpoint_auth_methods_supported: ["none"],
@@ -134,6 +159,7 @@ async function fakeServer(refuseHosted: 400 | 403 | null): Promise<FakeServer> {
       if (path === "/register" && request.method === "POST") {
         const uris = redirectUris(JSON.parse(await body(request)));
         registrations.push(uris);
+        if (clients === "refused-registration") return json(response, 403, { error: "access_denied" });
         if (refuseHosted !== null && uris.some((uri) => uri.startsWith("https://")))
           return json(response, refuseHosted, { error: "invalid_redirect_uri", error_description: "Only loopback." });
         return json(response, 201, {
@@ -308,9 +334,23 @@ async function relayCase(
   client: McpSignInReturnClient,
   refuseHosted: 400 | 403 | null,
   deliver: (returned: { redirectUri: string; query: string }) => Promise<{ query: string | null; detail: CaseDetail }>,
+  clients: ClientSupport = "registration",
+  savedClient = false,
 ): Promise<CaseResult> {
-  const server = await fakeServer(refuseHosted);
+  const server = await fakeServer(refuseHosted, clients);
   const setup = newOAuth(() => undefined);
+  const issuer = `${new URL(server.url).origin}/`;
+  if (savedClient)
+    setup.records.set(server.url, {
+      client: {
+        client_id: CLIENT_DOCUMENT_URL,
+        redirect_uris: [LOOPBACK],
+        token_endpoint_auth_method: "none",
+        issuer,
+      },
+      discovery: { authorizationServerUrl: issuer },
+      lostAt: 1,
+    });
   const { host, signIns } = relayHost(setup.oauth);
   const entry: CaseResult = {
     name,
@@ -566,6 +606,76 @@ async function main(): Promise<void> {
         `the registrations were ${JSON.stringify(refused.registrations)}`,
       );
       report.cases.push(refused);
+    }
+
+    const serve = serveClientDocument(origin);
+    for (const { name, client, served, clients, savedClient, expected } of [
+      {
+        name: "phone app: a server that takes only the client document returns to the app",
+        client: "app",
+        served: "current",
+        clients: "document",
+        savedClient: false,
+        expected: MCP_SIGN_IN_RETURN_URLS.app,
+      },
+      {
+        name: "web client: a server that takes only the client document returns to the tab",
+        client: "web",
+        served: "current",
+        clients: "document",
+        savedClient: false,
+        expected: MCP_SIGN_IN_RETURN_URLS.web,
+      },
+      {
+        name: "phone app: a client that an earlier sign-in saved returns to the app",
+        client: "app",
+        served: "current",
+        clients: "document",
+        savedClient: true,
+        expected: MCP_SIGN_IN_RETURN_URLS.app,
+      },
+      {
+        name: "phone app: a server that refuses registration and takes the client document returns to the app",
+        client: "app",
+        served: "current",
+        clients: "refused-registration",
+        savedClient: false,
+        expected: MCP_SIGN_IN_RETURN_URLS.app,
+      },
+      {
+        name: "phone app: a client document without the hosted address keeps the loopback address",
+        client: "app",
+        served: "loopback-only",
+        clients: "document",
+        savedClient: false,
+        expected: LOOPBACK,
+      },
+      {
+        name: "phone app: a client document that cannot be read keeps the loopback address",
+        client: "app",
+        served: "unreachable",
+        clients: "document",
+        savedClient: false,
+        expected: LOOPBACK,
+      },
+    ] as const) {
+      serve(served);
+      const entry = await relayCase(
+        name,
+        client,
+        null,
+        async (returned) => ({ query: mcpSignInReturnQuery(`${returned.redirectUri}?${returned.query}`), detail: {} }),
+        clients,
+        savedClient,
+      );
+      check(entry, entry.pageRedirect === expected, `the page returns to ${entry.pageRedirect}`);
+      check(entry, entry.tokenRedirects.join() === expected, `the code exchange used ${entry.tokenRedirects.join()}`);
+      check(
+        entry,
+        (entry.registrations.length === 0) === (clients === "document"),
+        `the registrations were ${JSON.stringify(entry.registrations)}`,
+      );
+      report.cases.push(entry);
     }
 
     report.cases.push(await chatPasteCase());

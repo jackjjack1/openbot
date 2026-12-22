@@ -66,6 +66,32 @@ export function useChannelWaits(serverId: string, channelId: string): ChannelWai
           sentence: t("mobile.channel.chat.waitWork", { name }),
           reason: t("mobile.channel.chat.waitReasonWork"),
         };
+      if (wait.reason === "queue-held") {
+        if (wait.hold === "agent-busy" || wait.hold === "task-limit")
+          return {
+            sentence: t("mobile.channel.chat.waitWork", { name }),
+            reason: t("mobile.channel.chat.waitReasonWork"),
+          };
+        if (wait.hold === "agent-restarting")
+          return {
+            sentence: t("mobile.channel.chat.waitRestart", { name }),
+            reason: t("mobile.channel.chat.waitReasonRestart"),
+          };
+        if (wait.hold === "server-busy")
+          return {
+            sentence: t("mobile.channel.chat.waitServerBusy", { name }),
+            reason: t("mobile.channel.chat.waitReasonServerBusy"),
+          };
+        if (wait.hold === "one-turn")
+          return {
+            sentence: t("mobile.channel.chat.waitOneTurn", { name }),
+            reason: t("mobile.channel.chat.waitReasonOneTurn"),
+          };
+        return {
+          sentence: t("mobile.channel.chat.waitStart", { name }),
+          reason: t("mobile.channel.chat.waitReasonStart"),
+        };
+      }
       if (wait.reason === "resource") {
         const holder = agentName(wait.holderAgentId);
         if (holder && wait.resource === "browser")

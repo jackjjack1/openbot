@@ -89,7 +89,8 @@ It does not change dictation, the agent’s reply model or how the agent answers
 
 ### If the agent cannot join
 
-Open the meeting card to read the last status. OpenBot allows 45 seconds for the guest form and the request.
+Open the meeting card to read the last status. OpenBot waits up to 2 minutes for the page to load.
+It then allows 45 seconds for the guest form and 45 seconds for the request.
 If Meet does not show the form or confirm the request, check the link and the guest access settings.
 The host can admit the agent only after Meet shows the request. A timeout does not tell you why Meet stopped.
 If Meet refuses guest access, ask the host to check the meeting settings before you try again.
@@ -104,6 +105,13 @@ Run `bun scripts/meet-thread-e2e.ts --storybook=<url>` in a second terminal.
 The test uses sample meetings in the desktop renderer. It does not join a call or share files.
 It checks live thread protection, Retry, the archive, file previews, search and replies. It checks that the transcript has no file controls.
 The result is in `.openbot-build/meet-thread-e2e/report.json`.
+
+## Check a slow Meet page
+
+Run `bun scripts/meet-slow-page-e2e.ts`. On Linux without a display, put `xvfb-run -a` before the command.
+The test uses a local page instead of Google Meet. It needs no Google account or network and takes about 2.5 minutes.
+It checks pages that load for 50 and 130 seconds, a slow form and request, a loaded page without a guest form, and a slow Meet start page.
+The result is in `.openbot-build/meet-slow-page/report.json`.
 
 ## Check speech models without a Google account
 

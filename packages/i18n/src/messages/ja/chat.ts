@@ -112,6 +112,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "{total} 件中 {done} 件の返信を受信",
   "chat.awaiting.ended": "依頼が終了しました",
+  "chat.awaiting.allIn": "すべての返信を受信",
   "chat.awaiting.endedCount": "返信済み {done} · 失敗 {failed}",
   "chat.awaiting.endedSummary": "返信済み {done}、失敗 {failed}",
   "chat.awaiting.state.asked": "依頼済み",
@@ -584,4 +585,14 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "このサーバーではリモートコンテンツがオフのため、スクリプトとリモートコンテンツなしで表示しています。",
   "chat.remoteContent.runPage": "ページを実行",
+  "chat.teammateReply.status": "状態",
+  "chat.teammateReply.result": "結果",
+  "chat.teammateReply.evidence": "根拠",
+  "chat.teammateReply.unblock": "解除方法",
+  "chat.teammateReply.next": "次の手順",
+  "chat.teammateReply.done": "完了",
+  "chat.teammateReply.partial": "一部完了",
+  "chat.teammateReply.blocked": "ブロック中",
+  "chat.teammateReply.paused": "一時停止中",
+  "chat.teammateReply.noReply": "返信なし",
 } as const satisfies PartialTranslation<typeof source>;

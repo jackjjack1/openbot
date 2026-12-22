@@ -215,6 +215,7 @@ export const messages = {
   "error.provider.codeLoginNotWaiting": "코드를 기다리는 로그인이 없어요. 로그인을 다시 시작하세요.",
   "error.provider.codeLoginBadCode": "로그인 페이지에 표시된 코드를 붙여넣으세요.",
   "error.provider.codeLoginRefused": "제공자가 코드를 수락하지 않았어요. 로그인을 다시 시작하세요.",
+  "error.provider.codeLoginNotFinished": "로그인이 완료되지 않았어요. 로그인을 다시 시작하세요.",
   "error.provider.codeLoginUnsupported":
     "이 서버는 붙여넣은 코드로 로그인할 수 없어요. 서버 컴퓨터의 브라우저에서 로그인하세요.",
   "error.provider.claudeLoginNotSaved":
@@ -332,6 +333,8 @@ export const messages = {
     "이 제공자에는 IPv6가 필요한데, 이 컴퓨터에서 IPv6가 꺼져 있어요. IPv6를 켠 다음 다시 시도해 주세요. WSL에서는 .wslconfig에서 ipv6.disable=1을 지우고 wsl --shutdown을 실행해 주세요.",
   "error.provider.windowsBlocked":
     "스마트 앱 컨트롤 같은 Windows 보안 설정 때문에 이 공급자를 시작할 수 없습니다. 다른 공급자를 사용하세요.",
+  "error.provider.windowsBlockedUpdate":
+    "Windows 또는 이 컴퓨터의 보안 프로그램(스마트 앱 컨트롤이나 백신 프로그램 등)이 {provider} 새 버전의 파일을 차단했습니다. OpenBot은 현재 버전을 계속 사용합니다.",
   "error.provider.opencodeDatabaseNewer":
     "더 새로운 OpenCode 버전이 데이터베이스를 변경해서 OpenCode가 데이터베이스를 열 수 없었어요. OpenCode를 버전 2 이상으로 업데이트한 후 다시 시도해 주세요.",
   "error.provider.grokDefaultModelNotAllowed":
@@ -619,6 +622,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     ".cmd 또는 .bat 명령의 인수에는 문자, 숫자, - _ . , : = @ + / \\ 만 사용할 수 있어요.",
   "error.provider.customAgentNotFound": "OpenBot이 {command}을(를) 찾을 수 없어요. 명령의 전체 경로를 입력하세요.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot이 {agent}의 프로그램을 찾을 수 없어요. 서버 설정 → 제공자에서 ACP 레지스트리로 다시 설치하거나, 사용자 지정 에이전트에서 명령을 바꿔 주세요.",
   "error.provider.customAgentCheckTimedOut": "에이전트가 20초 안에 응답하지 않았어요.",
   "error.provider.customAgentCheckStopped": "에이전트가 응답하기 전에 중지되었어요.",
   "error.provider.customAgentProtocolVersion":
@@ -699,6 +704,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi가 다른 세션을 반환했어요. 저장된 세션은 교체되지 않았어요.",
   "error.provider.piExtensionFailed":
     "확장 프로그램을 불러올 수 없어 Pi가 중지되었습니다. 이 확장 프로그램을 제거하거나 업데이트한 후 다시 시도하세요. {detail}",
+  "error.provider.piWorkspaceOnlyBlocked":
+    "'워크스페이스만'이 Pi가 사용하는 파일을 막아 Pi가 중지되었어요. '전체 접근'을 사용해 보세요.",
   "error.provider.piThreadStopped":
     "Pi가 이 턴을 마치기 전에 예기치 않게 중지되었습니다. 계속하려면 메시지를 보내세요.",
   "error.provider.piModelInvalid": "제공자가 포함된 Pi 모델을 선택하세요.",

@@ -292,6 +292,10 @@ function relayHosts(ready: { iceServers?: Array<{ urls: string | string[] }> }):
   return [...new Set(urls.map((url) => url.replace(/^(?:stun|turns?):/u, "").replace(/:[0-9]+(?:\?.*)?$/u, "")))];
 }
 
+function fetchOnNewConnection(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, keepalive: false });
+}
+
 function freePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const server = createNetServer();
@@ -639,7 +643,7 @@ async function waitForReady(url: string, child: ChildProcess) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`Signal exited with code ${child.exitCode}.`);
-    const ready = await fetch(url).then(
+    const ready = await fetchOnNewConnection(url).then(
       (response) => response.ok,
       () => false,
     );
@@ -703,7 +707,7 @@ const base = `http://127.0.0.1:${signalPort}`;
 const signalUrl = `ws://127.0.0.1:${signalPort}/v1/signal`;
 const telegramSecret = hmac(TELEGRAM_WEBHOOK_SECRET, `telegram-webhook:${BOT_ID}`, "base64url");
 const postUpdate = (body: string, secret = telegramSecret, botId = BOT_ID) =>
-  fetch(`${base}${TELEGRAM_UPDATES_PATH}/${botId}`, {
+  fetchOnNewConnection(`${base}${TELEGRAM_UPDATES_PATH}/${botId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": secret },
     body,
@@ -711,13 +715,13 @@ const postUpdate = (body: string, secret = telegramSecret, botId = BOT_ID) =>
 const update = (chatId: string, text: string) =>
   JSON.stringify({ update_id: 1, message: { chat: { id: Number(chatId) }, text } });
 const postAuthEvent = (body: string, timestamp: string, signature: string) =>
-  fetch(`${base}/internal/auth-events`, {
+  fetchOnNewConnection(`${base}/internal/auth-events`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "OpenBot-Timestamp": timestamp, "OpenBot-Signature": signature },
     body,
   });
 const postSlack = (body: string, timestamp: string, signature: string) =>
-  fetch(`${base}${SLACK_EVENTS_PATH}`, {
+  fetchOnNewConnection(`${base}${SLACK_EVENTS_PATH}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -734,7 +738,7 @@ const postGitHub = (
   deliveryId: string,
   signature = `sha256=${hmac(GITHUB_WEBHOOK_SECRET, body, "hex")}`,
 ) =>
-  fetch(`${base}${GITHUB_EVENTS_PATH}`, {
+  fetchOnNewConnection(`${base}${GITHUB_EVENTS_PATH}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -790,7 +794,7 @@ async function metricShows(port: number, sample: string): Promise<string> {
   const deadline = Date.now() + WAIT_MS;
   let lines: string[] = [];
   while (Date.now() < deadline) {
-    const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+    const page = await fetchOnNewConnection(`http://127.0.0.1:${port}/metrics`, {
       headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
     }).then((response) => response.text());
     lines = page.split("\n").filter((line) => line.startsWith("openbot_remote_signal_entry"));
@@ -801,7 +805,7 @@ async function metricShows(port: number, sample: string): Promise<string> {
 }
 
 async function signalMetric(port: number, name: string): Promise<number> {
-  const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+  const page = await fetchOnNewConnection(`http://127.0.0.1:${port}/metrics`, {
     headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
   }).then((response) => response.text());
   const value = page
@@ -830,7 +834,7 @@ async function closeOnSignal(port: number, peer: Peer, label: string): Promise<v
 }
 
 async function authFailureReasons(port: number): Promise<Map<string, number>> {
-  const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+  const page = await fetchOnNewConnection(`http://127.0.0.1:${port}/metrics`, {
     headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
   }).then((response) => response.text());
   const reasons = new Map<string, number>();
@@ -1662,7 +1666,7 @@ try {
       [WEBHOOK_SIGNATURE_HEADER]: signature,
     });
     const post = (signature: string, timestamp?: string) =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
         method: "POST",
         headers: headers(signature, timestamp),
         body,
@@ -1673,7 +1677,7 @@ try {
     expect(missing.status === 401, `missing signature: ${missing.status}`);
     expect(malformed.status === 401, `malformed signature: ${malformed.status}`);
     expect(badTime.status === 401, `malformed timestamp: ${badTime.status}`);
-    const unheld = await fetch(`${base}${WEBHOOK_EVENTS_PATH}/route-nobody-holds`, {
+    const unheld = await fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/route-nobody-holds`, {
       method: "POST",
       headers: headers(`sha256=${"a".repeat(64)}`),
       body,
@@ -1687,7 +1691,7 @@ try {
   await check("A generic webhook starts a sleeping hosted server once and still gets 503", async () => {
     const body = JSON.stringify({ event: "e2e-wake" });
     const post = (routeId: string) =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1741,7 +1745,7 @@ try {
   await check("A Standard Webhooks request reaches only a host that names the format", async () => {
     const body = JSON.stringify({ type: "composio.trigger.message", metadata: { trigger_slug: "E2E" } });
     const standard = (route: string, prefix: "webhook" | "svix", id: string, signature = `v1,${"A".repeat(43)}=`) =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${route}`, {
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${route}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1818,7 +1822,7 @@ try {
     };
     const post = (deliveryId: string) => {
       const sentAt = Date.now();
-      return fetch(`${base}${WEBHOOK_EVENTS_PATH}/${LATE_ROUTE}`, {
+      return fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${LATE_ROUTE}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1876,7 +1880,7 @@ try {
     const jsonBody = JSON.stringify({ eventId: "tally-e2e", eventType: "FORM_RESPONSE", data: { fields: [] } });
     const formBody = "sale_id=e2e&price=100&email=buyer%40example.com";
     const post = (route: string, headers: Record<string, string>, body: string, path = "") =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${route}${path}`, { method: "POST", headers, body });
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${route}${path}`, { method: "POST", headers, body });
     const json = { "Content-Type": "application/json" };
     const form = { "Content-Type": "application/x-www-form-urlencoded" };
 
@@ -1997,7 +2001,7 @@ try {
       data: { state: "Triggered" },
     });
     const post = (contentType: string, headers: Record<string, string>, path = "") =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${SENDER_ROUTE}${path}`, {
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${SENDER_ROUTE}${path}`, {
         method: "POST",
         headers: { "Content-Type": contentType, ...headers },
         body: event,
@@ -2109,7 +2113,7 @@ try {
     };
     const post = async (routeId: string, bytes: number) =>
       (
-        await fetch(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
+        await fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -2519,7 +2523,7 @@ try {
       });
     };
     const post = (path: string, headers: Record<string, string>) =>
-      withDeadline(fetch(`${base}${path}`, { method: "POST", headers, body: endless() }), path);
+      withDeadline(fetchOnNewConnection(`${base}${path}`, { method: "POST", headers, body: endless() }), path);
     const event = await post("/internal/auth-events", {
       "Content-Type": "application/json",
       "OpenBot-Timestamp": nowSeconds(),
@@ -2537,7 +2541,7 @@ try {
 
   const hostWatchKey = await createHostGrantKeyPair();
   const postWatch = (ticket: string, body: string) =>
-    fetch(`${base}${WATCH_RELAY_PATH}`, {
+    fetchOnNewConnection(`${base}${WATCH_RELAY_PATH}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${ticket}`, "Content-Type": "application/json" },
       body,
@@ -3143,7 +3147,7 @@ try {
   });
 
   const postGoogle = (body: unknown, ticket: string | null, contentType = "application/json") =>
-    fetch(`${base}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+    fetchOnNewConnection(`${base}${GOOGLE_OAUTH_TOKEN_PATH}`, {
       method: "POST",
       headers: { "Content-Type": contentType, ...(ticket ? { Authorization: `Bearer ${ticket}` } : {}) },
       body: typeof body === "string" ? body : JSON.stringify(body),
@@ -3246,7 +3250,7 @@ try {
     const deadline = Date.now() + WAIT_MS;
     let samples: string[] = [];
     while (Date.now() < deadline) {
-      const page = await fetch(`http://127.0.0.1:${healthPort}/metrics`, {
+      const page = await fetchOnNewConnection(`http://127.0.0.1:${healthPort}/metrics`, {
         headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
       }).then((response) => response.text());
       samples = page.split("\n").filter((line) => line.startsWith("openbot_remote_turn_relay_available{"));
@@ -3290,7 +3294,7 @@ try {
     return `both ${first.join()}`;
   });
   await check("/health/turn reports the relay of TURN_HOST", async () => {
-    const response = await fetch(`${base}/health/turn`);
+    const response = await fetchOnNewConnection(`${base}/health/turn`);
     const body = await response.text();
     expect(response.status === 200 && body.includes('"status":"ready"'), `${response.status} ${body}`);
     return `${response.status} ${body}`;
@@ -3358,7 +3362,7 @@ try {
   const entryTicket = (hostId: string, signal?: string) =>
     remoteTicket({ hostId, membershipId: `${hostId}:host`, ...(signal ? { signal } : {}) });
   const postEntryWebhook = () =>
-    fetch(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, { method: "POST", body: "{}" });
+    fetchOnNewConnection(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, { method: "POST", body: "{}" });
   await waitForReady(`${entryBase}/health/ready`, secondSignal);
 
   await check("A Signal whose address the entry name has is the entry", async () => {
@@ -3399,7 +3403,7 @@ try {
   await check("A Signal that is not the entry answers a signed webhook with 503 when no home takes it", async () => {
     const unsigned = await postEntryWebhook();
     expect(unsigned.status === 415, `unsigned webhook status: ${unsigned.status}`);
-    const webhook = await fetch(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
+    const webhook = await fetchOnNewConnection(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -3410,7 +3414,7 @@ try {
       body: "{}",
     });
     expect(webhook.status === 503, `webhook status: ${webhook.status}`);
-    const health = await fetch(`${entryBase}/health/ready`);
+    const health = await fetchOnNewConnection(`${entryBase}/health/ready`);
     expect(health.status === 200, `health status: ${health.status}`);
     return `unsigned ${unsigned.status} as on the entry; signed ${webhook.status}; health ${health.status}`;
   });
@@ -3418,7 +3422,7 @@ try {
     const keys = await watchKeys();
     const ticket = await watchTicket(WATCH_HOST_ID, keys);
     const request = await watchBody(hostWatchKey.publicKey, WATCH_HOST_ID, ticket, keys, sendCommand);
-    const response = await fetch(`${entryBase}${WATCH_RELAY_PATH}`, {
+    const response = await fetchOnNewConnection(`${entryBase}${WATCH_RELAY_PATH}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${ticket}`, "Content-Type": "application/json" },
       body: request.body,

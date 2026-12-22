@@ -12,7 +12,12 @@ mkdirSync(out, { recursive: true });
 const wrangler = `import { DatabaseSync } from "node:sqlite";
 const sql = process.argv.find(arg => arg.startsWith("--command=")).slice("--command=".length);
 const db = new DatabaseSync(process.env.DB_FILE, { readOnly: true });
-process.stdout.write(JSON.stringify([{ results: db.prepare(sql).all() }]));
+try {
+  process.stdout.write(JSON.stringify([{ results: db.prepare(sql).all() }]));
+} catch (error) {
+  process.stdout.write(JSON.stringify({ error: { text: error.message } }));
+  process.exitCode = 1;
+}
 `;
 
 const provider = `import { DatabaseSync } from "node:sqlite";
@@ -25,6 +30,7 @@ globalThis.fetch = async (url) => {
   db.prepare("UPDATE hosted_servers SET operator_host = ?, move_started_at = COALESCE(?, move_started_at), plan = ?, currency = ? WHERE server_id = 'moving'")
     .run(process.env.ASSIGNMENT, change === "claimed-during" ? Date.now() : null,
       change === "plan" ? "pro" : "standard", change === "currency" ? "usd" : "eur");
+  if (change === "completed") db.exec("UPDATE operator_hosts SET removed_at = 1 WHERE host_id != 'leaseweb:103'");
   db.close();
   return Response.json({ id: change === "provider-id" ? "102" : "101", datacenter: "AMS-01", pack: "Leaseweb VPS 1", reference: "pool-test-01",
     state: "RUNNING", ips: [{ ip: "192.0.2.1", version: 4, mainIp: true }] });
@@ -100,6 +106,13 @@ function run({ command, assignment, change }: (typeof cases)[number]) {
           BUN: process.execPath,
           DB_FILE: file,
           LEASEWEB_API_KEY_NL: "test",
+          ...(change === "archived"
+            ? {
+                B2_KEY_ID_EU: "test",
+                B2_APPLICATION_KEY_EU: "test",
+                HOSTED_ARCHIVE_KEY_SECRET: Buffer.alloc(32).toString("base64"),
+              }
+            : {}),
           ASSIGNMENT: assignment,
           CHANGE: change,
         },

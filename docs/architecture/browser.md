@@ -250,7 +250,8 @@ Each snapshot also looks for a bot check (`browser-challenge.ts`). It reads the 
 in an isolated world: vendor markers of the interstitial page (Cloudflare, DataDome, PerimeterX,
 Imperva, Akamai, AWS WAF) and, only on a short page, captcha frames and phrases such as "verify you
 are human". A long page that only mentions a captcha does not count. Akamai markers also count only
-on a short page, because Akamai can leave them, hidden, on the normal page after its check passed. A check that passes by itself
+when they are visible on a short page, because Akamai can leave them, hidden, on the normal page after its
+check passed, and an empty view of a web app (such as a mail search with no results) is short too. A check that passes by itself
 (`non-interactive`) makes the tab read wait: it reads the page again every second for up to 15
 seconds, and stops at once when the tab closes, a person takes control, or the tab holds a secret.
 All reads of one document share the 15 seconds: a read with a shorter timeout, such as `navigate`,
@@ -262,7 +263,16 @@ that needs a person, the agent first tries to solve it from a screenshot on a ta
 asked for, also in a routine run: it picks the images, moves the slider, or types the characters in
 the picture, and never types other data that the page asks for. After 3 tries that fail, when a
 screenshot is refused, or when the model cannot see the picture, it asks for `request_takeover` (in
-a routine run, a report). A block asks for a report. The `next` texts tell the agent not to reload
+a routine run, a report). A block asks for a report. When an agent calls `request_takeover` on a
+`needs-user` check before any input action on it, the host first shows an approval card
+(`AttentionRegistry.#askToSolveCheck`): the user lets the agent solve the checks of that site, or
+declines and gets the takeover. Full access does not answer this card. An approval is a memory of that
+agent with the `site` field, so later snapshots of the site show it, also in a routine run. When the user
+deletes the memory, the card shows again. The card does not show in a routine run, for an agent with
+OpenBot memory off, or after a try. A decline counts for the current turn. The approval opens no
+permission: it only tells the model what the user decided.
+`bun scripts/browser-check-approval-e2e.ts` and
+`bun scripts/browser-takeover-deadline-e2e.ts` cover it. The `next` texts tell the agent not to reload
 the check, and the needs-user text also forbids a solver service, so the guidance needs no separate
 rule.
 
@@ -1065,6 +1075,13 @@ attribute, including open shadow roots, it keeps the document so a single-page s
 next step, and blocks evaluation and recording in the opener group until a main-frame navigation,
 which also clears history. While it keeps a password, text, css and role-name targets, text or
 address waits, screenshots and snapshot images are refused, and network and load diagnostics stop.
+One image stays available: `screenshot` without a `ref` shows only the box of a CAPTCHA
+(`browser-captcha-area.ts`), so the agent can solve a check that opens after the password. The host
+finds the box, not the agent. It refuses the image when a password field, a frame that is not from a
+CAPTCHA vendor, or an element or text that holds the password touches the box, and it checks again
+after the capture. It cannot see a password that the page draws on a canvas, in a picture or in a closed
+shadow root. The `secret-handoff` scenario of `bun run test:browser` covers it and writes
+`.openbot-build/browser-captcha-after-password.json`.
 The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
 holds the password (as a whole address value when the password is shorter than 8 characters), adds a
 load diagnostic for it, and does not save such an address. Otherwise it loads the current

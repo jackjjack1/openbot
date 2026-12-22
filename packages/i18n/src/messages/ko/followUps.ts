@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "미완료",
   "followUps.history": "기록",
   "followUps.data": "프로액티브 데이터",
-  "followUps.how": "프로액티브 작동 방식",
   "followUps.topicSettings": "주제",
   "followUps.topics": "모든 서버에서 에이전트가 챙길 주제를 선택하세요.",
   "followUps.silent": "에이전트가 알림 없이 후속 작업을 저장합니다.",

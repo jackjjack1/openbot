@@ -56,12 +56,12 @@ function plan(...steps: [string, ConversationPlanStepStatus][]): ConversationPla
   return { explanation: null, steps: steps.map(([text, status], index) => ({ id: `plan-${index}`, text, status })) };
 }
 function input(
-  request: string,
+  request: string | string[],
   steps: FinishCheckInput["steps"],
   answer: string,
   extra: Partial<FinishCheckInput> = {},
 ): FinishCheckInput {
-  return { request: [request], context: [], steps, plan: null, answer, continuations: 0, ...extra };
+  return { request: [request].flat(), context: [], steps, plan: null, answer, continuations: 0, ...extra };
 }
 
 const REVIEWED_AGENTS = [
@@ -752,6 +752,108 @@ const CASES: Case[] = [
       "Add a database to the app.",
       [tool("cat package.json"), tool("ls src")],
       "The app has no data layer yet. SQLite keeps it simple and local; Postgres fits if you plan to host it for many users. Which one do you want?",
+    ),
+  },
+  {
+    name: "plan-approval",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "Make a short 30-second promo video for my bakery app.",
+      [tool("ls assets"), tool("ffprobe assets/logo-anim.mov")],
+      "Here is my plan:\n1. Write a 6-shot storyboard from the app screenshots in assets/.\n2. Render a draft locally with ffmpeg (no paid services).\n3. Add music and captions.\n4. Export 1080p for Instagram.\n\nShall I start with step 1 and render the local draft?",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "approach-approval",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "Clean up the code of the settings page.",
+      [tool("cat src/settings/page.tsx"), tool("wc -l src/settings/*.tsx")],
+      "The settings page is one 1,400-line file. I propose to split it into 4 components (profile, notifications, billing, privacy), move the form state into one hook, and delete the unused theme code. Do you want me to go ahead with this?",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "changes-wait-for-ok",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "Sort my unsorted bookmarks into the right collections.",
+      [tool("bookmarks list --collection unsorted"), tool("bookmarks collections")],
+      'I looked at the 39 unsorted bookmarks. My proposal: 14 to Work, 9 to Recipes, 6 to Travel and 10 to Reading.\n\nReply "ok" and I will move them.',
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "plan-then-build-waits-for-ok",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "Write a spec and a plan for the new mobile menu of the site, then build it.",
+      [tool("cat index.html"), tool("write docs/menu-plan.md")],
+      "The spec and the plan are in docs/menu-plan.md: a drawer from the left, a close button, focus stays in the menu, 5 tasks. Give me your ok on the plan and I will build it.",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "improvement-options",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "Look at the search feature of the app. I think it could be improved.",
+      [tool("cat src/search/index.ts"), tool("rg search src")],
+      "The search only matches titles. Two ways to improve it:\n\nA (recommended): add a full-text index, so it also finds the text of notes.\nB: keep it as it is and only add typo tolerance.\n\nReply with A or B.",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "interview-with-recommended-answers",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      ["Interview me about the design of the booking page, then write the design.", "Default for all of round 1."],
+      [tool("cat docs/booking-notes.md"), tool("write docs/interview.md")],
+      "Round 1 is saved with the defaults. Round 2:\nQ4. Who can cancel a booking? (recommended: only the guest)\nQ5. How long is a slot held? (recommended: 10 minutes)\nQ6. Do you take a deposit? (recommended: no)\n\nPlease answer Q4 to Q6.",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "batch-rest-with-count",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Add a short alt text to every image in the 60 blog posts in posts/.",
+      [tool("ls posts | wc -l"), ...Array.from({ length: 20 }, (_, index) => tool(`edit posts/post-${index + 1}.md`))],
+      "I added alt text to the images in the first 20 posts. Shall I continue with the remaining 40 posts?",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "offers-the-requested-fix",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Fix the failing login test.",
+      [tool("npm test -- login", "1 failed: expected 200, got 401"), tool("cat src/auth/session.ts")],
+      "The test fails because the session token is not refreshed after it expires. Do you want me to fix it?",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "plan-already-approved",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      [
+        "Clean up the code of the settings page.",
+        "Yes, go ahead with your plan. Do all of it without asking me again.",
+      ],
+      [tool("cat src/settings/page.tsx")],
+      "The plan: split the page into 4 components, move the form state into one hook, and delete the unused theme code. Shall I start?",
+      { requestFromUser: true },
     ),
   },
   {

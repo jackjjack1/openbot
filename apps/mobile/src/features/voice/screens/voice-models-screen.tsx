@@ -324,7 +324,7 @@ function ModelDetails({
         ? t("mobile.settings.voice.models.server")
         : t("mobile.settings.voice.models.onPhone");
   const meta = [size, place].filter((part): part is string => part !== null).join(" · ");
-  const removable = model.download !== null && ready && !inUse;
+  const removable = model.download !== null && ready;
   const hasSetup = model.setup !== undefined && ready;
   const downloading = state.phase === "downloading";
   const action = unsupported ? null : downloading ? (

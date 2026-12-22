@@ -34,6 +34,15 @@ export const messages = {
   "status.agent.modelTriedAfterLimit":
     "Beralih kembali ke {model} untuk mencobanya lagi. Penyedia tidak menunjukkan apakah batas penggunaan sudah direset.",
   "status.agent.routineSkippedRunOpen": "Dilewati karena pelaksanaan terakhir belum selesai",
+  "status.agent.routineSkippedRunQueued": "Dilewati karena pelaksanaan terakhir masih menunggu di antrean",
+  "status.agent.routineSkippedRunWaitsOtherWork":
+    "Dilewati karena pelaksanaan terakhir menunggu pekerjaan lain agen selesai",
+  "status.agent.routineSkippedRunWaitsUsageLimit":
+    "Dilewati karena pelaksanaan terakhir menunggu batas penggunaan berakhir",
+  "status.agent.routineSkippedRunWaitsSignIn": "Dilewati karena pelaksanaan terakhir menunggu Anda masuk ke penyedia",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Dilewati karena pelaksanaan terakhir menunggu kapasitas kosong di komputer yang menjalankan OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider": "Dilewati karena pelaksanaan terakhir menunggu penyedia dimulai",
   "status.agent.routineSkippedUsageLimit": "Dilewati karena batas penggunaan tercapai",
   "status.agent.modelSwitchedForError": "Kesalahan penyedia. Beralih ke {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -73,6 +82,8 @@ export const messages = {
     "Ambil tangkapan area layar di {x}, {y} berukuran {width} × {height} poin dan kirim gambarnya ke model agen.",
   "status.agent.vaultCardFill":
     "Isi data kartu tersimpan {card} di {site}. Setelah Anda menyetujui, agen dapat mengisi data kartu ini di situs ini tanpa meminta persetujuan lagi. Hapus situs di Pengaturan server > Brankas.",
+  "status.agent.solveSecurityCheck":
+    "Izinkan agen ini menyelesaikan pemeriksaan keamanan (CAPTCHA) di {site}. Setelah Anda setujui, agen juga melakukannya dalam tugas dan rutinitas berikutnya. Untuk menghentikannya, hapus memori untuk {site} di pengaturan agen. Tolak untuk menyelesaikan pemeriksaan ini sendiri.",
   "status.agent.reportProblem":
     "Laporan ini akan menjadi isu publik di GitHub yang menyertakan versi aplikasi dan sistem Anda. Nama Anda tidak ditampilkan.",
   "status.agent.reportPhoneProblem":

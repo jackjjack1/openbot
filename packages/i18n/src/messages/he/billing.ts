@@ -48,7 +48,8 @@ export const messages = {
   "billing.planChange.upgradeTitle": "שדרוג {name} ל-{plan}",
   "billing.planChange.switchTitle": "העברת {name} ל-{plan}",
   "billing.planChange.keepTitle": "השארת {name} ב-{plan}",
-  "billing.planChange.moveNote": "השרת עובר למכונה הגדולה יותר כשאף אחד לא משתמש בו. הוא לא מקוון למשך כמה דקות.",
+  "billing.planChange.moveNote":
+    "השרת עובר למכונה הגדולה יותר כשאף אחד לא משתמש בו. הוא לא מקוון בדרך כלל למשך 5 עד 30 דקות.",
   "billing.planChange.keepsUntil": "{name} נשאר ב-{plan} עד {date}.",
   "billing.planChange.keepDescription": "המעבר ל-{plan} ב-{date} בוטל.",
   "billing.planChange.restOfPeriod": "{plan}, יתרת התקופה הזו",
@@ -68,10 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "לא ניתן היה לטעון את המחיר. יש לנסות שוב.",
   "billing.planChange.moveTitle": "העברת {name} למכונת {plan}",
   "billing.planChange.moveChoice":
-    "אפשר להעביר אותו עכשיו, או שהוא יעבור מעצמו כשאף אחד לא משתמש בו. במהלך ההעברה הוא לא יהיה זמין כמה דקות.",
+    "אפשר להעביר אותו עכשיו, או שהוא יעבור מעצמו כשאף אחד לא משתמש בו. במהלך ההעברה הוא לא יהיה זמין בדרך כלל במשך 5 עד 30 דקות.",
   "billing.planChange.moveNow": "העברה עכשיו",
   "billing.planChange.moveLater": "מאוחר יותר",
-  "billing.planChange.movingDescription": "השרת לא יהיה זמין כמה דקות. אפשר לסגור את החלון: ההעברה ממשיכה.",
+  "billing.planChange.movingDescription":
+    "השרת לא יהיה זמין בדרך כלל במשך 5 עד 30 דקות. אפשר לסגור את החלון: ההעברה ממשיכה.",
   "billing.planChange.moveWaiting": "ממתין לתחילת ההעברה",
   "billing.planChange.movedTitle": "{name} פועל על מכונת {plan}",
   "billing.planChange.movedDescription": "הסוכנים, הצ׳אטים והקבצים שלך נמצאים במכונה החדשה.",

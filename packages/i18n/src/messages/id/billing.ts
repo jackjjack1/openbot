@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Alihkan {name} ke {plan}",
   "billing.planChange.keepTitle": "Pertahankan {name} di {plan}",
   "billing.planChange.moveNote":
-    "Server berpindah ke mesin yang lebih besar saat tidak digunakan. Server akan offline selama beberapa menit.",
+    "Server berpindah ke mesin yang lebih besar saat tidak digunakan. Server akan offline biasanya selama 5 hingga 30 menit.",
   "billing.planChange.keepsUntil": "{name} tetap menggunakan {plan} hingga {date}.",
   "billing.planChange.keepDescription": "Peralihan ke {plan} pada {date} dibatalkan.",
   "billing.planChange.restOfPeriod": "{plan}, sisa periode ini",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Gagal memuat harga. Coba lagi.",
   "billing.planChange.moveTitle": "Pindahkan {name} ke mesin {plan}",
   "billing.planChange.moveChoice":
-    "Pindahkan sekarang atau biarkan server berpindah otomatis saat tidak digunakan. Server akan offline selama beberapa menit saat dipindahkan.",
+    "Pindahkan sekarang atau biarkan server berpindah otomatis saat tidak digunakan. Server akan offline biasanya selama 5 hingga 30 menit saat dipindahkan.",
   "billing.planChange.moveNow": "Pindahkan sekarang",
   "billing.planChange.moveLater": "Nanti",
   "billing.planChange.movingDescription":
-    "Server akan offline selama beberapa menit. Anda dapat menutup jendela ini. Pemindahan akan tetap berjalan.",
+    "Server akan offline biasanya selama 5 hingga 30 menit. Anda dapat menutup jendela ini. Pemindahan akan tetap berjalan.",
   "billing.planChange.moveWaiting": "Menunggu pemindahan dimulai",
   "billing.planChange.movedTitle": "{name} berjalan di mesin {plan}",
   "billing.planChange.movedDescription": "Agen, obrolan, dan file Anda sudah ada di mesin baru.",

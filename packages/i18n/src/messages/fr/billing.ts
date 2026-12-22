@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Changer {name} pour {plan}",
   "billing.planChange.keepTitle": "Conserver {plan} pour {name}",
   "billing.planChange.moveNote":
-    "Le serveur passe sur la machine plus puissante quand personne ne l’utilise. Il est hors ligne pendant quelques minutes.",
+    "Le serveur passe sur la machine plus puissante quand personne ne l’utilise. Il est hors ligne pendant 5 à 30 minutes en général.",
   "billing.planChange.keepsUntil": "{name} conserve {plan} jusqu’au {date}.",
   "billing.planChange.keepDescription": "Le passage à {plan} prévu le {date} est annulé.",
   "billing.planChange.restOfPeriod": "{plan}, reste de cette période",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Impossible de charger le prix. Réessayez.",
   "billing.planChange.moveTitle": "Déplacer {name} vers la machine {plan}",
   "billing.planChange.moveChoice":
-    "Déplacez-le maintenant, ou il se déplacera tout seul quand personne ne l’utilise. Il sera hors ligne quelques minutes pendant le déplacement.",
+    "Déplacez-le maintenant, ou il se déplacera tout seul quand personne ne l’utilise. Il sera hors ligne 5 à 30 minutes en général pendant le déplacement.",
   "billing.planChange.moveNow": "Déplacer maintenant",
   "billing.planChange.moveLater": "Plus tard",
   "billing.planChange.movingDescription":
-    "Le serveur est hors ligne quelques minutes. Vous pouvez fermer cette fenêtre : le déplacement continue.",
+    "Le serveur est hors ligne 5 à 30 minutes en général. Vous pouvez fermer cette fenêtre : le déplacement continue.",
   "billing.planChange.moveWaiting": "En attente du début du déplacement",
   "billing.planChange.movedTitle": "{name} tourne sur la machine {plan}",
   "billing.planChange.movedDescription": "Vos agents, conversations et fichiers sont sur la nouvelle machine.",

@@ -56,6 +56,7 @@ export type McpManagementState = {
   invite?: string;
   config?: string;
   publicOrigin?: string;
+  publicRelay?: boolean;
   hostId?: string;
   links?: McpServerLink[];
 };
@@ -166,6 +167,9 @@ export function decodeMcpManagementState(value: unknown): McpManagementState {
     ...(value.invite === undefined ? {} : { invite: text(value.invite, 16384) }),
     ...(value.config === undefined ? {} : { config: text(value.config, 65536) }),
     ...(value.publicOrigin === undefined ? {} : { publicOrigin: text(value.publicOrigin, 2048) }),
+    ...(value.publicRelay === undefined
+      ? {}
+      : { publicRelay: isBoolean(value.publicRelay) ? value.publicRelay : invalid() }),
     ...(value.hostId === undefined ? {} : { hostId: hostId(value.hostId) }),
     ...(value.links === undefined
       ? {}

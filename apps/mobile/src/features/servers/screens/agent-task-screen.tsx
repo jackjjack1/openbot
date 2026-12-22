@@ -95,6 +95,7 @@ import { addStartedTask, loadNewestTaskConversation } from "@/features/workspace
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { InlineAction, LoadFailedView } from "@/shared/components/states/state-views";
+import { composerBottomGap, composerKeyboardOffset } from "@/shared/lib/composer-metrics";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -499,7 +500,7 @@ function AgentTaskChat({
 
   const browserAllowed = useBrowserFeature();
   const insets = useSafeAreaInsets();
-  const keyboardOffset = Math.max(insets.bottom, 10) - 10;
+  const keyboardOffset = composerKeyboardOffset(insets.bottom);
   const reducedTransparency = useReducedTransparency();
   const liquidGlassAvailable = isLiquidGlassAvailable() && !reducedTransparency;
   const [foreground, muted, fieldBackground, raised, action, actionForeground, background] = useThemeColor([
@@ -1010,7 +1011,7 @@ function AgentTaskChat({
               style={{
                 paddingLeft: insets.left + 24,
                 paddingRight: insets.right + 24,
-                paddingBottom: Math.max(insets.bottom, 10) + 6,
+                paddingBottom: composerBottomGap(insets.bottom) + 6,
               }}
             >
               {t("mobile.server.threads.closedNote")}

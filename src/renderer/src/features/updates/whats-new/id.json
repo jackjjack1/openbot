@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.94.1 untuk menggunakan fitur dan perbaikan server baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Hentikan pekerjaan latar belakang agen Claude. Klik “Hentikan pekerjaan latar belakang” pada baris yang menyatakan agen menunggunya. Agen tetap menyimpan obrolannya.",
+          "Lihat kemajuan dan sisa waktu saat Anda mengekspor server yang Anda ikuti di Pengaturan server > Transfer.",
+          "Tulis dan kirim pesan saat model suara sedang diunduh. Anda juga dapat membatalkan input suara."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen menampilkan biaya dan menunggu persetujuan Anda sebelum menggunakan kredit Anda di aplikasi yang terhubung, seperti Higgsfield. Ini bukan batas pengeluaran.",
+          "Excalidraw tidak lagi ada di katalog Aplikasi. Agen sekarang menggambar diagram yang dapat Anda lihat di obrolan. Aplikasi Excalidraw yang sudah terpasang tetap ada di aplikasi Anda.",
+          "Alur kerja Telegram dengan teks di “Teks berisi” kini juga dimulai dari obrolan langsung dengan bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Halaman “Jadwal” tidak lagi membuat aplikasi berhenti saat server memiliki banyak proses rutinitas.",
+          "File dalam draf tidak lagi hilang saat jendela dimuat ulang atau aplikasi dimulai lagi.",
+          "Server terkelola tidak lagi dimulai ulang berulang kali saat agen meninggalkan file sementara berukuran besar.",
+          "Transfer dan lampiran besar ke server yang Anda ikuti dilanjutkan dari titik terhenti saat koneksi kembali.",
+          "Aplikasi terhubung seperti Gmail, Google Drive, dan Linear kini berfungsi di jaringan yang lambat.",
+          "Formulir login, kartu, atau kontak dari agen tetap terbuka saat Anda menulis pesan baru.",
+          "Pesan dalam obrolan tidak lagi melompat saat pesan yang lebih lama dimuat.",
+          "OpenBot jauh lebih sedikit menggunakan CPU dan GPU saat sedang tidak aktif."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": ["Perbarui server yang Anda ikuti ke versi 0.94.0 untuk menggunakan fitur dan perbaikan server baru."],

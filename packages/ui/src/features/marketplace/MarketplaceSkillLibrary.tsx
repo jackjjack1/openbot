@@ -127,6 +127,7 @@ export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: str
   );
   const picked = () => unused().filter((skill) => state.picked.includes(skill.id));
   const allPicked = () => unused().length > 0 && picked().length === unused().length;
+  const somePicked = () => !allPicked() && picked().length > 0;
   const toggle = (id: string, on: boolean) =>
     setState((draft) => {
       draft.picked = on ? [...draft.picked, id] : draft.picked.filter((one) => one !== id);
@@ -174,6 +175,7 @@ export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: str
                 <Checkbox
                   id="marketplace-skills-unused-all"
                   checked={allPicked()}
+                  mixed={somePicked()}
                   onChange={(event) =>
                     setState((draft) => {
                       draft.picked = event.currentTarget.checked ? unused().map((skill) => skill.id) : [];

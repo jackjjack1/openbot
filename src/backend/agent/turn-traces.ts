@@ -91,6 +91,7 @@ export class TurnTraces {
       completed: boolean;
       failed?: boolean;
       text?: string | null;
+      toolName?: string | null;
       command?: string | null;
       shell?: boolean;
       recipientAgentIds?: string[] | null;
@@ -117,6 +118,8 @@ export class TurnTraces {
     if (event.shell) trace.commands.add(itemId);
     if (kind === "tool" && step.text === undefined && event.text)
       step.text = event.text.slice(0, CONVERSATION_TRACE_TEXT_LIMIT);
+    if (kind === "tool" && step.toolName === undefined && event.toolName)
+      step.toolName = event.toolName.slice(0, CONVERSATION_TRACE_TEXT_LIMIT);
     const command = event.command?.trim();
     if (kind === "tool" && step.command === undefined && command)
       step.command = redactText(command).slice(0, CONVERSATION_TRACE_TEXT_LIMIT);

@@ -932,7 +932,7 @@ if (!GATE_ON) {
     const entries = flowLogs[name] ?? [];
     check(
       `${name}: the server change goes into the HOST_DB outbox, not into the main outbox`,
-      entries.some((entry) => entry.startsWith("host primary: INSERT INTO host_auth_events")) &&
+      entries.some((entry) => /^host (?:primary|session first-primary): INSERT INTO host_auth_events/u.test(entry)) &&
         !entries.some((entry) => entry.startsWith("main ") && entry.includes("INSERT INTO remote_auth_events")),
       { entries },
     );

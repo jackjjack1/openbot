@@ -25,6 +25,7 @@ import {
   type AgentProviderId,
   type AgentProviderRef,
   agentProviderDescriptor,
+  agentProviderName,
   type CustomProviderHarness,
   type InstallerProviderId,
   isKeyOnlyProvider,
@@ -63,6 +64,7 @@ import { type McpToolRuntimes, NO_MCP_TOOL_RUNTIMES } from "../backend/mcp-provi
 import { limitProcessOutputDrain, type ProcessLaunch } from "../backend/process-launch";
 import { launchedProcessOutput } from "../backend/process-launch-output";
 import { measureTree } from "../backend/storage-usage";
+import { isWindowsFileBlock } from "../backend/windows-file-block";
 import type { HermesInstaller } from "./hermes-installer";
 import { isSafeLinkTarget } from "./provider-runtime-archive";
 import {
@@ -137,6 +139,7 @@ interface ProviderRuntimeManagerEvents {
 export interface ProviderRuntimeManagerOptions {
   isProviderOn?: (provider: AgentProviderId) => boolean;
   prefersInstalledCli?: (provider: ManagedProviderId) => boolean;
+  providerFails?: (runtime: ManagedRuntimeId) => boolean;
   root: string;
   downloadRoot?: string;
   platform?: NodeJS.Platform;
@@ -153,6 +156,7 @@ export interface ProviderRuntimeManagerOptions {
     install: () => Effect.Effect<string, ProviderRuntimeFailure>,
     signal: AbortSignal,
     onWait: () => void,
+    keepsWorkingCopy: boolean,
   ) => Effect.Effect<void, ProviderRuntimeFailure>;
 }
 
@@ -165,6 +169,7 @@ export function providerRuntimeRoot(input: { appData: string; userDataOverride: 
 export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerEvents> {
   readonly #isProviderOn: (provider: AgentProviderId) => boolean;
   readonly #prefersInstalledCli: (provider: ManagedProviderId) => boolean;
+  readonly #providerFails: (runtime: ManagedRuntimeId) => boolean;
   readonly #root: string;
   readonly #downloads: string;
   readonly #target: RuntimeTarget | null;
@@ -197,6 +202,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     install: () => Effect.Effect<string, ProviderRuntimeFailure>,
     signal: AbortSignal,
     onWait: () => void,
+    keepsWorkingCopy: boolean,
   ) => Effect.Effect<void, ProviderRuntimeFailure>;
   #blocked: BlockedVersions = new Map();
   #check: Deferred.Deferred<void, ProviderRuntimeFailure> | null = null;
@@ -214,6 +220,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     super();
     this.#isProviderOn = options.isProviderOn ?? (() => true);
     this.#prefersInstalledCli = options.prefersInstalledCli ?? (() => false);
+    this.#providerFails = options.providerFails ?? (() => false);
     this.#root = options.root;
     this.#downloads = options.downloadRoot ?? join(options.root, ".downloads");
     this.#updateRuntime = options.updateRuntime ?? ((_runtime, install) => install().pipe(Effect.asVoid));
@@ -1148,6 +1155,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #updateProviderRuntime(spec: RuntimeSpec, signal: AbortSignal): Effect.Effect<void, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<void, ProviderRuntimeFailure> {
       const previous = this.#statuses[spec.runtime].version;
+      const keepsWorkingCopy = yield* this.#keepsWorkingCopyEffect(spec);
       const installed = yield* this.#readStoreEffect(spec);
       if (installed.phase !== "ready") {
         if (this.#stopping)
@@ -1155,10 +1163,21 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         yield* runtimeSync(() => signal.throwIfAborted());
         this.#setStatus(spec.runtime, { phase: "downloading", progress: 0, message: null, version: installed.version });
       }
-      yield* this.#activateEffect(spec, signal, installed.phase !== "ready");
+      yield* this.#activateEffect(spec, signal, installed.phase !== "ready", keepsWorkingCopy);
       if (previous && previous !== spec.version && this.#isBlocked(spec.runtime, previous))
         yield* this.#removeBlockedCopiesEffect(spec.runtime, spec.target);
     });
+  }
+
+  #keepsWorkingCopyEffect(spec: RuntimeSpec): Effect.Effect<boolean> {
+    const { runtime } = spec;
+    if (isManagedToolRuntime(runtime)) return Effect.succeed(false);
+    if (this.#systemVersions.has(runtime) && !this.#incompleteSystemClis.has(runtime)) return Effect.succeed(true);
+    const { version } = this.#statuses[runtime];
+    const executable = this.executablePath(runtime);
+    if (version === null || version === spec.version || executable === null || this.#isBlocked(runtime, version))
+      return Effect.succeed(false);
+    return pathExists(executable);
   }
 
   #previousVersionEffect(spec: RuntimeSpec): Effect.Effect<string | null, ProviderRuntimeFailure> {
@@ -1230,6 +1249,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     spec: RuntimeSpec,
     signal: AbortSignal,
     download: boolean,
+    keepsWorkingCopy: boolean,
   ): Effect.Effect<void, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* () {
       let installed = false;
@@ -1255,17 +1275,27 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
                 message: sourceText("status.provider.updateWaiting"),
               });
             },
+            keepsWorkingCopy,
           );
         }),
       );
       if (Result.isFailure(result)) {
+        const failure =
+          keepsWorkingCopy && !this.#providerFails(spec.runtime)
+            ? windowsBlockedUpdateFailure(spec.runtime, result.failure)
+            : result.failure;
         if (installed && !this.#stopping) {
           const installRoot = this.#installRoot(spec);
-          if (signal.aborted || (yield* this.#workingBackupEffect(dirname(installRoot), spec, spec.version)))
+          const blockedUpdate = keepsWorkingCopy && causedByWindowsBlock(failure.cause);
+          if (
+            signal.aborted ||
+            blockedUpdate ||
+            (yield* this.#workingBackupEffect(dirname(installRoot), spec, spec.version))
+          )
             yield* runtimeIO(() => rm(installRoot, { recursive: true, force: true }));
           else yield* this.#removeRuntimePartialsEffect(spec.runtime, spec.target);
         }
-        return yield* result.failure;
+        return yield* failure;
       }
       if (download) yield* this.#removeRuntimePartialsEffect(spec.runtime, spec.target);
       yield* this.#stampInUseEffect(spec.runtime, this.#installRoot(spec));
@@ -1933,17 +1963,33 @@ function unsupportedProcessorFailure(
 
 function windowsBlockedFailure(runtime: ManagedRuntimeId, failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
   const { cause } = failure;
+  if (isManagedToolRuntime(runtime) || !isWindowsFileBlock(cause)) return failure;
+  return new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.windowsBlocked"), { cause }) });
+}
+
+function causedByWindowsBlock(cause: unknown): boolean {
+  return (
+    cause instanceof Error &&
+    (cause.message === sourceText("error.provider.windowsBlocked") || causedByWindowsBlock(cause.cause))
+  );
+}
+
+function windowsBlockedUpdateFailure(
+  runtime: ManagedRuntimeId,
+  failure: ProviderRuntimeFailure,
+): ProviderRuntimeFailure {
+  const { cause } = failure;
   if (
-    process.platform !== "win32" ||
     isManagedToolRuntime(runtime) ||
     !(cause instanceof Error) ||
-    errorCode(cause) !== "UNKNOWN" ||
-    !("syscall" in cause) ||
-    typeof cause.syscall !== "string" ||
-    !cause.syscall.startsWith("spawn")
+    cause.message !== sourceText("error.provider.windowsBlocked")
   )
     return failure;
-  return new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.windowsBlocked"), { cause }) });
+  return new ProviderRuntimeFailure({
+    cause: new Error(sourceText("error.provider.windowsBlockedUpdate", { provider: agentProviderName(runtime) }), {
+      cause,
+    }),
+  });
 }
 
 function diskFullFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {

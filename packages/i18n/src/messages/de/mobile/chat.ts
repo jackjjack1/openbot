@@ -238,6 +238,7 @@ export const messages = {
   "mobile.chat.composer.voiceSettings": "Spracheinstellungen",
   "mobile.chat.composer.stopDictation": "Diktat beenden",
   "mobile.chat.composer.mention": "{name} erwähnen",
+  "mobile.chat.composer.everyone": "Alle",
   "mobile.chat.composer.skills": "Fähigkeiten",
   "mobile.chat.composer.useSkill": "Fähigkeit {name} nutzen",
   "mobile.chat.composer.apps": "Apps",

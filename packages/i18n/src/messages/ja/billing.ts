@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name} を {plan} に切り替え",
   "billing.planChange.keepTitle": "{name} を {plan} のままにする",
   "billing.planChange.moveNote":
-    "サーバーは、誰も使っていないときに大きいマシンへ移動します。数分間オフラインになります。",
+    "サーバーは、誰も使っていないときに大きいマシンへ移動します。通常5〜30分間オフラインになります。",
   "billing.planChange.keepsUntil": "{name} は{date}まで {plan} のままです。",
   "billing.planChange.keepDescription": "{date}の {plan} への切り替えはキャンセルされます。",
   "billing.planChange.restOfPeriod": "{plan}（この期間の残り）",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "料金を読み込めませんでした。もう一度お試しください。",
   "billing.planChange.moveTitle": "{name} を {plan} のマシンへ移動",
   "billing.planChange.moveChoice":
-    "今すぐ移動するか、誰も使っていないときに自動で移動します。移動中は数分間オフラインになります。",
+    "今すぐ移動するか、誰も使っていないときに自動で移動します。移動中は通常5〜30分間オフラインになります。",
   "billing.planChange.moveNow": "今すぐ移動",
   "billing.planChange.moveLater": "後で",
   "billing.planChange.movingDescription":
-    "サーバーは数分間オフラインになります。このウィンドウを閉じても移動は続きます。",
+    "サーバーは通常5〜30分間オフラインになります。このウィンドウを閉じても移動は続きます。",
   "billing.planChange.moveWaiting": "移動の開始を待っています",
   "billing.planChange.movedTitle": "{name} は {plan} のマシンで動作しています",
   "billing.planChange.movedDescription": "エージェント、チャット、ファイルは新しいマシンにあります。",

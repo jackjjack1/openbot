@@ -7,7 +7,7 @@ import {
   type MarketplaceSuggestionState,
 } from "@openbot/ui/features/conversation/MarketplaceSuggestionCard";
 import { useText } from "@openbot/ui/text";
-import { createMemo } from "solid-js";
+import { createEffect, createMemo } from "solid-js";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
 import { marketplacePlugins } from "../settings/marketplace-plugin-source";
 import { localizedPlugin } from "../settings/marketplace-plugin-text";
@@ -34,6 +34,11 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
     const id = props.appId;
     return isConnectorId(id) ? (props.connectors?.get(id) ?? { id, access: "hidden" as const }) : undefined;
   };
+  const watched = createMemo(() => {
+    const entry = connector();
+    return entry?.id === "whatsapp" && "controller" in entry ? entry.controller : null;
+  });
+  createEffect(watched, (controller) => controller?.watch());
   const listing = () => {
     const entry = connector();
     return entry ? CONNECTOR_LISTINGS[entry.id] : undefined;

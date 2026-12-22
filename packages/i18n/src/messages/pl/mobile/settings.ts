@@ -210,7 +210,7 @@ export const messages = {
     "Pokazuje jako wiadomości czatu notatki, które Gemini, Grok i inni agenci ACP piszą między krokami. Niektóre notatki zawierają myślenie agenta.",
   "mobile.settings.appearance.fullVisuals": "Pokazuj pełne podglądy wizualne",
   "mobile.settings.appearance.fullVisualsFooter":
-    "Wizualizacja od agenta ma w czacie pełną wysokość. Gdy to jest wyłączone, wysoka wizualizacja jest przycięta. Dotknij jej, aby zobaczyć całość.",
+    "Wizualizacja, podgląd HTML lub diagram od agenta ma w czacie pełną wysokość. Gdy to jest wyłączone, wysoki element jest przycięty. Dotknij go, aby zobaczyć całość.",
   "mobile.settings.gestures.title": "Gesty",
   "mobile.settings.gestures.drawerSwipe": "Gest cofania otwiera pasek boczny",
   "mobile.settings.gestures.drawerSwipeFooter":

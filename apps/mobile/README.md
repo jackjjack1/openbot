@@ -389,6 +389,13 @@ the selection and checks the panel, screenshot and voice switches. It uses the c
 over Settings, Home and the agent list. It leaves Agent 2
 selected with voice off. The report is in `.openbot-build/mobile-assistant-e2e/report.json`.
 
+To check voice in the panel, use a test emulator with an online server. Select OpenBot as the
+default assistant, an agent, a speech model and a reply voice, and turn off Start voice
+automatically. Then run
+`bun scripts/mobile-assistant-voice-e2e.ts <agent-device-command> <adb-serial>`. It fails when voice
+opens an Android permission window although the app has microphone access: that window pauses the
+panel and ends the call. The report is in `.openbot-build/mobile-assistant-voice-e2e/report.json`.
+
 ## iOS shortcuts
 
 Go to Settings > Shortcuts in OpenBot and select an agent. Say “Siri, talk to my agent in
@@ -757,6 +764,16 @@ simulator or emulator that is signed out: the probe does not replace a real sess
 It writes `.openbot-build/mobile-workspace-cache-perf/<label>.json`. Use `--baseline=<earlier
 report>` to compare. `scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
 cache files against the code of `main` and of the first released format.
+
+### Pinned agents with animations off
+
+`scripts/mobile-pinned-agents-e2e.ts` checks Home on Android with the system animations off and on:
+the pinned agents show after a cold start, a new pin shows its tile, and an unpin shows the row of the
+agent. Build the app as for the workspace cache test above, use a signed-out emulator in English, run
+`adb reverse tcp:<port> tcp:<port>`, then run
+`bun scripts/mobile-pinned-agents-e2e.ts <agent-device-command> --control=<port> --label=<name>`.
+It writes `report.json` and a screenshot of each start to
+`.openbot-build/mobile-pinned-agents-e2e/<name>/`.
 
 ### Routine schedule
 

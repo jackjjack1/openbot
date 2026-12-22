@@ -48,7 +48,8 @@ export const messages = {
   "billing.planChange.upgradeTitle": "ترقية {name} إلى {plan}",
   "billing.planChange.switchTitle": "تغيير {name} إلى {plan}",
   "billing.planChange.keepTitle": "إبقاء {name} على {plan}",
-  "billing.planChange.moveNote": "ينتقل الخادم إلى الجهاز الأكبر عندما لا يستخدمه أحد. ويكون غير متصل لبضع دقائق.",
+  "billing.planChange.moveNote":
+    "ينتقل الخادم إلى الجهاز الأكبر عندما لا يستخدمه أحد. ويكون غير متصل عادةً من 5 إلى 30 دقيقة.",
   "billing.planChange.keepsUntil": "يبقى {name} على {plan} حتى {date}.",
   "billing.planChange.keepDescription": "أُلغي التغيير إلى {plan} في {date}.",
   "billing.planChange.restOfPeriod": "{plan}، بقية هذه الفترة",
@@ -68,10 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "تعذّر تحميل السعر. أعد المحاولة.",
   "billing.planChange.moveTitle": "نقل {name} إلى جهاز {plan}",
   "billing.planChange.moveChoice":
-    "انقله الآن، أو سيُنقل تلقائيًا عندما لا يستخدمه أحد. سيكون غير متصل لبضع دقائق أثناء النقل.",
+    "انقله الآن، أو سيُنقل تلقائيًا عندما لا يستخدمه أحد. سيكون غير متصل عادةً من 5 إلى 30 دقيقة أثناء النقل.",
   "billing.planChange.moveNow": "النقل الآن",
   "billing.planChange.moveLater": "لاحقًا",
-  "billing.planChange.movingDescription": "سيكون الخادم غير متصل لبضع دقائق. يمكنك إغلاق هذه النافذة: سيستمر النقل.",
+  "billing.planChange.movingDescription":
+    "سيكون الخادم غير متصل عادةً من 5 إلى 30 دقيقة. يمكنك إغلاق هذه النافذة: سيستمر النقل.",
   "billing.planChange.moveWaiting": "في انتظار بدء النقل",
   "billing.planChange.movedTitle": "يعمل {name} الآن على جهاز {plan}",
   "billing.planChange.movedDescription": "وكلاؤك ومحادثاتك وملفاتك موجودة على الجهاز الجديد.",

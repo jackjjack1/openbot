@@ -490,6 +490,12 @@ keeps the end of the answer in the input to the summary. The full answer stays i
 host removes secrets before it requests a summary and before it sends text for speech. If the
 request fails, the voice reads a short error instead of a summary.
 
+The last update of a turn can become its final answer ([agents.md](agents.md)). The host keeps the
+updates that it sent for each request, and does not send a final answer that sounds the same
+(#30572). An update that waits in the queue, or that the voice refuses, does not count. The host
+still sends a failure, an answer that is too long for one update, and a long answer with a table,
+code, a picture or HTML, because an update leaves these out.
+
 Each member has at most one session; a new start ends the earlier one of that member, and the local
 user's session stays. The host sends the `live-voice` event (transcript parts and the end) only to the
 connections of that member. `POST /v1/live-voice/stop` with `{ sessionId }` stops a session of the
@@ -2042,9 +2048,17 @@ its Settings show the change at once.
 fixed id `CLAUDE_API_KEY_ACCOUNT_ID`, which `provider-accounts-v1` lists as any other account, so an
 older client can select it too. The agents on it start with `ANTHROPIC_API_KEY` and their own
 `CLAUDE_CONFIG_DIR`, and Anthropic bills each request to the key. The provider's own sign-in first
-checks its claude.ai login without the key. Only when it has no login does it use the key; it then
-reports the account type `claude-api-key`, and the host hides the key account row, because each
-agent already uses the key. A removed key removes its account and moves its agents to the own sign-in.
+checks its claude.ai login without the key. Only when Claude was never signed in, or was signed out on
+purpose, does it use the key; it then reports the account type `claude-api-key`, and the host hides the
+key account row, because each agent already uses the key. When a plan sign-in ends by itself, Claude
+Code empties its tokens but keeps `oauthAccount` in `.claude.json` (`claude auth logout` deletes it).
+`claudeRemembersSignIn` reads that trace, and the own sign-in then reports no account in place of the
+key: its agents stop with "Your Claude sign-in expired", and the key account and the added accounts
+continue (issue #30232). **Sign in again** or **Disconnect** on the own account row ends this state;
+Disconnect gives the key back to its agents. The first key that a user saves while Claude is signed out
+also runs `claude auth logout`, because the user chose the key. OpenBot reads the sign-in again just
+before that logout and keeps a sign-in that works, for example one made in a terminal.
+A removed key removes its account and moves its agents to the own sign-in.
 A removed account with a saved key comes back at the next account check. An added account never gets
 the key. An older host saved the key but did not use it, so a client shows the Claude key only when
 the host advertises the capability.

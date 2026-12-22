@@ -105,6 +105,7 @@
 @import "@openbot/ui/features/settings/chat-color-picker.css";
 @import "@openbot/ui/features/settings/logo-color-picker.css";
 @import "@openbot/ui/features/settings/sound-choice-select.css";
+@import "@openbot/ui/features/settings/agent-models.css";
 @import "@openbot/ui/features/settings/agent-voices.css";
 @import "@openbot/ui/features/settings/talk-key-recorder.css";
 @import "@openbot/ui/features/settings/keyboard-shortcuts.css";

@@ -1,6 +1,7 @@
 import { mock } from "bun:test";
 import assert from "node:assert/strict";
-import { randomUUID, webcrypto } from "node:crypto";
+import { createHash, randomBytes, randomUUID, webcrypto } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,7 +17,13 @@ import {
   decodeTeamProtocolV2RpcFrame,
   TEAM_PROTOCOL_V2_CHANNELS,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
-import { listAgentTasks, listAgentThreadBranches, type TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import {
+  listAgentTasks,
+  listAgentThreadBranches,
+  type TeamApiRequest,
+  uploadAttachmentDraft,
+} from "@openbot/team-client/team-api-requests";
+import { TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
 import { plugin, type ServerWebSocket } from "bun";
 import { Effect } from "effect";
 import {
@@ -81,6 +88,119 @@ plugin({
   },
 });
 
+const NATIVE_QUEUE_LIMIT_BYTES = 16 * 1024 * 1024;
+const NATIVE_REPORT_BYTES = 100 * 1024;
+const NATIVE_BYTES_PER_MS = 8 * 1024;
+const NATIVE_BURST_BYTES = 256 * 1024;
+const LARGE_FILE_BYTES = 32 * 1024 * 1024;
+const FULL_QUEUE_BYTES = 3 * 1024 * 1024;
+const DRAIN_LIMIT_MS = 60_000;
+
+const nativeEvents = new EventEmitter();
+nativeEvents.setMaxListeners(0);
+const nativeChannels = new Map<string, NativeChannel>();
+const nativeQueue = { peakFileBytes: 0, holdFiles: false };
+
+class NativeChannel {
+  readonly tag = randomUUID();
+  private readonly messages: { data: string | ArrayBuffer; bytes: number }[] = [];
+  private waiting = 0;
+  private reported = 0;
+  private budget = NATIVE_BURST_BYTES;
+  private filledAt = performance.now();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(readonly channel: RTCDataChannel) {
+    nativeChannels.set(this.tag, this);
+    channel.binaryType = "arraybuffer";
+    channel.onopen = () => this.state("open");
+    channel.onclose = () => this.state("closed");
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      const binary = event.data instanceof ArrayBuffer;
+      nativeEvents.emit("dataChannelReceiveMessage", {
+        reactTag: this.tag,
+        type: binary ? "binary" : "text",
+        data: event.data instanceof ArrayBuffer ? Buffer.from(event.data).toString("base64") : event.data,
+      });
+    };
+  }
+
+  private state(state: string) {
+    if (state === "closed") clearTimeout(this.timer);
+    nativeEvents.emit("dataChannelStateChanged", { reactTag: this.tag, id: 1, state });
+  }
+
+  send(data: string | ArrayBuffer) {
+    if (this.channel.readyState !== "open") return;
+    const bytes = Buffer.byteLength(data);
+    if (this.waiting + bytes > NATIVE_QUEUE_LIMIT_BYTES) {
+      this.channel.close();
+      return;
+    }
+    this.messages.push({ data, bytes });
+    this.waiting += bytes;
+    this.reported += bytes;
+    if (this.isFiles && this.waiting > nativeQueue.peakFileBytes) {
+      nativeQueue.peakFileBytes = this.waiting;
+      changed();
+    }
+    this.drain();
+  }
+
+  private get isFiles() {
+    return this.channel.label === TEAM_PROTOCOL_V2_CHANNELS.files;
+  }
+
+  private drain() {
+    clearTimeout(this.timer);
+    if (this.channel.readyState !== "open") return;
+    const now = performance.now();
+    this.budget = Math.min(NATIVE_BURST_BYTES, this.budget + (now - this.filledAt) * NATIVE_BYTES_PER_MS);
+    this.filledAt = now;
+    while (!(this.isFiles && nativeQueue.holdFiles) && this.budget > 0) {
+      const message = this.messages.shift();
+      if (!message) break;
+      if (isString(message.data)) this.channel.send(message.data);
+      else this.channel.send(message.data);
+      this.waiting -= message.bytes;
+      this.budget -= message.bytes;
+    }
+    const sentBytes = this.reported - this.waiting;
+    if (sentBytes > NATIVE_REPORT_BYTES || (sentBytes > 0 && this.waiting === 0)) {
+      this.reported = this.waiting;
+      const event = { reactTag: this.tag, bufferedAmount: sentBytes };
+      setTimeout(() => nativeEvents.emit("dataChannelDidChangeBufferedAmount", event), 0);
+    }
+    if (this.messages.length > 0) this.timer = setTimeout(() => this.drain(), 2);
+  }
+}
+
+class PhoneFile {
+  static readonly contents = new Map<string, Uint8Array>();
+  private readonly bytes: Uint8Array;
+
+  constructor(readonly uri: string) {
+    const bytes = PhoneFile.contents.get(uri);
+    if (!bytes) throw new Error(`This check has no file ${uri}.`);
+    this.bytes = bytes;
+  }
+
+  async digest() {
+    return createHash("sha256").update(this.bytes).digest("hex");
+  }
+
+  open() {
+    const { bytes } = this;
+    return {
+      offset: 0,
+      async readBytes(length: number) {
+        return bytes.subarray(this.offset, this.offset + length);
+      },
+      close: () => undefined,
+    };
+  }
+}
+
 const secureStore = new Map<string, string>();
 const nativeWebRtc = { registerGlobalsCalls: 0 };
 let phoneConnection: PhoneConnection | undefined;
@@ -95,6 +215,20 @@ class PhoneConnection extends LibDataChannelPeerConnection {
     super({ ...configuration, ...LOCAL_ICE });
     nextOffer = null;
     counts.phonePeers++;
+  }
+
+  override createDataChannel(
+    label: string,
+    options?: RTCDataChannelInit,
+  ): ReturnType<LibDataChannelPeerConnection["createDataChannel"]> {
+    const native = new NativeChannel(super.createDataChannel(label, options));
+    return new LibraryDataChannel({
+      peerConnectionId: 1,
+      reactTag: native.tag,
+      label,
+      id: -1,
+      readyState: "connecting",
+    });
   }
 
   failed = false;
@@ -160,11 +294,41 @@ mock.module("expo-secure-store", () => ({
   },
 }));
 mock.module("react-native", () => ({
-  NativeModules: { WebRTCModule: {} },
+  NativeModules: {
+    WebRTCModule: {
+      dataChannelSend: (_peer: number, tag: string, data: string, type: string) =>
+        nativeChannels.get(tag)?.send(type === "binary" ? new Uint8Array(Buffer.from(data, "base64")).buffer : data),
+      dataChannelClose: (_peer: number, tag: string) => nativeChannels.get(tag)?.channel.close(),
+      dataChannelDispose: (_peer: number, tag: string) => nativeChannels.delete(tag),
+    },
+  },
+  NativeEventEmitter: class {
+    addListener(name: string, listener: (event: unknown) => void) {
+      nativeEvents.on(name, listener);
+    }
+  },
   AppState: { currentState: "active", addEventListener: () => ({ remove: () => undefined }) },
   Platform: { OS: "ios", select: (options: { ios?: unknown; default?: unknown }) => options.ios ?? options.default },
 }));
+mock.module("react-native/Libraries/vendor/emitter/EventEmitter", () => ({
+  default: class {
+    private readonly events = new EventEmitter().setMaxListeners(0);
+
+    addListener(name: string, listener: (event: unknown) => void) {
+      this.events.on(name, listener);
+      return { remove: () => this.events.off(name, listener) };
+    }
+
+    emit(name: string, event: unknown) {
+      this.events.emit(name, event);
+    }
+  },
+}));
+const library = join(ROOT, "node_modules", "react-native-webrtc", "src");
+const LibraryDataChannel = (await import(join(library, "RTCDataChannel.ts"))).default;
+(await import(join(library, "EventEmitter.ts"))).setupNativeEvents();
 mock.module("react-native-webrtc", () => ({
+  RTCPeerConnection: PhoneConnection,
   registerGlobals: () => {
     nativeWebRtc.registerGlobalsCalls += 1;
     Object.defineProperty(globalThis, "RTCPeerConnection", {
@@ -179,11 +343,7 @@ mock.module("expo-crypto", () => ({
   randomUUID: () => randomUUID(),
 }));
 mock.module("expo-file-system", () => ({
-  File: class {
-    constructor() {
-      throw new Error("This check sends no files.");
-    }
-  },
+  File: PhoneFile,
   FileMode: { ReadOnly: "r" },
 }));
 mock.module("expo-network", () => ({
@@ -220,11 +380,11 @@ const report: {
 } = {
   passed: false,
   transport:
-    "apps/mobile native-team-transport.ts (the phone transport in the React Native runtime) with libdatachannel WebRTC in place of react-native-webrtc",
+    "apps/mobile native-team-transport.ts (the phone transport in the React Native runtime) with the RTCDataChannel class of react-native-webrtc over libdatachannel WebRTC",
   unverified: [
-    "react-native-webrtc itself and Hermes. libdatachannel (node-datachannel) gives the real ICE, DTLS and SCTP data channels here; the phone build and its native WebRTC module are checked on a device.",
+    "The native code of react-native-webrtc and Hermes. A model gives its send queue: it closes a channel over 16 MiB and reports the bytes that it sent. libdatachannel (node-datachannel) gives the real ICE, DTLS and SCTP data channels here; the phone build and its native WebRTC module are checked on a device.",
     "The account service and the production Signal. A local Signal stand-in relays hello, ready, offer, answer and ICE candidates as the Signal protocol defines; the ticket check is the host's own verifyClientTicket.",
-    "File upload and download, the browser view and the remote desktop streams over the native transport.",
+    "File download, the browser view and the remote desktop streams over the native transport.",
     "ServerConnection, the webViewTeamTransport flag, the saved flag value and the automatic switch to the web view. They are React state in the app.",
   ],
   steps: [],
@@ -386,7 +546,11 @@ class HostLink {
       if (!kind) return;
       channel.binaryType = "arraybuffer";
       this.channels.set(kind, channel);
-      channel.onmessage = (message) => this.receive(kind, message.data);
+      const decoder = new TeamWebRtcPayloadDecoder();
+      channel.onmessage = (message) => {
+        const data = decoder.push(message.data);
+        if (data !== undefined) this.receive(kind, data);
+      };
       channel.onclose = () => this.lost();
       channel.onopen = () => void this.opened();
       if (channel.readyState === "open") void this.opened();
@@ -963,6 +1127,82 @@ try {
   };
 
   await step("Load the agents of the host", loadAgents, (agentCount) => ({ agentCount }));
+
+  const uploadLargeFile = async () => {
+    const bytes = new Uint8Array(randomBytes(LARGE_FILE_BYTES));
+    const ref = `file:///${randomUUID()}.bin`;
+    PhoneFile.contents.set(ref, bytes);
+    try {
+      return await Effect.runPromise(
+        uploadAttachmentDraft(transport.client.request, {
+          name: "large.bin",
+          mimeType: "application/octet-stream",
+          base64: "",
+          maxBytes: bytes.length,
+          file: { ref, size: bytes.length },
+        }).pipe(Effect.mapError(({ cause }) => cause)),
+      );
+    } finally {
+      PhoneFile.contents.delete(ref);
+    }
+  };
+
+  await step("Upload a file larger than the native send queue on one connection", async () => {
+    const updates = phoneLog.updates.length;
+    nativeQueue.peakFileBytes = 0;
+    const attachment = await uploadLargeFile();
+    assert.equal(attachment.size, LARGE_FILE_BYTES);
+    assert.ok(nativeQueue.peakFileBytes > FULL_QUEUE_BYTES, "The queue never filled, so the check proves nothing.");
+    assert.ok(nativeQueue.peakFileBytes < NATIVE_QUEUE_LIMIT_BYTES / 2);
+    assert.equal(phoneLog.updates.length, updates, "The connection changed during the upload.");
+    return { fileBytes: attachment.size, peakQueuedBytes: nativeQueue.peakFileBytes };
+  });
+
+  await step("Continue an upload that waited for the queue while the app was in the background", async () => {
+    const tickets = counts.tickets;
+    const { setTimeout: realSetTimeout, clearTimeout: realClearTimeout } = globalThis;
+    const limits = new Map<unknown, { check: () => void; stop: () => void }>();
+    const takeLimit = () => {
+      const [limit] = limits.values();
+      assert.ok(limit && limits.size === 1, "The upload does not wait for the queue.");
+      limits.clear();
+      limit.stop();
+      return limit.check;
+    };
+    Reflect.set(globalThis, "setTimeout", (handler: () => void, delay?: number, ...rest: unknown[]) => {
+      const timer = realSetTimeout(handler, delay, ...rest);
+      if (delay === DRAIN_LIMIT_MS) {
+        limits.set(timer, { check: handler, stop: () => realClearTimeout(timer) });
+        changed();
+      }
+      return timer;
+    });
+    Reflect.set(globalThis, "clearTimeout", (timer: Parameters<typeof realClearTimeout>[0]) => {
+      limits.delete(timer);
+      realClearTimeout(timer);
+    });
+    try {
+      nativeQueue.peakFileBytes = 0;
+      const upload = uploadLargeFile();
+      upload.catch(() => undefined);
+      await until(() => nativeQueue.peakFileBytes > FULL_QUEUE_BYTES);
+      nativeQueue.holdFiles = true;
+      await until(() => limits.size === 2);
+      transport.setActive(false);
+      takeLimit()();
+      const nextLimit = takeLimit();
+      transport.setActive(true);
+      nextLimit();
+      nativeQueue.holdFiles = false;
+      const attachment = await upload;
+      assert.equal(attachment.size, LARGE_FILE_BYTES);
+      assert.equal(counts.tickets, tickets);
+      return { fileBytes: attachment.size };
+    } finally {
+      nativeQueue.holdFiles = false;
+      Object.assign(globalThis, { setTimeout: realSetTimeout, clearTimeout: realClearTimeout });
+    }
+  });
 
   await step("Keep both ICE sockets on the test interface", async () => {
     const host = [...links.values()].find((link) => link.open);

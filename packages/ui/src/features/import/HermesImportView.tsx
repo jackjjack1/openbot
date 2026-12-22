@@ -28,6 +28,7 @@ import {
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
+import { agentTint } from "../agents/agent-tint";
 import { ImportResult } from "./AgentImportView";
 import { HERMES_PATH } from "./hermes-logo-shape";
 
@@ -212,6 +213,7 @@ function HermesReview(props: {
               <div class="agent-import-profile-head">
                 <Checkbox
                   checked={!excluded().has(profile.key)}
+                  tint={agentTint({ avatarSeed: `hermes-${profile.key}`, avatarHue: null })}
                   disabled={props.importing}
                   aria-label={t("import.review.importItem", { name: profile.name })}
                   onChange={(event) => setExcluded(toggled(excluded(), profile.key, !event.currentTarget.checked))}

@@ -96,8 +96,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     setPendingMcpSignIn,
     mcpSignIns,
     refreshMcpSignIns,
-    setPendingPluginSlug,
-    setPendingPluginConnect,
+    openMarketplaceApp,
     agentAutoApproves,
     generalSettings,
     openNotificationLevels,
@@ -530,11 +529,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         platform={platform.appInfo()?.platform}
         onOpenMarketplace={() => setSkillsMarketplaceOpen(true)}
         connectors={connectors.active}
-        onOpenMarketplaceApp={(request) => {
-          setPendingPluginConnect(request.connect);
-          setPendingPluginSlug(request.appId);
-          setSkillsMarketplaceOpen(true);
-        }}
+        onOpenMarketplaceApp={openMarketplaceApp}
         appSettingOpener={appSettingRowOpener(
           () => ({
             platform: platform.appInfo()?.platform,

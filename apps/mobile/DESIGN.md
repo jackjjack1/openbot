@@ -481,6 +481,40 @@ preview follows every setting, the text size too, so add a new appearance settin
 the preview when it changes how a chat looks. The preview and the tabs scroll with the page: a
 sticky header would stick under the native bar.
 
+### Language scene
+
+Settings › Language shows a scene of the selected language (`LanguageScene`) on the bottom edge of the
+sheet. It moves while the sheet is open. On a language change, the scene goes down and the next one
+comes up.
+
+Each scene shows a place of today where people speak the language, such as Dubai with the Burj Khalifa
+and the metro, or Seoul with its bridge fountain. Do not show the past: no historical ships, costumes
+or machines. An old building is fine when it stands in the city today.
+
+Keep a scene calm. It has one main movement and at most one quiet second one, next to slow water. Give
+each scene its own composition. Do not make a new scene from the layout of another one.
+
+A scene is a list of layers from back to front in `features/settings/model/language-scene-art.ts`. A
+layer has its pictures (`assets/language-scenes`, WebP with a transparent background; two or more
+pictures make a walk or a wing beat), a box in shares of the stage width, a delay, one motion and the
+places where it shows. `features/settings/model/language-scene-motion.ts` has all motions as one pure
+function of the time. A new app language needs its own list.
+
+The scene takes no touches and has no text, and screen readers skip it. The page content has free
+space of the same height at its end, so large text scrolls clear of the scene. With reduced motion,
+the scene stands still, fades in and out, and nothing falls. Turn a picture only in 2D (`rotate`,
+`scaleX`): a 3D turn can change the order of the layers on iOS.
+
+### Proactivity
+
+Settings › Proactivity has the tabs, the pictures and the order of the desktop page: the main switch,
+then Topics, Follow-ups, Alerts and Sources (`ProactivityTabs`). A tab that is not selected shows only
+its icon. The selected tab shows its icon and its name, as the desktop tabs do in a narrow window. The
+names of all four tabs do not fit on a phone in every language. The selected tab is wider through
+`flexGrow` only: React Native keeps the first `flexBasis` of a view and ignores a later change, so a
+tab that changes its basis collapses. A private alert opens the Follow-ups tab for its server. A follow-up opens in its row. All open, History, Servers and
+Primary agent are inner pages of the sheet.
+
 ### Backdrop
 
 The backdrop of Settings › Appearance (`features/settings/model/chat-backdrop.ts`) is the desktop

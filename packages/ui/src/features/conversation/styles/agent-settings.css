@@ -535,6 +535,12 @@
   white-space: nowrap;
 }
 
+.agent-routine-skip-note {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .agent-routine-history-error {
   margin-bottom: var(--openbot-space-2);
 }

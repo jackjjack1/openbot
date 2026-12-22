@@ -1,5 +1,41 @@
 [
   {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": ["Update your joined server to 0.94.1 to use the new server features and fixes."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stop the background work of a Claude agent. Click \"Stop background work\" on the line that says the agent waits for it. The agent keeps its chat.",
+          "See the progress and the time left when you export a joined server in Server settings > Transfer.",
+          "Write and send a message while the voice model downloads. You can also cancel the voice input."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents show the cost and wait for your yes before they use your credits in a connected app, such as Higgsfield. This is not a spending limit.",
+          "Excalidraw is no longer in the Apps catalog. Agents now draw diagrams that you can see in the chat. An installed Excalidraw app stays in your apps.",
+          "A Telegram workflow with text in \"Text contains\" now also starts from a direct chat with the bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "The Schedule page no longer stops the app when a server has many routine runs.",
+          "Files in a draft no longer disappear when the window reloads or the app starts again.",
+          "A hosted server no longer restarts again and again when agents leave large temporary files.",
+          "Transfers and large attachments to a joined server continue where they stopped when the connection comes back.",
+          "Connected apps such as Gmail, Google Drive and Linear now work on a slow network.",
+          "A login, card or contact form from an agent stays open when you write a new message.",
+          "Messages in a chat no longer jump when older messages load.",
+          "OpenBot uses much less CPU and GPU while it is idle."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.94.0",
     "date": "2026-12-21",
     "notices": ["Update your joined server to 0.94.0 to use the new server features and fixes."],

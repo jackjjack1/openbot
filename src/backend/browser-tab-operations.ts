@@ -285,6 +285,8 @@ export const readTabSnapshot = Effect.fn("BrowserTab.readTabSnapshot")(function*
       clickOnce,
       afterTakeover,
     );
+    if (!detected) tab.triedCheckOrigin = undefined;
+    tab.untriedCheckOrigin = challenge?.status === "needs-user" && tab.triedCheckOrigin !== origin ? origin : undefined;
     if (challenge) result.snapshot.challenge = challenge;
     else if (tab.httpSignIn) result.snapshot.challenge = httpSignInChallenge();
   }
