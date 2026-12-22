@@ -1231,16 +1231,17 @@ export class DrainScheduler {
             : planNote !== undefined && handoff && handoffHasHistory(handoff)
               ? restatedContinuationInput(promptInput(execution?.text), planNote)
               : completeInput;
-        if (!handoff) return input;
-        if (pending) sentHandoffs.set(providerThreadId, pending);
-        const withHandoff = input.map((item, index) =>
+        const preface = [handoff, this.#threads.refusedFilesNote(agent.id, providerThreadId)].filter(Boolean);
+        const withPreface = input.map((item, index) =>
           index === 0 && item.type === "text"
-            ? { ...item, text: `${handoff}${CURRENT_MESSAGE_SEPARATOR}${item.text}` }
+            ? { ...item, text: [...preface, item.text].join(CURRENT_MESSAGE_SEPARATOR) }
             : item,
         );
-        if (input.some((item) => item.type === "localImage")) return withHandoff;
+        if (!handoff) return withPreface;
+        if (pending) sentHandoffs.set(providerThreadId, pending);
+        if (input.some((item) => item.type === "localImage")) return withPreface;
         const failedTurnImages = this.#threads.failedTurnImages(agent.id, providerThreadId);
-        return [...withHandoff, ...failedTurnImages.map((path) => ({ type: "localImage" as const, path }))];
+        return [...withPreface, ...failedTurnImages.map((path) => ({ type: "localImage" as const, path }))];
       };
 
       for (const { delivery: item, senderTaskId } of batch) {

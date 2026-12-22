@@ -2610,8 +2610,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
         steerAgentMessage: (recipientAgentId, deliveryId) =>
           this.#steerAgentMessage(recipientAgentId, deliveryId, false).pipe(Effect.asVoid),
-        dropRefusedSession: (agentId, externalThreadId, failedTurnImages) =>
-          this.#threads.dropRefusedProviderSession(agentId, externalThreadId, failedTurnImages),
+        dropRefusedSession: (agentId, externalThreadId, failedTurnImages, refusedFiles) =>
+          this.#threads.dropRefusedProviderSession(agentId, externalThreadId, failedTurnImages, refusedFiles),
+        forgetRefusedFiles: (agentId, externalThreadId) => this.#threads.forgetRefusedFiles(agentId, externalThreadId),
         listAgents: () => this.listAgents(),
         redactMcp: (text) => this.#mcp.redact(text),
         redactMcpKeepingUnscanned: (text) => this.#mcp.redactKeepingUnscanned(text),

@@ -87,6 +87,7 @@ import {
 import { decodeCapturedSteps, readCapturedSteps } from "./handoff-tool-steps";
 import { mcpFallbackRunsServer, mcpToolCallFallback } from "./mcp-tools";
 import { isProviderTimeout } from "./provider-status";
+import { newestFiles, refusedFilesNote } from "./refused-files";
 import { sessionSettingsIdentity } from "./session-settings";
 import { isArchivedThreadError, isMissingProviderSessionError, providerLabel } from "./thread-items";
 import { toolCatalogNames, visibleDynamicTools } from "./tool-catalog";
@@ -296,6 +297,7 @@ export class ThreadLifecycle {
   readonly #pendingHandoffs = new Map<string, string>();
   readonly #routineSources = new Map<string, { threadId: string; messageId: string }>();
   readonly #failedTurnImages = new Map<string, readonly string[]>();
+  readonly #refusedFiles = new Map<string, readonly string[]>();
   readonly #givenTurnContext = new Map<string, string>();
   readonly #handoffWrites = Semaphore.makeUnsafe(1);
   readonly #archiveRetries: CodexArchiveRetries;
@@ -407,6 +409,16 @@ export class ThreadLifecycle {
     this.#failedTurnImages.delete(this.#conversation.publicThreadId(agentId, providerThreadId));
   }
 
+  refusedFilesNote(agentId: string, providerThreadId: string): string | null {
+    const files = this.#refusedFiles.get(this.#conversation.publicThreadId(agentId, providerThreadId));
+    if (!files || this.#conversation.loadedClientFor(providerThreadId)?.provider !== "antigravity") return null;
+    return refusedFilesNote(files);
+  }
+
+  forgetRefusedFiles(agentId: string, providerThreadId: string): void {
+    this.#refusedFiles.delete(this.#conversation.publicThreadId(agentId, providerThreadId));
+  }
+
   readonly deletePendingHandoff = Effect.fn("ThreadLifecycle.deletePendingHandoff")(function* (
     this: ThreadLifecycle,
     threadId: string,
@@ -513,6 +525,7 @@ export class ThreadLifecycle {
     this.#pendingHandoffs.clear();
     this.#routineSources.clear();
     this.#failedTurnImages.clear();
+    this.#refusedFiles.clear();
     this.#pendingRuntimeRefreshes.clear();
     this.#mcpRuntimeRefreshes.clear();
     this.#pendingStarts.clear();
@@ -1676,6 +1689,7 @@ export class ThreadLifecycle {
     agentId: string,
     externalThreadId: string,
     failedTurnImages: readonly string[] = [],
+    refusedFiles: readonly string[] = [],
   ) {
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) return;
@@ -1684,6 +1698,8 @@ export class ThreadLifecycle {
     this.retireProviderSession(agent, externalThreadId);
     if (failedTurnImages.length > 0) this.#failedTurnImages.set(publicThreadId, failedTurnImages);
     else this.#failedTurnImages.delete(publicThreadId);
+    if (refusedFiles.length > 0)
+      this.#refusedFiles.set(publicThreadId, newestFiles(this.#refusedFiles.get(publicThreadId) ?? [], refusedFiles));
     this.#hooks.logRecovery(agentId, agent.provider, "replaced");
   }, Effect.uninterruptible).bind(this);
 
@@ -1936,6 +1952,7 @@ export class ThreadLifecycle {
     }
     this.#store.database.deactivateProviderSessions(threadId);
     this.#failedTurnImages.delete(threadId);
+    this.#refusedFiles.delete(threadId);
     for (const session of sessions) {
       yield* this.#releaseProviderSession(session.externalSessionId);
       this.#hooks.endThreadWork(session.externalSessionId);

@@ -70,6 +70,7 @@ function handle(message) {
     if (prompt.includes("OVERSIZE") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, OVERSIZED);
     if (prompt.includes("UNENCODABLE") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNENCODABLE);
     if (prompt.includes("MEDIA") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, MEDIA);
+    if (prompt.endsWith("SHATTERED document.")) poisoned.set(params.sessionId, MEDIA);
     if (prompt.includes("UNSIGNED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNSIGNED);
     if (prompt.includes("MODIFIED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, MODIFIED);
     if (prompt.includes("UNLINKED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNLINKED);
@@ -81,11 +82,13 @@ function handle(message) {
     if (prompt.includes("GRANITE")) poisoned.set(params.sessionId, INVALID);
     const refused = poisoned.has(params.sessionId);
     const fresh = !prompt.includes("PELICAN");
-    const tool = refused && ((prompt.includes("TOOL") && fresh) || (prompt.includes("GRANITE") && !logged().includes("GRANITE")));
+    const shattered = refused && prompt.endsWith("SHATTERED document.");
+    const tool = shattered || (refused && ((prompt.includes("TOOL") && fresh) || (prompt.includes("GRANITE") && !logged().includes("GRANITE"))));
+    const file = shattered ? "/work/shattered.docx" : "/work/broken.png";
     log({ sessionId: params.sessionId, refused, tool, text: prompt });
     if (tool) {
       const toolCallId = "read-" + ++tools;
-      update(params.sessionId, { sessionUpdate: "tool_call", toolCallId, title: "Read broken.png", kind: "read", status: "in_progress" });
+      update(params.sessionId, { sessionUpdate: "tool_call", toolCallId, title: "Read a file", kind: "read", status: "in_progress", locations: [{ path: file }] });
       update(params.sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
     }
     if (refused && prompt.includes("CHATTY") && fresh) text(params.sessionId, "Working on it." + NL);
@@ -183,6 +186,9 @@ const agents = new AgentService({
   preferredProvider: "antigravity",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "antigravity"),
 });
+
+const sessionText = (sessionId: string | undefined) =>
+  prompts().find((prompt) => prompt.sessionId === sessionId)?.text ?? "";
 
 const idle = (agentId: string) =>
   agents
@@ -350,18 +356,52 @@ try {
   assert.notEqual(media.prompts[0]?.sessionId, media.prompts[1]?.sessionId, "It ran on a new session.");
 
   const mediaTool = await send(agent.id, "MEDIA with a TOOL step.");
-  assert.equal(mediaTool.status, "failed", "A refused image after a tool step fails the message.");
   assert.equal(
-    mediaTool.error,
+    mediaTool.status,
+    "completed",
+    `A refused file after a tool step continues in a new session: ${mediaTool.error ?? ""}`,
+  );
+  assert.deepEqual(
+    mediaTool.prompts.map(({ refused, tool }) => ({ refused, tool })),
+    [
+      { refused: true, tool: true },
+      { refused: false, tool: false },
+    ],
+    "The tool step ran one time, then the request continued.",
+  );
+  assert.notEqual(mediaTool.prompts[0]?.sessionId, mediaTool.prompts[1]?.sessionId, "It continued on a new session.");
+  const mediaContinued = sessionText(mediaTool.prompts[1]?.sessionId);
+  assert.ok(mediaContinued.includes("Continue the unfinished task below."), "The new session gets the work so far.");
+  assert.ok(mediaContinued.includes('- "/work/broken.png"'), "The new session gets the name of the refused file.");
+  assert.ok(mediaContinued.includes("PELICAN"), "The new session gets the conversation so far.");
+
+  const shattered = await send(agent.id, "Read the SHATTERED document.");
+  assert.equal(shattered.status, "failed", "A second refusal of the same request fails it.");
+  assert.equal(shattered.prompts.length, 2, "The request continued one time only.");
+  assert.equal(
+    shattered.error,
     sourceText("error.provider.imageUnreadable", { provider: providerLabel("antigravity") }),
     "The message shows the unreadable-image text.",
   );
-  const afterMedia = await send(agent.id, "Are you here?");
-  assert.equal(afterMedia.status, "completed", `The next message answers: ${afterMedia.error ?? ""}`);
+  const shatteredContinued = sessionText(shattered.prompts[1]?.sessionId);
+  assert.ok(shatteredContinued.includes('- "/work/shattered.docx"'), "The new session gets the refused document.");
+  assert.ok(!shatteredContinued.includes('- "/work/broken.png"'), "A completed message forgets the earlier file.");
+  const afterShattered = await send(agent.id, "Are you here?");
+  assert.equal(afterShattered.status, "completed", `The next message answers: ${afterShattered.error ?? ""}`);
   assert.notEqual(
-    afterMedia.prompts[0]?.sessionId,
-    mediaTool.prompts[0]?.sessionId,
+    afterShattered.prompts[0]?.sessionId,
+    shattered.prompts[1]?.sessionId,
     "The next message runs on a new session.",
+  );
+  assert.ok(
+    sessionText(afterShattered.prompts[0]?.sessionId).includes('- "/work/shattered.docx"'),
+    "The next message also names the refused document.",
+  );
+  const settled = await send(agent.id, "And now?");
+  assert.equal(settled.status, "completed", `A later message answers: ${settled.error ?? ""}`);
+  assert.ok(
+    !prompts().at(-1)?.text.includes("/work/shattered.docx"),
+    "A message after an answer does not name the refused document.",
   );
 
   const unsigned = await send(agent.id, "UNSIGNED thinking in this session.");
