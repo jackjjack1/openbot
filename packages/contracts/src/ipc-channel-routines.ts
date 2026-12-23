@@ -155,6 +155,10 @@ export function channelRunStatusForTasks(
   return { status: "succeeded", error: null };
 }
 
+export function isChannelHandoff({ author, message }: ChannelMessage): boolean {
+  return author.kind === "agent" && message.author === "system" && !message.itemType && !message.source;
+}
+
 const CHANNEL_ROUTINE_AUTHOR_PREFIX = "routine:";
 
 export function channelRoutineRequest(

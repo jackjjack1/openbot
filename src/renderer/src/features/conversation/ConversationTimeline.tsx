@@ -899,7 +899,7 @@ export function ConversationTimeline() {
   };
   const rowContinuesRun = (current: AgentMessage, previous: AgentMessage | undefined, startsDay: boolean) => {
     if (current.id === unreadBoundaryMessageId() || current.actionMarker) return false;
-    if (channel && current.replyToMessageId) return false;
+    if (channel && (current.replyToMessageId || current.channelHandoff)) return false;
     return continuesSenderRun(previous && senderRunRow(previous), senderRunRow(current), {
       previousDrawsTime: previous !== undefined && rowDrawsTime(previous),
       startsDay,

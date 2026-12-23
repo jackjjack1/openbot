@@ -10,6 +10,7 @@ import {
   type ConversationQuestionPrompt,
   channelRoutineRequest,
   channelRoutingConversationEvent,
+  isChannelHandoff,
 } from "@openbot/contracts/ipc";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
@@ -37,7 +38,13 @@ function channelConversationMessage(entry: ChannelMessage): AgentMessage {
     };
   if (member)
     return { ...row, id: entry.id, author: "you", senderMember: { id: entry.author.id, name: entry.author.name } };
-  return { ...row, id: entry.id, author: "agent", senderAgentId: entry.author.id };
+  return {
+    ...row,
+    id: entry.id,
+    author: "agent",
+    senderAgentId: entry.author.id,
+    ...(isChannelHandoff(entry) ? { channelHandoff: true as const } : {}),
+  };
 }
 
 function foldedEntry(entry: ChannelMessage): boolean {

@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentSummary, ChannelTask, ChannelTaskState } from "@openbot/contracts/ipc";
+import { type AgentSummary, type ChannelTask, type ChannelTaskState, isChannelHandoff } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { ChannelImages } from "../src/backend/channel-images";
@@ -23,6 +23,7 @@ const HANDOFFS = ["channel_assign", "channel_transfer"] as const;
 interface Report {
   assign?: { order: string[]; assignmentCount: number; states: ChannelTaskState[] };
   transfer?: { order: string[]; states: ChannelTaskState[] };
+  handoffs?: { text: string; quotes: boolean }[];
   refused: string[];
   answerShown: string[];
   passed: boolean;
@@ -249,6 +250,19 @@ try {
     assignmentCount: 2,
     states: ["completed", "completed", "completed", "completed"],
   });
+
+  report.handoffs = service.store
+    .messages(assigned.channelId)
+    .filter(isChannelHandoff)
+    .map(({ message }) => ({ text: message.text, quotes: Boolean(message.replyToMessageId) }));
+  assert.deepEqual(
+    report.handoffs,
+    [
+      { text: "DevOps Engineer: The merge is done. Deploy it.", quotes: true },
+      { text: "DevOps Engineer: The merge is done. Deploy it.", quotes: false },
+    ],
+    "The handoff check does not match exactly the two handoffs of the lead.",
+  );
 
   const transferred = await open("Transfer");
   const owner = await transferred.start(lead);
