@@ -135,6 +135,7 @@ async function savedAgentOnRetiredModel(): Promise<NonNullable<Report["saved"]>>
   await installCline([RETIRED_SIBLING, RETIRED, PAID]);
   const { AgentService } = await import("../src/backend/agent-service");
   const { AgentStore } = await import("../src/backend/agent-store");
+  const { startingModel } = await import("../src/backend/agent/model-choice");
   const { listModelsPayload } = await import("../src/backend/agent/model-tools");
   const { MailboxStore } = await import("../src/backend/mailbox-store");
   const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -193,6 +194,8 @@ async function savedAgentOnRetiredModel(): Promise<NonNullable<Report["saved"]>>
     const tool = listModelsPayload(after.listModels(), "cline", () => undefined, after.getStatus().providers ?? [], {
       provider: "cline",
     }).providers.flatMap((provider) => ids(provider.models));
+    const starting = startingModel("cline", after.listModels(), { provider: "cline", model: RETIRED })?.id ?? "";
+    assert.ok([PAID, PASS].includes(starting), `A retired default model is not a starting model, but got ${starting}.`);
     const receipt = await runCauseEffect(after.sendMessage({ agentId: agent.id, text: "Again." }));
     const id = receipt.deliveries[0]?.id;
     await waitFor("the turn after the restart", () => ended(id) !== null);

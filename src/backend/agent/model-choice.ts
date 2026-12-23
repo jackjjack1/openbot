@@ -24,14 +24,10 @@ export function startingModel(
   models: AgentModelOption[],
   preference: ProviderPreference,
 ): AgentModelOption | null {
-  const listed = (id: AgentModelId) => models.find((model) => model.provider === provider && model.id === id);
+  const offered = models.filter((model) => model.provider === provider && model.listing !== "kept");
+  const listed = (id: AgentModelId) => offered.find((model) => model.id === id);
   const chosen = preference.model !== null && provider === preference.provider ? listed(preference.model) : null;
-  return (
-    chosen ??
-    listed(defaultProviderModel(provider)) ??
-    models.find((model) => model.provider === provider && model.listing !== "kept") ??
-    null
-  );
+  return chosen ?? listed(defaultProviderModel(provider)) ?? offered[0] ?? null;
 }
 
 const LIGHT_MODELS: Partial<Record<AgentProvider, readonly AgentModelId[]>> = {
