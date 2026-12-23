@@ -20,7 +20,14 @@ const MAIN_WINDOW = "cafe01";
 const OTHER_APP = "beef02";
 
 const decodeShown = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Struct({ pid: Schema.Number, width: Schema.Number, height: Schema.Number })),
+  Schema.fromJsonString(
+    Schema.Struct({
+      pid: Schema.Number,
+      width: Schema.Number,
+      height: Schema.Number,
+      titles: Schema.Tuple([Schema.String, Schema.String, Schema.String, Schema.String, Schema.String, Schema.String]),
+    }),
+  ),
 );
 const decodeRecord = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -174,8 +181,8 @@ async function startFakeHyprland(directory: string): Promise<FakeHyprland> {
   return fake;
 }
 
-function client(address: string, pid: number, size: readonly [number, number], pinned: boolean) {
-  return { address: `0x${address}`, pid, xwayland: true, pinned, size, at: [100, 100], class: "openbot" };
+function client(address: string, pid: number, size: readonly [number, number], pinned: boolean, title: string) {
+  return { address: `0x${address}`, pid, xwayland: true, pinned, size, title, at: [100, 100], class: "openbot" };
 }
 
 function monitor(reserved: readonly [number, number, number, number]) {
@@ -257,29 +264,50 @@ async function main(): Promise<void> {
       if (line.startsWith("@@workarea ")) workAreaLines.push(line.slice(11));
     });
     const shown = decodeShown(await until(() => shownLine, "the overlay window to show"));
-    const events = await until(() => fake?.events[0], "the Hyprland event connection");
+    const count = shown.titles.length;
+    for (const title of shown.titles.slice(-2)) {
+      assert.match(title, /\p{Bidi_Control}/u, "Electron adds direction marks to the X11 title in Arabic and Hebrew");
+    }
+    await until(() => fake?.events.length === count, "all overlay event connections");
+    const connections = [...fake.events];
+    const open = (address: string) => {
+      for (const socket of connections) socket.write(`openwindow>>${address},1,openbot,OpenBot\n`);
+    };
     const overlaySize = [shown.width, shown.height] as const;
-    fake.clients = [
-      client(OVERLAY, shown.pid, overlaySize, false),
-      client(MAIN_WINDOW, shown.pid, [1000, 700], false),
-      client(OTHER_APP, shown.pid + 1, overlaySize, false),
-    ];
-    events.write(`openwindow>>${OTHER_APP},1,other,Other\nopenwindow>>${MAIN_WINDOW},1,openbot,OpenBot\n`);
-    await until(() => fake?.requests.filter((request) => request === "j/clients").length === 2, "two client reads");
-    const dispatches = () => fake?.requests.filter((request) => request.startsWith("dispatch")) ?? [];
-    events.write(`openwindow>>${OVERLAY},1,openbot,OpenBot\n`);
-    await until(() => dispatches().length === 3, "three commands with a Lua config");
-    assert.deepEqual(
-      dispatches(),
-      luaCommands(OVERLAY),
-      "with a Lua config, only the overlay window is pinned, without blur and shadow",
+    const scaledSize = [shown.width * 2, shown.height * 2] as const;
+    const overlays = shown.titles.map((title, index) =>
+      client(index === 0 ? OVERLAY : `abc${index}`, shown.pid, scaledSize, false, title),
     );
+    fake.clients = [
+      ...overlays,
+      client(MAIN_WINDOW, shown.pid, overlaySize, false, "OpenBot"),
+      client(OTHER_APP, shown.pid + 1, overlaySize, false, shown.titles[0]),
+    ];
+    const dispatches = () => fake?.requests.filter((request) => request.startsWith("dispatch")) ?? [];
+    const reads = () => fake?.requests.filter((request) => request === "j/clients").length;
+    open(OTHER_APP);
+    open(MAIN_WINDOW);
+    await until(() => reads() === count * 2, "each overlay to check the other windows");
+    for (const [index, overlay] of overlays.entries()) {
+      const address = overlay.address.slice(2);
+      open(address);
+      await until(
+        () => reads() === (index + 3) * count && dispatches().length === (index + 1) * 3,
+        "the matching overlay to be pinned",
+      );
+      assert.deepEqual(
+        dispatches().slice(index * 3),
+        luaCommands(address),
+        "only the matching title gets commands at 2× scale",
+      );
+    }
+    const luaCount = dispatches().length;
 
     fake.config = "classic";
-    events.write(`openwindow>>${OVERLAY},1,openbot,OpenBot\n`);
-    await until(() => dispatches().length === 7, "four commands with a classic config");
+    open(OVERLAY);
+    await until(() => dispatches().length === luaCount + 4, "four commands with a classic config");
     assert.deepEqual(
-      dispatches().slice(3),
+      dispatches().slice(luaCount),
       [
         luaCommands(OVERLAY)[0],
         `dispatch pin address:0x${OVERLAY}`,
@@ -289,12 +317,12 @@ async function main(): Promise<void> {
       "with a classic config, OpenBot falls back to the classic commands",
     );
 
-    fake.clients = [client(OVERLAY, shown.pid, overlaySize, true)];
+    fake.clients = [client(OVERLAY, shown.pid, overlaySize, true, shown.titles[0])];
     fake.refuse.add(`dispatch setprop address:0x${OVERLAY} no_shadow 1`);
-    events.write(`openwindow>>${OVERLAY},1,openbot,OpenBot\n`);
-    await until(() => dispatches().length === 10, "three more commands");
+    open(OVERLAY);
+    await until(() => dispatches().length === luaCount + 7, "three more commands");
     assert.deepEqual(
-      dispatches().slice(7),
+      dispatches().slice(luaCount + 4),
       [
         luaCommands(OVERLAY)[0],
         `dispatch setprop address:0x${OVERLAY} no_blur 1`,
@@ -307,7 +335,7 @@ async function main(): Promise<void> {
 
     fake.monitors = [monitor([0, 26, 0, 0])];
     harness.stdin?.write("watch\n");
-    const layerEvents = await until(() => fake?.events[1], "the Hyprland event connection for the work area");
+    const layerEvents = await until(() => fake?.events[count], "the Hyprland event connection for the work area");
     const withBar = decodeWorkArea(await until(() => workAreaLines[0], "the work area with a top bar"));
     assert.deepEqual(
       withBar.workArea,
@@ -325,10 +353,22 @@ async function main(): Promise<void> {
 
     harness.stdin?.end();
     assert.equal(await once(harness), 0);
-    await until(() => fake?.events[0]?.destroyed || fake?.events[0]?.readableEnded, "the event connection to close");
+    await until(
+      () => connections.every((socket) => socket.destroyed || socket.readableEnded),
+      "the event connection to close",
+    );
 
     const workAreas = { withBar, withoutBar, withSideBar };
-    const report = { launcherOnly, afterRestartClick, workAreas, requests: fake.requests, passed: true };
+    const report = {
+      overlaySize,
+      scaledSize,
+      titles: shown.titles,
+      launcherOnly,
+      afterRestartClick,
+      workAreas,
+      requests: fake.requests,
+      passed: true,
+    };
     await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`PASS: ${join(OUT, "report.json")}\n`);
   } finally {

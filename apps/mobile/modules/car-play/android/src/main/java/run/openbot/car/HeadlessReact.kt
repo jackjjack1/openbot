@@ -3,6 +3,7 @@ package run.openbot.car
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import com.facebook.react.ReactApplication
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactContext
@@ -15,11 +16,12 @@ import java.lang.ref.WeakReference
 private const val MAIN_COMPONENT = "main"
 internal const val CAR_SESSION_TASK = "OpenBotCarSession"
 
-internal object HeadlessReact {
+object HeadlessReact {
   private val main = Handler(Looper.getMainLooper())
   private var surface: ReactSurface? = null
   private var activities = 0
   private var car = false
+  private var panel: WeakReference<ViewGroup>? = null
   private var appContext: Context? = null
   private var jsContext: WeakReference<ReactContext>? = null
   private var task: Pair<WeakReference<ReactContext>, Int>? = null
@@ -36,7 +38,16 @@ internal object HeadlessReact {
   fun carDisconnected() {
     main.post {
       car = false
-      stopSurface()
+      if (panel?.get() == null) stopSurface()
+    }
+  }
+
+  fun assistantHost(container: ViewGroup?) {
+    main.post {
+      if (surface?.view?.parent != null || (container == null && !car)) stopSurface()
+      panel = container?.let { WeakReference(it) }
+      if (container != null) appContext = container.context.applicationContext
+      if (activities == 0 && (car || container != null)) startSurface()
     }
   }
 
@@ -51,7 +62,7 @@ internal object HeadlessReact {
   fun activityDestroyed() {
     main.post {
       activities = maxOf(0, activities - 1)
-      if (activities == 0 && car) startSurface()
+      if (activities == 0 && (car || panel?.get() != null)) startSurface()
     }
   }
 
@@ -66,13 +77,16 @@ internal object HeadlessReact {
     if (surface != null) return
     val context = appContext ?: return
     val host = (context as? ReactApplication)?.reactHost ?: return
-    val created = host.createSurface(context, MAIN_COMPONENT, null)
+    val container = panel?.get()
+    val created = host.createSurface(container?.context ?: context, MAIN_COMPONENT, null)
+    created.view?.let { container?.addView(it) }
     created.start()
     surface = created
   }
 
   private fun stopSurface() {
     val current = surface ?: return
+    current.view?.let { panel?.get()?.removeView(it) }
     surface = null
     current.stop()
   }

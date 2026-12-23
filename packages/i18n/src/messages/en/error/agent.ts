@@ -10,6 +10,8 @@ export const messages = defineMessages("error.agent", {
     "Incorrect history arguments: {detail} Correct the arguments and try again. openbot.tool_describe gives the schema.",
   "error.agent.toolRequestInvalid":
     "Invalid tool discovery arguments. Use the declared schema and an original qualified tool name.",
+  "error.agent.mcpTaskToolsOff":
+    "The tool did not run. OpenBot tools are off in a task that another server or an app sent. Only delegation runs, when the access of the sender permits it. Do not try other OpenBot tools in this task. Give your answer as text. If a tool of the server that sent the task takes files, you can send files with it.",
   "error.agent.toolCallArgumentsNotObject":
     "The tool did not run. In tool_call, arguments must be a JSON object, not text. Send the call again with arguments as an object.",
   "error.agent.toolCallDiscoveryTool":
@@ -90,6 +92,7 @@ export const messages = defineMessages("error.agent", {
     'Model "{model}" does not support reasoning effort "{effort}". Supported efforts: {efforts}.',
   "error.agent.reasoningEffortNotConfigurable":
     'Model "{model}" has no reasoning effort setting, so you cannot change its effort.',
+  "error.agent.providerNotConnected": "{provider} is not connected. Connect it in Server settings → Providers.",
   "error.agent.noStartingModelInSettings":
     "{provider} has no model available, and no other signed-in provider has one. Sign in to a provider, or change the default provider in Server settings → Providers.",
   "error.agent.noStartingModel":
@@ -148,7 +151,12 @@ export const messages = defineMessages("error.agent", {
   "error.agent.profileNotStarted": "The provider could not start profile generation.",
   "error.agent.deletionBusy": "Agent deletion is already in progress.",
   "error.agent.stopBeforeDelete": "Stop the agent and cancel its queued messages before deleting it.",
+  "error.agent.setupGuideProtected": "You can hide or move the OpenBot agent. You cannot delete it.",
   "error.agent.deleteIncomplete": "The agent data could not be removed completely. Retry deleting the agent.",
+  "error.agent.deleteDataDamaged":
+    "The OpenBot data on the computer that runs this agent is damaged, so the agent could not be deleted. Trying again will not help. Some files of this agent may already be gone. Keep a copy of the OpenBot data folder on that computer.",
+  "error.agent.deleteRepairLater":
+    "The OpenBot data on the computer that runs this agent is damaged, and OpenBot could not repair it now. The agent was not deleted, but some of its files may already be gone. Make sure that the computer has free disk space and is not busy, then delete the agent again later.",
   "error.agent.deleteFolderInUse":
     "Work of another agent still uses this agent's folder. Delete this agent again when that work ends, or after you restart OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -156,7 +164,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.deleteFolderNoPermission":
     "OpenBot does not have permission to remove some files in this agent's folder. Ask the administrator of the computer that this agent runs on to remove them, then delete the agent again.",
   "error.agent.deleteWhenFolderFree":
-    "Work of another agent still uses this agent's folder. OpenBot deletes this agent when that work ends.",
+    "Other work in OpenBot still uses this agent's folder. OpenBot deletes this agent when that work ends. If OpenBot closes or restarts before then, delete this agent again.",
   "error.agent.duplicationBusy": "This agent is already being duplicated.",
   "error.agent.waitBeforeDuplicate": "Wait for the agent to finish and clear its queue before duplicating it.",
   "error.agent.saveOtherAgent": "This save belongs to another agent.",
@@ -200,6 +208,10 @@ export const messages = defineMessages("error.agent", {
     "Workspace only needs {tool}, which OpenBot did not find. Install it, or choose Full access in the agent settings.",
   "error.agent.codexSandboxUnavailable":
     "Workspace only needs the Codex sandbox, which Codex cannot start on this computer, so the agent's commands fail. Choose Ask first or Full access in the agent settings.",
+  "error.agent.codexSandboxFolderRefused":
+    'Workspace only cannot use the folder "{folder}": Windows did not let Codex protect it. OpenBot left it out, so send your message again. To let the agent change files there, choose Ask first or Full access in the agent settings.',
+  "error.agent.codexSandboxFoldersFailed":
+    "Workspace only could not prepare this agent's folders, so its commands fail. Remove folders that are not on this computer's disk in the agent settings, or choose Ask first or Full access.",
   "error.agent.codexSandboxLinkRefused":
     "Workspace only cannot use one of this agent's folders, because its path goes through a link that a Workspace only agent can change. Remove that link, or choose Ask first or Full access in the agent settings.",
   "error.agent.claudeSandboxUnavailable":
@@ -208,6 +220,9 @@ export const messages = defineMessages("error.agent", {
     "Claude cannot use a sandbox on this computer, so Workspace only does not work for it. Choose Full access or another provider in the agent settings.",
   "error.agent.claudeSandboxBlocked":
     "Workspace only needs the Claude sandbox, which Claude cannot start on this computer, so the agent's commands fail. Choose Full access or another provider in the agent settings.",
+  "error.agent.claudeModelRestricted": "Your organization does not allow {requested}, so Claude uses {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "Your organization's Claude settings do not let this agent use its skills on this computer. The agent can still chat and use its other tools.",
   "error.agent.screenCaptureOff":
     "Screen capture is off for this agent. The user can turn on Computer Use in the agent settings.",
   "error.agent.screenCaptureUnavailable": "Screen capture is not available on this computer.",
@@ -243,6 +258,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
   "error.agent.screenCaptureDenied":
     "Your desktop did not allow OpenBot to take a screenshot. Allow screenshots for OpenBot in the privacy settings of your desktop, then try again.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot cannot tell which monitor the system captured. Attach a screenshot to the chat instead.",
   "error.agent.terminalNoAgent": "The folder of this agent is not on this computer.",
   "error.agent.terminalFailed": "The terminal could not start.",
   "error.agent.retryUnavailable": "This turn cannot be retried now.",

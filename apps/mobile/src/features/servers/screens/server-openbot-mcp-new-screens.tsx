@@ -327,7 +327,7 @@ export function ServerOpenBotMcpPermissionsScreen() {
           onChangeText={(resourceIds) => update({ resourceIds })}
         />
       ) : null}
-      {state.publicOrigin ? (
+      {state.publicOrigin || state.publicRelay ? (
         <View className="gap-7">
           <SettingsSection title={t("mobile.server.incomingMcp.address")}>
             <SettingsRow disclosure={false}>
@@ -340,7 +340,8 @@ export function ServerOpenBotMcpPermissionsScreen() {
               />
             </SettingsRow>
           </SettingsSection>
-          {!draft.remoteKey && (draft.more || redirectUri) ? (
+          {state.publicRelay ? <SettingsNote>{t("mobile.server.incomingMcp.relayHint")}</SettingsNote> : null}
+          {state.publicOrigin && !draft.remoteKey && (draft.more || redirectUri) ? (
             <SheetFormField
               label={t("mobile.server.incomingMcp.redirect")}
               placeholder={t("mobile.server.incomingMcp.redirectPlaceholder")}

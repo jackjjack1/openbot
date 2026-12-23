@@ -53,12 +53,15 @@ import {
   type SyncCollectionSpec,
   WORKFLOWS_SYNC_COLLECTION,
 } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
+import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-logs";
 import {
   decodeSyncServerMessage,
   SYNC_CAPABILITY,
   type SyncClientMessage,
   type SyncKeyVersion,
   type SyncServerMessage,
+  syncName,
 } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_OPEN_PROVIDERS_CAPABILITY } from "@openbot/contracts/team-protocol/v8";
 import { TEAM_ABSENT_CAPABILITIES_HEADER, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
@@ -84,6 +87,7 @@ import { SidebarPinStore } from "../src/main/sidebar-pin-store";
 import type { TeamApiAgentAccess, TeamApiBrowser, TeamApiOptions } from "../src/main/team-api/dependencies";
 import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
+import { syncConvergenceCase } from "./sync-convergence-case";
 import { syncHubCases } from "./sync-hub-cases";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/sync");
@@ -322,6 +326,7 @@ let crmCustomerReads = 0;
 let crmKeyedReads = 0;
 let crmSettings: CrmSettings = { enabled: false };
 let workflowListReads = 0;
+let workflowListHold: { readonly started: () => void; readonly released: Promise<void> } | null = null;
 const channelKeyedReads: string[][] = [];
 let port = 0;
 
@@ -443,6 +448,7 @@ async function openSync(
 type Changes = Extract<SyncServerMessage, { type: "sync-changes" }>;
 type Unavailable = Extract<SyncServerMessage, { type: "sync-unavailable" }>;
 type Barrier = Extract<SyncServerMessage, { type: "sync-barrier" }>;
+type LogChanges = Extract<SyncServerMessage, { type: "sync-log-changes" }>;
 
 function changesOf(collection: string) {
   return (message: SyncServerMessage): message is Changes =>
@@ -636,6 +642,9 @@ const syncMessagesAfter = (socket: SyncSocket, from: number) =>
 
 try {
   for (const hubCase of syncHubCases) await step(hubCase.name, () => hubCase.run());
+  await step("hub convergence: after random changes, drops and slow clients, each client has the host data", () =>
+    syncConvergenceCase(1_000),
+  );
   await runCauseEffect(sidebar.initialize());
   await runCauseEffect(agentStore.initialize());
   await runCauseEffect(mailbox.initialize());
@@ -759,7 +768,14 @@ try {
       ...workflows,
       listWithGraphs: () => {
         workflowListReads += 1;
-        return workflows?.listWithGraphs() ?? Effect.die(new Error("The workflows are closed."));
+        const list = workflows?.listWithGraphs() ?? Effect.die(new Error("The workflows are closed."));
+        const hold = workflowListHold;
+        if (!hold) return list;
+        hold.started();
+        return Effect.andThen(
+          Effect.promise(() => hold.released),
+          list,
+        );
       },
       rotateWorkflowSecret: () => Effect.die(new Error("No webhook secret rotates in this check.")),
     },
@@ -1536,6 +1552,81 @@ try {
       assert.equal(renameReads, 0, "An agent rename read the CRM customers again.");
       await owner.close();
       return { subscribeReads, renameReads };
+    },
+  );
+
+  await step(
+    "messages: a final answer and the turn end reach a client that is busy with another read, with no later change",
+    async () => {
+      const log = syncName(AGENT_MESSAGES_SYNC_LOG.name, visibleAgent.id);
+      const threadId = agentStore.ensureThreadIdNow(visibleAgent.id);
+      const isLogChange = (entry: SyncServerMessage | null): entry is LogChanges =>
+        entry?.type === "sync-log-changes" && entry.log === log;
+      const lastTurn = (socket: SyncSocket) =>
+        record(socket.received.flatMap(({ sync }) => (isLogChange(sync) ? [sync.meta] : [])).at(-1), "page meta")
+          .activeTurnId;
+      const rowKeys = (socket: SyncSocket) =>
+        socket.received.flatMap(({ sync }) => (isLogChange(sync) ? sync.rows.map((row) => row.key) : []));
+      const hasRow = (key: string) => (entry: Received) =>
+        isLogChange(entry.sync) && entry.sync.rows.some((row) => row.key === key);
+      const write = (id: string, activeTurnId: string | null) => {
+        database.persistConversationChanges({
+          agentId: visibleAgent.id,
+          threadId,
+          activeTurnId,
+          changedMessages: [
+            {
+              id,
+              author: "assistant",
+              text: id,
+              turnId: "busy-turn",
+              createdAt: new Date().toISOString(),
+              status: "completed",
+              reactions: [],
+              reaction: null,
+            },
+          ],
+          eventType: "conversation.sync-e2e",
+        });
+        service.emit("event", {
+          type: "conversation-invalidated",
+          agentId: visibleAgent.id,
+          revision: database.readConversationRevision(visibleAgent.id, threadId),
+        });
+      };
+      const capabilities = [...SYNC_CAPABILITIES, SYNC_LOG_META_CAPABILITY];
+      const idle = await openSync(ownerToken, capabilities);
+      const busy = await openSync(ownerToken, capabilities);
+      for (const socket of [idle, busy]) {
+        socket.send({ type: "sync-log-subscribe", log, after: null, limit: 100 });
+        await socket.until((entry) => isLogChange(entry.sync) && entry.sync.synced, 0);
+      }
+      const hold = Promise.withResolvers<void>();
+      const reading = Promise.withResolvers<void>();
+      workflowListHold = { started: () => reading.resolve(), released: hold.promise };
+      try {
+        const subscribed = subscribe(busy, WORKFLOWS_SYNC_COLLECTION.name);
+        await reading.promise;
+        write("busy-progress", "busy-turn");
+        await idle.until(hasRow("busy-progress"), 0);
+        write("busy-final", null);
+        await idle.until(hasRow("busy-final"), 0);
+        assert.deepEqual(
+          rowKeys(busy).filter((key) => key.startsWith("busy-")),
+          [],
+        );
+        hold.resolve();
+        await subscribed;
+      } finally {
+        workflowListHold = null;
+        hold.resolve();
+      }
+      await busy.settled(WORKFLOWS_SYNC_COLLECTION.name);
+      assert.ok(rowKeys(busy).includes("busy-final"), "The busy client did not get the final answer.");
+      assert.equal(lastTurn(busy), null, "The busy client still shows an active turn.");
+      assert.equal(lastTurn(idle), null, "The idle client still shows an active turn.");
+      await Promise.all([idle.close(), busy.close()]);
+      return { rows: rowKeys(busy).filter((key) => key.startsWith("busy-")) };
     },
   );
 

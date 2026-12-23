@@ -32,7 +32,7 @@ export const messages = {
   "customProvider.error.modelIdRequired": "Inserisci un ID modello.",
   "customProvider.error.modelIdDuplicate": "{id} è già presente nell’elenco di questo provider.",
   "customProvider.error.modelIdInvalid":
-    "Questo ID del modello non può essere usato. Rimuovi spazi, virgolette e altri segni di punteggiatura.",
+    "Questo ID del modello non può essere usato. Rimuovi virgolette e altri segni di punteggiatura.",
   "customProvider.error.contextWindowInvalid": "Inserisci un numero intero di token tra {min} e {max}.",
   "customProvider.error.maxOutputInvalid": "Inserisci un numero intero di token tra {min} e {max}.",
   "customProvider.error.maxOutputNeedsWindow": "L’output massimo richiede una finestra di contesto.",
@@ -272,4 +272,10 @@ export const messages = {
   "customProvider.list.confirmTitle": "Vuoi rimuovere {name}?",
   "customProvider.list.confirmDescription":
     "La sua chiave API viene scartata, i suoi modelli scompaiono dal selettore e ogni agente che ne usa uno passa a un modello predefinito.",
+  "customProvider.unreadable.unnamed": "Endpoint senza nome",
+  "customProvider.unreadable.summary": "Impossibile leggere: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot non riesce a leggere questo endpoint salvato, quindi gli agenti non possono usare i suoi modelli. Rimuovilo, poi aggiungilo di nuovo.",
+  "customProvider.unreadable.confirmDescription":
+    "L’indirizzo, i modelli e la chiave API salvati vengono eliminati. Non puoi annullare questa azione.",
 } as const satisfies PartialTranslation<typeof source>;

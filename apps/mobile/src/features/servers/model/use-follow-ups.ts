@@ -87,6 +87,7 @@ export function useFollowUpActions() {
   const { session, updateProfile, refreshProfile } = useMobileSession();
   const { failure, fail, clear } = useSaveFailure();
   const [pending, setPending] = useState(false);
+  const [draft, setDraft] = useState<FollowUpPreferences | null>(null);
   const lock = useRef(false);
   async function write(run: () => Promise<boolean>) {
     if (lock.current) return false;
@@ -160,6 +161,7 @@ export function useFollowUpActions() {
   }
   function save(preferences: FollowUpPreferences) {
     return write(async () => {
+      setDraft(preferences);
       try {
         const result = await updateProfile({ followUpPreferences: preferences });
         if (!result.user.followUpPreferences || result.user.id !== session?.user.id)
@@ -168,11 +170,15 @@ export function useFollowUpActions() {
       } catch (error) {
         await refreshProfile().catch(() => undefined);
         throw error;
+      } finally {
+        setDraft(null);
       }
     });
   }
   const preferences =
-    session?.user.followUpPreferences ?? defaultFollowUpPreferences(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    draft ??
+    session?.user.followUpPreferences ??
+    defaultFollowUpPreferences(Intl.DateTimeFormat().resolvedOptions().timeZone);
   return { assistance, change, include, save, pending, failure, preferences, clear };
 }
 
@@ -230,7 +236,7 @@ export function usePersonalFollowUps() {
       gcTime: 0,
     })),
   });
-  const groups: FollowUpGroup[] = servers.map((server) => {
+  const groups = servers.map((server) => {
     const query = queries[online.findIndex((current) => current.id === server.id)];
     const suggestions = assistance[supported.findIndex((current) => current.id === server.id)];
     return {
@@ -238,7 +244,7 @@ export function usePersonalFollowUps() {
       assistance: suggestions?.isSuccess && query?.isSuccess ? suggestions.data : null,
       snapshot: query?.isSuccess && !suggestions?.isPending ? query.data : null,
       failed: query?.isError ?? false,
-    };
+    } satisfies FollowUpGroup;
   });
   const retry = () => {
     for (const query of queries) if (query.isError) void query.refetch();
@@ -251,6 +257,8 @@ export function usePersonalFollowUps() {
     assistanceFailed: (id: string) => assistance[supported.findIndex((server) => server.id === id)]?.isError,
   };
 }
+
+export type PersonalFollowUps = ReturnType<typeof usePersonalFollowUps>;
 
 export function useAgentAssistance(serverId: string) {
   const scope = useQueryScope();

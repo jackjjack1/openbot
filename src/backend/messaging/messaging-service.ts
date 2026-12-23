@@ -59,7 +59,7 @@ import { discordOrchestratorMemories, discordOrchestratorProfile } from "./disco
 import { matchesHistoryFilter } from "./messaging-history-store";
 import { messagingIdempotencyKey } from "./messaging-idempotency";
 import { mentionNames, withMentionNames } from "./messaging-mentions";
-import { QUIET_ANSWER } from "./messaging-prompt";
+import { isQuietLine } from "./messaging-prompt";
 import { MessagingStatusPosts, type PendingFinal, type StatusPost, type StopButton } from "./messaging-status-posts";
 import type { MessagingConnectionRecord, MessagingLink } from "./messaging-store";
 import {
@@ -95,9 +95,11 @@ import {
   type MessagingDriver,
   type MessagingIngress,
   type MessagingTransport,
+  type MessagingUploadSkip,
   type PostChange,
   PostTagsRefused,
   type RecentMessages,
+  type SkippedUpload,
   type StatusReaction,
   TelegramCallError,
   WhatsAppAnswerPartlySent,
@@ -200,6 +202,7 @@ interface PendingApproval {
   accept: string;
   decline: string;
   posting: boolean;
+  resolved: boolean;
 }
 
 const FATAL_STATES = new Set<MessagingConnectionState>(["invalid_token", "removed"]);
@@ -216,6 +219,7 @@ const SETTLE_RETRY_MS = 60_000;
 const FINAL_POST_ATTEMPTS = 5;
 const RECEIVE_NAME_DEADLINE_MS = 5_000;
 const RECEIVE_CONTEXT_DEADLINE_MS = 5_000;
+const DOWNLOAD_DEADLINE_MS = 15 * 60_000;
 const MENTION_MARKERS = /[\uE000-\uE001]/g;
 const RESULT_REPORT = /^\s*[*_]*Status:?[*_]*:?\s*(?:done|partial|blocked)\b/i;
 
@@ -328,6 +332,10 @@ export class MessagingService {
       keysUnreadable: (connectionId) => {
         const record = this.#threads.store.connection(connectionId);
         return record ? this.#summary(record).state === "secret_storage_unavailable" : false;
+      },
+      liveState: (connectionId) => {
+        const record = this.#threads.store.connection(connectionId);
+        return record ? this.#summary(record).state : null;
       },
       stopped: (connectionId) => this.#stopReason(connectionId),
       places: (connectionId) => this.#outboundPlaces(connectionId),
@@ -741,6 +749,20 @@ export class MessagingService {
       if (this.#whatsapp?.everyMessageGroup(connectionId, target.platformChannelId)) return Effect.succeed(false);
     }
     return Effect.isSuccess(live.adapter.react(target, messageId, reaction, true));
+  }
+
+  #handled(activity: MessagingActivity, target: MessageTarget): boolean {
+    if (activity.type !== "finished") return false;
+    const { connectionId, linkId } = activity.link;
+    const adapter = this.#live.get(connectionId)?.adapter;
+    const posted = activity.posts.some(
+      (post) =>
+        post.connectionId === connectionId &&
+        (adapter?.placeId?.(post.platformChannelId) ?? post.platformChannelId) === target.platformChannelId,
+    );
+    return (
+      posted || (activity.origin !== null && this.#threads.handedToTeammate(linkId, activity.origin.platformMessageId))
+    );
   }
 
   #quietEnd(connectionId: string, target: MessageTarget): boolean {
@@ -1549,8 +1571,9 @@ export class MessagingService {
     if (!this.#authorAllowed(live.record.connectionId, message)) return;
     const store = this.#threads.store;
     const existing = store.linkByKey(live.record.connectionId, message.platformChannelId, message.threadKey);
+    const slackChannel = live.record.platform === "slack" && !message.isDirect;
     const pings =
-      (live.record.platform === "slack" && !message.isDirect && (message.requiresLink || !existing)) ||
+      slackChannel ||
       (live.record.platform === "whatsapp" &&
         message.isDirect &&
         !existing &&
@@ -1575,7 +1598,8 @@ export class MessagingService {
     const chatter =
       !message.mentioned &&
       this.#whatsapp?.everyMessageGroup(live.record.connectionId, message.platformChannelId) === true;
-    if (existing && !chatter && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
+    const stopRequest = !chatter && CANCEL_TEXT.test(message.text) && message.files.length === 0;
+    if (existing && stopRequest) {
       if (yield* this.#threads.stop(existing.linkId, message.authorId).pipe(toMessagingOperationFailed)) {
         yield* this.#react(live, message.target, message.platformMessageId, "stopped");
         return;
@@ -1646,7 +1670,7 @@ export class MessagingService {
           .pipe(Effect.catch(() => Effect.void));
       if (workflows !== "none") return;
     }
-    if (live.record.platform === "telegram" && !message.isDirect && !existing) {
+    if (live.record.platform === "telegram" && (message.isDirect || !existing)) {
       const workflows = yield* this.#threads.workflowTelegramMention({
         connectionId: live.record.connectionId,
         chatName: live.record.workspaceName,
@@ -1656,6 +1680,7 @@ export class MessagingService {
         authorId: message.authorId,
         authorName,
         text: named,
+        direct: message.isDirect,
         receivedAt: new Date().toISOString(),
       });
       if (workflows === "skipped")
@@ -1664,10 +1689,11 @@ export class MessagingService {
           .pipe(Effect.catch(() => Effect.void));
       if (workflows !== "none") return;
     }
-    if (live.record.platform === "slack" && !message.isDirect && !existing && !ping) {
+    if (slackChannel && !ping && (!existing || (message.mentioned && !stopRequest))) {
       const workflows = yield* this.#threads.slackWorkflowMention({
         connectionId: live.record.connectionId,
         workspaceName: live.record.workspaceName,
+        linked: Boolean(existing),
         channelId: message.platformChannelId,
         channelName: place ?? message.platformChannelId,
         messageId: message.platformMessageId,
@@ -1678,11 +1704,13 @@ export class MessagingService {
         files: message.files,
         receivedAt: new Date().toISOString(),
       });
-      if (workflows === "skipped")
+      if (workflows === "started") return;
+      if (workflows === "skipped" && !existing) {
         yield* adapter
           .react(message.target, message.platformMessageId, "failed", true)
           .pipe(Effect.catch(() => Effect.void));
-      if (workflows !== "none") return;
+        return;
+      }
     }
     const agentId = existing?.agentId ?? this.#orchestrator(live.record) ?? poster;
     if (!agentId) {
@@ -1878,6 +1906,7 @@ export class MessagingService {
   ) {
     const paths: string[] = [];
     const skipped = new Map<InboundFile, string>();
+    const deadline = Date.now() + DOWNLOAD_DEADLINE_MS;
     let total = 0;
     for (const [index, file] of files.entries()) {
       if (paths.length >= INPUT_LIMITS.attachments) {
@@ -1894,7 +1923,13 @@ export class MessagingService {
           const destination = join(staging, String(index), basename(file.name) || "file");
           yield* adapter
             .download(file, destination, Math.min(ATTACHMENT_LIMITS.fileBytes, ATTACHMENT_LIMITS.totalBytes - total))
-            .pipe(toMessagingOperationFailed);
+            .pipe(
+              toMessagingOperationFailed,
+              Effect.timeoutOrElse({
+                duration: Math.max(0, deadline - Date.now()),
+                orElse: () => Effect.fail(new MessagingOperationFailed({ cause: new Error("download_timeout") })),
+              }),
+            );
           return destination;
         }),
       );
@@ -2039,18 +2074,23 @@ export class MessagingService {
           failure: "unknown" as const,
         };
       const uploaded = result.success;
-      const sentFiles = files.map((file) => file.name).filter((name) => !uploaded.skipped.includes(name));
+      logUploadSkips(uploaded.skipReasons);
+      const reasons = skippedReasons(uploaded.skipReasons);
+      const sentFiles = sentFileNames(files, uploaded.skipped);
       if (!sentFiles.length)
         return {
-          error:
-            "No file was sent: a file can be empty, too large for the platform or not readable, or its send failed on the way. A file can be in the place already. Do not post it again only because of this error.",
+          error: reasons.skippedReasons
+            ? `No file was sent. ${Object.entries(reasons.skippedReasons)
+                .map(([name, text]) => `${name}: ${text}`)
+                .join(" ")}`
+            : "No file was sent: a file can be empty, too large for the platform or not readable, or its send failed on the way. A file can be in the place already. Do not post it again only because of this error.",
           failure: "unknown" as const,
         };
       if (uploaded.firstId) live.adapter.rememberPost?.(target, uploaded.firstId, `Files: ${sentFiles.join(", ")}`);
       return {
         posted: true as const,
         ...(uploaded.firstId ? { messageId: uploaded.firstId } : {}),
-        ...(uploaded.skipped.length ? { skippedFiles: uploaded.skipped } : {}),
+        ...(uploaded.skipped.length ? { skippedFiles: uploaded.skipped, ...reasons } : {}),
         ...directPing(`Files: ${sentFiles.join(", ")}`),
       };
     }
@@ -2083,15 +2123,22 @@ export class MessagingService {
     const uploadFiles: Effect.Effect<PostFileUpload> = files.length
       ? live.adapter.upload(target, files).pipe(
           Effect.provideService(WhatsAppPostNeedsConfirmation, false),
-          Effect.map((uploaded) => ({ skipped: uploaded.skipped, reason: null })),
+          Effect.map((uploaded) => {
+            logUploadSkips(uploaded.skipReasons);
+            return { skipped: uploaded.skipped, reasons: skippedReasons(uploaded.skipReasons) };
+          }),
           Effect.catch((failure) =>
             Effect.sync(() => {
               this.#warn(failure.cause);
-              return { skipped: files.map((file) => file.name), reason: refusal(failure) };
+              const reason = refusal(failure);
+              return {
+                skipped: files.map((file) => file.name),
+                reasons: { skippedReasons: Object.fromEntries(files.map((file) => [file.name, reason])) },
+              };
             }),
           ),
         )
-      : Effect.succeed({ skipped: [], reason: null });
+      : Effect.succeed({ skipped: [], reasons: {} });
     const posted = yield* (
       postEmbeds && embeds.length
         ? postEmbeds.call(live.adapter, target, text, embeds.map(redactEmbed))
@@ -2119,17 +2166,13 @@ export class MessagingService {
     if (!("posted" in posted)) return posted;
     const upload = yield* uploadFiles;
     const skippedFiles = upload.skipped;
-    const sentFiles = files.map((file) => file.name).filter((name) => !skippedFiles.includes(name));
+    const sentFiles = sentFileNames(files, skippedFiles);
     live.adapter.rememberPost?.(
       target,
       posted.messageId,
       sentFiles.length ? `${text}\nFiles: ${sentFiles.join(", ")}` : text,
     );
-    if (!skippedFiles.length) return posted;
-    const { reason } = upload;
-    return reason
-      ? { ...posted, skippedFiles, skippedReasons: Object.fromEntries(skippedFiles.map((name) => [name, reason])) }
-      : { ...posted, skippedFiles };
+    return skippedFiles.length ? { ...posted, skippedFiles, ...upload.reasons } : posted;
   });
 
   readonly #outboundChangePost = Effect.fn("MessagingService.outboundChangePost")(function* (
@@ -2331,6 +2374,7 @@ export class MessagingService {
       groupFailure ? { ...activity, reason: null } : activity,
       (onlyThisMessage) =>
         this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null, onlyThisMessage),
+      () => this.#handled(activity, target),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
@@ -2364,9 +2408,12 @@ export class MessagingService {
     yield* this.#deliverFinal(live, key, ended);
     if (activity.type === "finished" && activity.status === "completed" && activity.files.length) {
       const { adapter } = live;
-      const { skipped, firstId } = yield* adapter.upload(target, activity.files).pipe(toMessagingOperationFailed);
-      const sentFiles = activity.files.map((file) => file.name).filter((name) => !skipped.includes(name));
+      const { skipped, firstId, skipReasons } = yield* adapter
+        .upload(target, activity.files)
+        .pipe(toMessagingOperationFailed);
+      const sentFiles = sentFileNames(activity.files, skipped);
       if (firstId && sentFiles.length) adapter.rememberPost?.(target, firstId, `Files: ${sentFiles.join(", ")}`);
+      logUploadSkips(skipReasons);
       if (skipped.length)
         yield* adapter
           .post(target, {
@@ -2665,6 +2712,7 @@ export class MessagingService {
       accept,
       decline,
       posting: false,
+      resolved: false,
     };
     this.#approvals.set(accept, pending);
     this.#approvals.set(decline, pending);
@@ -2710,6 +2758,7 @@ export class MessagingService {
           }),
         ),
       );
+    if (pending.resolved) yield* this.#showAnsweredOnHost(pending);
   });
 
   readonly #approvalResolved = Effect.fn("MessagingService.approvalResolved")(function* (
@@ -2720,11 +2769,18 @@ export class MessagingService {
     const pending = entries[0]?.[1];
     for (const [key] of entries) this.#approvals.delete(key);
     if (!pending || pending.answered) return;
+    pending.resolved = true;
+    yield* this.#showAnsweredOnHost(pending);
+  });
+
+  readonly #showAnsweredOnHost = Effect.fn("MessagingService.showAnsweredOnHost")(function* (
+    this: MessagingService,
+    pending: PendingApproval,
+  ) {
     const live = this.#live.get(pending.connectionId);
-    const messageId = pending.messageId;
-    if (!messageId || !live) return;
+    if (!pending.messageId || !live) return;
     yield* live.adapter
-      .edit(pending.target, messageId, {
+      .edit(pending.target, pending.messageId, {
         text: `${pending.text}\n${this.#translate("status.messaging.answeredOnHost")}`,
       })
       .pipe(toMessagingOperationFailed);
@@ -2928,9 +2984,13 @@ const PLACES_NOTES: Partial<Record<MessagingPlatform, string>> = {
 const WHATSAPP_NOT_CONNECTED =
   "WhatsApp is not connected on this number now. Tell the user to open Marketplace, then Apps, then WhatsApp, and to use Reconnect or Link again for this number.";
 
+interface SkippedReasons {
+  skippedReasons?: Record<string, string>;
+}
+
 interface PostFileUpload {
   skipped: string[];
-  reason: string | null;
+  reasons: SkippedReasons;
 }
 
 function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[]): string {
@@ -3014,16 +3074,57 @@ function postChangeRefusal(failure: MessagingAdapterError): string {
   return (cause instanceof DiscordApiError ? POST_CHANGE_REFUSALS.get(cause.code) : undefined) ?? refusal(failure);
 }
 
+const TELEGRAM_RELAY_OFFLINE =
+  "OpenBot on this computer is not connected to the OpenBot service now. Telegram calls go through that service, so Telegram did not refuse this call, and the connection and place ids are not the cause. OpenBot connects again by itself. When a Telegram call fails again in a few minutes, tell the user that OpenBot on this computer cannot connect to its service, and that the computer must be online and signed in to OpenBot.";
+const TELEGRAM_RELAY_TIMEOUT =
+  "The OpenBot service did not answer this Telegram call in time. Telegram did not refuse it, and the connection and place ids are not the cause.";
 const TELEGRAM_RELAY_REFUSALS = new Map([
-  [
-    "telegram_503 relay_unavailable",
-    "OpenBot on this computer is not connected to the OpenBot service now. Telegram calls go through that service, so Telegram did not refuse this call, and the connection and place ids are not the cause. OpenBot connects again by itself. When a Telegram call fails again in a few minutes, tell the user that OpenBot on this computer cannot connect to its service, and that the computer must be online and signed in to OpenBot.",
-  ],
-  [
-    "telegram_504 timeout",
-    "The OpenBot service did not answer this Telegram call in time. Telegram did not refuse it, and the connection and place ids are not the cause.",
-  ],
+  ["telegram_503 relay_unavailable", TELEGRAM_RELAY_OFFLINE],
+  ["telegram_504 timeout", TELEGRAM_RELAY_TIMEOUT],
 ]);
+
+function uploadSkipText(skip: MessagingUploadSkip): string {
+  switch (skip.reason) {
+    case "empty":
+      return "The file is empty.";
+    case "too_large":
+      return `It is larger than ${Math.floor(skip.limitBytes / 1024 / 1024)} MB, the limit for one file on this connection.`;
+    case "unreadable":
+      return "OpenBot could not read the file.";
+    case "offline":
+      return TELEGRAM_RELAY_OFFLINE;
+    case "no_answer":
+      return `${TELEGRAM_RELAY_TIMEOUT} The file can be in the place already: do not post it again only because of this.`;
+    case "refused":
+      return `The platform refused it: ${skip.code}.`;
+  }
+}
+
+function sentFileNames(files: readonly MessagingAnswerFile[], skipped: readonly string[]): string[] {
+  const left = [...skipped];
+  return files
+    .map((file) => file.name)
+    .filter((name) => {
+      const index = left.indexOf(name);
+      if (index !== -1) left.splice(index, 1);
+      return index === -1;
+    });
+}
+
+function logUploadSkips(uploads: readonly SkippedUpload[] = []): void {
+  for (const { skip } of uploads)
+    logger.warn("A messaging file was not sent.", {
+      reason: skip.reason,
+      ...(skip.reason === "refused" ? { code: skip.code } : {}),
+    });
+}
+
+function skippedReasons(uploads: readonly SkippedUpload[] = []): SkippedReasons {
+  if (!uploads.length) return {};
+  const texts = new Map<string, Set<string>>();
+  for (const { name, skip } of uploads) texts.set(name, (texts.get(name) ?? new Set()).add(uploadSkipText(skip)));
+  return { skippedReasons: Object.fromEntries([...texts].map(([name, reasons]) => [name, [...reasons].join(" ")])) };
+}
 
 function telegramNotReady(state: IngressState, failure: IngressFailure | null): MessagingOperationFailed {
   const text =
@@ -3064,10 +3165,6 @@ function isQuietAnswer(answer: string): boolean {
   return isQuietLine(answer) || isQuietLine(answer.trim().split("\n").at(-1) ?? "");
 }
 
-function isQuietLine(text: string): boolean {
-  return text.trim().replace(/^[`*_"']+|[`*_"'.]+$/g, "") === QUIET_ANSWER;
-}
-
 function token(): string {
   return randomBytes(16).toString("hex");
 }
@@ -3099,6 +3196,7 @@ function cleanStatusTexts(texts?: Partial<MessagingStatusTexts>): MessagingStatu
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
   delegated: (onlyThisMessage: boolean) => string | null,
+  handled: () => boolean,
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
@@ -3138,7 +3236,9 @@ function finalPost(
       : null;
   if (quietHandoff) return { answer: false, text: quietHandoff, status: "delegated", reaction };
   if (activity.answer && isQuietAnswer(activity.answer) && whatsapp)
-    return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
+    return reacts && handled()
+      ? { answer: false, text: "", reaction }
+      : { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
     activity.answer &&
     (isQuietAnswer(activity.answer) || (activity.teammateRequest && RESULT_REPORT.test(activity.answer)))

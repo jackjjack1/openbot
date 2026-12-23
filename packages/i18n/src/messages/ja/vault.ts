@@ -2,6 +2,14 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/vault";
 
 export const messages = {
+  "vault.cardLimit.payment": "1 回の支払いの上限 (USD)",
+  "vault.cardLimit.day": "1 日の上限 (USD)",
+  "vault.cardLimit.overDay": "1 日の上限を超えています。",
+  "vault.cardLimit.underPayment": "この支払いの金額より少なくなっています。",
+  "vault.cardPayment.title": "{site} に {amount} を支払いますか?",
+  "vault.cardPayment.noAmount": "{site} に支払いますか?",
+  "vault.cardPayment.alwaysBody":
+    "エージェントはこれらの上限まで、{site} とその他の承認済みサイトで確認なしに {card} を使用します。その他の支払いは引き続きチャットで確認します。",
   "vault.near.tab": "暗号資産",
   "vault.near.name": "暗号資産ウォレット",
   "vault.near.open": "暗号資産ウォレットを開く",

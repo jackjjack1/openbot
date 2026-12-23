@@ -9,6 +9,8 @@ const QUALITY = {
   saver: { fps: 30, bitrate: 3_000, maxWidth: 1280 },
 } as const satisfies Record<ViewerQuality, { fps: number; bitrate: number; maxWidth: number }>;
 
+const STREAMER_MAX_HEIGHT = 2160;
+
 const TOUCH_MODE = { trackpad: "localCursor", direct: "pointAndDrag" } as const satisfies Record<
   ViewerTouchMode,
   string
@@ -16,7 +18,7 @@ const TOUCH_MODE = { trackpad: "localCursor", direct: "pointAndDrag" } as const 
 
 function streamSize(display: RemoteDesktopDisplay | undefined, maxWidth: number): { width: number; height: number } {
   if (!display || display.width <= 0 || display.height <= 0) return { width: maxWidth, height: (maxWidth * 9) / 16 };
-  const scale = Math.min(1, maxWidth / display.width);
+  const scale = Math.min(1, maxWidth / display.width, STREAMER_MAX_HEIGHT / display.height);
   const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
   return { width: even(display.width * scale), height: even(display.height * scale) };
 }
@@ -133,6 +135,8 @@ if (window.RTCPeerConnection) {
       });
     }
   };
+} else {
+  reportNetwork(0, "unavailable");
 }
 const FLAGS = { ShiftLeft: "shiftKey", ControlLeft: "ctrlKey", AltLeft: "altKey", MetaLeft: "metaKey" };
 const held = new Set();

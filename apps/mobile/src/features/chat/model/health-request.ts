@@ -11,7 +11,8 @@ import {
   parseHealthReadAnswer,
   type UiBlockHealthRequest,
 } from "@openbot/contracts/health";
-import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
+import type { ConversationQuestionPrompt } from "@openbot/contracts/ipc";
+import { type ConversationUiBlock, UI_HEALTH_FIELD_ID } from "@openbot/contracts/ui-blocks";
 import { type NativeHealthWriteEntry, nativeHealth } from "./health-native";
 
 export type HealthOutcome =
@@ -46,6 +47,20 @@ export async function answerHealthRequest(
 
 export function healthRequestOf(block: ConversationUiBlock | undefined): UiBlockHealthRequest | null {
   return block?.health && block.spec.type === "form" ? block.health : null;
+}
+
+export function waitsForHealthRequest(
+  prompt: ConversationQuestionPrompt | undefined,
+  block: ConversationUiBlock | undefined,
+): boolean {
+  const [question, ...others] = prompt?.questions ?? [];
+  return (
+    !block &&
+    others.length === 0 &&
+    question?.id === UI_HEALTH_FIELD_ID &&
+    question.isSecret &&
+    !question.options?.length
+  );
 }
 
 export function healthAvailable(): boolean {

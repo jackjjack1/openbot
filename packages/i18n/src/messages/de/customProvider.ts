@@ -32,7 +32,7 @@ export const messages = {
   "customProvider.error.modelIdRequired": "Gib eine Modell-ID ein.",
   "customProvider.error.modelIdDuplicate": "Dieser Anbieter führt {id} bereits auf.",
   "customProvider.error.modelIdInvalid":
-    "Diese Modell-ID kann nicht verwendet werden. Entferne Leerzeichen, Anführungszeichen und andere Satzzeichen.",
+    "Diese Modell-ID kann nicht verwendet werden. Entferne Anführungszeichen und andere Satzzeichen.",
   "customProvider.error.contextWindowInvalid": "Gib eine ganze Zahl von Tokens zwischen {min} und {max} ein.",
   "customProvider.error.maxOutputInvalid": "Gib eine ganze Zahl von Tokens zwischen {min} und {max} ein.",
   "customProvider.error.maxOutputNeedsWindow": "Die maximale Ausgabe braucht ein Kontextfenster.",
@@ -274,4 +274,10 @@ export const messages = {
   "customProvider.list.confirmTitle": "{name} entfernen?",
   "customProvider.list.confirmDescription":
     "Sein API-Schlüssel wird verworfen, seine Modelle verschwinden aus der Auswahl, und jeder Agent, der eines davon verwendet, wechselt zu einem Standardmodell.",
+  "customProvider.unreadable.unnamed": "Endpunkt ohne Namen",
+  "customProvider.unreadable.summary": "Nicht lesbar: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot kann diesen gespeicherten Endpunkt nicht lesen, daher können Agenten seine Modelle nicht verwenden. Entferne ihn und füge ihn dann erneut hinzu.",
+  "customProvider.unreadable.confirmDescription":
+    "Dadurch werden die gespeicherte Adresse, die Modelle und der API-Schlüssel gelöscht. Du kannst das nicht rückgängig machen.",
 } as const satisfies PartialTranslation<typeof source>;

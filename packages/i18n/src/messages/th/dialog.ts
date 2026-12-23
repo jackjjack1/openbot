@@ -2,12 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/dialog";
 
 export const messages = {
-  "dialog.chooseSiteDirectory": "เลือกไดเรกทอรีของเว็บไซต์แบบสแตติก",
   "dialog.chooseAgentFolder": "เลือกโฟลเดอร์สำหรับ {agent}",
   "dialog.chooseChannelFolder": "เลือกโฟลเดอร์สำหรับ {channel}",
   "dialog.chooseAgentExclusion": "เลือกโฟลเดอร์ที่ {agent} ต้องไม่เปลี่ยนแปลง",
-  "dialog.chooseSkill": "เลือกโฟลเดอร์สกิลหรือ ZIP",
-  "dialog.filter.skillPackages": "แพ็กเกจสกิล",
   "dialog.filter.images": "รูปภาพ",
   "dialog.filter.supportedFiles": "ไฟล์ที่รองรับ",
   "dialog.filter.attachment": "ไฟล์แนบ",

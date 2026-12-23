@@ -1,7 +1,3 @@
-.hosted-servers-add {
-  display: flex;
-}
-
 .hosted-servers-loading {
   display: grid;
   place-items: center;

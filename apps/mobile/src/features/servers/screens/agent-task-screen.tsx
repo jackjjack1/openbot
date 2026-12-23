@@ -1,6 +1,6 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AgentTask, RespondToPromptInput } from "@openbot/contracts/ipc";
+import { type AgentTask, latestTurnFailureNotice, type RespondToPromptInput } from "@openbot/contracts/ipc";
 import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -95,6 +95,7 @@ import { addStartedTask, loadNewestTaskConversation } from "@/features/workspace
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { InlineAction, LoadFailedView } from "@/shared/components/states/state-views";
+import { composerBottomGap, composerKeyboardOffset } from "@/shared/lib/composer-metrics";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -226,7 +227,7 @@ function AgentTaskChat({
   focusMessageId: string | null;
   focusRunId: string | null;
 }) {
-  const { t, errorMessage } = useText();
+  const { t, errorMessage, sourceText } = useText();
   const leaveTask = useLeaveChat();
   const { serverId, id: agentId } = target;
   const queryScope = useQueryScope();
@@ -323,15 +324,24 @@ function AgentTaskChat({
   const accountUserId = useMobileSession().session?.user.id ?? null;
   const progressUpdates = useProgressUpdates(serverId, serverAgents, agentId);
   const activeTurnId = task?.activeTurnId ?? null;
+  const currentFailure =
+    task?.state === "idle" && task.outcome === "failed" && threadMessages
+      ? latestTurnFailureNotice(threadMessages)
+      : undefined;
   const messages = useMemo(
     () =>
       threadMessages
         ? withQuestionContext(
-            projectChatMessages(threadMessages, memberId, accountUserId, progressUpdates),
+            projectChatMessages(
+              currentFailure ? threadMessages.slice(0, -1) : threadMessages,
+              memberId,
+              accountUserId,
+              progressUpdates,
+            ),
             activeTurnId,
           )
         : NO_MESSAGES,
-    [threadMessages, memberId, accountUserId, progressUpdates, activeTurnId],
+    [threadMessages, memberId, accountUserId, progressUpdates, activeTurnId, currentFailure],
   );
   const branching = useBranchThread({
     serverId,
@@ -499,7 +509,7 @@ function AgentTaskChat({
 
   const browserAllowed = useBrowserFeature();
   const insets = useSafeAreaInsets();
-  const keyboardOffset = Math.max(insets.bottom, 10) - 10;
+  const keyboardOffset = composerKeyboardOffset(insets.bottom);
   const reducedTransparency = useReducedTransparency();
   const liquidGlassAvailable = isLiquidGlassAvailable() && !reducedTransparency;
   const [foreground, muted, fieldBackground, raised, action, actionForeground, background] = useThemeColor([
@@ -781,15 +791,17 @@ function AgentTaskChat({
               {t("mobile.server.threads.failedTitle")}
             </Typography.Paragraph>
             <Typography.Paragraph type="body-xs" className="text-danger-text">
-              {task.error?.trim()
-                ? errorMessage(task.error, t("mobile.chat.failure.fallback"))
-                : t("mobile.server.threads.failedBody")}
+              {currentFailure
+                ? sourceText(currentFailure.text)
+                : task.error?.trim()
+                  ? errorMessage(task.error, t("mobile.chat.failure.fallback"))
+                  : t("mobile.server.threads.failedBody")}
             </Typography.Paragraph>
           </View>
         ) : null}
       </View>
     ) : null;
-  }, [isDraft, task, listLimit, t, errorMessage, target.name]);
+  }, [isDraft, task, listLimit, t, errorMessage, target.name, currentFailure, sourceText]);
 
   const { menu: threadMenuActions, run: runThreadAction } = threadActions;
   const browserShown = browserAllowed && online && browserViewAvailable;
@@ -1010,7 +1022,7 @@ function AgentTaskChat({
               style={{
                 paddingLeft: insets.left + 24,
                 paddingRight: insets.right + 24,
-                paddingBottom: Math.max(insets.bottom, 10) + 6,
+                paddingBottom: composerBottomGap(insets.bottom) + 6,
               }}
             >
               {t("mobile.server.threads.closedNote")}

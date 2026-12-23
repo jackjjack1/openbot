@@ -88,10 +88,10 @@ export function OpenBot101() {
         has the two commands that install it.
       </p>
       <p>
-        Then pick a provider. In onboarding, in Settings or in the model picker, select one and press{" "}
-        <strong>Download</strong> if it needs a provider tool. OpenBot can download and manage that tool for you and
-        checks for updates automatically. It can also use a compatible installation already on the computer running the
-        agent. The provider settings show which version is running.
+        Then pick a provider. In onboarding, in Server settings &gt; Providers or in the model picker, select one and
+        press <strong>Download</strong> if it needs a provider tool. OpenBot can download and manage that tool for you
+        and checks for updates automatically. It can also use a compatible installation already on the computer running
+        the agent. The provider settings show which version is running.
       </p>
       <p>
         Follow the provider's sign-in steps in OpenBot, or add an API key if that provider uses one. Some providers can
@@ -104,7 +104,7 @@ export function OpenBot101() {
         width={1415}
         height={1111}
         mountOn="How to Use OpenBot: Set Up Your First AI Agent"
-        caption="Open Providers in Settings to see which providers are connected and choose the default for new agents."
+        caption="Open Server settings > Providers to see which providers are connected and choose the default for new agents."
       />
 
       <h2>Your first task</h2>
@@ -160,15 +160,16 @@ export function OpenBot101() {
         assignment to start work.
       </p>
       <p>
-        You can stop a task, then choose <strong>Continue</strong>, <strong>Reassign</strong> or{" "}
-        <strong>Cancel task</strong> on its stopped-task card. <strong>Delete channel</strong> moves a channel to{" "}
-        <strong>Deleted channels</strong>, where you can preview it or choose <strong>Restore channel</strong>.
+        You can stop a task. Stopped tasks show in one list above the message box, where you can continue a task,
+        reassign it to another agent or select <strong>Cancel task</strong>. <strong>Delete channel</strong> moves a
+        channel to <strong>Deleted channels</strong>, where you can preview it or choose{" "}
+        <strong>Restore channel</strong>.
       </p>
       <ArticleImage
         src={aChannel}
-        alt="A channel called Launch room. Chief assigns the release note to Launch, Research reports which performance claims it could verify, and Launch posts the finished draft as a linked file."
-        width={2400}
-        height={1090}
+        alt="A channel called Launch room. The release note is assigned to Launch, Research reports which performance claims it could verify, and Launch posts the finished draft as a linked file."
+        width={2592}
+        height={1016}
         mountOn="How to Use OpenBot: Set Up Your First AI Agent"
         caption="One conversation shows who took each task and the results they returned."
       />
@@ -187,9 +188,10 @@ export function OpenBot101() {
 
       <h2>Routines: the work that repeats</h2>
       <p>
-        A routine repeats an instruction on a schedule. It can run in the agent's main chat or in a separate thread.
-        Each run starts a fresh provider session with selected recent conversation history. Its result and run history
-        remain available for you to check.
+        A routine repeats an instruction on a schedule. It runs in the background in its own thread, and its reports
+        return to the conversation that started it. Select <strong>Keep reports in the routine thread</strong> to leave
+        them there. Each routine keeps its own session across runs, so it remembers previous results and your replies in
+        its thread. Its result and run history remain available for you to check.
       </p>
       <p>
         Make “nothing to report” an acceptable result when there is no new information. The computer or server running
@@ -197,11 +199,11 @@ export function OpenBot101() {
       </p>
       <ArticleImage
         src={aRoutine}
-        alt="A routine in a thread. Two invoked routine markers sit above their instructions, and a side panel shows the schedule, on weekdays at 9:00 AM, with a successful run yesterday."
-        width={1696}
-        height={664}
+        alt="A routine in a chat. A short row marks the completed Morning launch brief run above its report, and a side panel shows the schedule, on weekdays at 9 AM, and the instruction."
+        width={2312}
+        height={824}
         mountOn="How to Use OpenBot: Set Up Your First AI Agent"
-        caption="The thread marks which turns a routine started, so a scheduled answer never reads as one you asked for."
+        caption="The chat marks which reports came from a routine, so a scheduled answer never reads as one you asked for."
       />
 
       <h2>Your team, on your own computer</h2>

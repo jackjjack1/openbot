@@ -53,6 +53,8 @@ export const messages = {
   "import.review.selected": "{total} 件中 {selected} 件を選択",
   "import.review.importItem": "{name} をインポート",
   "import.review.importing": "インポート中…",
+  "import.review.waitForResult":
+    "ファイル、スキル、メモリー、チャンネルのインポートが完了する前に、エージェントが表示されることがあります。インポートをやり直さずに、結果が表示されるまでお待ちください。",
   "import.review.channelNeedsMember": "インポートするには、このチャンネルのエージェントを 1 つ以上選択してください。",
   "import.review.channelWithout": "{names} を除いてインポートします。",
   "import.review.nameExists":
@@ -76,6 +78,8 @@ export const messages = {
   "import.source.hermesNoteServer":
     "サーバー上の Hermes フォルダーを読み込むか、Hermes から .zip ファイルをエクスポートします。",
   "import.source.hermesNoteExport": "Hermes から .zip ファイルをエクスポートします。",
+  "import.hermes.waitForResult":
+    "スキルとメモリーのインポートが完了する前に、エージェントが表示されることがあります。インポートをやり直さずに、結果が表示されるまでお待ちください。",
   "import.hermes.notFoundServer": "このサーバーに Hermes のプロファイルがありません",
   "import.hermes.notFoundServerNote":
     "OpenBot はサーバーの Hermes フォルダーを読み込みます。このコンピューターの Hermes を取り込むには、Hermes から .zip ファイルを書き出してください。",

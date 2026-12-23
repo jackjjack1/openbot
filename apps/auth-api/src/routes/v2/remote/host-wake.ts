@@ -2,15 +2,8 @@ import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { z } from "zod";
 import { runApiResponse } from "../../../server/effect-runtime";
-import { JSON_BODY_LIMIT, readRequestBytes } from "../../../server/json-body";
-import {
-  apiError,
-  hostedServerErrorResponse,
-  json,
-  requestHostedServerService,
-  schedule,
-  verifyRemoteServiceRequest,
-} from "../../../server/request-auth";
+import { hostedServerErrorResponse, json, requestHostedServerService, schedule } from "../../../server/request-auth";
+import { readSignedRemoteBody } from "../../../server/signed-remote-body";
 
 const hostWakeSchema = z.object({
   hostId: z.string().regex(/^[A-Za-z0-9:_-]{1,128}$/u),
@@ -23,18 +16,12 @@ export const Route = createFileRoute("/v2/remote/host-wake")({
       POST: ({ request }) =>
         runApiResponse(
           Effect.gen(function* () {
-            const body = new TextDecoder().decode(yield* readRequestBytes(request, JSON_BODY_LIMIT));
-            if (!(yield* verifyRemoteServiceRequest(request, body))) {
-              return apiError(401, "invalid_signature", "The Remote service signature is invalid.");
-            }
-            let parsed: ReturnType<typeof hostWakeSchema.safeParse>;
-            try {
-              parsed = hostWakeSchema.safeParse(JSON.parse(body));
-            } catch {
-              return apiError(400, "invalid_host", "The host is invalid.");
-            }
-            if (!parsed.success) return apiError(400, "invalid_host", "The host is invalid.");
-            const { hostId, wake } = parsed.data;
+            const body = yield* readSignedRemoteBody(request, hostWakeSchema, {
+              code: "invalid_host",
+              message: "The host is invalid.",
+            });
+            if (body instanceof Response) return body;
+            const { hostId, wake } = body;
             const hosting = requestHostedServerService();
             const state = yield* hosting.routeState(hostId);
             if (!wake || (state !== "sleeping" && state !== "starting")) return json({ hostId, state });

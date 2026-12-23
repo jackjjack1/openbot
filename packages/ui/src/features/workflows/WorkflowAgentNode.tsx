@@ -191,7 +191,7 @@ export function AgentNode(props: { id: string; agentId?: string; task?: string }
         </div>
       </Field>
       <AnswerProblems id={props.id} />
-      <ResultField id={props.id} running={run.running()} />
+      <ResultField id={props.id} running={run.running()} marksEmpty />
     </NodeShell>
   );
 }

@@ -22,7 +22,7 @@ const meta = {
   argTypes: {
     state: {
       control: "select",
-      options: ["sign-in", "checking", "signed-in", "not-needed", "sent", "not-needed-sent", "unavailable"],
+      options: ["loading", "sign-in", "checking", "signed-in", "not-needed", "sent", "not-needed-sent", "unavailable"],
     },
   },
   parameters: { layout: "centered", a11y: { test: "error" } },

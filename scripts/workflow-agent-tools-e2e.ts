@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { Effect } from "effect";
 import { z } from "zod";
 import { deferredCallArgumentsError, discoverTools, resolveDeferredTool } from "../src/backend/agent/tool-catalog";
@@ -553,6 +554,93 @@ try {
     libraryAfter,
   });
 
+  const notes = (count: number) => Array.from({ length: count }, () => ({ op: "add", kind: "note" }));
+  const refusedWith = (result: { ok: boolean; value: unknown }, text: string) =>
+    !result.ok && JSON.stringify(result.value).includes(text);
+  const board = await call("board", "edit_workflow", {
+    title: "Board",
+    ops: [...notes(INPUT_LIMITS.workflowNodes - 1), { op: "add", ref: "last", kind: "prompt" }],
+  });
+  check("a workflow with the most nodes is accepted", board.ok, board.value);
+  const { workflowId: boardId, ids: boardIds } = created.parse(board.value);
+  const boardBefore = await runCauseEffect(workflows.get(boardId));
+  const tooMany = await call("failure-nodes", "edit_workflow", { workflowId: boardId, ops: notes(6) });
+  check(
+    "an edit over the node limit is refused with the limit, the count and what counts",
+    refusedWith(tooMany, "at most 200 nodes, and this edit makes 206. Notes, texts and shapes count."),
+    tooMany.value,
+  );
+  const longText = await call("failure-text", "edit_workflow", {
+    workflowId: boardId,
+    ops: [{ op: "update", node: boardIds.last, fields: { text: "x".repeat(INPUT_LIMITS.workflowNodeText + 1) } }],
+  });
+  check(
+    "a text over the limit is refused with the node, the field, the limit and the count",
+    refusedWith(longText, `Node ${boardIds.last}: text holds at most 20000 characters, and this edit gives 20001.`),
+    longText.value,
+  );
+  const manyFields = await call("failure-fields", "edit_workflow", {
+    title: "Many fields",
+    ops: [
+      {
+        op: "add",
+        ref: "wide",
+        kind: "prompt",
+        fields: Object.fromEntries(
+          Array.from({ length: INPUT_LIMITS.workflowNodeFields + 1 }, (_, index) => [`field${index}`, "x"]),
+        ),
+      },
+    ],
+  });
+  check(
+    "a node with too many fields is refused with its ref, the limit and the count",
+    refusedWith(manyFields, "Node wide: a node holds at most 32 fields, and this edit makes 33."),
+    manyFields.value,
+  );
+  const badName = await call("failure-field-name", "edit_workflow", {
+    title: "Bad name",
+    ops: [{ op: "add", kind: "prompt", fields: { ["x".repeat(65)]: "x" } }],
+  });
+  check(
+    "an invalid field gives no limit as the cause",
+    refusedWith(badName, "The workflow has an invalid node or field."),
+    badName.value,
+  );
+  check(
+    "an edit over a limit saves nothing",
+    (await runCauseEffect(workflows.get(boardId))).revision === boardBefore.revision,
+  );
+  const swapped = await call("swap", "edit_workflow", {
+    workflowId: boardId,
+    ops: [...notes(1), { op: "remove", node: boardIds.last }],
+  });
+  check("one edit can replace a node of a full workflow", swapped.ok, swapped.value);
+  const sources = Array.from({ length: 21 }, (_, index) => ({ op: "add", ref: `from${index}`, kind: "prompt" }));
+  const targets = Array.from({ length: 21 }, (_, index) => ({ op: "add", ref: `to${index}`, kind: "llm" }));
+  const mesh = await call("mesh", "edit_workflow", { title: "Mesh", ops: [...sources, ...targets] });
+  const { workflowId: meshId, ids: meshIds } = created.parse(mesh.value);
+  const links = sources.flatMap((from) =>
+    targets.map((to) => ({ op: "connect", from: meshIds[from.ref], to: meshIds[to.ref] })),
+  );
+  const half = INPUT_LIMITS.workflowEdges / 2;
+  for (const start of [0, half]) {
+    const linked = await call(`mesh-${start}`, "edit_workflow", {
+      workflowId: meshId,
+      ops: links.slice(start, start + half),
+    });
+    check(`${start + half} edges are accepted`, linked.ok, linked.value);
+  }
+  const tooManyEdges = await call("failure-edges", "edit_workflow", {
+    workflowId: meshId,
+    ops: links.slice(INPUT_LIMITS.workflowEdges, INPUT_LIMITS.workflowEdges + 1),
+  });
+  check(
+    "an edit over the edge limit is refused with the limit and the count",
+    refusedWith(tooManyEdges, "at most 400 edges, and this edit makes 401."),
+    tooManyEdges.value,
+  );
+
+  const libraryBeforeEvents = (await runCauseEffect(workflows.list())).length;
   const badEvent = await call("failure-event", "edit_workflow", {
     title: "Pull request review",
     ops: [{ op: "add", kind: "trigger", fields: { trigger: "github", event: "pull_request.opened" } }],
@@ -562,7 +650,7 @@ try {
     !badEvent.ok &&
       JSON.stringify(badEvent.value).includes("pull_request.opened") &&
       JSON.stringify(badEvent.value).includes("pr.opened") &&
-      (await runCauseEffect(workflows.list())).length === libraryBefore,
+      (await runCauseEffect(workflows.list())).length === libraryBeforeEvents,
     badEvent.value,
   );
   const noEvent = await call("failure-no-event", "edit_workflow", {
@@ -573,7 +661,7 @@ try {
     "a messaging trigger without an event is refused, and makes no workflow",
     !noEvent.ok &&
       JSON.stringify(noEvent.value).includes("mention") &&
-      (await runCauseEffect(workflows.list())).length === libraryBefore,
+      (await runCauseEffect(workflows.list())).length === libraryBeforeEvents,
     noEvent.value,
   );
   const review = await call("event", "edit_workflow", {

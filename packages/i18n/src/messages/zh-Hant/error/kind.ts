@@ -6,6 +6,8 @@ export const messages = {
   "error.kind.network": "無法連線。請檢查你的網路連線，然後重試。",
   "error.kind.timeout": "請求耗時太久。請先確認操作是否已完成，再重試。",
   "error.kind.storage": "儲存空間不足。請在執行 OpenBot 的電腦上釋放一些空間，然後重試。",
+  "error.kind.databaseBusy":
+    "OpenBot 的資料庫正忙，無法儲存。請稍等片刻，然後重試。執行 OpenBot 的電腦上的其他程式可能會導致此問題。",
   "error.kind.filePermission": "OpenBot 沒有權限完成此操作。請檢查檔案或資料夾的權限，然後重試。",
   "error.kind.notFound": "找不到所需的檔案或資料夾。請將其恢復或選擇其他項目，然後重試。",
   "error.kind.readOnly": "該資料夾是隻讀的。請選擇可以寫入的資料夾，然後重試。",

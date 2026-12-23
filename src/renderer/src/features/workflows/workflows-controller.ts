@@ -66,6 +66,7 @@ import type { WorkflowHost } from "./workflows-port";
 const CACHED_WORKFLOWS = 20;
 const SAVE_DELAY_MS = 400;
 const REFRESH_DELAY_MS = 50;
+const GITHUB_CATALOG_REFRESH_MS = 60_000;
 const UPDATING_DELAY_MS = 400;
 const SAVE_RETRY_DELAYS_MS = [1_000, 4_000] as const;
 const VERSION_CLOCK_MARGIN_MS = 60_000;
@@ -149,6 +150,20 @@ const sameQueued = (left: WorkflowQueuedEvent, right: WorkflowQueuedEvent | unde
   left.source === right.source &&
   left.item === right.item &&
   left.receivedAt === right.receivedAt;
+
+const sameGitHubCatalog = (left: WorkflowGitHubCatalog | undefined, right: WorkflowGitHubCatalog | undefined) =>
+  left?.connected === right?.connected &&
+  left?.repositories.length === right?.repositories.length &&
+  (left?.repositories ?? []).every((repository, index) => {
+    const other = right?.repositories[index];
+    return (
+      repository.fullName === other?.fullName &&
+      repository.private === other.private &&
+      repository.canWrite === other.canWrite &&
+      repository.events === other.events &&
+      repository.receiving === other.receiving
+    );
+  });
 
 const sameRunPage = (left: RunPageLike, right: RunPageLike): boolean =>
   left.nextBefore === right.nextBefore &&
@@ -390,7 +405,9 @@ export function createWorkflowsController(
     () => (host.githubManageSupported() ? host.githubConnector : unavailableGitHub),
     () => host.hostName(),
   );
-  const [githubCatalog, setGitHubCatalog] = createSignal<WorkflowGitHubCatalog>();
+  const [githubCatalog, setGitHubCatalog] = createSignal<WorkflowGitHubCatalog | undefined>(undefined, {
+    equals: sameGitHubCatalog,
+  });
   const [githubOptions, setGitHubOptions] = createSignal<ReadonlyMap<string, WorkflowGitHubRepositoryOptions>>(
     new Map(),
   );
@@ -937,6 +954,13 @@ export function createWorkflowsController(
     });
     const stopFolders = host.onFoldersChanged(readFolders);
     const stopSpots = host.onSpot(receiveSpot);
+    const showsGitHubTrigger = () =>
+      untrack(stored)?.detail.graph.nodes.some(
+        (node) => node.kind === "trigger" && node.fields.trigger === "github",
+      ) === true;
+    const catalogTimer = setInterval(() => {
+      if (document.visibilityState !== "hidden" && showsGitHubTrigger()) readGitHubCatalog();
+    }, GITHUB_CATALOG_REFRESH_MS);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pagehide", leaveSpot);
     window.addEventListener("pagehide", keepPendingDeletes);
@@ -947,6 +971,7 @@ export function createWorkflowsController(
       stopSpots();
       leaveSpot();
       stopSpotSweep();
+      clearInterval(catalogTimer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pagehide", leaveSpot);
       window.removeEventListener("pagehide", keepPendingDeletes);

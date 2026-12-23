@@ -1,5 +1,11 @@
-import { feedbackSentIssue, feedbackSentItemType, feedbackWithdrawnItemType } from "@openbot/contracts/feedback";
+import {
+  type FeedbackStatus,
+  feedbackSentIssue,
+  feedbackSentItemType,
+  feedbackWithdrawnItemType,
+} from "@openbot/contracts/feedback";
 import type { ConversationMessage, WithdrawFeedbackInput } from "@openbot/contracts/ipc";
+import { feedbackCardText, readFeedbackCardText } from "@openbot/i18n/feedback-card";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
@@ -25,11 +31,11 @@ interface CardTarget {
 export type FeedbackCardWithdrawResult = FeedbackWithdrawResult | { readonly status: "notFound" };
 
 const FEEDBACK_WITHDRAWN_EVENT = "feedback.withdrawn";
+const FEEDBACK_STATUS_EVENT = "feedback.status";
 const logger = createOpenBotLogger("feedback-withdrawal");
 
 function cardTitle(text: string): string {
-  const prefix = sourceText("status.agent.feedbackSent", { title: "" });
-  return text.startsWith(prefix) ? text.slice(prefix.length) : text;
+  return readFeedbackCardText(text).title || text;
 }
 
 export class FeedbackWithdrawal {
@@ -74,6 +80,26 @@ export class FeedbackWithdrawal {
     return result;
   });
 
+  readonly showStatus = Effect.fn("FeedbackWithdrawal.showStatus")(function* (
+    this: FeedbackWithdrawal,
+    agentId: string,
+    threadId: string,
+    number: number,
+    status: FeedbackStatus,
+  ) {
+    const outcome = status.kind === "open" ? null : status;
+    yield* storedSync(() =>
+      this.#changeCards(agentId, threadId, number, FEEDBACK_STATUS_EVENT, (card) => ({
+        ...card,
+        text: feedbackCardText(cardTitle(card.text), outcome),
+      })),
+    ).pipe(
+      Effect.catchTag("StoredStateFailure", ({ cause }) =>
+        Effect.sync(() => logger.warn("The status of a report was not saved.", { error: toLogValue(cause) })),
+      ),
+    );
+  });
+
   #target(input: WithdrawFeedbackInput): CardTarget | null {
     const agent = this.#store.list().find((candidate) => candidate.id === input.agentId);
     if (!agent?.threadId) return null;
@@ -87,22 +113,40 @@ export class FeedbackWithdrawal {
   }
 
   #markWithdrawn(agentId: string, threadId: string, number: number, card?: CardTarget): void {
+    this.#changeCards(
+      agentId,
+      threadId,
+      number,
+      FEEDBACK_WITHDRAWN_EVENT,
+      (message) => ({
+        ...message,
+        itemType: feedbackWithdrawnItemType(number),
+        text: sourceText("status.agent.feedbackWithdrawn", { title: cardTitle(message.text) }),
+      }),
+      card,
+    );
+  }
+
+  #changeCards(
+    agentId: string,
+    threadId: string,
+    number: number,
+    eventType: string,
+    change: (message: ConversationMessage) => ConversationMessage,
+    card?: CardTarget,
+  ): void {
     const taskId =
       this.#tasks.openTaskIds(agentId).find((candidate) => this.#tasks.threadId(candidate) === threadId) ?? null;
     const current = taskId ? this.#tasks.read(agentId, taskId) : this.#conversation.ensureSnapshot(agentId, threadId);
     const loaded = current.threadId === threadId;
     const snapshot = structuredClone(current);
-    const removed = (message: ConversationMessage): ConversationMessage => ({
-      ...message,
-      itemType: feedbackWithdrawnItemType(number),
-      text: sourceText("status.agent.feedbackWithdrawn", { title: cardTitle(message.text) }),
-    });
     const changed: ConversationMessage[] = [];
     if (loaded)
       snapshot.messages = snapshot.messages.map((message) => {
         const issue = feedbackSentIssue(message);
         if (!issue || issue.withdrawn || issue.number !== number) return message;
-        const next = removed(message);
+        const next = change(message);
+        if (next.text === message.text) return message;
         changed.push(next);
         return next;
       });
@@ -111,16 +155,19 @@ export class FeedbackWithdrawal {
       threadId,
       feedbackSentItemType(number),
     );
-    for (const message of card ? [card.message, ...stored] : stored)
-      if (!changed.some((candidate) => candidate.id === message.id) && feedbackSentIssue(message)?.withdrawn === false)
-        changed.push(removed(message));
+    for (const message of card ? [card.message, ...stored] : stored) {
+      if (changed.some((candidate) => candidate.id === message.id) || feedbackSentIssue(message)?.withdrawn !== false)
+        continue;
+      const next = change(message);
+      if (next.text !== message.text) changed.push(next);
+    }
     if (changed.length === 0) return;
     const revision = this.#store.database.persistConversationChanges({
       agentId,
       threadId,
       activeTurnId: loaded ? snapshot.activeTurnId : this.#store.database.readActiveTurnId(agentId, threadId),
       changedMessages: changed,
-      eventType: FEEDBACK_WITHDRAWN_EVENT,
+      eventType,
       detail: {},
     });
     if (loaded) {

@@ -56,4 +56,25 @@ export const messages = {
   "mobile.link.template.error.loadFailed": "Nie udało się odczytać udostępnionego agenta. Spróbuj ponownie.",
   "mobile.link.template.error.unsupported":
     "Ten serwer nie może dodawać udostępnionych agentów. Zaktualizuj OpenBot na komputerze, na którym działa serwer.",
+  "mobile.link.mcpInstall.signInTitle": "Zaloguj się, aby dodać ten serwer MCP",
+  "mobile.link.mcpInstall.signInDescription":
+    "Zeskanuj kod QR w OpenBot na komputerze. Potem możesz sprawdzić serwer MCP przed dodaniem.",
+  "mobile.link.mcpInstall.description": "Zewnętrzny link prosi o dodanie serwera MCP {name} pod adresem {url}.",
+  "mobile.link.mcpInstall.notSaved":
+    "OpenBot nic nie zapisze, dopóki nie sprawdzisz danych i nie stukniesz Dodaj na następnej stronie. Kontynuuj tylko, jeśli ufasz temu linkowi.",
+  "mobile.link.mcpInstall.server.title": "Dodaj do serwera",
+  "mobile.link.mcpInstall.server.footer": "Na liście są tylko serwery, na których możesz zarządzać serwerami MCP.",
+  "mobile.link.mcpInstall.server.none":
+    "Nie możesz dodawać serwerów MCP na swoich serwerach. Poproś właściciela lub administratora albo zaktualizuj OpenBot na serwerze.",
+  "mobile.link.mcpInstall.refused.title": "Nie można dodać tego serwera MCP",
+  "mobile.link.mcpInstall.refused.config":
+    "Ten link jest uszkodzony albo ma format, którego OpenBot nie umie odczytać.",
+  "mobile.link.mcpInstall.refused.name": "Ten link nie ma prawidłowej nazwy serwera.",
+  "mobile.link.mcpInstall.refused.stdio":
+    "Ten link prosi o uruchomienie polecenia. Linki mogą dodawać tylko zdalne serwery MCP (HTTP). Aby dodać polecenie, dodaj serwer ręcznie w ustawieniach serwera.",
+  "mobile.link.mcpInstall.refused.transport":
+    "Ten link używa transportu SSE. Linki mogą dodawać tylko serwery MCP, które używają Streamable HTTP.",
+  "mobile.link.mcpInstall.refused.credentials":
+    "Ten link zawiera nagłówki lub wartości środowiska, na przykład klucze. OpenBot nie pobiera ich z linku. Dodaj serwer ręcznie.",
+  "mobile.link.mcpInstall.refused.url": "Ten link nie ma prawidłowego adresu serwera http lub https.",
 } as const satisfies PartialTranslation<typeof source>;

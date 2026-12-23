@@ -197,7 +197,7 @@ export const messages = {
   "provider.geminiKey.label": "מפתח Gemini API",
   "provider.claudeKey.title": "מפתח Anthropic API",
   "provider.claudeKey.description":
-    "אפשר לשמור מפתח Anthropic API במארח. Anthropic מחייבת כל בקשה בקרדיט ה-API של המפתח, ולא במינוי Claude. כדי להשתמש בו עבור סוכן, יש לבחור את חשבון מפתח ה-API בתפריט המודל של הסוכן. כש-Claude לא מחובר, כל הסוכנים משתמשים במפתח.",
+    "אפשר לשמור מפתח Anthropic API במארח. Anthropic מחייבת כל בקשה בקרדיט ה-API של המפתח, ולא במינוי Claude. כדי להשתמש בו עבור סוכן, יש לבחור את חשבון מפתח ה-API בתפריט המודל של הסוכן. אם מעולם לא הייתה התחברות אל Claude, או לאחר ניתוק שלו, כל הסוכנים משתמשים במפתח. אם ההתחברות אל Claude פגה, הסוכנים בחשבון הזה נעצרים עד להתחברות מחדש.",
   "provider.claudeKey.label": "מפתח Anthropic API",
   "provider.codexKey.title": "התחברות עם מפתח OpenAI API",
   "provider.codexKey.description":
@@ -223,6 +223,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "כל חשבון Cursor אחרי הראשון משתמש במפתח API. יש ליצור מפתח בלוח הבקרה של Cursor, תחת Integrations, ולהדביק אותו כאן. המפתח נשמר במארח.",
   "provider.cursorKey.label": "מפתח Cursor API",
+  "provider.openCodeAccountKey.title": "הוספת חשבון OpenCode Go",
+  "provider.openCodeAccountKey.description":
+    "כל חשבון OpenCode אחרי הראשון משתמש במפתח OpenCode Go. צרו מפתח במסוף OpenCode והדביקו אותו כאן. המפתח נשמר במחשב הזה.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "כל חשבון OpenCode אחרי הראשון משתמש במפתח OpenCode Go. צרו מפתח במסוף OpenCode והדביקו אותו כאן. המפתח נשמר במארח.",
   "provider.inceptionKey.title": "מפתח Inception API",
   "provider.inceptionKey.description":
     "אפשר לשמור מפתח Inception API במחשב הזה כדי להשתמש במודלים של Mercury. OpenBot מריץ אותם ב-Pi CLI שהוא מוריד.",
@@ -353,10 +358,13 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "מפתח Gemini API שמור משמש במקום התחברות עם Google. כדי להשתמש בתוכנית Google ובמודלים שלה, הסר את המפתח.",
   "provider.settings.claudeKeyInUse":
-    "Anthropic מחייבת את קרדיט ה-API של המפתח, ולא את מינוי Claude. יש לבחור את חשבון מפתח ה-API בתפריט המודל של סוכן. כש-Claude לא מחובר, כל הסוכנים משתמשים במפתח.",
+    "Anthropic מחייבת את קרדיט ה-API של המפתח, ולא את מינוי Claude. יש לבחור את חשבון מפתח ה-API בתפריט המודל של סוכן. אם מעולם לא הייתה התחברות אל Claude, או לאחר ניתוק שלו, כל הסוכנים משתמשים במפתח. אם ההתחברות אל Claude פגה, הסוכנים בחשבון הזה נעצרים עד להתחברות מחדש.",
   "provider.settings.codexKeyInUse":
     "ChatGPT משתמש במפתח הזה, ולא בתוכנית ChatGPT שלך. OpenAI מחייבת כל בקשה במפתח. השימוש בתוכנית לא מוצג.",
   "provider.settings.codexKeyAlternative": "או להתחבר עם מפתח OpenAI API. OpenAI מחייבת כל בקשה במפתח.",
+  "provider.settings.claudeKeyAlternative":
+    "או להשתמש במפתח Anthropic API. הוא עובד בלי תוכנית Claude, ו-Anthropic מחייבת כל בקשה למפתח.",
+  "provider.settings.claudePlanHint": "כניסה ל-Claude דורשת תוכנית Claude שכוללת את Claude Code.",
   "provider.settings.museKeyInUse": "Muse משתמש במפתח הזה, לא בהתחברות שלך. כדי להשתמש בהתחברות, יש להסיר את המפתח.",
   "provider.settings.addKey": "הוספת מפתח",
   "provider.settings.changeKey": "החלפת מפתח",

@@ -23,8 +23,6 @@ const BASE64_CHUNK_SIZE = 0x8000;
 
 export interface WordFilePreviewProps {
   bytes: Uint8Array | null;
-  loading?: boolean;
-  error?: string | null;
   onOpenLink?: ((url: string) => void) | undefined;
   class?: string;
 }
@@ -409,7 +407,7 @@ function WordPageSheet(props: {
 export function WordFilePreview(props: WordFilePreviewProps) {
   const { t } = useText();
   const parsed = createMemo(() => {
-    if (props.loading || props.error || !props.bytes) return null;
+    if (!props.bytes) return null;
     try {
       return parseWordDocument(props.bytes);
     } catch {
@@ -418,8 +416,6 @@ export function WordFilePreview(props: WordFilePreviewProps) {
   });
 
   const status = () => {
-    if (props.loading) return t("common.loading");
-    if (props.error) return props.error;
     if (props.bytes) return t("preview.document.readFailed");
     return t("preview.unavailable");
   };

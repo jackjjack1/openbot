@@ -330,6 +330,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot no puede ver {repository} en GitHub.",
   "mobile.workflow.github.alert.readOnly": "OpenBot no puede cambiar incidencias ni pull requests en {repository}.",
   "mobile.workflow.github.alert.eventsOff": "GitHub aún no envía eventos de {repository}.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot no recibe eventos de {repository} ahora. Los eventos nuevos no inician ejecuciones hasta que se vuelva a conectar.",
   "mobile.workflow.github.alert.noEvent":
     "El activador no es un evento de GitHub. Elige un repositorio y toma el número de la entrada.",
   "mobile.workflow.github.alert.pullRequestOnly":
@@ -425,6 +427,10 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "Mención a OpenBot",
   "mobile.workflow.telegram.text": "El texto contiene",
   "mobile.workflow.telegram.anyText": "Cualquier texto",
+  "mobile.workflow.telegram.directChatText":
+    "En un chat directo con el bot, un mensaje con este texto inicia el flujo de trabajo.",
+  "mobile.workflow.telegram.directChatNoText":
+    "Para iniciar el flujo de trabajo desde un chat directo con el bot, añade texto arriba.",
   "mobile.workflow.telegram.on": "En",
   "mobile.workflow.telegram.sameMessage": "Mismo mensaje",
   "mobile.workflow.telegram.action": "Acción",

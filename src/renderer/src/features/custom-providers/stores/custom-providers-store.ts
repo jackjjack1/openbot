@@ -2,6 +2,7 @@ import type {
   CustomProviderRestart,
   CustomProviderSummary,
   SaveCustomProviderInput,
+  UnreadableCustomProvider,
   UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import { currentText } from "@openbot/ui/text";
@@ -11,6 +12,7 @@ import type { CustomProvidersEndpointApi } from "../custom-providers-port";
 
 interface CustomProvidersState {
   providers: CustomProviderSummary[];
+  unreadable: UnreadableCustomProvider[];
   loaded: boolean;
 }
 
@@ -33,8 +35,9 @@ async function tracked<T>(
 }
 
 export function createCustomProvidersStore(api: () => CustomProvidersEndpointApi | undefined) {
-  const [state, setState] = createStore<CustomProvidersState>({ providers: [], loaded: false });
+  const [state, setState] = createStore<CustomProvidersState>({ providers: [], unreadable: [], loaded: false });
   let listVersion = 0;
+  let unreadableVersion = 0;
 
   function apply(providers: CustomProviderSummary[]): void {
     listVersion += 1;
@@ -48,6 +51,17 @@ export function createCustomProvidersStore(api: () => CustomProvidersEndpointApi
     return state.providers;
   }
 
+  function unreadableCustomProviders(): UnreadableCustomProvider[] {
+    return state.unreadable;
+  }
+
+  function applyUnreadable(unreadable: UnreadableCustomProvider[]): void {
+    unreadableVersion += 1;
+    setState((current) => {
+      current.unreadable = unreadable;
+    });
+  }
+
   function customProvidersLoaded(): boolean {
     return state.loaded;
   }
@@ -56,8 +70,16 @@ export function createCustomProvidersStore(api: () => CustomProvidersEndpointApi
     const group = api();
     if (!group) return;
     const readVersion = ++listVersion;
+    const unreadable = refreshUnreadable(group);
     const providers = await group.list();
     if (listVersion === readVersion) apply(providers);
+    await unreadable;
+  }
+
+  async function refreshUnreadable(group: CustomProvidersEndpointApi): Promise<void> {
+    const readVersion = ++unreadableVersion;
+    const unreadable = await group.listUnreadable().catch(() => null);
+    if (unreadable && unreadableVersion === readVersion) applyUnreadable(unreadable);
   }
 
   async function saveCustomProvider(input: SaveCustomProviderInput): Promise<CustomProviderRestart> {
@@ -84,8 +106,21 @@ export function createCustomProvidersStore(api: () => CustomProvidersEndpointApi
     return result.restart;
   }
 
+  async function removeUnreadableCustomProvider(key: string): Promise<void> {
+    const group = api();
+    if (!group) throw new Error(currentText().t("customProvider.removeUnavailable"));
+    try {
+      applyUnreadable(await tracked("custom_provider_removed", () => group.removeUnreadable({ key })));
+    } catch (error) {
+      await refreshUnreadable(group);
+      throw error;
+    }
+  }
+
   return {
     customProviders,
+    unreadableCustomProviders,
+    removeUnreadableCustomProvider,
     customProvidersLoaded,
     refreshCustomProviders,
     saveCustomProvider,

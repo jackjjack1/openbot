@@ -17,12 +17,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { haptics } from "@/shared/lib/haptics";
 import { END_X, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { Reply } from "@/shared/ui/icons";
-import {
-  ChatNoHoldAreaContext,
-  ChatSwipeGestureContext,
-  ChatTimeRevealContext,
-  MESSAGE_TIME_WIDTH,
-} from "./chat-swipe-gesture";
+import { ChatNoHoldAreaContext, ChatSwipeGestureContext, ChatTimeRevealContext } from "./chat-swipe-gesture";
 
 const HOLD_MS = 500;
 const PRESS_DELAY_MS = 120;
@@ -125,7 +120,7 @@ export function ChatMessageGesture({
         if (timeReveal) scheduleOnRN(timeReveal.mount);
       })
       .onUpdate((event) => {
-        timeReveal?.offset.set(resisted(-event.translationX * END_X, MESSAGE_TIME_WIDTH, TIMES_OVERSCROLL));
+        timeReveal?.offset.set(resisted(-event.translationX * END_X, timeReveal.width, TIMES_OVERSCROLL));
       })
       .onFinalize(() => {
         timeReveal?.offset.set(withSpring(0, TIMES_SETTLE));

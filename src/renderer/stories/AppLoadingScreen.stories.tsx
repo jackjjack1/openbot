@@ -32,6 +32,19 @@ export const Sequence: Story = {};
 
 export const FastLoad: Story = { args: { readyAfterMs: 300 } };
 
+export const Layers: Story = {
+  args: { readyAfterMs: 1500 },
+  render: (args) => (
+    <SplashPlayground readyAfterMs={args.readyAfterMs}>
+      {(ready, onExited) => <AppLoadingScreen scene="layers" ready={ready()} onExited={onExited} />}
+    </SplashPlayground>
+  ),
+};
+
+export const LayersSlow: Story = {
+  render: () => <AppLoadingScreen scene="layers" title="Loading OpenBot" />,
+};
+
 export const Loading: Story = {
   render: () => <AppLoadingScreen />,
 };

@@ -739,6 +739,7 @@ export function RoutineEditor({
       value={trigger === "webhook" ? "webhook" : scheduleDraft.kind}
       webhook={Boolean(webhookRoutine || eventsSupported)}
       once={onceSupported || savedSchedule.kind === "once"}
+      interval={scheduleDraft.kind === "interval"}
       disabled={disabled}
       onSelect={selectTrigger}
     />
@@ -773,6 +774,7 @@ export function RoutineEditor({
           draft={scheduleDraft}
           disabled={disabled}
           header={triggerPicker}
+          timeZone={timezone}
           onChange={setSchedule}
           footer={
             routine ? (

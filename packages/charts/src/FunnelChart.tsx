@@ -114,8 +114,8 @@ export function FunnelChart(props: FunnelChartProps) {
     const isVertical = vertical();
     const straight = props.edges === "straight";
     const layers = Math.max(1, Math.round(props.layers ?? DEFAULT_LAYERS));
-    const segWidth = isVertical ? width : (width - GAP * (count - 1)) / Math.max(1, count);
-    const segHeight = isVertical ? (height - GAP * (count - 1)) / Math.max(1, count) : height;
+    const segWidth = isVertical ? width : segmentLength(width, count);
+    const segHeight = isVertical ? segmentLength(height, count) : height;
     const share = (value: number) => (first > 0 ? Math.max(0, value) / first : 0);
     return stages.map((stage, index) => {
       const start = share(stage.value);
@@ -411,6 +411,10 @@ function conversionShare(stages: readonly FunnelStage[], index: number, base: Fu
   const value = stages[index]?.value ?? 0;
   const reference = base === "first" ? stages[0]?.value : stages[Math.max(0, index - 1)]?.value;
   return reference !== undefined && reference > 0 ? value / reference : 0;
+}
+
+function segmentLength(length: number, count: number): number {
+  return Math.max(0, (length - GAP * (count - 1)) / Math.max(1, count));
 }
 
 function ringTransform(vertical: boolean, center: number, scale: number): string {

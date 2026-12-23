@@ -11,6 +11,7 @@ const PAGE_ROUTES = [
   "/_home/es",
   "/_home/fr",
   "/_home/he",
+  "/_home/id",
   "/_home/it",
   "/_home/ja",
   "/_home/ko",

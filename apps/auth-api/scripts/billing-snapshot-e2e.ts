@@ -131,25 +131,31 @@ function stripeSubscription(
   currency: string,
   amount: number,
   interval: string,
-  quantity = 1,
+  cancelAtPeriodEnd = false,
 ) {
   return {
     id,
     status,
     currency,
-    cancel_at_period_end: false,
-    items: { data: [{ price: { currency, unit_amount: amount, recurring: { interval } }, quantity }] },
+    cancel_at_period_end: cancelAtPeriodEnd,
+    items: { data: [{ price: { currency, unit_amount: amount, recurring: { interval } }, quantity: 1 }] },
     discounts: [],
   };
 }
 
-function stripeLicenseSubscription(id: string, currency: string, users: number) {
+function stripeLicenseSubscription(
+  id: string,
+  currency: string,
+  users: number,
+  status = "active",
+  cancelAtPeriodEnd = false,
+) {
   const plan = { tier: "team", interval: "month", bundle: false } as const;
   return {
     id,
-    status: "active",
+    status,
     currency,
-    cancel_at_period_end: false,
+    cancel_at_period_end: cancelAtPeriodEnd,
     items: {
       data: [
         {
@@ -192,11 +198,18 @@ const SnapshotMetrics = Schema.Struct({
   snapshot_date: Schema.String,
   mrr: Schema.Int,
   arr: Schema.Int,
+  renewing_mrr: Schema.Int,
+  cancel_scheduled_mrr: Schema.Int,
   overdue_mrr: Schema.Int,
+  trial_mrr: Schema.Int,
   paying_accounts: Schema.Int,
   paid_servers: Schema.Int,
   cancellations_scheduled: Schema.Int,
   license_mrr: Schema.Int,
+  license_renewing_mrr: Schema.Int,
+  license_cancel_scheduled_mrr: Schema.Int,
+  license_overdue_mrr: Schema.Int,
+  license_trial_mrr: Schema.Int,
   license_accounts: Schema.Int,
   licensed_users: Schema.Int,
   total_mrr: Schema.Int,
@@ -265,11 +278,18 @@ async function snapshotSkipsTerminalAndBadRows() {
     snapshot_date: DAY,
     mrr: 1_100 + 2_200 + 1_000,
     arr: (1_100 + 2_200 + 1_000) * 12,
+    renewing_mrr: 1_100 + 2_200,
+    cancel_scheduled_mrr: 0,
     overdue_mrr: 1_000,
+    trial_mrr: 1_100,
     paying_accounts: 3,
     paid_servers: 1,
     cancellations_scheduled: 0,
     license_mrr: 11_000,
+    license_renewing_mrr: 11_000,
+    license_cancel_scheduled_mrr: 0,
+    license_overdue_mrr: 0,
+    license_trial_mrr: 0,
     license_accounts: 1,
     licensed_users: 7,
     total_mrr: 1_100 + 2_200 + 1_000 + 11_000,
@@ -287,6 +307,86 @@ async function snapshotSkipsTerminalAndBadRows() {
     calls,
   });
   check("a finished snapshot keeps no progress rows", progressRows(database) === 0, progressRows(database));
+}
+
+async function snapshotSplitsMrrByRenewalStatus() {
+  const database = migratedDatabase([
+    { id: "sub_renews", status: "active" },
+    { id: "sub_cancels", status: "active" },
+    { id: "sub_late", status: "past_due" },
+    { id: "sub_late_cancels", status: "past_due" },
+    { id: "sub_trial", status: "trialing" },
+    { id: "sub_trial_cancels", status: "trialing" },
+    { id: "sub_recovers", status: "active" },
+    { id: "lic_renews", status: "active", licenseUsers: 7 },
+    { id: "lic_cancels", status: "active", licenseUsers: 7 },
+    { id: "lic_late", status: "past_due", licenseUsers: 7 },
+    { id: "lic_trial", status: "trialing", licenseUsers: 7 },
+    { id: "lic_trial_cancels", status: "trialing", licenseUsers: 7 },
+  ]);
+  let recoveryCalls = 0;
+  const calls: string[] = [];
+  const fetcher = stripeFetch(
+    {
+      sub_renews: stripeSubscription("sub_renews", "active", "usd", 1_000, "month"),
+      sub_cancels: stripeSubscription("sub_cancels", "active", "usd", 200, "month", true),
+      sub_late: stripeSubscription("sub_late", "past_due", "usd", 30, "month"),
+      sub_late_cancels: stripeSubscription("sub_late_cancels", "past_due", "usd", 4, "month", true),
+      sub_trial: stripeSubscription("sub_trial", "trialing", "usd", 60_000, "year"),
+      sub_trial_cancels: stripeSubscription("sub_trial_cancels", "trialing", "usd", 700, "month", true),
+      sub_recovers: () => {
+        recoveryCalls += 1;
+        return recoveryCalls === 1 ? 503 : stripeSubscription("sub_recovers", "active", "usd", 10_000, "month");
+      },
+      lic_renews: stripeLicenseSubscription("lic_renews", "eur", 7),
+      lic_cancels: stripeLicenseSubscription("lic_cancels", "eur", 7, "active", true),
+      lic_late: stripeLicenseSubscription("lic_late", "eur", 7, "past_due"),
+      lic_trial: stripeLicenseSubscription("lic_trial", "eur", 7, "trialing"),
+      lic_trial_cancels: stripeLicenseSubscription("lic_trial_cancels", "eur", 7, "trialing", true),
+    },
+    calls,
+  );
+  const bindings = { ...BINDINGS, DB: sqliteD1(database, []) };
+  const first = await Effect.runPromiseExit(captureBillingSnapshot(bindings, NOW, fetcher));
+  const waiting = storedEvents(database).length === 0 && progressRows(database) === 12;
+  calls.length = 0;
+  const second = await Effect.runPromiseExit(captureBillingSnapshot(bindings, NOW + 5 * 60_000, fetcher));
+  check(
+    "the next tick takes the trials from the saved progress",
+    Exit.isSuccess(first) && waiting && Exit.isSuccess(second) && JSON.stringify(readIds(calls)) === '["sub_recovers"]',
+    { waiting, calls: readIds(calls) },
+  );
+  const [event] = storedEvents(database);
+  const expected = {
+    snapshot_date: DAY,
+    mrr: 11_234,
+    arr: 11_234 * 12,
+    renewing_mrr: 11_000,
+    cancel_scheduled_mrr: 200,
+    overdue_mrr: 34,
+    trial_mrr: 5_000,
+    paying_accounts: 5,
+    paid_servers: 0,
+    cancellations_scheduled: 2,
+    license_mrr: 33_000,
+    license_renewing_mrr: 11_000,
+    license_cancel_scheduled_mrr: 11_000,
+    license_overdue_mrr: 11_000,
+    license_trial_mrr: 11_000,
+    license_accounts: 3,
+    licensed_users: 21,
+    total_mrr: 44_234,
+    total_arr: 44_234 * 12,
+    skipped_subscriptions: 0,
+  };
+  check(
+    "MRR is split by renewal status, and trials stay outside MRR",
+    JSON.stringify(event) === JSON.stringify(expected),
+    {
+      expected,
+      actual: event ?? null,
+    },
+  );
 }
 
 async function transientStripeFailureIsRetriedThenSkipped() {
@@ -443,6 +543,7 @@ async function allRowsBadFailsTheRun() {
 let passed = false;
 try {
   await snapshotSkipsTerminalAndBadRows();
+  await snapshotSplitsMrrByRenewalStatus();
   await transientStripeFailureIsRetriedThenSkipped();
   await stripeReadsAreBoundedPerTick();
   await persistentStripeOutageStopsRetrying();

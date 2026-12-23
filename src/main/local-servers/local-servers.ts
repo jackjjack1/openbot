@@ -4,6 +4,7 @@ import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable, Writable } from "node:stream";
+import { parseFeedback } from "@openbot/contracts/feedback";
 import {
   type AgentSummary,
   isAgentSummary,
@@ -16,6 +17,7 @@ import { registerSecretValue } from "@openbot/logging";
 import { Deferred, Duration, Effect, Exit, Schema, Scope, Semaphore } from "effect";
 import { CLAUDE_USER_CONFIG_DIR_VARIABLE, claudeUserConfigDirectory } from "../../backend/claude-user-config";
 import { causeHelpers } from "../../backend/effect-boundary";
+import { AuthApiError } from "../central-auth-manager";
 import type { RemoteMemberRecord } from "../central-auth-records";
 import {
   formatLocalServerCommand,
@@ -184,6 +186,67 @@ const MARKETPLACE_READS: ReadonlyArray<{ method: "GET" | "POST"; download: boole
 
 const CONNECT_STARTS: ReadonlySet<string> = new Set(["/v2/slack/authorize", "/v2/discord/authorize"]);
 
+const decodeFeedbackNumber = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ number: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)) })),
+);
+
+const decodeFeedbackCommentOnly = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ commentOnly: Schema.optional(Schema.Boolean) })),
+);
+
+function sentFeedbackBody(body: string | undefined): string {
+  const feedback = parseFeedback(JSON.parse(body ?? ""));
+  if (!feedback) throw new Error("The feedback is not valid.");
+  const { commentOnly } = decodeFeedbackCommentOnly(body);
+  return JSON.stringify(commentOnly === undefined ? feedback : { ...feedback, commentOnly });
+}
+
+function feedbackNumberBody(body: string | undefined): string {
+  return JSON.stringify({ number: decodeFeedbackNumber(body).number });
+}
+
+const FEEDBACK_WRITES: ReadonlyMap<string, (body: string | undefined) => string> = new Map([
+  ["/v1/feedback", sentFeedbackBody],
+  ["/v1/feedback/withdraw", feedbackNumberBody],
+  ["/v1/feedback/follow-up", feedbackNumberBody],
+]);
+
+function allowedFeedbackWrite(
+  request: LocalServerMarketplaceRequest,
+  path: string,
+  decodeBody: (body: string | undefined) => string,
+): { path: string; init: RequestInit } | null {
+  if (request.method !== "POST" || request.download) return null;
+  try {
+    return {
+      path,
+      init: {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: decodeBody(request.body),
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+type AccountErrorDetail = Pick<
+  Extract<LocalServerCommand, { type: "marketplace" }>,
+  "status" | "code" | "retryAfterSeconds"
+>;
+
+function accountErrorDetail(cause: unknown): AccountErrorDetail {
+  if (!(cause instanceof AuthApiError)) return {};
+  return {
+    status: cause.status,
+    code: cause.code,
+    ...(cause.retryAfterSeconds !== undefined && Number.isFinite(cause.retryAfterSeconds)
+      ? { retryAfterSeconds: cause.retryAfterSeconds }
+      : {}),
+  };
+}
+
 const installReceiptSchema = Schema.Struct({ receiptId: Schema.String });
 const decodeInstallReceipt = Schema.decodeUnknownSync(Schema.fromJsonString(installReceiptSchema));
 const connectStartSchema = Schema.Struct({
@@ -229,6 +292,8 @@ function allowedMarketplaceRead(
   if (url.origin !== apiOrigin || url.pathname.includes("%")) return null;
   if (CONNECT_STARTS.has(url.pathname))
     return url.search === "" ? allowedConnectStart(request, url.pathname, hostId) : null;
+  const feedbackBody = FEEDBACK_WRITES.get(url.pathname);
+  if (feedbackBody) return url.search === "" ? allowedFeedbackWrite(request, url.pathname, feedbackBody) : null;
   const allowed = MARKETPLACE_READS.some(
     (read) => read.method === request.method && read.download === request.download && read.path.test(url.pathname),
   );
@@ -363,7 +428,13 @@ export class LocalServers {
     };
   }
 
-  readonly accountChanged = Effect.fn("LocalServers.accountChanged")(
+  readonly accountChanged = Effect.fn("LocalServers.accountChanged")(function* (this: LocalServers) {
+    if (this.#stopped) return;
+    for (const id of this.#ready.keys()) this.#sendAccount(id);
+    yield* this.#publishForAccount();
+  });
+
+  readonly #publishForAccount = Effect.fn("LocalServers.publishForAccount")(
     function* (this: LocalServers) {
       if (this.#stopped) return;
       const accountId = this.#options.account.accountId();
@@ -612,6 +683,7 @@ export class LocalServers {
               type: "marketplace",
               id: request.id,
               error: cause instanceof Error ? cause.message : sourceText("error.team.requestFailed"),
+              ...accountErrorDetail(cause),
             }),
           ),
           Effect.flatMap((command) =>
@@ -624,6 +696,10 @@ export class LocalServers {
         { startImmediately: true },
       ),
     );
+  }
+
+  #sendAccount(id: string): void {
+    this.#send(id, { type: "account", signedIn: this.#options.account.accountId() !== null });
   }
 
   #send(id: string, command: LocalServerCommand): void {
@@ -809,6 +885,7 @@ export class LocalServers {
       const summary = yield* this.#options.remoteServers.attachLocalServer(attach).pipe(toLocalServerFailure);
       this.#options.log.info(`A server on this computer started (pid ${child.pid ?? "unknown"}).`);
       this.#ready.set(entry.id, value);
+      this.#sendAccount(entry.id);
       const register = this.#accountSteps.withPermit(this.#publishUnlocked(entry, running));
       if (awaitRegistration) yield* register;
       else this.#background(register);

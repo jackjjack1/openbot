@@ -98,8 +98,6 @@ export type DashboardCardBody =
   | DashboardNumbersBody
   | { kind: "text"; text: string };
 
-export type DashboardCardKind = DashboardCardBody["kind"];
-
 export interface DashboardCard {
   id: string;
   agentId: string;

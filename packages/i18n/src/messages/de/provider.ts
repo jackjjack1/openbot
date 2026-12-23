@@ -206,7 +206,7 @@ export const messages = {
   "provider.geminiKey.label": "Gemini-API-Schlüssel",
   "provider.claudeKey.title": "Anthropic-API-Schlüssel",
   "provider.claudeKey.description":
-    "Speichere einen Anthropic-API-Schlüssel auf dem Host. Anthropic berechnet jede Anfrage über das API-Guthaben des Schlüssels, nicht über dein Claude-Abo. Um ihn für einen Agenten zu verwenden, wähle das Konto „API-Schlüssel“ im Modellmenü des Agenten. Wenn Claude nicht angemeldet ist, verwenden alle Agenten den Schlüssel.",
+    "Speichere einen Anthropic-API-Schlüssel auf dem Host. Anthropic berechnet jede Anfrage über das API-Guthaben des Schlüssels, nicht über dein Claude-Abo. Um ihn für einen Agenten zu verwenden, wähle das Konto „API-Schlüssel“ im Modellmenü des Agenten. Wenn du dich nie bei Claude angemeldet hast oder Claude trennst, verwenden alle Agenten den Schlüssel. Wenn deine Claude-Anmeldung abläuft, halten die Agenten dieses Kontos an, bis du dich erneut anmeldest.",
   "provider.claudeKey.label": "Anthropic-API-Schlüssel",
   "provider.codexAccountKey.description":
     "Codex speichert den Schlüssel auf diesem Computer nur für dieses Konto. OpenAI berechnet jede Anfrage über den Schlüssel, nicht über einen ChatGPT-Plan. Deine anderen Konten ändern sich nicht.",
@@ -226,6 +226,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "Jedes Cursor-Konto nach dem ersten verwendet einen API-Schlüssel. Erstelle einen Schlüssel im Cursor-Dashboard unter Integrations und füge ihn hier ein. Der Schlüssel wird auf dem Host gespeichert.",
   "provider.cursorKey.label": "Cursor-API-Schlüssel",
+  "provider.openCodeAccountKey.title": "OpenCode-Go-Konto hinzufügen",
+  "provider.openCodeAccountKey.description":
+    "Jedes OpenCode-Konto nach dem ersten nutzt einen OpenCode-Go-Schlüssel. Erstelle einen Schlüssel in der OpenCode-Konsole und füge ihn hier ein. Der Schlüssel wird auf diesem Computer gespeichert.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "Jedes OpenCode-Konto nach dem ersten nutzt einen OpenCode-Go-Schlüssel. Erstelle einen Schlüssel in der OpenCode-Konsole und füge ihn hier ein. Der Schlüssel wird auf dem Host gespeichert.",
   "provider.inceptionKey.title": "Inception-API-Schlüssel",
   "provider.inceptionKey.description":
     "Speichere einen Inception-API-Schlüssel auf diesem Computer, um die Mercury-Modelle zu verwenden. OpenBot führt sie in der Pi-CLI aus, die es herunterlädt.",
@@ -317,6 +322,9 @@ export const messages = {
   "provider.settings.disconnectHost": "OpenBot meldet {provider} auf dem Server ab.",
   "provider.settings.geminiKeyReplacesAccount":
     "Ein gespeicherter Gemini-API-Schlüssel wird statt einer Google-Anmeldung verwendet. Entferne den Schlüssel, um einen Google-Plan und seine Modelle zu nutzen.",
+  "provider.settings.claudeKeyAlternative":
+    "Oder nutzen Sie einen Anthropic-API-Schlüssel. Er funktioniert ohne Claude-Tarif. Anthropic rechnet jede Anfrage über den Schlüssel ab.",
+  "provider.settings.claudePlanHint": "Die Claude-Anmeldung braucht einen Claude-Tarif mit Claude Code.",
   "provider.settings.museKeyInUse":
     "Muse nutzt diesen Schlüssel, nicht deine Anmeldung. Entferne den Schlüssel, um deine Anmeldung zu nutzen.",
   "provider.settings.versionInstalledByUser": "{version} · von dir installiert",

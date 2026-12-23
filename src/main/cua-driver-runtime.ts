@@ -1,7 +1,8 @@
 import { type ChildProcess, spawn as nodeSpawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -21,6 +22,7 @@ import { agentDisplayEnvironment } from "./agent-display";
 import {
   type ComputerUseAgentSession,
   CuaDriverActionTap,
+  type CuaInputOutcome,
   type ObservedAction,
   type ObservedPointer,
 } from "./cua-driver-action-tap";
@@ -45,6 +47,15 @@ const WAYLAND_INPUT_CHECK_TIMEOUT_MS = 4_000;
 const WAYLAND_BACKEND_CHECK = "wayland_backend";
 const RECHECK_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000] as const;
 const RECHECK_STABLE_MS = 5 * 60_000;
+const INPUT_LOSS_RESTART_DELAY_MS = 1_000;
+const DEAD_INPUT_RESTART_GAP_MS = 60_000;
+const DEAD_INPUT_RESTART_MAX_GAP_MS = 30 * 60_000;
+const SOCKET_CHECK_MS = 60_000;
+const SOCKET_REPAIR_QUIET_MS = 60_000;
+const SOCKET_REPAIR_MAX_WAIT_MS = 5 * 60_000;
+const SOCKET_REPAIR_GAP_MS = 2 * 60_000;
+const SOCKET_REPAIR_MAX_GAP_MS = 60 * 60_000;
+const PORTAL_INPUT_GRANT = ["cua-driver", "libei-persistent.token"] as const;
 
 const EMBEDDED_ENV = "CUA_DRIVER_EMBEDDED";
 const PARENT_LIVENESS_ENV = "CUA_DRIVER_PARENT_LIVENESS_STDIN";
@@ -155,6 +166,8 @@ export interface CuaDriverRuntimeOptions {
   waitForSocket?: (path: string) => Promise<void>;
   actionTap?: CuaDriverActionTap;
   quitting?: () => boolean;
+  now?: () => number;
+  socketCheckMs?: number;
 }
 
 export class CuaDriverRuntime {
@@ -174,6 +187,17 @@ export class CuaDriverRuntime {
   #restartRequired = false;
   #recheckTimer: ReturnType<typeof setTimeout> | null = null;
   #recheckAttempt = 0;
+  #inputWorked = false;
+  #spawnedAt = 0;
+  #lastInputRestartAt: number | null = null;
+  #deadRestartGapMs = DEAD_INPUT_RESTART_GAP_MS;
+  #deadRestartGrantWrittenAt = 0;
+  #inputRestartTimer: ReturnType<typeof setTimeout> | null = null;
+  #socketWatch: ReturnType<typeof setInterval> | null = null;
+  #socketMissingSince: number | null = null;
+  #lastSocketRepairAt: number | null = null;
+  #socketRepairGapMs = SOCKET_REPAIR_GAP_MS;
+  #lastToolCallAt: number | null = null;
   #readySince: number | null = null;
   #permissionsRead = false;
   #browserProfileAccess: boolean | undefined;
@@ -184,6 +208,10 @@ export class CuaDriverRuntime {
     this.#executable = options.executable;
     this.#tap = options.actionTap ?? new CuaDriverActionTap();
     this.#tap.onAccessibilityRefused(() => this.#requireRestart());
+    this.#tap.onInputAnswered((outcome) => this.#inputAnswered(outcome));
+    this.#tap.onToolCall(() => {
+      this.#lastToolCallAt = this.#now();
+    });
     this.#state = { ...this.#initialState(), browserProfileAccess: true };
   }
 
@@ -307,14 +335,40 @@ export class CuaDriverRuntime {
 
   stop(): Effect.Effect<void, CuaDriverFailure> {
     this.#cancelRecheck();
+    this.#cancelInputRestart();
     return this.#lifecycle.stop(() => this.#stop());
   }
 
   readonly #checks = Semaphore.makeUnsafe(1);
 
   state(): Effect.Effect<ComputerUseState, CuaDriverFailure> {
-    return this.#checks.withPermit(this.#check());
+    return this.#checks.withPermit(this.#repairAndCheck());
   }
+
+  readonly #repairAndCheck = Effect.fn("CuaDriver.repairAndCheck")(function* (this: CuaDriverRuntime) {
+    const repairs = !this.#options.quitting?.() && (yield* this.#socketFileMissing());
+    if (repairs) {
+      this.#options.onDiagnostic?.(
+        "OpenBot: restarting the Computer Use driver because one of its socket files is gone.\n",
+      );
+      yield* this.#lifecycle.stop(() => this.#stop()).pipe(Effect.catch(() => Effect.void));
+    }
+    const state = yield* this.#check();
+    if (repairs && state.status === "error") this.#scheduleRecheck();
+    return state;
+  }).bind(this);
+
+  readonly #socketFileMissing = Effect.fn("CuaDriver.socketFileMissing")(function* (this: CuaDriverRuntime) {
+    if (this.#options.endpoint.kind !== "unix-socket" || !this.running()) return false;
+    for (const path of [this.socketPath(), ...this.#tap.openAddresses()]) {
+      const missing = yield* cuaIO(() => lstat(path)).pipe(
+        Effect.as(false),
+        Effect.catch(({ cause }) => Effect.succeed(isMissingFileError(cause))),
+      );
+      if (missing) return true;
+    }
+    return false;
+  }).bind(this);
 
   get #browserProfileFile(): string {
     return join(this.#options.stateDirectory, "openbot-browser-profile-access.json");
@@ -422,6 +476,7 @@ export class CuaDriverRuntime {
   }).bind(this);
 
   #stop = Effect.fn("CuaDriver.stop")(function* (this: CuaDriverRuntime): Effect.fn.Return<void, CuaDriverFailure> {
+    this.#cancelSocketWatch();
     const child = this.#child;
     this.#child = null;
     yield* this.#tap.close();
@@ -451,6 +506,8 @@ export class CuaDriverRuntime {
     yield* cuaIO(() => mkdir(this.#options.stateDirectory, { recursive: true, mode: 0o700 }));
     this.#command = yield* this.#linkCommandAlias(executable);
     const tapListening = yield* this.#startTap(socketPath);
+    this.#inputWorked = false;
+    this.#spawnedAt = Date.now();
     const serveArguments = [
       "serve",
       "--socket",
@@ -488,6 +545,7 @@ export class CuaDriverRuntime {
     child.once("exit", (code) => {
       if (this.#child !== child) return;
       this.#child = null;
+      this.#cancelSocketWatch();
       this.#options.onDiagnostic?.(`OpenBot: the Computer Use driver stopped with code ${code ?? "unknown"}.\n`);
       this.#announceMcpServer();
       this.#publish({
@@ -505,6 +563,7 @@ export class CuaDriverRuntime {
       yield* this.#stop();
       return yield* ready.failure;
     }
+    this.#watchSockets(child);
   });
 
   #startTap = Effect.fn("CuaDriver.startTap")(function* (
@@ -613,6 +672,126 @@ export class CuaDriverRuntime {
     this.#recheckTimer.unref?.();
   }
 
+  #inputAnswered(outcome: CuaInputOutcome): void {
+    if (outcome === "worked") {
+      this.#inputWorked = true;
+      return;
+    }
+    if (!cuaDriverDrivesWayland(this.#options.platform)) return;
+    if (outcome === "lost" && this.#inputWorked) {
+      this.#inputWorked = false;
+      this.#scheduleInputRestart("lost");
+    } else if (outcome === "dead") {
+      this.#scheduleInputRestart("dead");
+    }
+  }
+
+  #now(): number {
+    return this.#options.now?.() ?? Date.now();
+  }
+
+  #deadRestartWaits(grantWrittenAt: number): boolean {
+    if (grantWrittenAt > this.#deadRestartGrantWrittenAt) this.#deadRestartGapMs = DEAD_INPUT_RESTART_GAP_MS;
+    const last = this.#lastInputRestartAt;
+    if (last !== null && this.#now() - last < this.#deadRestartGapMs) return true;
+    this.#deadRestartGrantWrittenAt = grantWrittenAt;
+    this.#deadRestartGapMs = Math.min(this.#deadRestartGapMs * 2, DEAD_INPUT_RESTART_MAX_GAP_MS);
+    return false;
+  }
+
+  #scheduleInputRestart(kind: "lost" | "dead"): void {
+    const child = this.#child;
+    if (!child || this.#inputRestartTimer || this.#options.quitting?.()) return;
+    const grantSince = kind === "lost" ? this.#spawnedAt : 0;
+    this.#options.onDiagnostic?.("OpenBot: Wayland input of the Computer Use driver stopped.\n");
+    this.#inputRestartTimer = setTimeout(() => {
+      this.#inputRestartTimer = null;
+      Effect.runFork(this.#restartAfterInputLoss(child, kind, grantSince));
+    }, INPUT_LOSS_RESTART_DELAY_MS);
+    this.#inputRestartTimer.unref?.();
+  }
+
+  #restartAfterInputLoss(child: ChildProcess, kind: "lost" | "dead", grantSince: number): Effect.Effect<void> {
+    return this.#checks
+      .withPermit(
+        Effect.gen({ self: this }, function* () {
+          if (this.#child !== child || this.#options.quitting?.()) return;
+          const grantWrittenAt = yield* portalInputGrantWrittenAt();
+          if (grantWrittenAt === null || grantWrittenAt < grantSince) {
+            this.#options.onDiagnostic?.(
+              "OpenBot: the Computer Use driver has no current Remote Desktop grant, so it keeps running.\n",
+            );
+            return;
+          }
+          if (kind === "dead" && this.#deadRestartWaits(grantWrittenAt)) {
+            this.#options.onDiagnostic?.(
+              "OpenBot: the Computer Use driver restarted recently with no new Remote Desktop grant, so it waits.\n",
+            );
+            return;
+          }
+          this.#lastInputRestartAt = this.#now();
+          this.#options.onDiagnostic?.(
+            "OpenBot: restarting the Computer Use driver to open a new Remote Desktop session.\n",
+          );
+          yield* this.stop();
+          const state = yield* this.#check();
+          if (state.status === "error") this.#scheduleRecheck();
+        }),
+      )
+      .pipe(Effect.catch(() => Effect.void));
+  }
+
+  #watchSockets(child: ChildProcess): void {
+    this.#cancelSocketWatch();
+    if (this.#options.endpoint.kind !== "unix-socket") return;
+    this.#socketWatch = setInterval(() => {
+      Effect.runFork(this.#repairInBackground(child));
+    }, this.#options.socketCheckMs ?? SOCKET_CHECK_MS);
+    this.#socketWatch.unref?.();
+  }
+
+  #cancelSocketWatch(): void {
+    if (this.#socketWatch) clearInterval(this.#socketWatch);
+    this.#socketWatch = null;
+    this.#socketMissingSince = null;
+  }
+
+  #repairInBackground(child: ChildProcess): Effect.Effect<void> {
+    return this.#checks
+      .withPermit(
+        Effect.gen({ self: this }, function* () {
+          if (this.#child !== child || this.#options.quitting?.()) return;
+          if (!(yield* this.#socketFileMissing())) {
+            this.#socketMissingSince = null;
+            return;
+          }
+          if (this.#socketRepairWaits()) return;
+          yield* this.#repairAndCheck();
+        }),
+      )
+      .pipe(Effect.catch(() => Effect.void));
+  }
+
+  #socketRepairWaits(): boolean {
+    const now = this.#now();
+    this.#socketMissingSince ??= now;
+    const inUse = this.#lastToolCallAt !== null && now - this.#lastToolCallAt <= SOCKET_REPAIR_QUIET_MS;
+    if (inUse && now - this.#socketMissingSince < SOCKET_REPAIR_MAX_WAIT_MS) return true;
+    const sinceRepair = this.#lastSocketRepairAt === null ? Number.POSITIVE_INFINITY : now - this.#lastSocketRepairAt;
+    if (sinceRepair < this.#socketRepairGapMs) return true;
+    this.#socketRepairGapMs =
+      sinceRepair > 2 * SOCKET_REPAIR_MAX_GAP_MS
+        ? SOCKET_REPAIR_GAP_MS
+        : Math.min(this.#socketRepairGapMs * 2, SOCKET_REPAIR_MAX_GAP_MS);
+    this.#lastSocketRepairAt = now;
+    return false;
+  }
+
+  #cancelInputRestart(): void {
+    if (this.#inputRestartTimer) clearTimeout(this.#inputRestartTimer);
+    this.#inputRestartTimer = null;
+  }
+
   #cancelRecheck(): void {
     if (this.#recheckTimer) clearTimeout(this.#recheckTimer);
     this.#recheckTimer = null;
@@ -702,6 +881,20 @@ function waylandEnvironment(platform: NodeJS.Platform): NodeJS.ProcessEnv {
   if (platform !== "linux" || process.env[WAYLAND_ENV] !== undefined) return {};
   return process.env.XDG_SESSION_TYPE === "wayland" ? { [WAYLAND_ENV]: "1" } : {};
 }
+
+function portalInputGrantPath(): string {
+  const configHome = process.env.XDG_CONFIG_HOME;
+  const base = configHome && isAbsolute(configHome) ? configHome : join(process.env.HOME ?? homedir(), ".config");
+  return join(base, ...PORTAL_INPUT_GRANT);
+}
+
+const portalInputGrantWrittenAt = Effect.fn("CuaDriver.portalInputGrant")(function* () {
+  const path = portalInputGrantPath();
+  return yield* cuaIO(async () => {
+    const [token, info] = await Promise.all([readFile(path, "utf8"), stat(path)]);
+    return token.trim().length > 0 ? info.mtimeMs : null;
+  }).pipe(Effect.catch(() => Effect.succeed(null)));
+});
 
 export function cuaDriverDrivesWayland(platform: NodeJS.Platform): boolean {
   if (platform !== "linux" || !process.env.WAYLAND_DISPLAY) return false;

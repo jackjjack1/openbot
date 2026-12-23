@@ -153,7 +153,12 @@ function keptHealth(
 }
 
 export function saveCustomWidgetHealthValues(dir: string, key: string, values: Record<string, WidgetValue>): void {
-  update(dir, (current) => ({ ...current, health: { ...current.health, [key]: { values, at: Date.now() } } }));
+  update(dir, (current) => {
+    const saved = Object.entries(current.servers).some(([serverId, widgets]) =>
+      widgets.some((widget) => widget.refresh?.source === "health" && `${serverId}/${widget.id}` === key),
+    );
+    return saved ? { ...current, health: { ...current.health, [key]: { values, at: Date.now() } } } : current;
+  });
 }
 
 export function withHealthValues(

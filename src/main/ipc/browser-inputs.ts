@@ -71,13 +71,20 @@ export function parseBrowserTeachStop(value: unknown): BrowserTeachStopInput {
 }
 
 export function parseVisibility(value: unknown): BrowserVisibilityInput {
-  if (!isObject(value) || !isBoolean(value.visible)) {
+  if (
+    !isObject(value) ||
+    !isBoolean(value.visible) ||
+    (value.focus !== undefined && !isBoolean(value.focus)) ||
+    (value.offersUserControl !== undefined && !isBoolean(value.offersUserControl))
+  ) {
     throw new Error("Invalid browser visibility request.");
   }
   return {
     visible: value.visible,
     ...(value.bounds === undefined ? {} : { bounds: parseBounds(value.bounds) }),
     ...(value.target === undefined ? {} : { target: parseBrowserViewTarget(value.target) }),
+    ...(value.focus === true ? { focus: true } : {}),
+    ...(value.offersUserControl === true ? { offersUserControl: true } : {}),
   };
 }
 

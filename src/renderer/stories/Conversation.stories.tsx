@@ -1680,6 +1680,82 @@ export const ReplyBurstWhileReadingLongHistory: Story = {
   render: (storyArgs) => <ReplyBurstConversation args={storyArgs} history={longReadingHistory} />,
 };
 
+const progressReplyTurn = "progress-reply-turn";
+const progressReplyAnswerId = `${progressReplyTurn}:assistant`;
+const progressReplyUpdates = Array.from(
+  { length: 10 },
+  (_, index) =>
+    `I check part ${index + 1} of the release plan. I compare each owner with the team list, I look at the date of each step, and I write down each open risk that I find so that the final answer can name it.`,
+);
+const progressReplyMessages: RendererAgentMessage[] = [
+  {
+    id: `thinking:${progressReplyTurn}`,
+    author: "agent",
+    body: "",
+    time: "10:05",
+    turnId: progressReplyTurn,
+    kind: "thinking",
+    items: progressReplyUpdates,
+    itemIds: progressReplyUpdates.map((_, index) => `${progressReplyTurn}:narration:${index}`),
+  },
+  {
+    id: progressReplyAnswerId,
+    author: "agent",
+    body: "The release plan is ready. Each step has an owner and a date.",
+    time: "10:05",
+    turnId: progressReplyTurn,
+    kind: "text",
+  },
+];
+
+function ProgressReplyWhileReadingHistoryConversation(props: {
+  args: Parameters<typeof Conversation>[0];
+  history: RendererAgentMessage[];
+}) {
+  const [replied, setReplied] = createSignal(false);
+  const [focusRequest, setFocusRequest] = createSignal<Parameters<typeof Conversation>[0]["messageFocusRequest"]>(null);
+  const messages = () => (replied() ? [...props.history, ...progressReplyMessages] : props.history);
+  const replyAtTop = (event: Event) => {
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.matches(".conversation-scroll") &&
+      event.target.scrollTop < 200
+    )
+      setReplied(true);
+  };
+  document.addEventListener("scroll", replyAtTop, true);
+  onCleanup(() => document.removeEventListener("scroll", replyAtTop, true));
+  const openMessage = async (messageId: string) => {
+    const agentId = props.args.agent?.id;
+    if (!agentId || !messages().some((message) => message.id === messageId)) return;
+    setFocusRequest({ agentId, messageId, nonce: Date.now() });
+  };
+
+  return (
+    <MockedConversation
+      args={{
+        ...props.args,
+        responseStyle: "natural",
+        unreadCount: replied() ? 1 : 0,
+        firstUnreadMessageId: replied() ? progressReplyAnswerId : null,
+        messageFocusRequest: focusRequest(),
+        onOpenSearchMessage: openMessage,
+      }}
+      messages={messages()}
+    />
+  );
+}
+
+export const ProgressReplyWhileReadingLongHistory: Story = {
+  args: {
+    messages: longReadingHistory,
+    activeTurnId: null,
+    unreadCount: 0,
+    firstUnreadMessageId: null,
+  },
+  render: (storyArgs) => <ProgressReplyWhileReadingHistoryConversation args={storyArgs} history={longReadingHistory} />,
+};
+
 export const ComparisonTableInChat: Story = {
   name: "Comparison table in chat",
   args: {

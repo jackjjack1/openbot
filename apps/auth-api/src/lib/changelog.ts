@@ -1,5 +1,6 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { OPENBOT_SITE_URL, OPENBOT_X_HANDLE, type PageSocialImage, pageSocialImageMeta } from "./site-metadata";
+import { OPENBOT_SITE_URL, type PageSocialImage } from "./site-metadata";
+import { englishPageHead } from "./site-page-head";
 
 export const CHANGELOG_ROUTE = "/changelog";
 const CHANGELOG_TITLE = "OpenBot Changelog: Release Notes for Every Version";
@@ -218,26 +219,10 @@ export function changelogUrl(siteUrl: string = OPENBOT_SITE_URL, platform: Chang
 }
 
 export function changelogHead(siteUrl: string, platform: ChangelogPlatform = "desktop") {
-  const url = changelogUrl(siteUrl, platform);
-  const image = pageSocialImageMeta(CHANGELOG_SOCIAL_IMAGE, siteUrl);
-
-  return {
-    meta: [
-      { title: CHANGELOG_TITLE },
-      { name: "description", content: CHANGELOG_DESCRIPTION },
-      { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "OpenBot" },
-      { property: "og:locale", content: "en_US" },
-      { property: "og:url", content: url },
-      { property: "og:title", content: CHANGELOG_TITLE },
-      { property: "og:description", content: CHANGELOG_DESCRIPTION },
-      ...image.openGraph,
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: OPENBOT_X_HANDLE },
-      { name: "twitter:title", content: CHANGELOG_TITLE },
-      { name: "twitter:description", content: CHANGELOG_DESCRIPTION },
-      ...image.twitter,
-    ],
-    links: [{ rel: "canonical", href: url }],
-  };
+  return englishPageHead(siteUrl, {
+    path: changelogUrl(siteUrl, platform),
+    title: CHANGELOG_TITLE,
+    description: CHANGELOG_DESCRIPTION,
+    image: CHANGELOG_SOCIAL_IMAGE,
+  });
 }

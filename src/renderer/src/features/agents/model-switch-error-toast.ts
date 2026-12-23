@@ -9,6 +9,7 @@ export function showModelSwitchErrorToast(input: {
   agentName: string;
   model: string;
   reason: string;
+  returnsInMinutes: number | undefined;
 }): void {
   const { t } = currentText();
   const id = `model-switch-error:${input.key}`;
@@ -22,7 +23,9 @@ export function showModelSwitchErrorToast(input: {
     id,
     description: matchingSourceKeys(input.reason.trim()).includes("error.provider.antigravityLicenseRefused")
       ? t("agent.modelSwitch.toastBodyNoLicense")
-      : t("agent.modelSwitch.toastBody"),
+      : input.returnsInMinutes === undefined
+        ? t("agent.modelSwitch.toastBody")
+        : t("agent.modelSwitch.toastBodyReturns", { count: input.returnsInMinutes }),
     action: {
       label: t("agent.modelSwitch.showError"),
       onClick: (event) => {

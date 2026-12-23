@@ -6,6 +6,7 @@ import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { MCP_ROUTES } from "@openbot/contracts/team-protocol/mcp-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
+import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
 
@@ -18,6 +19,7 @@ const postReads = new Set<string>([
     AGENT_THREAD_BRANCHES_ROUTES,
     PROVIDER_ACCOUNTS_ROUTES,
     ROUTINES_ONCE_ROUTES,
+    SKILL_LIBRARY_ROUTES,
     SKILLS_ADMIN_ROUTES,
     USAGE_CREDITS_ROUTES,
   ].map(({ list }) => list),

@@ -12,6 +12,7 @@ import {
   type UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { Deferred, Effect, Fiber } from "effect";
 import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat-messages";
 import { AgentThreadStore } from "../src/backend/agent-threads/agent-thread-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -32,12 +33,13 @@ const {
 
 type Fixture = Awaited<ReturnType<typeof openFixture>>;
 
-async function openFixture(root: string) {
+async function openFixture(root: string, checkScriptSkips = () => Effect.succeed(false)) {
   const events: AgentEvent[] = [];
   const host = await openRoutineFixture(root, {
     profile: { name: "Pause fixture", description: "Synthetic pause fixture", avatarSeed: "routine-pause" },
     hooks: {
       emit: (event) => events.push(event),
+      checkScriptSkips,
       redactMcp: (text) => text.replace("test-private-value", "[redacted]"),
     },
   });
@@ -285,6 +287,130 @@ try {
     assert.equal(routine(once.id).active, false, "A one-time routine ends after its run.");
     assert.deepEqual(current().errors, []);
     return { refusal, deliveries: deliveries(once.id), activeAfterRun: routine(once.id).active };
+  });
+
+  await step("Pause cancels the runs that did not start", async () => {
+    current().close();
+    fixture = undefined;
+    const checkStarted = Deferred.makeUnsafe<void>();
+    const checkEnds = Deferred.makeUnsafe<void>();
+    setSystemTime(at("20:01"));
+    fixture = await openFixture(join(root, "waiting-runs"), () =>
+      Deferred.succeed(checkStarted, undefined).pipe(Effect.andThen(Deferred.await(checkEnds)), Effect.as(false)),
+    );
+    const { agentId, conversation, database, mailbox, runs: store, scheduler } = current();
+    const create = (name: string, legacyChat: boolean, checkScript?: string) =>
+      scheduler.create(
+        {
+          ...parseCreateRoutine({
+            agentId,
+            name,
+            instruction: `Prepare ${name}.`,
+            active: true,
+            ...(legacyChat ? { runIn: "chat" } : {}),
+            timezone: "UTC",
+            schedule: { kind: "custom", expression: "*/15 * * * *" },
+          }),
+          ...(checkScript ? { checkScript } : {}),
+        },
+        { legacyChat },
+      );
+    const statusOf = (runId: string) => {
+      const run = store.run(runId);
+      const delivery = run?.deliveryId ? mailbox.getDelivery(run.deliveryId)?.delivery.status : null;
+      return `${run?.status}/${delivery}`;
+    };
+    const queueTest = (routineId: string) => runCauseEffect(scheduler.test({ agentId, routineId }));
+    const assertLiveChatIsStored = () => {
+      const live = conversation.ensureSnapshot(agentId, null).messages.map((message) => message.id);
+      const stored = database.readConversation(agentId, current().store.get(agentId)?.threadId ?? null).messages;
+      assert.deepEqual([...live].sort(), stored.map((message) => message.id).sort(), "The open chat shows each event.");
+    };
+    const pauses = {
+      update: (routineId: string) => {
+        scheduler.update({ agentId, routineId, active: false });
+      },
+      save: (routineId: string) => {
+        const record = scheduler.getRecord(agentId, routineId);
+        assert.ok(record && record.trigger.kind === "schedule");
+        const { name, instruction, timezone, trigger } = record;
+        scheduler.saveRecord(agentId, routineId, { name, instruction, timezone, active: false, trigger });
+      },
+    };
+    const outcomes: Record<string, string[]> = {};
+    for (const [path, pause] of Object.entries(pauses)) {
+      for (const legacyChat of [true, false]) {
+        const label = `${path} ${legacyChat ? "chat" : "thread"}`;
+        const { id } = create(label, legacyChat);
+        const started = await queueTest(id);
+        assert.ok(started.deliveryId);
+        await runCauseEffect(mailbox.markStarting(started.deliveryId));
+        const waiting = [await queueTest(id), await queueTest(id)];
+        const wake = await runCauseEffect(
+          mailbox.enqueue({
+            sender: {
+              kind: "routine",
+              routineId: id,
+              runId: waiting[0]?.id ?? "",
+              routineName: label,
+              scheduledFor: at("20:00").toISOString(),
+            },
+            recipientAgentIds: [agentId],
+            text: "Continue the open wait.",
+            draftIds: [],
+            replyToMessageId: null,
+            idempotencyKey: `wake:${id}`,
+          }),
+        );
+        const wakeId = wake.deliveries[0]?.id;
+        assert.ok(wakeId);
+        scheduler.update({ agentId, routineId: id, instruction: "Prepare it again." });
+        assert.deepEqual(
+          waiting.map((run) => statusOf(run.id)),
+          ["queued/queued", "queued/queued"],
+          `${label}: an edit keeps the waiting runs`,
+        );
+        pause(id);
+        outcomes[label] = waiting.map((run) => statusOf(run.id));
+        assert.deepEqual(outcomes[label], ["cancelled/cancelled", "cancelled/cancelled"], label);
+        assert.equal(mailbox.getDelivery(wakeId)?.delivery.status, "cancelled", `${label}: the wake is cancelled`);
+        assert.equal(statusOf(started.id), "queued/starting", `${label}: a started run continues`);
+        assertLiveChatIsStored();
+        const later = await queueTest(id);
+        pause(id);
+        assert.equal(statusOf(later.id), "queued/queued", `${label}: a test run of a paused routine stays`);
+        scheduler.update({ agentId, routineId: id, active: true });
+        assert.equal(statusOf(waiting[0]?.id ?? ""), "cancelled/cancelled", `${label}: resume brings nothing back`);
+        scheduler.update({ agentId, routineId: id, active: false });
+      }
+    }
+    const own = create("own run", false);
+    const ownRun = await queueTest(own.id);
+    assert.ok(ownRun.deliveryId);
+    await runCauseEffect(mailbox.markStarting(ownRun.deliveryId));
+    await runCauseEffect(mailbox.markRunning(ownRun.deliveryId, "own-turn"));
+    const besideOwn = await queueTest(own.id);
+    scheduler.update({ agentId, routineId: own.id, active: false }, { turnId: "own-turn" });
+    outcomes["own run"] = [statusOf(besideOwn.id)];
+    assert.deepEqual(outcomes["own run"], ["queued/queued"], "A run that pauses its own routine cancels nothing.");
+    const checked = create("checked", false, "check.sh");
+    setSystemTime(at("20:15"));
+    const dispatched: Fiber.Fiber<void>[] = [];
+    await runCauseEffect(
+      scheduler.processDue(at("20:15"), undefined, (work) => {
+        dispatched.push(Effect.runFork(work));
+      }),
+    );
+    await runCauseEffect(Deferred.await(checkStarted));
+    scheduler.update({ agentId, routineId: checked.id, active: false });
+    await runCauseEffect(Deferred.succeed(checkEnds, undefined));
+    for (const fiber of dispatched) await runCauseEffect(Fiber.join(fiber));
+    const checkedRun = store.listRuns(agentId, checked.id, 1)[0];
+    assert.ok(checkedRun);
+    outcomes.checked = [statusOf(checkedRun.id)];
+    assert.deepEqual(outcomes.checked, ["cancelled/null"], "A pause during the check script stops the run.");
+    assert.deepEqual(current().errors, []);
+    return outcomes;
   });
 
   await step("Three failed provider turns give one warning in chat and leave the schedule active", async () => {

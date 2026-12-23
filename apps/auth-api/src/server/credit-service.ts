@@ -45,7 +45,7 @@ import {
   PERSONAL_CREDIT_SERVER_SQL,
   paidTenthsSql,
 } from "./credit-spending";
-import { replicaD1 } from "./observed-d1";
+import { replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { lockedCurrencyKey, type ServerWalletCache, serverWalletKey } from "./server-wallet-cache";
 import {
   EARLY_START_METADATA,
@@ -270,7 +270,7 @@ export class CreditService {
       [locked, hosts, personalRow] = yield* Effect.all(
         [
           replicaServers ? this.#replicaLockedCurrency(userId, now) : this.#lockedCurrency(userId),
-          this.#serverRows(userId, now, serverReads === "committed"),
+          this.#serverRows(userId, now, serverReads),
           walletCopy ? walletCopy.read(userId, now, displayWallet) : displayWallet,
         ],
         { concurrency: "unbounded" },
@@ -378,14 +378,20 @@ export class CreditService {
     this: CreditService,
     userId: string,
     now: number,
-    committed: boolean,
+    reads: "request" | "replica" | "committed",
   ): Effect.fn.Return<ServerRow[], Failure> {
+    const primaryRows = billingCall(() =>
+      serverWalletsStatement(this.#hosts.primary, userId, this.#hosts.fence).all<ServerRow>(),
+    ).pipe(Effect.map((rows) => rows.results));
+    if (this.#hosts.separate && reads === "committed")
+      return yield* primaryRows.pipe(Effect.catchTag("BillingOperationError", () => Effect.succeed([])));
+    if (this.#hosts.separate && reads === "request") return yield* primaryRows;
     if (this.#hosts.separate) {
-      const membership = billingCall(() =>
-        serverWalletsStatement(this.#hosts.primary, userId, this.#hosts.fence).all<ServerRow>(),
-      ).pipe(Effect.map((rows) => rows.results));
-      if (committed) return yield* membership.pipe(Effect.catchTag("BillingOperationError", () => Effect.succeed([])));
-      return yield* membership;
+      const replica = yield* billingCall(() =>
+        serverWalletsStatement(replicaD1(this.#hosts.database), userId, this.#hosts.fence).all<ServerRow>(),
+      );
+      if (replica.results.length > 0 || replicaShowsClientWrites(this.#hosts.database)) return replica.results;
+      return yield* primaryRows;
     }
     const cache = this.#serverWallets;
     const cached = cache ? yield* cache.lookup<ServerRow[]>(serverWalletKey(userId), now) : null;

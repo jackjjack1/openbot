@@ -44,4 +44,6 @@ export const messages = defineMessages("error.auth", {
   "error.auth.companySignInProviderUnreachable": "The company sign-in provider did not answer.",
   "error.auth.companySignInDomainTaken": "One of these domains already signs in through another server.",
   "error.auth.companySignInNoServer": "Start this server before you set up company sign-in.",
+  "error.auth.browserExtensionNotListed":
+    "OpenBot does not recognize this extension. Click Cancel and install OpenBot from the Chrome Web Store. Use an email code only if you got this extension from OpenBot's GitHub repository.",
 });

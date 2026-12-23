@@ -28,6 +28,7 @@ import {
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import {
+  AGENT_SETUP_GUIDE_CAPABILITY,
   CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   expandTeamCapabilitiesV10,
   TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES,
@@ -38,11 +39,17 @@ import {
   teamWebRtcClientProtocol,
 } from "@openbot/contracts/team-protocol/current";
 import { optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
+import { TEAM_PROMPT_CLOSE_REASON_CAPABILITY } from "@openbot/contracts/team-protocol/prompt-close-reason-v1";
 import {
   TEAM_REASONING_EFFORTS,
   TEAM_REASONING_EFFORTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/reasoning-efforts-v1";
+import { TEAM_REPLY_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import { STOPPED_NOTICE_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/stopped-notice-turn-v1";
+import { TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-admin-actions-v1";
+import { TEAM_UI_BLOCK_HEALTH_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-health-v1";
+import { TEAM_UI_BLOCK_LOCATION_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-location-v1";
+import { TEAM_UI_BLOCK_VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-vault-v1";
 import {
   decodeTeamProtocolV8BaseCurrentEvent,
   encodeTeamProtocolV8BaseCurrentEvent,
@@ -740,6 +747,67 @@ try {
     return { full: full.defaultReasoningEffort, absent: left.defaultReasoningEffort };
   });
 
+  await step(
+    "Only clients that support the setup agent receive its flag. The host refuses all attempts to delete it",
+    async () => {
+      const guide = await runCauseEffect(
+        agentStore.createAgent({
+          name: "OpenBot",
+          setupGuide: true,
+          description: "First chat",
+          avatarSeed: "openbot:face:243",
+          avatarHue: null,
+        }),
+      );
+      const owner = await http(
+        port,
+        { protocol: TEAM_PROTOCOL_V1, method: "POST", path: "/v1/auth/login", body: OWNER },
+        v1Headers,
+      );
+      assert.equal(owner.status, 200);
+      const token = text(record(owner.body, "owner login").sessionToken, "owner session");
+      const full = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+      assert.ok(full.includes(AGENT_SETUP_GUIDE_CAPABILITY));
+      assert.ok(!teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_SETUP_GUIDE_CAPABILITY));
+      const guideFrom = (agents: unknown) => {
+        assert.ok(Array.isArray(agents));
+        return record(
+          agents.find((entry) => isRecord(entry) && entry.id === guide.id),
+          "setup agent",
+        );
+      };
+      const path = TEAM_API_ROUTES.agents.all;
+      for (const enabled of [true, false]) {
+        const capabilities = enabled ? full : full.filter((item) => item !== AGENT_SETUP_GUIDE_CAPABILITY);
+        const headers = teamCapabilityHeaders(TEAM_PROTOCOL_V10, capabilities);
+        const expected = enabled ? true : undefined;
+        const list = await http(port, { protocol: TEAM_PROTOCOL_V10, path, token }, headers);
+        assert.equal(list.status, 200);
+        assert.equal(guideFrom(list.body).setupGuide, expected);
+        const webList = await web.call(path, teamCapabilityLists(TEAM_PROTOCOL_V10, capabilities));
+        assert.ok("result" in webList);
+        const body = record(webList.result, "web roster").body;
+        assert.equal(guideFrom(decodeTeamProtocolV10WebRtcHttpResponse("GET", path, 200, body)).setupGuide, expected);
+        const encoded = encodeTeamProtocolV8BaseCurrentEvent(
+          { type: "agents-changed", agents: [guide] },
+          { agentSetupGuide: enabled },
+        );
+        assert.ok(encoded);
+        const event = decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(encoded));
+        assert.ok(event.kind === "known" && event.event.type === "agents-changed");
+        assert.equal(guideFrom(event.event.agents).setupGuide, expected);
+        const refused = await http(
+          port,
+          { protocol: TEAM_PROTOCOL_V10, path: TEAM_API_ROUTES.agent.one(guide.id), method: "DELETE", token },
+          headers,
+        );
+        assert.equal(refused.status, 409);
+        assert.deepEqual(agentStore.get(guide.id), guide);
+      }
+      return { capability: AGENT_SETUP_GUIDE_CAPABILITY, deleteStatus: 409 };
+    },
+  );
+
   await step("WebRTC protocol 10: a malformed list fails closed with protocol_error", async () => {
     const frame = await web.call("/v1/compatibility", {
       capabilities: [TEAM_LONG_CAPABILITY_LISTS_CAPABILITY, TEAM_CAPABILITY_BASELINE_CAPABILITY],
@@ -982,6 +1050,208 @@ try {
       older.socket.close();
     }
   });
+
+  await step(
+    "a thread event keeps the request of a Health, Vault or location card, the admin actions, the reply steps, and the close reason of a question",
+    async () => {
+      const owner = await http(
+        port,
+        { protocol: TEAM_PROTOCOL_V1, method: "POST", path: "/v1/auth/login", body: OWNER },
+        v1Headers,
+      );
+      const ownerToken = text(record(owner.body, "owner login").sessionToken, "owner session token");
+      const adminActionIds = ["approve"];
+      const stepTimes = { startedAt: "2026-12-22T00:13:00.000Z", endedAt: "2026-12-22T00:14:00.000Z" };
+      const shownStep = { id: "read", kind: "tool" as const, text: "Reading the notes", ...stepTimes };
+      const replySteps = { ...stepTimes, steps: [shownStep] };
+      const requests = {
+        health: {
+          action: "read",
+          types: ["steps"],
+          start: "2026-12-21T00:00:00.000Z",
+          end: "2026-12-22T00:00:00.000Z",
+          interval: "day",
+        },
+        vault: { kind: "login" },
+        location: true,
+      } as const;
+      const kinds = ["health", "vault", "location"] as const;
+      const messages: ConversationMessage[] = kinds.map((kind) => ({
+        id: `card-${kind}`,
+        turnId: "turn-card",
+        author: "assistant",
+        source: "assistant",
+        text: "Private answer",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        uiBlock: {
+          version: 1,
+          blockId: `block-${kind}`,
+          spec: {
+            type: "form",
+            title: "Daily summary",
+            fields: [{ id: kind, kind: "text", label: "Private answer", secret: true }],
+            submit: "Send",
+          },
+          state: { status: "pending" },
+          ...(kind === "health"
+            ? { health: { ...requests.health, types: [...requests.health.types] } }
+            : kind === "vault"
+              ? { vault: requests.vault }
+              : { location: requests.location }),
+        },
+      }));
+      messages.push({
+        id: "card-admin",
+        turnId: "turn-card",
+        trace: { ...stepTimes, costUsd: 0.4242, steps: [{ ...shownStep, command: "cat private.txt" }] },
+        author: "assistant",
+        source: "assistant",
+        text: "Approve?",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        uiBlock: {
+          version: 1,
+          blockId: "block-admin",
+          spec: {
+            type: "confirm",
+            title: "Approve?",
+            actions: [
+              { id: "approve", label: "Approve", style: "danger" },
+              { id: "cancel", label: "Cancel" },
+            ],
+          },
+          state: { status: "pending" },
+          adminActionIds,
+        },
+      });
+      const replyIndex = messages.length - 1;
+      const closedByMessage = { status: "cancelled", closedBy: "message" } as const;
+      messages.push({
+        id: "closed-question",
+        turnId: "turn-card",
+        author: "assistant",
+        source: "assistant",
+        text: "Question: Send the report?",
+        status: "completed",
+        createdAt: "2026-12-22T00:14:00.000Z",
+        itemType: "question_prompt",
+        questionPrompt: {
+          requestId: "request-closed",
+          questions: [{ id: "send", header: "Send", question: "Send the report?", isSecret: false, options: null }],
+          resolution: closedByMessage,
+        },
+      });
+      const closedResolution = (message: unknown) =>
+        record(record(message, "closed question").questionPrompt, "question prompt").resolution;
+      const cardRequests = (value: unknown) => {
+        const event = optionalTeamEvent(value, { agentTaskUiBlocks: true });
+        if (event?.type !== "agent-task-conversation" || !isRecord(value) || !isRecord(value.snapshot)) return null;
+        const sent = value.snapshot.messages;
+        assert.ok(Array.isArray(sent), "The thread event has no messages.");
+        const cards = [...kinds, "adminActionIds" as const].map((field, index) => {
+          const block = record(record(sent[index], field).uiBlock, `${field} card`);
+          return block[field] ?? null;
+        });
+        return [...cards, record(sent[replyIndex], "reply").trace ?? null, closedResolution(sent.at(-1))];
+      };
+      const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+        (capability) => capability !== "agent-runtime-snapshots",
+      );
+      const cardCapabilities: readonly string[] = [
+        TEAM_UI_BLOCK_HEALTH_CAPABILITY,
+        TEAM_UI_BLOCK_VAULT_CAPABILITY,
+        TEAM_UI_BLOCK_LOCATION_CAPABILITY,
+        TEAM_UI_BLOCK_ADMIN_ACTIONS_CAPABILITY,
+        TEAM_REPLY_STEPS_CAPABILITY,
+        TEAM_PROMPT_CLOSE_REASON_CAPABILITY,
+      ];
+      const listen = async (declared: readonly string[]) => {
+        const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+          TEAM_PROTOCOL_V1_WEBSOCKET,
+          `openbot-token.${ownerToken}`,
+        ]);
+        const scoped = Promise.withResolvers<void>();
+        const cards = Promise.withResolvers<ReturnType<typeof cardRequests>>();
+        socket.addEventListener("message", (message) => {
+          const frame = JSON.parse(String(message.data));
+          if (!isRecord(frame)) return;
+          if (frame.type === "chat-colors-changed") scoped.resolve();
+          if (frame.type === "agent-task-conversation") cards.resolve(cardRequests(frame));
+        });
+        await new Promise<void>((resolveOpen, reject) => {
+          socket.addEventListener("open", () => resolveOpen(), { once: true });
+          socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+        });
+        socket.send(JSON.stringify({ type: "agent-event-scope", includeConversations: true, capabilities: declared }));
+        await scoped.promise;
+        return { socket, cards: cards.promise };
+      };
+      const [current, without] = await Promise.all([
+        listen(capabilities),
+        listen(capabilities.filter((capability) => !cardCapabilities.includes(capability))),
+      ]);
+      try {
+        hostAgents.emit("event", {
+          type: "agent-task-conversation",
+          taskId: "task-cards",
+          snapshot: {
+            agentId: source.id,
+            threadId: "thread-task-cards",
+            activeTurnId: "turn-card",
+            revision: 1,
+            messages,
+          },
+        });
+        const received = { current: await current.cards, without: await without.cards };
+        assert.deepEqual(received, {
+          current: [requests.health, requests.vault, requests.location, adminActionIds, replySteps, closedByMessage],
+          without: [null, null, null, null, null, { status: "cancelled" }],
+        });
+        const pageCards = async (declared: readonly string[]) => {
+          const frame = await web.call(
+            TEAM_API_ROUTES.agent.conversationPage(source.id),
+            teamCapabilityLists(TEAM_PROTOCOL_V10, [...declared]),
+          );
+          assert.ok("result" in frame, JSON.stringify(frame));
+          const body = record(record(frame.result, "result").body, "page");
+          assert.ok(Array.isArray(body.messages), "The page has no messages.");
+          const cards = body.messages
+            .slice(0, replyIndex + 1)
+            .map((message) => record(record(message, "message").uiBlock, "card").adminActionIds ?? null);
+          return [
+            ...cards,
+            record(body.messages[replyIndex], "reply").trace ?? null,
+            closedResolution(body.messages.at(-1)),
+          ];
+        };
+        hostAgents.readConversationPageFor = () =>
+          Effect.succeed({
+            agentId: source.id,
+            threadId: "thread-task-cards",
+            activeTurnId: "turn-card",
+            revision: 1,
+            messages,
+            references: {},
+            pageInfo: { hasOlder: false, olderCursor: null },
+          });
+        const overWebRtc = {
+          current: await pageCards(capabilities),
+          without: await pageCards(capabilities.filter((capability) => !cardCapabilities.includes(capability))),
+        };
+        assert.deepEqual(overWebRtc, {
+          current: [null, null, null, adminActionIds, replySteps, closedByMessage],
+          without: [null, null, null, null, null, { status: "cancelled" }],
+        });
+        return { ...received, overWebRtc };
+      } finally {
+        current.socket.close();
+        without.socket.close();
+      }
+    },
+  );
 
   report.passed = report.steps.every((entry) => entry.passed);
 } finally {

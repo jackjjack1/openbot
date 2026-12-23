@@ -15,9 +15,18 @@ export function WhatsAppAIAgent() {
 
       <h2>Before you start: personal number or a separate number</h2>
       <p>
-        OpenBot links to WhatsApp as a linked device, as WhatsApp Web does. WhatsApp does not officially support this
-        kind of client, and it can block numbers that it sees as automated. A number that you use only for OpenBot is
-        safer than your personal number.
+        There are two ways to connect WhatsApp. The default way is an official WhatsApp agent: in WhatsApp, open{" "}
+        <strong>Settings</strong>, then <strong>Agents</strong>, add an agent, and paste its API key in{" "}
+        <strong>Marketplace</strong>, then <strong>Apps</strong>, then <strong>WhatsApp</strong>. Only you can write to
+        it, and it cannot post in groups. You can connect up to 5.
+      </p>
+      <p>
+        The other way is to link a number as a device, as WhatsApp Web does. Use it for groups, for contacts, or when
+        your WhatsApp has no Agents option. The steps in this guide are for a linked number.
+      </p>
+      <p>
+        WhatsApp does not officially support a client that links a number in this way, and it can block numbers that it
+        sees as automated. A linked number that you use only for OpenBot is safer than your personal number.
       </p>
       <p>When you link a number, you choose its kind:</p>
       <ul>
@@ -35,8 +44,9 @@ export function WhatsAppAIAgent() {
       <h2>Link WhatsApp to OpenBot</h2>
       <ol>
         <li>
-          In OpenBot, open <strong>Marketplace</strong>, then <strong>Apps</strong>, then <strong>WhatsApp</strong>, and
-          select <strong>Link WhatsApp</strong>.
+          In OpenBot, open <strong>Marketplace</strong>, then <strong>Apps</strong>, then <strong>WhatsApp</strong>.
+          Turn on <strong>Link a number as a device</strong>, or select <strong>Link a number instead</strong> in the
+          connect dialog. Then select <strong>Link WhatsApp</strong>.
         </li>
         <li>Select the kind of number.</li>
         <li>
@@ -83,10 +93,11 @@ export function WhatsAppAIAgent() {
         give work to your agents.
       </p>
       <p>
-        In a group, the agents answer only when someone mentions the linked number or replies to one of its messages. To
-        let your agents read a chat but never write in it, set the contact or group to <strong>Read only</strong>.
-        OpenBot then saves the messages of that chat, with their authors and files, so that your agents can read them.
-        It sends no replies, no reactions and no “Working on it…” messages there.
+        In a group, by default the agents answer when someone mentions the linked number or replies to one of its
+        messages. Set the group to <strong>Every message</strong> to let the agent read each message and answer when a
+        message is for it, with no mention. To let your agents read a chat but never write in it, set the contact or
+        group to <strong>Read only</strong>. OpenBot then saves the messages of that chat, with their authors and files,
+        so that your agents can read them. It sends no replies, no reactions and no “Working on it…” messages there.
       </p>
 
       <h2>Send routine results to WhatsApp</h2>

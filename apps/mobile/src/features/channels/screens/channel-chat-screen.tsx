@@ -1,10 +1,7 @@
-import type { ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
-import { channelLimitWaits } from "@openbot/team-client/channel-limit-waits";
-import { useQuery } from "@tanstack/react-query";
+import type { RespondToPromptInput } from "@openbot/contracts/ipc";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { ChatView } from "@/features/chat/components/chat-view";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
@@ -13,7 +10,6 @@ import { projectChannelMessages } from "@/features/chat/model/chat-messages";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
 import { channelTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { useProgressUpdates } from "@/features/chat/model/use-progress-updates";
-import { PLAN_LIMIT_RESET_FORMAT, planLimitResetDate } from "@/features/servers/model/plan-limits";
 import { useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
 import {
@@ -21,17 +17,14 @@ import {
   useBrowserRequests,
   useThreadWaits,
 } from "@/features/workspace/components/use-live-workspace";
-import {
-  useMobileWorkspaceReader,
-  useMobileWorkspaceSelector,
-} from "@/features/workspace/context/mobile-workspace-context";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgentActivity, MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
 import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
-import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { useText } from "@/shared/lib/text";
 import { ChannelStoppedTaskCards } from "../components/channel-stopped-task-cards";
 import { useChannelTaskCommand } from "../components/use-channel-task-command";
+import { useChannelWaitSummary, useChannelWaits } from "../components/use-channel-waits";
 import { useChannel } from "../components/use-channels";
 import {
   channelActiveRuns,
@@ -66,7 +59,7 @@ function ChannelChat({
   serverId: string;
   questionAgentId: string | null;
 }) {
-  const { t, sourceText, format } = useText();
+  const { t, sourceText } = useText();
   const leaveChat = useLeaveChat();
   const agents = useMobileWorkspaceSelector((current) => current.agents, sameAgentsApartFromMessage);
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === serverId));
@@ -77,22 +70,6 @@ function ChannelChat({
   const online = server?.state === "online";
   const archived = Boolean(channel?.archived);
   const serverAgents = useMemo(() => agents.filter((agent) => agent.serverId === serverId), [agents, serverId]);
-  const workspace = useMobileWorkspaceReader();
-  const queryScope = useQueryScope();
-  const canReadUsageLimits = useMobileWorkspaceSelector((current) => current.canReadAgentUsageLimits(serverId));
-  const readsUsageLimits =
-    online && !archived && canReadUsageLimits && (page?.tasks.some((task) => task.state === "queued") ?? false);
-  const usageLimits = useQuery({
-    queryKey: queryKeys.agentUsageLimits(queryScope, serverId),
-    queryFn: () => workspace().loadAgentUsageLimits(serverId),
-    enabled: readsUsageLimits,
-    retry: false,
-  });
-  const limitWaits = useMemo(() => {
-    if (!readsUsageLimits || !page || !usageLimits.data) return [];
-    const limits = new Map(usageLimits.data.usageLimits.map((limit) => [limit.agentId, limit.resetsAt]));
-    return channelLimitWaits(page, limits);
-  }, [readsUsageLimits, page, usageLimits.data]);
   const members = useMemo(
     () => serverAgents.filter((agent) => channel?.members.some((member) => member.agentId === agent.id)),
     [serverAgents, channel?.members],
@@ -258,41 +235,22 @@ function ChannelChat({
     liveQuestions,
   ]);
   const activities = useMemo(() => (online ? memberWork : []), [online, memberWork]);
-  const statusNotes = useMemo(() => {
-    if (archived || !online) return [];
-    const agentName = (id: string | undefined) =>
-      id === undefined ? undefined : serverAgents.find((agent) => agent.id === id)?.name;
-    const note = (wait: ChannelTaskWait, name: string): string => {
-      if (wait.reason === "agent-busy") return t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName });
-      if (wait.reason === "agent-working") return t("mobile.channel.chat.waitWork", { name });
-      if (wait.reason === "resource") {
-        const holder = agentName(wait.holderAgentId);
-        if (holder && wait.resource === "browser") return t("mobile.channel.chat.waitBrowser", { name, holder });
-        if (holder && wait.folderName)
-          return t("mobile.channel.chat.waitFolder", { name, folder: wait.folderName, holder });
-        return t("mobile.channel.chat.waitFull", { name });
-      }
-      const working = (wait.workingAgentIds ?? []).flatMap((id) => agentName(id) ?? []);
-      return working.length
-        ? t("mobile.channel.chat.waitPlace", { name, working: format.list(working) })
-        : t("mobile.channel.chat.waitFull", { name });
-    };
-    const notes = (page?.waits ?? []).flatMap((wait) => {
-      const name = agentName(wait.agentId);
-      return name ? [note(wait, name)] : [];
-    });
-    const limitNotes = limitWaits.flatMap((wait) => {
-      const name = agentName(wait.agentId);
-      if (!name) return [];
-      const reset = planLimitResetDate(wait);
-      return [
-        reset
-          ? t("mobile.channel.chat.waitLimitReset", { name, reset: format.date(reset, PLAN_LIMIT_RESET_FORMAT) })
-          : t("mobile.channel.chat.waitLimit", { name }),
-      ];
-    });
-    return [...new Set([...notes, ...limitNotes])];
-  }, [archived, online, page?.waits, limitWaits, serverAgents, t, format]);
+  const channelWaits = useChannelWaits(serverId, channelId);
+  const waitSummaryLabel = useChannelWaitSummary(channelWaits);
+  const statusNotes = useMemo(
+    () => (waitSummaryLabel ? [] : channelWaits.rows.map((row) => row.sentence)),
+    [waitSummaryLabel, channelWaits.rows],
+  );
+  const statusSummary = useMemo(
+    () =>
+      waitSummaryLabel
+        ? {
+            label: waitSummaryLabel,
+            open: () => router.push({ pathname: "/channel-waits", params: { channelId, serverId } }),
+          }
+        : null,
+    [waitSummaryLabel, channelId, serverId],
+  );
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const turnSummaries = useMemo(() => {
@@ -365,6 +323,7 @@ function ChannelChat({
   const fetchHistory = useCallback(() => {
     void store.refresh(serverId);
   }, [store, serverId]);
+  const loadPrompt = useCallback(() => store.refreshHistory(serverId, channelId), [store, serverId, channelId]);
   const loadOlder = useCallback(() => {
     if (olderLoading) return;
     setOlderLoading(true);
@@ -454,6 +413,7 @@ function ChannelChat({
       deletesAnyMessage={messageDelete.deletesAny}
       notice={archived ? t("mobile.channel.chat.deletedNotice") : null}
       statusNotes={statusNotes}
+      statusSummary={statusSummary}
       activities={activities}
       activeTurnId={null}
       stopWork={stopWork}
@@ -476,6 +436,7 @@ function ChannelChat({
       readBoundary={throughSequence ? String(throughSequence) : null}
       markRead={markRead}
       fetchHistory={fetchHistory}
+      loadPrompt={loadPrompt}
       hasOlder={page?.olderCursor != null}
       olderCursor={page?.olderCursor ?? null}
       olderLoading={olderLoading}

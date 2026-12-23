@@ -16,7 +16,6 @@ import {
   decodeAgentFastModels,
   decodeAgentModelInputs,
   decodeAgentModelListings,
-  decodeAgentProfileDraft,
   decodeAgentSteeringModels,
   decodeChannel,
   decodeChannelPage,
@@ -35,7 +34,6 @@ import {
   parseChannelCommand,
   parseChannelRead,
   parseCreditsAskMutedInput,
-  parseGenerateAgentProfile,
   parseHostAnalyticsInput,
   parseLocalBrowserSecretResponse,
   parseMeetModelRequest,
@@ -79,6 +77,10 @@ import {
   AGENT_ARCHIVED_THREADS_CAPABILITY,
   AGENT_ARCHIVED_THREADS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
+import {
+  AGENT_BACKGROUND_WORK_STOP_CAPABILITY,
+  AGENT_BACKGROUND_WORK_STOP_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
 import {
@@ -100,6 +102,7 @@ import {
   AGENT_QUEUE_TASK_CAPABILITY,
   AGENT_QUEUE_TASK_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-queue-task-v1";
+import { AGENT_QUIET_START_CAPABILITY } from "@openbot/contracts/team-protocol/agent-quiet-start-v1";
 import {
   AGENT_SESSION_SETTINGS_CAPABILITY,
   AGENT_SESSION_SETTINGS_ROUTES,
@@ -1150,17 +1153,6 @@ export function agentIpcHandlers({
           runCauseEffect(sidebarPins.seed(OWNER_PIN_KEY, items, new Set(), folderItems)),
         remote: (input, serverId) => saveRemoteSidebarPins(serverId, SIDEBAR_PINS_ROUTES.seed, input),
       }),
-      generateProfile: scopedHandler(parseGenerateAgentProfile, {
-        local: (input) => runCauseEffect(service.generateProfile(input, sidebarLayout.getSnapshot().sections)),
-        remote: (input, serverId) =>
-          runCauseEffect(
-            remoteServers.request(serverId, TEAM_API_ROUTES.agents.generateProfile, decodeAgentProfileDraft, {
-              method: "POST",
-              body: input,
-              timeoutMs: 150_000,
-            }),
-          ),
-      }),
       askSideQuestion: scopedHandler(parseAskSideQuestion, {
         local: (input) => runCauseEffect(service.askSideQuestion(input)),
         remote: (input, serverId) => {
@@ -1214,7 +1206,9 @@ export function agentIpcHandlers({
         local: (parsed) =>
           runCauseEffect(service.createAgent(parsed, undefined, undefined, host.conversationSender(), true)),
         remote: async (parsed, serverId) => {
-          const { avatarColor, providerAccountId, ...input } = parsed;
+          const { avatarColor, providerAccountId, quietStart, ...profile } = parsed;
+          const quiet = quietStart && remoteServers.supportsCapability(serverId, AGENT_QUIET_START_CAPABILITY);
+          const input = quiet ? { ...profile, quietStart } : profile;
           const operation = remoteServers.supportsCapability(serverId, AGENT_CREATE_OPERATION_CAPABILITY)
             ? createOperationId([serverId, input])
             : null;
@@ -2059,6 +2053,19 @@ export function agentIpcHandlers({
                 body: parsed.model ? { turnId: parsed.turnId, model: parsed.model } : { turnId: parsed.turnId },
               },
             ),
+          );
+        },
+      }),
+      stopBackgroundWork: scopedHandler(parseAgentId, {
+        local: (agentId) => runCauseEffect(service.stopBackgroundWork(agentId)),
+        remote: async (agentId, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_BACKGROUND_WORK_STOP_CAPABILITY))
+            throw new Error(sourceText("error.team.hostUpdateRequired"));
+          await runCauseEffect(
+            remoteServers.request(serverId, AGENT_BACKGROUND_WORK_STOP_ROUTE, () => undefined, {
+              method: "POST",
+              body: { agentId },
+            }),
           );
         },
       }),

@@ -67,6 +67,13 @@ export class WhatsAppArchive {
     return this.#store.recent(this.connectionId, chatJid, threadKey, limit, filter);
   }
 
+  authorNames(chatJid: string, authorIds: readonly string[]): Map<string, string> | null {
+    return this.#try(
+      () => this.#store.authorNames(this.connectionId, chatJid, authorIds),
+      "The names in the saved WhatsApp messages could not be read.",
+    );
+  }
+
   async savedFile(file: InboundFile): Promise<string | null> {
     await this.#pending.get(file.id)?.();
     const [chatJid, messageId] = file.id.split("|");
@@ -125,10 +132,14 @@ export class WhatsAppArchive {
   }
 
   #write<T>(write: () => T): T | null {
+    return this.#try(write, "A WhatsApp message could not be saved.");
+  }
+
+  #try<T>(run: () => T, failure: string): T | null {
     try {
-      return write();
+      return run();
     } catch (cause) {
-      logger.warn("A WhatsApp message could not be saved.", { cause: cause instanceof Error ? cause.name : "unknown" });
+      logger.warn(failure, { cause: cause instanceof Error ? cause.name : "unknown" });
       return null;
     }
   }

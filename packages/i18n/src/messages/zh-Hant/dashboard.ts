@@ -116,9 +116,10 @@ export const messages = {
   "dashboard.doc.sent": "已傳送給 {agent}。頁面尚未變化。",
   "dashboard.doc.prompt.ask": "關於儀表板頁面「{title}」（頁面 ID {id}）：{request}",
   "dashboard.doc.prompt.comments": "請按照這些評論修改儀表板頁面「{title}」（頁面 ID {id}）：\n\n{comments}",
-  "dashboard.doc.prompt.comment": "這一部分：\n\n{block}\n\n評論：{comment}",
-  "dashboard.doc.prompt.commentQuote": "這一部分：\n\n{block}\n\n關於這段文字：「{quote}」\n\n評論：{comment}",
-  "dashboard.doc.prompt.choice": "這一部分：\n\n{block}\n\n選擇：{choice}（操作 {action}）",
+  "dashboard.doc.prompt.part": "這一部分：\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "評論：{comment}",
+  "dashboard.doc.prompt.commentQuote": "關於這段文字：「{quote}」\n\n評論：{comment}",
+  "dashboard.doc.prompt.choice": "選擇：{choice}（操作 {action}）",
   "dashboard.doc.prompt.notes":
     "在儀表板頁面「{title}」（頁面 ID {id}）上，按照這些選擇和評論完成工作。然後重寫頁面以顯示結果：\n\n{notes}",
   "dashboard.doc.prompt.request": "關於整個頁面：{request}",

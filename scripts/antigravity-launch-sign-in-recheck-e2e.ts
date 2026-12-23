@@ -17,6 +17,7 @@ const PI_VERSION_DELAY_MS = 7_000;
 const SHORT_SERIES_WAIT_MS = 75_000;
 const LONG_OUTAGE_WAIT_MS = 150_000;
 const SHORT_SERIES_STARTS = 4;
+const LAST_SHORT_RECHECK_MS = 22_000;
 
 const FAKE_AGY = `#!/usr/bin/env node
 if (process.argv[2] === "--version") {
@@ -43,6 +44,8 @@ function handle(message) {
         sessionId: "s-" + message.id,
         models: { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" },
       } });
+    case "authenticate":
+      return write({ id: message.id, error: { code: -32603, message: "The account setup failed." } });
     default:
       return write({ id: message.id, result: {} });
   }
@@ -87,8 +90,17 @@ interface CaseReport {
   end?: { states: (AgentProviderState | undefined)[]; recheckPending: boolean; starts: number };
 }
 
+interface FailedSignInReport {
+  pendingBeforeConnect?: boolean;
+  pendingAfterFailure?: boolean;
+  reason?: string | null | undefined;
+  messagesAfterFailure?: (string | null | undefined)[];
+  startsAfterFailure?: number;
+}
+
 interface Report {
   passed: boolean;
+  failedSignIn?: FailedSignInReport;
   offlineAtLaunch?: CaseReport;
   longOutage?: CaseReport;
   signedOut?: CaseReport;
@@ -246,6 +258,51 @@ try {
   const stateOf = (runtime: ProviderRuntime) =>
     runtime.status().providers?.find((row) => row.id === "antigravity")?.state;
 
+  const failedSignIn: FailedSignInReport = {};
+  report.failedSignIn = failedSignIn;
+  await runCase(
+    async () => {
+      await rm(signedInFile, { force: true });
+      await rm(offlineFile, { force: true });
+      await rm(savedSignInFile, { force: true });
+    },
+    async (runtime) => {
+      const row = () => runtime.status().providers?.find((provider) => provider.id === "antigravity");
+      failedSignIn.pendingBeforeConnect = runtime.signInRecheckPending("antigravity");
+      await runCauseEffect(runtime.connectProvider("antigravity", async () => undefined));
+      await waitUntil(
+        "the sign-in to fail",
+        () => row()?.connectionState !== "connecting" && row()?.message?.includes("The account setup failed.") === true,
+        RECOVERY_WAIT_MS,
+      );
+      failedSignIn.reason = row()?.message;
+      failedSignIn.pendingAfterFailure = runtime.signInRecheckPending("antigravity");
+      const startsAtFailure = await starts();
+      const messages = new Set([row()?.message]);
+      const until = Date.now() + LAST_SHORT_RECHECK_MS;
+      await waitUntil(
+        "the time of the last short recheck",
+        () => {
+          messages.add(row()?.message);
+          return Date.now() > until;
+        },
+        LAST_SHORT_RECHECK_MS + RECOVERY_WAIT_MS,
+      );
+      failedSignIn.messagesAfterFailure = [...messages];
+      failedSignIn.startsAfterFailure = (await starts()) - startsAtFailure;
+    },
+    () => true,
+    RECOVERY_WAIT_MS,
+  );
+  assert.equal(failedSignIn.pendingBeforeConnect, true, "A recheck waits when the user connects");
+  assert.deepEqual(
+    failedSignIn.messagesAfterFailure,
+    [failedSignIn.reason],
+    "The reason of the failed sign-in stays after the last recheck was due",
+  );
+  assert.equal(failedSignIn.pendingAfterFailure, false);
+  assert.equal(failedSignIn.startsAfterFailure, 0, "No recheck starts Gemini after the failed sign-in");
+
   report.offlineAtLaunch = await runCase(
     async () => {
       await writeFile(signedInFile, "");
@@ -307,11 +364,11 @@ try {
           SHORT_SERIES_WAIT_MS,
         );
         signedOut.afterSeries = { state: stateOf(runtime), starts: await starts() };
-        runtime.recheckSignInsAfterWake();
+        runtime.recheckAfterWake();
         signedOut.wakeWithoutSavedSignIn = { recheckPending: runtime.signInRecheckPending("antigravity") };
         await writeFile(signedInFile, "");
         await saveSignIn();
-        runtime.recheckSignInsAfterWake();
+        runtime.recheckAfterWake();
         signedOut.wakeWithSavedSignIn = { recheckPending: runtime.signInRecheckPending("antigravity") };
       },
       (runtime) => stateOf(runtime) === "available",

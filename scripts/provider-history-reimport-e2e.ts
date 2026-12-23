@@ -2,7 +2,12 @@ import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { type AgentProviderId, type QueueDelivery, ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "@openbot/contracts/ipc";
+import {
+  AGENT_WELCOME_ITEM_TYPE,
+  type AgentProviderId,
+  type QueueDelivery,
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
 import { redactPostText } from "@openbot/logging";
 import { Duration, Effect } from "effect";
 import { AgentStore } from "../src/backend/agent-store";
@@ -97,6 +102,47 @@ const fillerRequestDelivery = (id: string, turnId: string): DeliveryContext => (
 const fillerRepliedDelivery = fillerRequestDelivery(FILLER_REPLIED_DELIVERY_ID, "claude-filler-replied-turn");
 const fillerResultDelivery = fillerRequestDelivery(FILLER_RESULT_DELIVERY_ID, "claude-filler-result-turn");
 
+const TASK_REPORT_DELIVERY_ID = "task-report-delivery";
+const taskReportDelivery: DeliveryContext = {
+  ...quietRoutineDelivery,
+  delivery: {
+    ...quietRoutineDelivery.delivery,
+    id: TASK_REPORT_DELIVERY_ID,
+    messageId: "task-report-message",
+    sender: { kind: "agent", agentId: "provider-history-reimport-agent" },
+    text: "Still waiting for my subagents.",
+    turnId: "claude-task-report-turn",
+  },
+  senderTaskId: "task-report-task",
+};
+
+const PLACEHOLDER_RESULT_DELIVERY_ID = "teammate-placeholder-result-delivery";
+const PLACEHOLDER_USER_DELIVERY_ID = "user-placeholder-delivery";
+const PLACEHOLDER_UPDATE_DELIVERY_ID = "teammate-placeholder-update-delivery";
+const PLACEHOLDER_ANSWER = "No response requested.";
+const placeholderResultDelivery: DeliveryContext = {
+  ...teammateRequestDelivery,
+  delivery: {
+    ...fillerRequestDelivery(PLACEHOLDER_RESULT_DELIVERY_ID, "claude-placeholder-result-turn").delivery,
+    expectsReply: false,
+    replyToMessageId: "own-request-message",
+  },
+};
+const placeholderUpdateDelivery: DeliveryContext = {
+  ...teammateRequestDelivery,
+  delivery: {
+    ...fillerRequestDelivery(PLACEHOLDER_UPDATE_DELIVERY_ID, "claude-placeholder-update-turn").delivery,
+    expectsReply: false,
+  },
+};
+const placeholderUserDelivery: DeliveryContext = {
+  ...teammateRequestDelivery,
+  delivery: {
+    ...fillerRequestDelivery(PLACEHOLDER_USER_DELIVERY_ID, "claude-placeholder-user-turn").delivery,
+    sender: { kind: "user" },
+  },
+};
+
 interface Report {
   schemaVersion: 1;
   generatedAt: string;
@@ -151,11 +197,20 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
                       ? fillerRepliedDelivery
                       : deliveryId === FILLER_RESULT_DELIVERY_ID
                         ? fillerResultDelivery
-                        : null,
+                        : deliveryId === TASK_REPORT_DELIVERY_ID
+                          ? taskReportDelivery
+                          : deliveryId === PLACEHOLDER_RESULT_DELIVERY_ID
+                            ? placeholderResultDelivery
+                            : deliveryId === PLACEHOLDER_USER_DELIVERY_ID
+                              ? placeholderUserDelivery
+                              : deliveryId === PLACEHOLDER_UPDATE_DELIVERY_ID
+                                ? placeholderUpdateDelivery
+                                : null,
           findMessageDelivery: () => null,
           redactModelText: redactPostText,
           quietRoutineDelivery: (deliveryId) => deliveryId === QUIET_DELIVERY_ID || deliveryId === FAILED_DELIVERY_ID,
           quietTeammateThread: true,
+          skippableTaskReport: (deliveryId) => deliveryId === TASK_REPORT_DELIVERY_ID,
           requestAnswered: (deliveryId) =>
             deliveryId === REQUEST_DELIVERY_ID ||
             deliveryId === QUESTION_DELIVERY_ID ||
@@ -417,6 +472,18 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       .readConversation(agentId, threadId)
       .messages.filter((message) => message.turnId === failedTurnId && message.author === "assistant");
 
+    const importTaskReport = async (reportTurnId: string, answer: string) => {
+      const result = await runImport(`${reportTurnId}-session`, "claude", [
+        quietRoutineTurn(reportTurnId, 11, TASK_REPORT_DELIVERY_ID, answer),
+      ]);
+      const answers = database
+        .readConversation(agentId, threadId)
+        .messages.filter((message) => message.turnId === reportTurnId && message.author === "assistant");
+      return { result, answers };
+    };
+    const skippedReport = await importTaskReport("claude-task-report-turn", "[[no-update]]");
+    const answeredReport = await importTaskReport("claude-task-report-text-turn", "One task found a problem.");
+
     const requestTurnId = "claude-request-turn";
     const claudeRequest = await runImport("claude-request-session", "claude", [
       quietRoutineTurn(requestTurnId, 11, REQUEST_DELIVERY_ID, REQUEST_ANSWER),
@@ -460,7 +527,13 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       .readConversation(agentId, threadId)
       .messages.find((message) => message.turnId === questionTurnId && message.text === QUESTION_ANSWER);
 
-    const importFillerTurn = async (sessionId: string, deliveryId: string, turnId: string, startedAt: number) => {
+    const importFillerTurn = async (
+      sessionId: string,
+      deliveryId: string,
+      turnId: string,
+      startedAt: number,
+      answer = FILLER_ANSWER,
+    ) => {
       const result = await runImport(sessionId, "claude", [
         {
           turnId,
@@ -470,7 +543,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           complete: true,
           items: [
             { type: "userMessage", id: `${turnId}-prompt`, clientId: deliveryId, content: [] },
-            { type: "agentMessage", id: `${turnId}-answer`, text: FILLER_ANSWER, status: "completed" },
+            { type: "agentMessage", id: `${turnId}-answer`, text: answer, status: "completed" },
           ],
         },
       ]);
@@ -491,17 +564,73 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       fillerResultDelivery.delivery.turnId ?? "",
       14,
     );
+    const placeholderResult = await importFillerTurn(
+      "claude-placeholder-result-session",
+      PLACEHOLDER_RESULT_DELIVERY_ID,
+      placeholderResultDelivery.delivery.turnId ?? "",
+      15,
+      PLACEHOLDER_ANSWER,
+    );
+    const placeholderUpdate = await importFillerTurn(
+      "claude-placeholder-update-session",
+      PLACEHOLDER_UPDATE_DELIVERY_ID,
+      placeholderUpdateDelivery.delivery.turnId ?? "",
+      17,
+      PLACEHOLDER_ANSWER,
+    );
+    const placeholderUser = await importFillerTurn(
+      "claude-placeholder-user-session",
+      PLACEHOLDER_USER_DELIVERY_ID,
+      placeholderUserDelivery.delivery.turnId ?? "",
+      16,
+      PLACEHOLDER_ANSWER,
+    );
 
     database.connection
       .prepare("UPDATE provider_history_turns SET imported = 0 WHERE session_id = ? AND turn_id = ?")
       .run("codex-session", "codex-turn-3");
     const unfinished = await runImport("codex-session", "codex", [...editedHistory, turn("codex-turn-5", 5)]);
 
+    const welcomeText = "Welcome the user to OpenBot.";
+    const welcomeTurn = "welcome-turn";
+    database.persistConversationChanges({
+      agentId,
+      threadId,
+      activeTurnId: null,
+      changedMessages: [
+        {
+          id: "local-welcome",
+          turnId: welcomeTurn,
+          author: "user",
+          text: welcomeText,
+          createdAt: new Date(15_000).toISOString(),
+          status: "completed",
+          itemType: AGENT_WELCOME_ITEM_TYPE,
+        },
+      ],
+      eventType: "turn.completed",
+    });
+    const prompt = (id: string, text: string) => ({ type: "userMessage", id, content: [{ type: "text", text }] });
+    const welcome = await runImport("welcome-session", "codex", [
+      {
+        ...turn(welcomeTurn, 15),
+        items: [
+          prompt("provider-welcome", welcomeText),
+          prompt("later-message", welcomeText),
+          { type: "agentMessage", id: "welcome-reply", text: "Hello!", status: "completed" },
+        ],
+      },
+      { ...turn("next-turn", 16), items: [prompt("next-message", welcomeText)] },
+    ]);
+    const afterWelcome = database.readConversation(agentId, threadId).messages;
+    const welcomeMessages = afterWelcome.filter((message) => message.turnId === welcomeTurn);
+
     const report: Report = {
       schemaVersion: 1,
       generatedAt: new Date().toISOString(),
       command: process.argv.join(" "),
       imports: {
+        welcome,
         first,
         repeat,
         edited,
@@ -530,6 +659,19 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       retiredStarts,
       compaction: { belowMarker: belowMarkerRows, existingRows, repeat: repeatCompaction },
       acceptance: {
+        welcomeRemainsHidden:
+          welcomeMessages.length === 3 &&
+          welcomeMessages.some(
+            (message) => message.id === "local-welcome" && message.itemType === AGENT_WELCOME_ITEM_TYPE,
+          ) &&
+          welcomeMessages.some((message) => message.id === "welcome-reply" && message.text === "Hello!") &&
+          !welcomeMessages.some((message) => message.id === "provider-welcome"),
+        laterPromptsRemainVisible: ["later-message", "next-message"].every((id) =>
+          afterWelcome.some(
+            (message) =>
+              message.id === id && message.text === welcomeText && message.itemType !== AGENT_WELCOME_ITEM_TYPE,
+          ),
+        ),
         firstImportsEveryTurn: first.turns === codexHistory.length && messagesAfterFirst.length === 6,
         repeatImportsNoTurn: repeat.turns === 0 && repeat.messages === 0,
         repeatWritesNoStagedRow: repeatWroteNoRow,
@@ -553,6 +695,11 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           failedAnswers.length === 1 &&
           failedAnswers[0]?.text === FAILED_ANSWER &&
           failedAnswers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+        claudeSkippedTaskReportAddsNoAnswer: skippedReport.result.turns === 1 && skippedReport.answers.length === 0,
+        claudeTaskReportWithTextIsShown:
+          answeredReport.result.turns === 1 &&
+          answeredReport.answers.length === 1 &&
+          answeredReport.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
         claudeAnsweredRequestIsQuiet:
           claudeRequest.turns === 1 &&
           requestAnswers.length === 1 &&
@@ -568,6 +715,14 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           fillerResult.answers.length === 1 &&
           fillerResult.answers[0]?.text === FILLER_ANSWER &&
           fillerResult.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+        claudeTeammateResultDropsNoResponseRequested:
+          placeholderResult.result.turns === 1 && placeholderResult.answers.length === 0,
+        claudeTeammateUpdateDropsNoResponseRequested:
+          placeholderUpdate.result.turns === 1 && placeholderUpdate.answers.length === 0,
+        claudeUserTurnKeepsNoResponseRequested:
+          placeholderUser.result.turns === 1 &&
+          placeholderUser.answers.length === 1 &&
+          placeholderUser.answers[0]?.text === PLACEHOLDER_ANSWER,
         unfinishedTurnImportsAgain: unfinished.turns === 1,
         importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 6,
         compactedRowIsHashOfItem: hashMatchesItem,

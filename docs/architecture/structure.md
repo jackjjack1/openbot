@@ -138,10 +138,13 @@ SolidJS, provider, Cloudflare, and application code; and the account server to d
   for themselves, outside `openbot.db` and outside the migration runner. One file gives the agents
   one namespace and lets them join across each other's tables. Every agent can read and write every
   table; the `openbot_metadata` table records the agent that created each one, and that owner is the
-  only agent allowed to drop or alter it. SQLite's own authorizer refuses the other cases, so the
-  rule does not depend on reading the model's SQL. The agents own these schemas, so nothing copies
-  or migrates them before a release, and a table stays when the agent that made it is deleted. The
-  user deletes one from agent settings, which is the only way to remove a table whose owner is gone.
+  only agent allowed to drop or alter it while that agent exists. SQLite's own authorizer refuses the
+  other cases, so the rule does not depend on reading the model's SQL. The agents own these schemas, so nothing copies
+  or migrates them before a release, and a table stays when the agent that made it is deleted. Then
+  `list_tables` shows `ownerDeleted`, and any agent can drop or alter the table when the user asks. The
+  user can delete any table from agent settings. Two profiles on one computer share this file, but each
+  has its own `openbot.db`. So an owner counts as deleted only when it is not in the agent store and has
+  no folder in `~/OpenBot/Agents` or `~/OpenBot/Bots`, because deleting an agent removes its folder.
   OpenBot's own schema of the file (the `openbot_metadata` table) has a version in `PRAGMA
   user_version`. A file without one is version 1. The host refuses a file with a newer version, and
   changes nothing in it.

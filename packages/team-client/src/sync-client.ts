@@ -707,11 +707,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     }
 
     function commitDiff(batch: PendingLogBatch<Entity, Meta>): void {
+      const oldest = complete ? null : oldestOrder();
       for (const key of batch.deletes) {
         base.delete(key);
         references.delete(key);
       }
-      const oldest = complete ? null : oldestOrder();
       for (const entry of batch.rows.values()) {
         if (references.has(entry.key)) references.set(entry.key, entry.entity);
         if (oldest === null || base.has(entry.key) || entry.order >= oldest) base.set(entry.key, entry);
@@ -726,6 +726,13 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       send({ type: "sync-log-subscribe", log: name, after: null, limit }).catch(() => {
         rewindowing = false;
       });
+    }
+
+    function reopenEmptyWindow(): void {
+      if (base.size > 0 || complete) return;
+      cursor = null;
+      awaitingReset = true;
+      sendQuietly({ type: "sync-log-subscribe", log: name, after: null, limit });
     }
 
     function receiveChanges(message: Extract<SyncServerMessage, { type: "sync-log-changes" }>): void {
@@ -768,7 +775,9 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       cursor = batch.cursor;
       status = "synced";
       changed();
-      if (!batch.reset) rewindowIfLong();
+      if (batch.reset) return;
+      reopenEmptyWindow();
+      rewindowIfLong();
     }
 
     const handle: SyncLog<Entity, Meta> = {

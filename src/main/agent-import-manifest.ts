@@ -162,7 +162,7 @@ function decodeAgent(
   const path = (candidate: unknown, field: string): string | null => {
     if (candidate === undefined || candidate === null) return null;
     if (!isString(candidate)) invalidField(key, field);
-    const normalized = candidate.replace(/\/+$/u, "");
+    const normalized = candidate.replaceAll("\\", "/").replace(/\/+$/u, "");
     if (!normalized.startsWith(prefix) || isUnsafeArchivePath(normalized)) invalidField(key, field);
     return normalized;
   };

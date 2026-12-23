@@ -1,12 +1,12 @@
 {
   "slug": "paper",
   "name": "Paper",
-  "tagline": "Design canvas built on HTML and CSS",
+  "tagline": "Uses Paper Desktop",
   "description": "Paper lets agents read and write the design file that is open in Paper Desktop: inspect artboards, selections, computed styles, JSX and tokens, and create or change frames, text and styles. Install Paper Desktop, open it once, and open a file before you start. OpenBot starts the Paper CLI that Paper Desktop installs. Paper needs no key. Write tools change the open file, so review each write before you approve it.",
   "category": "design",
   "creatorName": "Paper",
   "iconUrl": "https://paper.design/apple-touch-icon.png",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "prompts": [
     {
       "id": "prompt-implement",

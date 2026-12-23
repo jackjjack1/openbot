@@ -21,7 +21,6 @@ export const SKILL_CATEGORY_LABELS: Record<SkillCategory, string> = {
   automation: "Automation",
   other: "Other",
 };
-export type SkillReviewStatus = "pending" | "approved" | "rejected";
 export type InstalledSkillState = "installed" | "update-available" | "modified" | "needs-repair";
 
 export interface MarketplaceSkillSummary {
@@ -64,38 +63,6 @@ export interface MarketplaceSkillQuery {
   sort?: MarketplaceSkillSort | undefined;
   cursor?: string | undefined;
   limit?: number;
-}
-
-export interface SkillSubmission {
-  showCreatorAvatar?: boolean;
-  id: string;
-  skillId: string;
-  slug: string;
-  name: string;
-  description: string;
-  category: SkillCategory;
-  version: number;
-  status: SkillReviewStatus;
-  rejectionNote: string | null;
-  iconUrl: string | null;
-  createdAt: string;
-}
-
-export interface SkillPackagePreview {
-  draftId: string;
-  name: string;
-  description: string;
-  slug: string;
-  files: string[];
-  size: number;
-}
-
-export interface SubmitSkillInput {
-  showCreatorAvatar?: boolean;
-  draftId: string;
-  category: SkillCategory;
-  icon: { mimeType: "image/png" | "image/jpeg" | "image/webp"; bytes: Uint8Array } | null;
-  skillId?: string;
 }
 
 export const INSTALLED_SKILL_ORIGINS = ["marketplace", "managed", "local", "workspace"] as const;

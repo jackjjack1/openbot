@@ -3,6 +3,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "請求和回覆會經過 OpenBot。OpenBot 不會儲存它們。",
   "server.connection.planEnded": "{name} 的方案已到期",
   "server.connection.wakeFailed": "{name} 啟動失敗",
   "server.connection.startTimeout": "{name} 未能按時啟動",
@@ -509,9 +510,11 @@ export const messages = {
   "server.settings.removeDescription": "從帳號服務中為所有成員移除此伺服器。當它所在的電腦不再可用時使用。",
   "server.settings.removeConfirmTitle": "要移除 {name} 嗎？",
   "server.settings.removeConfirmDescription":
-    "這會從帳號服務中為所有成員移除該伺服器，並結束遠端訪問。其所在電腦上的檔案和聊天保持不變。要再次使用，請在那台電腦上重新註冊。",
+    "這會在你的所有裝置上為所有成員從你的帳號中移除該伺服器，並結束遠端訪問。其所在電腦上的檔案和對話保持不變。要再次使用，請在那台電腦的 OpenBot 應用中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。其他成員需要新的邀請。",
   "server.settings.removing": "移除中…",
   "server.settings.removedTitle": "{name} 已移除",
+  "server.settings.removedDescription":
+    "要再次使用，請在其所在電腦的 OpenBot 應用中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。",
   "server.settings.leaveTitle": "離開伺服器",
   "server.settings.leaveDescription": "把此伺服器從你的伺服器清單中移除。伺服器及其他成員不受影響。",
   "server.settings.leaveConfirmTitle": "離開 {name}？",

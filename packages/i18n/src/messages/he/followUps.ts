@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "פתוחות",
   "followUps.history": "היסטוריה",
   "followUps.data": "נתוני פרואקטיביות",
-  "followUps.how": "איך פועלת הפרואקטיביות",
   "followUps.topicSettings": "נושאים",
   "followUps.topics": "אפשר לבחור אילו נושאים הסוכנים יעקבו אחריהם בכל השרתים שלך.",
   "followUps.silent": "הסוכנים שומרים משימות למעקב ללא התראות.",

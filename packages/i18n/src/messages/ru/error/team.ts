@@ -52,6 +52,10 @@ export const messages = {
   "error.team.agentNotFound": "Такого агента нет.",
   "error.team.routeNotFound": "Такого маршрута нет.",
   "error.team.requestFailed": "Запрос не выполнен.",
+  "error.team.browserPageNotOpened":
+    "Браузер на сервере не смог открыть эту страницу. Проверьте, что адрес работает на сервере.",
+  "error.team.browserProfileProxyFailed":
+    "Страница не открылась, потому что прокси этого профиля браузера не отвечает или отклонил вход. Владелец или администратор может проверить прокси.",
   "error.team.tooManySignInAttempts": "Слишком много попыток входа. Повторите попытку позже.",
   "error.team.newAddressSignInLimit":
     "У этого адреса эл. почты ещё нет аккаунта OpenBot, поэтому он получает только несколько кодов входа. Попробуйте позже.",

@@ -7,6 +7,11 @@ import { userErrorKeepsDetails } from "@openbot/user-errors";
 
 const RETRY_NOTICE_KEYS: ReadonlySet<string> = new Set([
   "error.backend.providerRetrying",
+  "error.backend.providerRetryingNetwork",
+  "error.backend.providerRetryingTimeout",
+  "error.backend.providerRetryingRateLimited",
+  "error.backend.providerRetryingServerError",
+  "error.backend.providerRetryingSignIn",
   "error.backend.providerRetryingLargeContext",
   "error.backend.providerModelAtCapacity",
   "error.backend.turnStartUnconfirmed",

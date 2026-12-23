@@ -199,7 +199,7 @@ export const messages = defineMessages("provider", {
   "provider.geminiKey.label": "Gemini API key",
   "provider.claudeKey.title": "Anthropic API key",
   "provider.claudeKey.description":
-    "Save an Anthropic API key on the host. Anthropic bills each request to the key's API credit, not to your Claude plan. To use it for an agent, select the API key account in the agent's model menu. When Claude is not signed in, all agents use the key.",
+    "Save an Anthropic API key on the host. Anthropic bills each request to the key's API credit, not to your Claude plan. To use it for an agent, select the API key account in the agent's model menu. If you never signed in to Claude, or you disconnect it, all agents use the key. If your Claude sign-in expires, agents on that account stop until you sign in again.",
   "provider.claudeKey.label": "Anthropic API key",
   "provider.codexKey.title": "Log in with an OpenAI API key",
   "provider.codexKey.description":
@@ -225,6 +225,11 @@ export const messages = defineMessages("provider", {
   "provider.cursorKey.descriptionHost":
     "Each Cursor account after the first uses an API key. Make a key in the Cursor dashboard, under Integrations, and paste it here. The key is saved on the host.",
   "provider.cursorKey.label": "Cursor API key",
+  "provider.openCodeAccountKey.title": "Add an OpenCode Go account",
+  "provider.openCodeAccountKey.description":
+    "Each OpenCode account after the first uses an OpenCode Go key. Make a key in the OpenCode console and paste it here. The key is saved on this computer.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "Each OpenCode account after the first uses an OpenCode Go key. Make a key in the OpenCode console and paste it here. The key is saved on the host.",
   "provider.inceptionKey.title": "Inception API key",
   "provider.inceptionKey.description":
     "Save an Inception API key on this computer to use the Mercury models. OpenBot runs them in the Pi CLI that it downloads.",
@@ -351,10 +356,13 @@ export const messages = defineMessages("provider", {
   "provider.settings.geminiKeyReplacesAccount":
     "A saved Gemini API key is used instead of a Google sign-in. To use a Google plan and its models, remove the key.",
   "provider.settings.claudeKeyInUse":
-    "Anthropic bills the key's API credit, not your Claude plan. Select the API key account in an agent's model menu. When Claude is not signed in, all agents use the key.",
+    "Anthropic bills the key's API credit, not your Claude plan. Select the API key account in an agent's model menu. If you never signed in to Claude, or you disconnect it, all agents use the key. If your Claude sign-in expires, agents on that account stop until you sign in again.",
   "provider.settings.codexKeyInUse":
     "ChatGPT uses this key, not your ChatGPT plan. OpenAI bills each request to the key. The plan's usage is not shown.",
   "provider.settings.codexKeyAlternative": "Or log in with an OpenAI API key. OpenAI bills each request to the key.",
+  "provider.settings.claudeKeyAlternative":
+    "Or use an Anthropic API key. It works without a Claude plan. Anthropic bills each request to the key.",
+  "provider.settings.claudePlanHint": "A Claude sign-in needs a Claude plan that includes Claude Code.",
   "provider.settings.museKeyInUse": "Muse uses this key, not your sign-in. To use your sign-in, remove the key.",
   "provider.settings.addKey": "Add key",
   "provider.settings.changeKey": "Change key",

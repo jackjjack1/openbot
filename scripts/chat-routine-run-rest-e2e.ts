@@ -148,7 +148,7 @@ const RECORDER = `(() => {
       scrollHeight: element.scrollHeight,
       clientHeight: element.clientHeight,
       rows: element.querySelectorAll(".virtual-chat-row").length,
-      loadingOlder: document.querySelector('.conversation-history-status:not([role="alert"])') !== null,
+      loadingOlder: document.querySelector('.conversation-history-status[role="status"]') !== null,
       olderError: document.querySelector('.conversation-history-status[role="alert"]') !== null,
       phase: window.__restPhase,
     };
@@ -320,7 +320,7 @@ async function run(): Promise<void> {
         return (
           element !== null &&
           element.scrollTop <= 2 &&
-          document.querySelector('.conversation-history-status:not([role="alert"])') === null
+          document.querySelector('.conversation-history-status[role="status"]') === null
         );
       },
       undefined,

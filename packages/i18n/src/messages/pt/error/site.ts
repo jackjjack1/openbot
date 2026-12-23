@@ -26,6 +26,14 @@ export const messages = {
   "error.site.fileType": "Este tipo de arquivo não é aceito: {path}",
   "error.site.fileOutsideRoot": "Os arquivos do site devem ficar dentro da raiz de origem: {path}",
   "error.site.fileTooLarge": "Um arquivo passa do limite de 1 MB: {path}",
+  "error.site.uploadReleased":
+    "O OpenBot liberou a vaga do site. A próxima publicação iniciará um novo envio. {reason}",
+  "error.site.uploadUnconfirmed":
+    "Confira a lista de sites. Se o site não aparecer, tente retomar a mesma publicação onde você a iniciou, sem reiniciar o OpenBot. Um envio incompleto pode ocupar uma vaga por até {minutes} min. Outra publicação pode usar a vaga antes disso. {reason}",
+  "error.site.hiddenUploadLimit":
+    "Um envio incompleto ocupa uma vaga por até {minutes} min e não aparece na lista de sites. Para concluí-lo, publique os mesmos arquivos novamente. {reason}",
+  "error.site.notListedHere":
+    "Este servidor não encontra este site. Ele pode ser de outro servidor ou de outra conta do OpenBot, ou expirou ou foi excluído. Peça a um agente no servidor que o publicou ou publique um novo site em um novo endereço.",
   "error.site.serverLimit": {
     one: "Este servidor atingiu o limite de {count} site ativo. Para publicar outro site, exclua um site ou use um servidor na nuvem com um plano que tenha mais sites.",
     other:

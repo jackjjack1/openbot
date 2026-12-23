@@ -27,7 +27,7 @@ export const messages = {
   "customProvider.error.modelsLimit": "เพิ่มโมเดลได้ไม่เกิน {max} รายการ",
   "customProvider.error.modelIdRequired": "ป้อน ID โมเดล",
   "customProvider.error.modelIdDuplicate": "ผู้ให้บริการนี้มี {id} อยู่ในรายการแล้ว",
-  "customProvider.error.modelIdInvalid": "ใช้ ID โมเดลนี้ไม่ได้ นำช่องว่าง เครื่องหมายคำพูด และเครื่องหมายวรรคตอนอื่นออก",
+  "customProvider.error.modelIdInvalid": "ใช้ ID โมเดลนี้ไม่ได้ นำเครื่องหมายคำพูดและเครื่องหมายวรรคตอนอื่นออก",
   "customProvider.error.contextWindowInvalid": "ป้อนจำนวนโทเค็นเป็นจำนวนเต็มตั้งแต่ {min} ถึง {max}",
   "customProvider.error.maxOutputInvalid": "ป้อนจำนวนโทเค็นเป็นจำนวนเต็มตั้งแต่ {min} ถึง {max}",
   "customProvider.error.maxOutputNeedsWindow": "เอาต์พุตสูงสุดต้องมีหน้าต่างบริบท",
@@ -240,4 +240,9 @@ export const messages = {
   "customProvider.list.confirmTitle": "นำ {name} ออกไหม",
   "customProvider.list.confirmDescription":
     "คีย์ API จะถูกลบ โมเดลจะหายไปจากตัวเลือก และเอเจนต์ที่ใช้โมเดลเหล่านั้นจะกลับไปใช้โมเดลเริ่มต้น",
+  "customProvider.unreadable.unnamed": "เอนด์พอยต์ที่ไม่มีชื่อ",
+  "customProvider.unreadable.summary": "อ่านไม่ได้: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot อ่านเอนด์พอยต์ที่บันทึกไว้นี้ไม่ได้ เอเจนต์จึงใช้โมเดลของเอนด์พอยต์นี้ไม่ได้ นำออก แล้วเพิ่มอีกครั้ง",
+  "customProvider.unreadable.confirmDescription": "ที่อยู่ โมเดล และคีย์ API ที่บันทึกไว้จะถูกลบ คุณเลิกทำสิ่งนี้ไม่ได้",
 } as const satisfies PartialTranslation<typeof source>;

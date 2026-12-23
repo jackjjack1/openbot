@@ -12,6 +12,7 @@ import {
   isStorageGb,
   isStripeCheckoutUrl,
 } from "./billing";
+import { type CancelFeedback, parseCancelFeedback } from "./cancel-feedback";
 import { parseConfiguredServer } from "./configured-server";
 import { INPUT_LIMITS } from "./input-limits";
 import type { ConversationMessage } from "./ipc-conversation-messages";
@@ -472,6 +473,7 @@ export interface HostedServerLifecycleInput {
   timing?: "period-end" | "now";
   confirmName?: string;
   expectedPeriodEnd?: number;
+  feedback?: CancelFeedback;
 }
 
 export function parseHostedServerLifecycleInput(value: unknown): HostedServerLifecycleInput | null {
@@ -505,7 +507,8 @@ export function parseHostedServerLifecycleInput(value: unknown): HostedServerLif
       ...(value.expectedPeriodEnd === undefined ? {} : { expectedPeriodEnd: value.expectedPeriodEnd }),
     };
   }
-  return { serverId: value.serverId, action: value.action };
+  const feedback = value.action === "cancel" ? parseCancelFeedback(value.feedback) : null;
+  return { serverId: value.serverId, action: value.action, ...(feedback ? { feedback } : {}) };
 }
 
 export interface ServerClaim {

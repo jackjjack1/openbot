@@ -79,6 +79,7 @@ const mentionOf = (text: string, options: { channelId?: string; messageId?: stri
   return {
     connectionId: CONNECTION,
     workspaceName: "Nightly",
+    linked: false,
     channelId: options.channelId ?? CHANNEL,
     channelName: "general",
     messageId,

@@ -33,12 +33,22 @@ interface FakeLine {
   failed?: boolean;
 }
 
+interface UnmarkedResult {
+  message: string;
+  statuses: string[];
+  errors: string[];
+  compactionsAfterNextTurn: number;
+  usedAfterNextTurn: number | null;
+  showsSummary: boolean;
+}
+
 interface Report {
   passed: boolean;
   failures: string[];
   automatic?: { compaction: AgentContextState["compaction"]; usedTokens: number | null };
   manual?: { compaction: AgentContextState["compaction"]; usedTokens: number | null };
   failed?: { compaction: AgentContextState["compaction"]; errors: string[] };
+  unmarked?: UnmarkedResult[];
   fake?: FakeLine[];
   error?: string;
 }
@@ -100,6 +110,42 @@ const finished = (agentId: string, previous: string | null = null) => {
   const compaction = contextState(agentId)?.compaction;
   return compaction && compaction.status !== "running" && compaction.id !== previous ? compaction : null;
 };
+async function unmarkedCompactions(message: string): Promise<UnmarkedResult> {
+  const agent = await runCauseEffect(
+    agents.createAgent({
+      name: message,
+      description: "Checks an OpenCode 1 compaction, which sends no marker.",
+      avatarSeed: "opencode-compaction-unmarked",
+      avatarHue: null,
+      initialMessage: message,
+    }),
+  );
+  const statuses: string[] = [];
+  let previous: string | null = null;
+  if (message !== "Unmarked uncounted.") {
+    const automatic = await waitFor(`${message} automatic`, () => idle(agent.id) && finished(agent.id));
+    statuses.push(automatic.status);
+    previous = automatic.id;
+  } else await waitFor(`${message} first turn`, () => idle(agent.id) && contextState(agent.id)?.usage);
+  await runCauseEffect(agents.compactAgentContext(agent.id));
+  const manual = await waitFor(`${message} manual`, () => idle(agent.id) && finished(agent.id, previous));
+  statuses.push(manual.status);
+  const messageErrors = errors.filter((error) => error.agentId === agent.id).map((error) => error.code);
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "After the summary." }));
+  await waitFor(
+    `${message} next turn`,
+    () => idle(agent.id) && contextState(agent.id)?.usage?.usedTokens === COMPACTED_TOKENS,
+  );
+  const conversation = await runCauseEffect(agents.readConversation(agent.id));
+  return {
+    message,
+    statuses,
+    errors: messageErrors,
+    compactionsAfterNextTurn: contextState(agent.id)?.compaction?.id === manual.id ? 0 : 1,
+    usedAfterNextTurn: contextState(agent.id)?.usage?.usedTokens ?? null,
+    showsSummary: JSON.stringify(conversation).includes("Unmarked summary text"),
+  };
+}
 const fake = () => readJsonl<FakeLine>(logPath);
 
 try {
@@ -155,6 +201,26 @@ try {
     report.failures.push("A compaction prompt was not the bare /compact command.");
   if (compacts.some((line) => !prompted.has(line.sessionId)))
     report.failures.push("A compaction did not run in the session of its agent.");
+
+  const FAILED_TWICE = ["context_compaction_failed", "context_compaction_failed", "context_compaction_stopped"];
+  const expected = [
+    { message: "Unmarked summary.", statuses: ["completed", "completed"], errors: [] },
+    { message: "Unmarked refusal.", statuses: ["failed", "failed"], errors: FAILED_TWICE },
+    { message: "Unmarked cut.", statuses: ["failed", "failed"], errors: FAILED_TWICE },
+    { message: "Unmarked uncounted.", statuses: ["completed"], errors: [] },
+  ];
+  const outcomes = await Promise.all(
+    expected.map(async (wanted) => ({ wanted, result: await unmarkedCompactions(wanted.message) })),
+  );
+  report.unmarked = outcomes.map(({ result }) => result);
+  for (const { wanted, result } of outcomes) {
+    const { message, statuses, errors: codes } = wanted;
+    if (result.statuses.join() !== statuses.join() || result.errors.join() !== codes.join())
+      report.failures.push(`${message} gave ${result.statuses.join()} with errors ${result.errors.join() || "none"}.`);
+    if (statuses.includes("completed") && result.compactionsAfterNextTurn !== 0)
+      report.failures.push(`${message} showed one more compaction after the next turn.`);
+    if (result.showsSummary) report.failures.push(`${message} showed the summary as a message.`);
+  }
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

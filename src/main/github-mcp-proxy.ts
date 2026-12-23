@@ -8,13 +8,11 @@ import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.j
 import {
   CallToolRequestSchema,
   type CallToolResult,
-  ErrorCode,
   GetPromptRequestSchema,
   ListPromptsRequestSchema,
   ListResourcesRequestSchema,
   ListResourceTemplatesRequestSchema,
   ListToolsRequestSchema,
-  McpError,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -498,16 +496,16 @@ function connectUpstream(
   client: Client,
   transport: StreamableHTTPClientTransport,
 ): Effect.Effect<void, GitHubOperationError> {
-  return githubCall(() => client.connect(transport, { timeout: UPSTREAM_CONNECT_TIMEOUT_MS })).pipe(
-    Effect.mapError((failure) =>
-      failure.cause instanceof McpError && failure.cause.code === ErrorCode.RequestTimeout
-        ? new GitHubOperationError({
-            cause: new GitHubToolServerNoAnswer("GitHub's MCP server did not answer in time.", {
-              cause: failure.cause,
-            }),
-          })
-        : failure,
-    ),
+  return githubCall(() => client.connect(transport)).pipe(
+    Effect.timeoutOrElse({
+      duration: UPSTREAM_CONNECT_TIMEOUT_MS,
+      orElse: () =>
+        Effect.fail(
+          new GitHubOperationError({
+            cause: new GitHubToolServerNoAnswer("GitHub's MCP server did not answer in time."),
+          }),
+        ),
+    }),
   );
 }
 

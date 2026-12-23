@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 /// image before it is read as a web link. An image from a web page also carries its address, so
 /// Safari's "Share" on an image sent only the address.
 enum ShareInput {
+  static let itemsFolderName = "share-items"
+
   static func payloads(_ items: [NSExtensionItem], appGroupId: String) async -> [SharePayload] {
     var results: [SharePayload] = []
     for item in items {
@@ -104,7 +106,9 @@ enum ShareInput {
     guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupId) else {
       return nil
     }
-    let folder = container.appendingPathComponent("share-items", isDirectory: true)
+    let folder = container
+      .appendingPathComponent(itemsFolderName, isDirectory: true)
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
     guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else {
       return nil
     }
@@ -116,11 +120,9 @@ enum ShareInput {
     let name = url.lastPathComponent.isEmpty ? UUID().uuidString : url.lastPathComponent
     let destination = folder.appendingPathComponent(name)
     do {
-      if FileManager.default.fileExists(atPath: destination.path) {
-        try FileManager.default.removeItem(at: destination)
-      }
       try FileManager.default.copyItem(at: url, to: destination)
     } catch {
+      try? FileManager.default.removeItem(at: folder)
       return nil
     }
     let size = try? FileManager.default.attributesOfItem(atPath: destination.path)[.size] as? Int
@@ -141,6 +143,7 @@ enum ShareInput {
     do {
       try data.write(to: destination)
     } catch {
+      try? FileManager.default.removeItem(at: folder)
       return nil
     }
     return SharePayload(
@@ -225,7 +228,8 @@ struct ShareContent {
       guard payload.type != .text && payload.type != .url, let url = URL(string: payload.value), url.isFileURL else {
         return nil
       }
-      return url
+      let folder = url.deletingLastPathComponent()
+      return folder.deletingLastPathComponent().lastPathComponent == ShareInput.itemsFolderName ? folder : url
     }
   }
 }

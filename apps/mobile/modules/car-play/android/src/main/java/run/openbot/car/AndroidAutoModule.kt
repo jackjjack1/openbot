@@ -1,5 +1,8 @@
 package run.openbot.car
 
+import android.content.Context
+import android.content.Intent
+import androidx.car.app.CarAppService
 import com.facebook.react.bridge.ReactContext
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -8,11 +11,20 @@ private const val COMMAND_EVENT = "onCarPlayCommand"
 private const val STATE_EVENT = "onCarPlayState"
 private const val SPEECH_EVENT = "onCarPlaySpeech"
 
+private fun hasCarAppService(context: Context): Boolean =
+  context.packageManager
+    .queryIntentServices(Intent(CarAppService.SERVICE_INTERFACE).setPackage(context.packageName), 0)
+    .isNotEmpty()
+
 class AndroidAutoModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("OpenBotAndroidAuto")
 
     Events(COMMAND_EVENT, STATE_EVENT, SPEECH_EVENT)
+
+    Function("available") {
+      appContext.reactContext?.let(::hasCarAppService) ?: false
+    }
 
     Function("connected") {
       CarHost.connected

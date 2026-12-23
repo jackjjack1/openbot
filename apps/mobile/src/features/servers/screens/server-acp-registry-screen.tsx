@@ -50,6 +50,7 @@ function RegistryPage({ serverId, admin, registry }: { serverId: string; admin: 
   const [searchError, setSearchError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const searched = useRef("");
+  const searchRun = useRef(0);
   const customAgents = useServerCustomAgents(serverId, admin);
   const hasCustomAgents = admin.customAgents !== null;
   const refetchAgents = customAgents.list.refetch;
@@ -63,18 +64,19 @@ function RegistryPage({ serverId, admin, registry }: { serverId: string; admin: 
 
   const search = useCallback(
     async (text: string) => {
+      const run = ++searchRun.current;
       searched.current = text;
       setLoading(true);
       setSearchError(null);
       try {
         const [found, operations] = await Promise.all([registry.search(text), registry.status()]);
-        if (searched.current !== text) return;
+        if (searchRun.current !== run) return;
         setEntries(found);
         setBusy(operations.find((operation) => operation.state === "installing")?.registryId ?? null);
       } catch (cause) {
-        setSearchError(errorMessage(cause, t("mobile.server.acpRegistry.searchFailed")));
+        if (searchRun.current === run) setSearchError(errorMessage(cause, t("mobile.server.acpRegistry.searchFailed")));
       } finally {
-        setLoading(false);
+        if (searchRun.current === run) setLoading(false);
       }
     },
     [registry, errorMessage, t],

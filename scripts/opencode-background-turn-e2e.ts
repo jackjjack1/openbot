@@ -16,6 +16,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-background-
 const WAIT_MS = 60_000;
 const HELD_READ_MS = 1_000;
 const HELD_STALL_MS = 3_000;
+const OWN_COMMAND_MS = HELD_STALL_MS * 3;
 
 interface Event {
   method: string;
@@ -37,12 +38,13 @@ interface Report {
   events: Record<string, Event[]>;
   heldRead: { reply: string; elapsedMs: number } | null;
   heldReopen: { failure: string; elapsedMs: number } | null;
+  ownCommands: Record<string, { status: string | null; lastText: string | null }> | null;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-background-turn-e2e-"));
 const release = join(root, "release");
 const log = join(root, "fake.jsonl");
-const report: Report = { passed: false, events: {}, heldRead: null, heldReopen: null };
+const report: Report = { passed: false, events: {}, heldRead: null, heldReopen: null, ownCommands: null };
 const clients: AgentClient[] = [];
 
 function record(client: AgentClient, thread: string) {
@@ -134,6 +136,164 @@ async function logged(path: string, event: string, session: string): Promise<voi
   }
 }
 
+async function entriesOf(path: string, session: string): Promise<string[]> {
+  const entries = await readJsonl<{ event: string; session: string }>(path);
+  return entries.filter((entry) => entry.session === session).map((entry) => entry.event);
+}
+
+async function sentTurns(workspace: string, version: string): Promise<void> {
+  const executable = join(root, `sent-${version}`, "bin", "opencode");
+  const sentLog = join(root, `sent-${version}.jsonl`);
+  await installFakeAgent(executable, "opencode-background-turn", {
+    FAKE_LOG: sentLog,
+    FAKE_RELEASE: release,
+    FAKE_VERSION: version,
+    FAKE_SENDS_OWN_TURNS: "1",
+  });
+  const cli: AgentCliInfo = { executable, version, source: "managed" };
+  const client = requireProviderDriver("opencode").createClient(cli, 10_000, NO_PROVIDER_CREDENTIALS);
+  clients.push(client);
+  const asked: string[] = [];
+  const unanswered = new Set<string>();
+  client.on("request", (request) => {
+    const thread = getString(request.params, "threadId") ?? "";
+    asked.push(thread);
+    if (!unanswered.has(thread)) client.respond(request.id, { decision: "accept" });
+  });
+  client.start();
+  const answered = await startThread(client, { cwd: workspace });
+  const stopped = await startThread(client, { cwd: workspace });
+  unanswered.add(stopped);
+  const one = record(client, answered);
+  const two = record(client, stopped);
+
+  const sendsJobs = version === "2.6.7";
+  const answers = async () => {
+    assert.equal((await runTurn(client, answered, { text: "background shell" })).status, "completed");
+    const own = await one.until("the sent turn", (event) => event.method === "turn/started" && event.unprompted);
+    const ended = await one.until(
+      "the sent turn's end",
+      (event) => event.method === "turn/completed" && event.turnId === own.turnId,
+    );
+    assert.equal(ended.status, "completed");
+    assert.deepEqual(
+      one.items(own.turnId ?? "").map((item) => [item?.type, item?.phase ?? item?.status, item?.text ?? null]),
+      [
+        ["agentMessage", "commentary", "Checking its file."],
+        ["toolCall", "completed", null],
+        ["agentMessage", "final_answer", "The background task finished: DONE."],
+      ],
+      "A turn that OpenCode sends itself shows its note, its approved command and its answer, each once.",
+    );
+    assert.equal((await runTurn(client, answered, { text: "ping" })).reply, "pong");
+    assert.equal(one.events.filter((event) => event.method === "turn/started" && event.unprompted).length, 1);
+    const events = await entriesOf(sentLog, answered);
+    assert.ok(events.includes("allowed"), "The command of the sent turn gets its approval.");
+    assert.ok(!events.includes("load"), "OpenBot does not load the session again, which ends OpenCode's approvals.");
+  };
+  const stop = (turnId: string | null) =>
+    runCauseEffect(client.request("turn/interrupt", { threadId: stopped, turnId }, (value) => value));
+  const stops = async () => {
+    assert.equal((await runTurn(client, stopped, { text: "background shell long" })).status, "completed");
+    const own = await two.until("the turn to stop", (event) => event.method === "turn/started" && event.unprompted);
+    await logged(sentLog, "running", stopped);
+    await stop(own.turnId);
+    assert.ok(
+      (await entriesOf(sentLog, stopped)).includes("closed"),
+      "Stop ends a command that OpenCode runs in its own turn.",
+    );
+    assert.equal((await runTurn(client, stopped, { text: "background shell" })).status, "completed");
+    const next = await two.until(
+      "the turn of a job that starts after Stop",
+      (event) => event.method === "turn/started" && event.unprompted && event.turnId !== own.turnId,
+    );
+    if (!sendsJobs) {
+      await stop(next.turnId);
+      assert.equal((await runTurn(client, stopped, { text: "ping" })).reply, "pong");
+      return;
+    }
+    await logged(sentLog, "asked", stopped);
+    await stop(next.turnId);
+    await logged(sentLog, "refused", stopped);
+    const events = await entriesOf(sentLog, stopped);
+    assert.ok(!events.includes("allowed"), "No command runs after Stop.");
+    assert.ok(!events.includes("approval-lost"), "The message after Stop brings OpenCode's approvals back.");
+    assert.equal(asked.filter((thread) => thread === stopped).length, 1, "The stopped command asks for no approval.");
+    assert.equal((await runTurn(client, stopped, { text: "ping" })).reply, "pong");
+  };
+  await Promise.all([answers(), stops()]);
+  report.events[`sent-${version}`] = one.events;
+}
+
+async function polledJob(workspace: string): Promise<void> {
+  const executable = join(root, "polled-job", "bin", "opencode");
+  await installFakeAgent(executable, "opencode-background-turn", {
+    FAKE_LOG: join(root, "polled-job.jsonl"),
+    FAKE_RELEASE: release,
+    FAKE_VERSION: "2.6.6",
+  });
+  const cli: AgentCliInfo = { executable, version: "2.6.6", source: "managed" };
+  const client = requireProviderDriver("opencode").createClient(cli, 10_000, NO_PROVIDER_CREDENTIALS);
+  clients.push(client);
+  client.start();
+  const thread = await startThread(client, { cwd: workspace });
+  const events = record(client, thread);
+  assert.equal((await runTurn(client, thread, { text: "image" })).status, "completed");
+  const own = await events.until("the job's turn", (event) => event.method === "turn/started" && event.unprompted);
+  await writeFile(join(release, thread), "");
+  await events.until("the job's end", (event) => event.method === "turn/completed" && event.turnId === own.turnId);
+  assert.ok(
+    events.items(own.turnId ?? "").some((item) => item?.text === "The background task finished: DONE."),
+    "OpenCode before 2.6.7 does not send the turn after an image job, so OpenBot still loads it.",
+  );
+}
+
+async function ownCommandTurn(workspace: string, version: string, env: Readonly<Record<string, string>>) {
+  const executable = join(root, `own-command-${version}`, "bin", "opencode");
+  await installFakeAgent(executable, "opencode-background-turn", {
+    FAKE_LOG: join(root, `own-command-${version}.jsonl`),
+    FAKE_VERSION: version,
+    ...env,
+  });
+  const client = new AcpAgentClient({ executable, version, source: "managed" }, 10_000, {
+    provider: "opencode",
+    flavor: { ...OPENCODE_ACP_FLAVOR, openToolStallMs: HELD_STALL_MS },
+    argv: ["acp"],
+    env: {},
+    signInMessage: "Sign in to the fake agent.",
+    turnStallMs: HELD_STALL_MS,
+  });
+  clients.push(client);
+  client.on("request", (request) => client.respond(request.id, { decision: "accept" }));
+  client.start();
+  const thread = await startThread(client, { cwd: workspace });
+  const events = record(client, thread);
+  assert.equal((await runTurn(client, thread, { text: "background shell long" })).status, "completed");
+  const own = await events.until("OpenCode's own turn", (event) => event.method === "turn/started" && event.unprompted);
+  const ended = await events.until(
+    "the end of OpenCode's own turn",
+    (event) => event.method === "turn/completed" && event.turnId === own.turnId,
+  );
+  return { status: ended.status, lastText: events.items(own.turnId ?? "").at(-1)?.text ?? null };
+}
+
+async function ownCommands(workspace: string): Promise<void> {
+  const [sent, polled] = await Promise.all([
+    ownCommandTurn(workspace, "2.6.7", {
+      FAKE_SENDS_OWN_TURNS: "1",
+      FAKE_OWN_COMMAND_MS: String(OWN_COMMAND_MS),
+    }),
+    ownCommandTurn(workspace, "2.3.0", {}),
+  ]);
+  report.ownCommands = { sent, polled };
+  assert.deepEqual(
+    sent,
+    { status: "completed", lastText: "The background task finished: DONE." },
+    "OpenCode's own turn waits for a command that runs past the open step limit, and gets its answer.",
+  );
+  assert.equal(polled.status, "failed", "A turn that OpenBot loads ends when its command waits for a lost approval.");
+}
+
 async function heldReadThread(
   name: string,
   workspace: string,
@@ -162,6 +322,13 @@ try {
   const workspace = join(root, "workspace");
   await mkdir(workspace);
   await mkdir(release);
+  const versions = Promise.all([
+    sentTurns(workspace, "2.6.7"),
+    sentTurns(workspace, "2.4.0"),
+    polledJob(workspace),
+    ownCommands(workspace),
+  ]);
+  versions.catch(() => undefined);
   const executable = join(root, "opencode", "bin", "opencode");
   await installFakeAgent(executable, "opencode-background-turn", { FAKE_RELEASE: release, FAKE_LOG: log });
   const cli: AgentCliInfo = { executable, version: "2.2.0", source: "managed" };
@@ -281,7 +448,14 @@ try {
   const four = record(client, fourth);
   assert.equal((await runTurn(client, fourth, { text: "child" })).status, "completed");
   await four.until("the running background subagent", (event) => event.subagents?.[0] === "running");
-  await four.until("the background subagent's end", (event) => event.subagents?.[0] === "completed");
+  const childTurn = lastTurnId(four.events);
+  const cards = () => four.events.filter((event) => event.turnId === childTurn && event.subagents);
+  assert.deepEqual(cards().at(-1)?.subagents, ["running", "running"]);
+  await four.until(
+    "both background subagents to finish",
+    (event) => event.turnId === childTurn && event.subagents?.[0] === "completed" && event.subagents[1] === "completed",
+  );
+  assert.ok(cards().some((event) => event.subagents?.[0] === "completed" && event.subagents[1] === "running"));
   assert.equal(
     client.canReleaseProcess?.(),
     false,
@@ -385,6 +559,7 @@ try {
     ),
     `A message fails with a clear text when the chat also does not open again: ${String(failure)}`,
   );
+  await versions;
   report.passed = true;
 } finally {
   await stopClients(clients);

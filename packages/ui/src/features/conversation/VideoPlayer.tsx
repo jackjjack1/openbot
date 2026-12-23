@@ -30,7 +30,6 @@ export interface VideoPlayerProps {
   onPlay?: (() => void) | undefined;
   onError?: (() => void) | undefined;
   ref?: ((video: HTMLVideoElement) => void) | undefined;
-  fullControls?: boolean | undefined;
   onDownload?: (() => void) | undefined;
   children?: JSX.Element;
 }
@@ -123,7 +122,7 @@ export function VideoPlayer(props: VideoPlayerProps) {
       class="media-generation-player"
       data-playing={player.playing ? "" : undefined}
       aria-busy={waiting() || props.loading ? "true" : undefined}
-      popover={props.fullControls ? "manual" : undefined}
+      popover="manual"
       onToggle={(event) => {
         const open = event.newState === "open";
         if (open) window.addEventListener("keydown", onEscape);
@@ -260,29 +259,27 @@ export function VideoPlayer(props: VideoPlayerProps) {
         >
           {t("chat.voice.speedValue", { speed: speedValue() })}
         </Button>
-        <Show when={props.fullControls}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            type="button"
-            aria-label={player.muted ? t("chat.video.unmute") : t("chat.video.mute")}
-            aria-pressed={player.muted ? "true" : "false"}
-            disabled={!props.src}
-            onClick={toggleSound}
-          >
-            {player.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            type="button"
-            aria-label={player.fullScreen ? t("chat.visual.exitFullScreen") : t("chat.visual.fullScreen")}
-            disabled={!props.src}
-            onClick={toggleFullScreen}
-          >
-            {player.fullScreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-          </Button>
-        </Show>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          type="button"
+          aria-label={player.muted ? t("chat.video.unmute") : t("chat.video.mute")}
+          aria-pressed={player.muted ? "true" : "false"}
+          disabled={!props.src}
+          onClick={toggleSound}
+        >
+          {player.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          type="button"
+          aria-label={player.fullScreen ? t("chat.visual.exitFullScreen") : t("chat.visual.fullScreen")}
+          disabled={!props.src}
+          onClick={toggleFullScreen}
+        >
+          {player.fullScreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+        </Button>
         <Show when={props.onDownload}>
           {(download) => (
             <Button

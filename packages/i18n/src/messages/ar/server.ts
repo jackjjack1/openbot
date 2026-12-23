@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "تمر الطلبات والردود عبر OpenBot. لا يخزّنها OpenBot.",
   "server.connection.planEnded": "انتهت خطة {name}",
   "server.connection.wakeFailed": "تعذّر بدء {name}",
   "server.connection.startTimeout": "لم يبدأ {name} في الوقت المحدد",
@@ -606,9 +607,11 @@ export const messages = {
     "أزل هذا الخادم من خدمة الحساب لكل الأعضاء. استخدم هذا عندما لا يعود حاسوبه متاحًا.",
   "server.settings.removeConfirmTitle": "هل تريد إزالة {name}؟",
   "server.settings.removeConfirmDescription":
-    "يزيل هذا الخادم من خدمة الحساب لكل الأعضاء وينهي الوصول البعيد. تبقى الملفات والدردشات على حاسوبه سليمة. لاستخدامه مرة أخرى، سجّله من ذلك الحاسوب.",
+    "يزيل هذا الخادم من حسابك على كل أجهزتك ولكل الأعضاء، وينهي الوصول البعيد. تبقى الملفات والدردشات على حاسوبه سليمة. لاستخدامه مرة أخرى، فعّل نشر هذا الخادم في إعدادات الخادم > الأعضاء في تطبيق OpenBot على ذلك الحاسوب. إذا لم يكن على ذلك الحاسوب نافذة OpenBot، فشغّل openbot mobile-connect عليه. يحتاج الأعضاء الآخرون إلى دعوة جديدة.",
   "server.settings.removing": "جارٍ الإزالة…",
   "server.settings.removedTitle": "تمت إزالة {name}",
+  "server.settings.removedDescription":
+    "لاستخدامه مرة أخرى، فعّل نشر هذا الخادم في إعدادات الخادم > الأعضاء في تطبيق OpenBot على حاسوبه. إذا لم يكن على ذلك الحاسوب نافذة OpenBot، فشغّل openbot mobile-connect عليه.",
   "server.settings.leaveTitle": "مغادرة الخادم",
   "server.settings.leaveDescription": "أزل هذا الخادم من قائمة خوادمك. يبقى الخادم وأعضاؤه الآخرون.",
   "server.settings.leaveConfirmTitle": "هل تريد مغادرة {name}؟",

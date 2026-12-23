@@ -16,6 +16,7 @@ export interface HistoryThread {
   titleSource: "auto" | "agent" | "user";
   origin: "user" | "agent";
   archived: boolean;
+  listed: boolean;
   routineId: string | null;
   messages: ConversationMessage[];
   preview?: string;
@@ -70,6 +71,7 @@ export class AgentHistoryTransfer {
           titleSource: "auto",
           origin: "user",
           archived: false,
+          listed: true,
           routineId: null,
           messages,
         });
@@ -77,7 +79,9 @@ export class AgentHistoryTransfer {
     for (const record of this.#options.threads.list(agentId)) {
       const messages = this.#messages(record.threadId);
       if (messages.length === 0) continue;
-      threads.push(sideThread(record, messages));
+      const listed =
+        !this.#options.threads.hiddenUntilOpened(record.threadId) || this.#options.threads.wasOpened(record.threadId);
+      threads.push(sideThread(record, listed, messages));
     }
     return threads;
   }
@@ -105,7 +109,7 @@ export class AgentHistoryTransfer {
         origin: thread.origin,
         title: thread.title,
         titleSource: thread.titleSource === "user" ? "agent" : thread.titleSource,
-        ...(routineId ? { routineId } : {}),
+        ...(routineId ? { routineId, listed: thread.listed } : {}),
       });
       if (thread.titleSource === "user") options.threads.rename(record.threadId, thread.title);
       if (thread.archived) options.threads.close(record.taskId);
@@ -154,13 +158,14 @@ export class AgentHistoryTransfer {
   }
 }
 
-function sideThread(record: AgentThreadRecord, messages: ConversationMessage[]): HistoryThread {
+function sideThread(record: AgentThreadRecord, listed: boolean, messages: ConversationMessage[]): HistoryThread {
   return {
     main: false,
     title: record.title,
     titleSource: record.titleSource,
     origin: record.origin,
     archived: record.closedAt !== null,
+    listed,
     routineId: record.routineId,
     messages,
   };

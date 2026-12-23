@@ -49,6 +49,9 @@ export const messages = {
   "error.team.agentNotFound": "找不到該助手。",
   "error.team.routeNotFound": "找不到該路由。",
   "error.team.requestFailed": "請求出錯。",
+  "error.team.browserPageNotOpened": "伺服器上的瀏覽器無法開啟此頁面。請確認該地址在伺服器上可用。",
+  "error.team.browserProfileProxyFailed":
+    "頁面沒有開啟，因為此瀏覽器設定檔的代理沒有應答或拒絕了登入。所有者或管理員可以檢查該代理。",
   "error.team.tooManySignInAttempts": "登入嘗試次數過多。請稍後再試。",
   "error.team.newAddressSignInLimit": "此電子郵件地址還沒有 OpenBot 帳號，因此只能收到少量登入驗證碼。請稍後重試。",
   "error.team.clientUpdateRequired": "連線此主機之前，請先更新此 OpenBot 用戶端。",

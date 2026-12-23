@@ -173,6 +173,8 @@ export const messages = {
   "sidebar.delete.title": "Apagar {name}?",
   "sidebar.delete.agentDescription":
     "Isso remove o agente e a conversa dele no OpenBot do app. A fila, as memórias, as rotinas e a área de trabalho dele são excluídas. O histórico guardado separadamente pelo provedor de CLI conectado não é excluído.",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "Isso remove o agente e a conversa dele no OpenBot do app. A fila, as memórias, as rotinas e a área de trabalho dele são excluídas. O histórico dos chats guardado pelo provedor de CLI conectado também é excluído. O Codex só arquiva os chats dele, e parte do histórico do provedor pode ficar.",
   "sidebar.delete.channelDescription":
     "Isso interrompe o canal. O histórico dele fica em Canais excluídos, só para visualização. Você pode restaurá-lo de lá. Os agentes membros são mantidos.",
   "sidebar.delete.sectionDescription":

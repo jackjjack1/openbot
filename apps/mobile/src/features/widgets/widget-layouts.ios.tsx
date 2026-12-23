@@ -751,7 +751,7 @@ export const nativeWidgets: WidgetKit = {
     if (set.favoriteAgents) favoriteAgents.updateSnapshot(set.favoriteAgents);
     if (set.recentChats) recentChats.updateSnapshot(set.recentChats);
     if (set.routines) routines.updateTimeline(routineTimeline(set.routines, now));
-    if (set.agentActions) agentActions.updateSnapshot(set.agentActions);
+    if (set.agentActions) agentActions.updateSnapshot(withoutNulls(set.agentActions));
   },
   configure(options: WidgetKitConfiguration) {
     favoriteAgents.setConfigurationParameterEnum("agent", options.agents);

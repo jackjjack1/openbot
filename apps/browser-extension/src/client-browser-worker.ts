@@ -28,7 +28,6 @@ import {
   BROWSER_RUN_MESSAGE,
   type BrowserAsk,
   decodeAnswer,
-  decodeAsks,
   decodeRunRequest,
   decodeSharingEnabled,
   decodeSharingGroupId,
@@ -69,6 +68,23 @@ interface DownloadGuard {
 
 function siteOf(url: string): string | null {
   return isWebUrl(url) && URL.canParse(url) ? new URL(url).origin : null;
+}
+
+function downloadName(item: chrome.downloads.DownloadItem): string {
+  return item.filename.split(/[\\/]/u).pop() || item.finalUrl || item.url;
+}
+
+async function savedBeforeAnswer(item: chrome.downloads.DownloadItem, denied: boolean): Promise<string> {
+  const name = downloadName(item);
+  if (!denied)
+    return `Chrome saved ${name} in the downloads folder without an answer from the person. Do not download it again. Tell the person that the file is there.`;
+  const deleted = await chrome.downloads.removeFile(item.id).then(
+    () => true,
+    () => false,
+  );
+  return deleted
+    ? `The person denied the download of ${name}. Chrome had already saved the file, so OpenBot deleted it.`
+    : `The person denied the download of ${name}, but Chrome had already saved the file, and OpenBot could not delete it. Tell the person to look for it in the downloads folder.`;
 }
 
 interface Options {
@@ -156,18 +172,20 @@ async function approvedSites(): Promise<string[]> {
   return decodeSites((await chrome.storage.local.get(SITES_KEY))[SITES_KEY]);
 }
 
-async function readAsks(): Promise<BrowserAsk[]> {
-  return decodeAsks((await chrome.storage.local.get(ASKS_KEY))[ASKS_KEY]);
+interface WaitingAsk {
+  entry: BrowserAsk;
+  finish: (choice: AskChoice | "timeout") => void;
 }
 
-async function writeAsks(asks: BrowserAsk[]): Promise<void> {
+async function writeAsks(asks: readonly BrowserAsk[]): Promise<void> {
   if (asks.length) await chrome.storage.local.set({ [ASKS_KEY]: asks.map((ask) => ({ ...ask })) });
   else await chrome.storage.local.remove(ASKS_KEY);
 }
 
 export function startClientBrowser(options: Options): ClientBrowserWorker {
   installExecutor();
-  const waiting = new Map<string, (choice: AskChoice | "timeout") => void>();
+  const waiting = new Map<string, WaitingAsk>();
+  let asksWrite: Promise<void> = Promise.resolve();
   let queue: Promise<unknown> = Promise.resolve();
   let changeTimer: ReturnType<typeof setTimeout> | undefined;
   const downloadGuards = new Map<string, DownloadGuard>();
@@ -266,6 +284,12 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     return focused.focused && focused.id !== undefined && windows.includes(focused.id);
   }
 
+  function saveAsks(): Promise<void> {
+    const write = asksWrite.then(() => writeAsks([...waiting.values()].map((item) => item.entry)));
+    asksWrite = write.catch(() => undefined);
+    return write;
+  }
+
   function ask(entry: BrowserAsk, labels: AskLabels, waitMs: number): Promise<AskChoice | "timeout"> {
     return new Promise((resolve) => {
       const keepAlive = setInterval(
@@ -279,15 +303,13 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
         clearTimeout(timer);
         showWaitingBadge();
         void chrome.notifications.clear(`${ASK_NOTIFICATION}${entry.id}`).catch(() => undefined);
-        void readAsks()
-          .then((asks) => writeAsks(asks.filter((item) => item.id !== entry.id)))
+        void saveAsks()
           .catch(() => undefined)
           .finally(() => resolve(choice));
       }
-      waiting.set(entry.id, finish);
+      waiting.set(entry.id, { entry, finish });
       showWaitingBadge();
-      void readAsks()
-        .then((asks) => writeAsks([...asks, entry]))
+      void saveAsks()
         .then(() => panelInView().catch(() => false))
         .then((inView) => (inView ? undefined : notify(entry, labels)))
         .catch(() => finish("timeout"));
@@ -431,7 +453,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       return true;
     }
     const answer = message.kind === BROWSER_ANSWER_MESSAGE ? decodeAnswer(message) : null;
-    if (answer) waiting.get(answer.id)?.(answer.choice);
+    if (answer) waiting.get(answer.id)?.finish(answer.choice);
     return undefined;
   });
 
@@ -445,7 +467,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       suggest();
       return undefined;
     }
-    const name = item.filename.split(/[\\/]/u).pop() || item.finalUrl || item.url;
+    const name = downloadName(item);
     const page = isWebUrl(item.referrer) ? item.referrer : item.finalUrl || item.url;
     let decision: Promise<void>;
     if (guard.allowed > 0) {
@@ -463,6 +485,8 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
           await chrome.downloads.cancel(item.id).catch(() => undefined);
           suggest();
           const code = error instanceof BrowserCommandError ? error.code : "failed";
+          const [current] = await chrome.downloads.search({ id: item.id }).catch(() => []);
+          if (current?.state === "complete") return savedBeforeAnswer(current, code === "denied");
           return `The download of ${name} did not start: ${code === "denied" ? "the person denied it" : code === "timeout" ? "the person did not answer" : "it failed"}.`;
         },
       )

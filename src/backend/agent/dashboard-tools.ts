@@ -78,7 +78,11 @@ export const dashboardToolSchema = z.strictObject({
   text: z.string().max(DASHBOARD_LIMITS.text).optional(),
   cols: gridArgument(DASHBOARD_LIMITS.columns).optional(),
   rows: gridArgument(DASHBOARD_LIMITS.rows).optional(),
-  before: cardIdArgument.nullable().optional(),
+  before: z
+    .string()
+    .nullable()
+    .refine((cardId) => cardId !== "", "before needs a cardId, or null for the last place.")
+    .optional(),
   request: z.string().max(DASHBOARD_LIMITS.request).optional(),
   refresh: z
     .strictObject({

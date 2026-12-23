@@ -4,7 +4,8 @@ import type { WalletColumn } from "./credit-grants";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const CREDIT_BALANCE_SNAPSHOT_LAG_MS = 7 * DAY_MS;
-const FOLD_WINDOWS_PER_TICK = 7;
+const FOLD_WINDOW_MS = 60 * 60 * 1_000;
+const FOLD_WINDOWS_PER_TICK = 24;
 
 const SNAPSHOT_THROUGH_SQL = "COALESCE((SELECT through_at FROM credit_balance_snapshot_state WHERE id = 1), 0)";
 
@@ -59,7 +60,7 @@ export class CreditBalanceSnapshots {
       if (through >= target) break;
       const start = through > 0 ? through : state?.first_at == null ? null : startOfDay(state.first_at);
       if (start === null) break;
-      const next = Math.min(start + DAY_MS, target);
+      const next = Math.min(start + FOLD_WINDOW_MS, target);
       if (next <= through) break;
       const [, , advanced] = yield* billingCall(() =>
         this.#billing.batch([

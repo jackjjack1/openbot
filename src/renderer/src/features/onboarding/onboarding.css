@@ -78,13 +78,6 @@
   line-height: 1.45;
 }
 
-.onboarding-computer-visual svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
 .onboarding-provider {
   width: min(100%, 480px);
   margin-top: 26px;
@@ -111,237 +104,6 @@
   color: var(--openbot-text-muted);
 }
 
-.onboarding-computer-visual {
-  position: relative;
-  width: min(100%, 400px);
-  margin-top: 20px;
-}
-
-.onboarding-computer-stop-mist,
-.onboarding-computer-highlight-start {
-  stop-color: var(--openbot-onboarding-desktop-mist);
-}
-
-.onboarding-computer-stop-blue,
-.onboarding-computer-highlight-end {
-  stop-color: var(--openbot-onboarding-desktop-blue);
-}
-
-.onboarding-computer-stop-indigo {
-  stop-color: var(--openbot-onboarding-desktop-indigo);
-}
-
-.onboarding-computer-highlight-start {
-  stop-opacity: 0.92;
-}
-
-.onboarding-computer-highlight-end {
-  stop-opacity: 0;
-}
-
-.onboarding-computer-desktop {
-  stroke: var(--openbot-paper-border);
-  stroke-width: 1;
-  filter: drop-shadow(0 16px 22px var(--openbot-shadow-popover-ambient));
-}
-
-.onboarding-computer-desktop-highlight {
-  pointer-events: none;
-}
-
-.onboarding-computer-desktop-beam {
-  fill: var(--openbot-onboarding-desktop-mist);
-  opacity: 0.16;
-  pointer-events: none;
-}
-
-.onboarding-computer-window-shadow {
-  fill: var(--openbot-shadow-dialog);
-  opacity: 0.46;
-}
-
-.onboarding-computer-window {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: onboarding-computer-window-drag 4.6s var(--openbot-ease-in-out) infinite;
-}
-
-.onboarding-computer-window-body {
-  fill: var(--openbot-onboarding-window);
-  stroke: var(--openbot-paper-border);
-  stroke-width: 1;
-}
-
-.onboarding-computer-window-bar,
-.onboarding-computer-window-bar-fill {
-  fill: var(--openbot-paper-text-muted);
-  opacity: 0.24;
-}
-
-.onboarding-computer-window-bar {
-  stroke: var(--openbot-paper-border);
-  stroke-width: 1;
-}
-
-.onboarding-computer-window-pane {
-  fill: var(--openbot-paper-text-dim);
-  opacity: 0.18;
-}
-
-.onboarding-computer-window-card {
-  fill: var(--openbot-paper-text-dim);
-  opacity: 0.24;
-}
-
-.onboarding-computer-window-line {
-  fill: var(--openbot-paper-text-dim);
-  opacity: 0.54;
-}
-
-.onboarding-computer-window-line-short {
-  opacity: 0.44;
-}
-
-.onboarding-computer-dot-danger {
-  fill: var(--openbot-danger);
-}
-
-.onboarding-computer-dot-warning {
-  fill: var(--openbot-warning);
-}
-
-.onboarding-computer-dot-success {
-  fill: var(--openbot-success);
-}
-
-.onboarding-computer-cursor {
-  transform-box: fill-box;
-  transform-origin: 0 0;
-  animation: onboarding-computer-cursor-drag 4.6s var(--openbot-ease-in-out) infinite;
-}
-
-.onboarding-computer-cursor path {
-  fill: var(--openbot-paper-text);
-  stroke: var(--openbot-onboarding-window);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-  filter: drop-shadow(0 2px 3px var(--openbot-shadow-popover-ambient));
-  paint-order: stroke fill;
-}
-
-.onboarding-computer-avatar {
-  position: absolute;
-  z-index: 1;
-  top: 40%;
-  left: 73%;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  animation: onboarding-computer-avatar-drag 4.6s var(--openbot-ease-in-out) infinite;
-}
-
-.onboarding-computer-avatar .agent-avatar {
-  width: 34px;
-  height: 34px;
-}
-
-.onboarding-computer-avatar .agent-avatar > svg {
-  width: 128%;
-  height: 128%;
-  filter: drop-shadow(0 2px 4px var(--openbot-shadow-popover-ambient));
-}
-
-@keyframes onboarding-computer-window-drag {
-  0%,
-  34% {
-    transform: translate(0, 0);
-  }
-
-  56%,
-  78% {
-    transform: translate(18px, 8px);
-  }
-
-  100% {
-    transform: translate(0, 0);
-  }
-}
-
-@keyframes onboarding-computer-cursor-drag {
-  0%,
-  8% {
-    opacity: 0;
-    transform: translate(352px, 190px) scale(0.68);
-  }
-
-  18%,
-  32% {
-    opacity: 1;
-    transform: translate(282px, 72px) scale(0.76);
-  }
-
-  38% {
-    opacity: 1;
-    transform: translate(282px, 72px) scale(0.71);
-  }
-
-  56%,
-  70% {
-    opacity: 1;
-    transform: translate(300px, 80px) scale(0.71);
-  }
-
-  78% {
-    opacity: 1;
-    transform: translate(300px, 80px) scale(0.76);
-  }
-
-  92%,
-  100% {
-    opacity: 0;
-    transform: translate(352px, 190px) scale(0.68);
-  }
-}
-
-@keyframes onboarding-computer-avatar-drag {
-  0%,
-  8% {
-    opacity: 0;
-    transform: translate(68px, 112px) scale(0.88);
-  }
-
-  18%,
-  32% {
-    opacity: 1;
-    transform: translate(0, 0) scale(1);
-  }
-
-  38% {
-    opacity: 1;
-    transform: translate(0, 0) scale(0.94);
-  }
-
-  56%,
-  70% {
-    opacity: 1;
-    transform: translate(18px, 8px) scale(0.94);
-  }
-
-  78% {
-    opacity: 1;
-    transform: translate(18px, 8px) scale(1);
-  }
-
-  92%,
-  100% {
-    opacity: 0;
-    transform: translate(68px, 112px) scale(0.88);
-  }
-}
-
 .onboarding-error {
   width: min(100%, 480px);
   margin: 12px 0 0;
@@ -356,10 +118,6 @@
   display: grid;
   gap: var(--openbot-space-2);
   margin-top: 22px;
-}
-
-.onboarding-screen[data-step="computer"] .onboarding-actions {
-  margin-top: 16px;
 }
 
 .onboarding-actions .ui-button {
@@ -392,21 +150,6 @@
   .onboarding-description {
     font-size: var(--openbot-text-md);
   }
-
-  .onboarding-computer-visual {
-    width: min(100%, 320px);
-    margin-top: 16px;
-  }
-
-  .onboarding-computer-avatar {
-    width: 30px;
-    height: 30px;
-  }
-
-  .onboarding-computer-avatar .agent-avatar {
-    width: 30px;
-    height: 30px;
-  }
 }
 
 @media (max-width: 460px) {
@@ -418,34 +161,12 @@
     grid-column: 3;
     justify-self: start;
   }
-
-  .onboarding-computer-visual {
-    width: min(100%, 320px);
-    margin-top: 14px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .onboarding-progress span,
-  .onboarding-computer-window,
-  .onboarding-computer-cursor,
-  .onboarding-computer-avatar {
+  .onboarding-progress span {
     animation: none;
     transition: none;
-  }
-
-  .onboarding-computer-window {
-    transform: translate(18px, 8px);
-  }
-
-  .onboarding-computer-cursor {
-    opacity: 1;
-    transform: translate(300px, 80px) scale(0.76);
-  }
-
-  .onboarding-computer-avatar {
-    opacity: 1;
-    transform: translate(18px, 8px);
   }
 }
 
@@ -745,18 +466,6 @@ html:active-view-transition-type(open)::view-transition-new(*) {
   font-weight: var(--openbot-weight-medium);
 }
 
-.first-run-choice-logos {
-  display: flex;
-  gap: 6px;
-}
-
-.first-run-choice-logo {
-  width: 16px;
-  height: 16px;
-  overflow: visible;
-  fill: var(--openbot-provider-current);
-}
-
 .first-run-existing-mark {
   --server-plush-logo-size: 32px;
   flex: none;
@@ -774,7 +483,7 @@ html:active-view-transition-type(open)::view-transition-new(*) {
   overflow-y: auto;
 }
 
-.first-run-choice-rows + .first-run-existing-new {
+.first-run-choice-rows.first-run-existing-new {
   margin-top: var(--openbot-space-3);
 }
 
@@ -783,10 +492,6 @@ html:active-view-transition-type(open)::view-transition-new(*) {
   height: 16px;
   flex: none;
   color: var(--openbot-text-dim);
-}
-
-.first-run-choice-reason {
-  margin-top: var(--openbot-space-3);
 }
 
 .first-run-choice-improve {
@@ -813,6 +518,19 @@ html:active-view-transition-type(open)::view-transition-new(*) {
 .first-run-choice-improve-text strong {
   color: var(--openbot-text-primary);
   font-weight: var(--openbot-weight-medium);
+}
+
+.first-run-choice-improve[data-swapped] .first-run-choice-improve-title {
+  display: inline-block;
+  animation: first-run-improve-swap var(--text-swap-dur) var(--text-swap-ease) both;
+}
+
+@keyframes first-run-improve-swap {
+  from {
+    opacity: 0;
+    filter: blur(var(--text-swap-blur));
+    translate: 0 var(--text-swap-translate-y);
+  }
 }
 
 .first-run-choice-improve-pop {
@@ -908,6 +626,10 @@ html:active-view-transition-type(open)::view-transition-new(*) {
 
   .first-run-choice-improve-pop {
     display: none;
+  }
+
+  .first-run-choice-improve[data-swapped] .first-run-choice-improve-title {
+    animation: none;
   }
 }
 
@@ -1062,6 +784,10 @@ html:active-view-transition-type(open)::view-transition-new(*) {
   margin: 0;
   color: var(--openbot-text-muted);
   font-size: var(--openbot-text-md);
+}
+
+.first-run-launch-cancel {
+  -webkit-app-region: no-drag;
 }
 
 @media (max-width: 760px) {

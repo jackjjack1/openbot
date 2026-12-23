@@ -9,10 +9,31 @@ import { createSourceLocalizer } from "./source-matcher";
 export type { TranslatedLocale } from "./locale";
 export { type SourceMessages, sourceText } from "./source-english";
 
+const POOL_SIGN_IN_KEYS: ReadonlySet<string> = new Set<keyof SourceMessages>([
+  "error.provider.poolSignedOut",
+  "error.provider.poolSignedOutNamed",
+]);
+
 const localizer = createSourceLocalizer({ source: en, translation: sourceTranslation });
 
 export function localizeSourceText(text: string, locale: TranslatedLocale): string {
-  return localizer.localize(text, locale);
+  return withLocalResetTime(localizer.localize(text, locale), text, locale);
+}
+
+const UTC_MINUTE = /\b(\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC\b/gu;
+const RESET_TIME: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZoneName: "short",
+};
+
+function withLocalResetTime(localized: string, text: string, locale: TranslatedLocale): string {
+  if (!localized.includes(" UTC") || !isPoolSignInText(text)) return localized;
+  return localized.replace(UTC_MINUTE, (_match, day: string, minute: string) =>
+    new Date(`${day}T${minute}:00Z`).toLocaleString(locale, RESET_TIME),
+  );
 }
 
 export function sourceTextValues(text: string, key: keyof SourceMessages): Readonly<Record<string, string>> | null {
@@ -27,6 +48,10 @@ const templates: Readonly<Record<string, string | Readonly<Record<string, string
 
 export function isFixedSourceText(text: string): boolean {
   return matchingSourceKeys(text).some((key) => templates[key] === text);
+}
+
+export function isPoolSignInText(text: string): boolean {
+  return matchingSourceKeys(text).some((key) => POOL_SIGN_IN_KEYS.has(key));
 }
 
 export function* fixedErrorTexts(locale: TranslatedLocale) {
@@ -47,6 +72,13 @@ export function sourceTranslateFor(locale: TranslatedLocale): Translate<SourceMe
   const translate = createTranslate({ source: en, translation, locale, sourceLocale: "en" });
   sourceTranslators.set(locale, translate);
   return translate;
+}
+
+export function sourceTranslateOnce(locale: TranslatedLocale): Translate<SourceMessages> {
+  return (
+    sourceTranslators.get(locale) ??
+    createTranslate({ source: en, translation: sourceTranslation(locale), locale, sourceLocale: "en" })
+  );
 }
 
 const GMAIL_SEND_TITLE_KEY = "status.agent.gmailSend.title";

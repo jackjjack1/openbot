@@ -75,6 +75,7 @@ export interface AgentThreadInput {
   routineId?: string;
   workflowId?: string;
   archived?: boolean;
+  listed?: boolean;
 }
 
 const SELECT_THREAD = "SELECT *, COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads";
@@ -462,7 +463,7 @@ export class AgentThreadStore {
           input.routineId ?? null,
           input.workflowId ?? null,
         );
-        return input.routineId ? HIDDEN_ROUTINE_THREAD : null;
+        return input.routineId && !input.listed ? HIDDEN_ROUTINE_THREAD : null;
       },
     );
     const created = this.taskForThread(threadId);

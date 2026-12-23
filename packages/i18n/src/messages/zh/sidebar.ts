@@ -165,6 +165,8 @@ export const messages = {
   "sidebar.delete.title": "要删除 {name} 吗？",
   "sidebar.delete.agentDescription":
     "这会从应用中移除该助手及其 OpenBot 对话，并删除其队列、记忆、自动化任务和工作区。所连接的 CLI 服务商单独保存的历史记录不会被删除。",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "这会从应用中移除该助手及其 OpenBot 对话，并删除其队列、记忆、自动化任务和工作区。所连接的 CLI 服务商保存的聊天记录也会被删除。Codex 只会归档其聊天，服务商的部分历史记录可能仍会保留。",
   "sidebar.delete.channelDescription":
     "这会停止该频道。它的历史记录会保留在“已删除的频道”中，仅供预览，你可以从那里恢复它。成员助手会保留。",
   "sidebar.delete.sectionDescription": "该文件夹内的对话和文件夹会上移一级，不会删除任何助手或频道。",

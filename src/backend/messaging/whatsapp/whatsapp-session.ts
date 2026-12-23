@@ -253,7 +253,7 @@ export class WhatsAppSession {
     this.#attempt = 0;
     this.#stalls = [];
     this.#setState("connecting");
-    void this.#connect();
+    this.#connectOrRetry();
   }
 
   reconnect(): void {
@@ -262,7 +262,7 @@ export class WhatsAppSession {
     this.#attempt = 0;
     this.#dropSocket();
     this.#setState("reconnecting");
-    void this.#connect();
+    this.#connectOrRetry();
   }
 
   readonly stop = Effect.fn("WhatsAppSession.stop")(function* (this: WhatsAppSession) {
@@ -359,6 +359,16 @@ export class WhatsAppSession {
     for (const metadata of Object.values(all)) this.#groups.set(metadata.id, { metadata, at });
     return Object.values(all);
   });
+
+  #connectOrRetry(): void {
+    this.#connect().catch((error: unknown) => {
+      if (!this.#started || this.#socket || this.#retryTimer) return;
+      logger.warn("A WhatsApp connection attempt failed.", {
+        reason: fixedText(error instanceof Error ? error.message : undefined),
+      });
+      this.#retryLater();
+    });
+  }
 
   async #connect(): Promise<void> {
     if (!this.#started) return;
@@ -462,15 +472,19 @@ export class WhatsAppSession {
     if (decision === "restart") {
       this.#restartedOnce = true;
       this.#setState("reconnecting");
-      void this.#connect();
+      this.#connectOrRetry();
       return;
     }
+    this.#retryLater();
+  }
+
+  #retryLater(): void {
     const delay = backoffDelay(this.#attempt);
     this.#attempt += 1;
     this.#setState(this.#attempt >= FAILING_AFTER_ATTEMPTS ? "failing" : "reconnecting");
     this.#retryTimer = setTimeout(() => {
       this.#retryTimer = null;
-      void this.#connect();
+      this.#connectOrRetry();
     }, delay);
     this.#retryTimer.unref?.();
   }
@@ -533,8 +547,8 @@ export class WhatsAppSession {
     const cached = parseVersion(this.#store.getMeta(VERSION_META));
     const fetched = await this.#fetchVersion().catch(() => null);
     const version = fetched ?? cached ?? DEFAULT_CONNECTION_CONFIG.version;
-    if (fetched) this.#store.setMeta(VERSION_META, JSON.stringify(version));
     this.#version = version;
+    if (fetched && this.#started) this.#store.setMeta(VERSION_META, JSON.stringify(version));
     return version;
   }
 

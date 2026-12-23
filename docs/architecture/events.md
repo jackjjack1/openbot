@@ -82,9 +82,9 @@ of 2 seconds that doubles up to 5 minutes, until Signal confirms the webhook rou
 ## Inbound request
 
 Signal (`remote/api/src/app.ts`) accepts `POST /v1/webhooks/:routeId`. It checks, in this order:
-route ID syntax (404), declared body size (413), `Content-Type: application/json` (415), header
-syntax (401), a socket that holds the route (503), rate limit by route and client address (429), and
-body size (413). So an unknown route uses no rate-limit entry and Signal does not read its body.
+route ID syntax (404), declared body size (413), `Content-Type` (415: only `application/json`,
+`application/<name>+json`, or a form with the URL token), header syntax (401), a socket that holds
+the route (503), rate limit by route and client address (429), and body size (413). So an unknown route uses no rate-limit entry and Signal does not read its body.
 Signal then sends the exact bytes and the three header values to the host socket and waits for the
 status. It also returns 503 when the host has too many pending requests or does not answer in 2.5
 seconds. Slack, webhook and GitHub deliveries share one pending budget for each host (16 requests,
@@ -176,7 +176,13 @@ reason:
 - `refused`: the run could not start.
 - `offline`: the host lost its GitHub route. Signal does not keep events for a host that is offline,
   and GitHub does not send them again, so the history shows the gap. Gaps closer than 2 minutes are
-  one gap.
+  one gap. A gap across a restart or an update shows too: while it holds the route, `GitHubRelay`
+  saves the time each minute and at quit in `openbot-github-route-held-v1.json` in the server data
+  folder, and the first `github-ready` after a start records the gap from that time. When no
+  GitHub trigger is active, the file is deleted, so a new trigger shows no gap. For a
+  workflow made after the gap started, the gap starts when the workflow was made
+  (`workflows.created_at`), and it gets no row when 2 minutes or less of the gap remain. A trigger
+  added later to an older workflow still gets the full gap.
 
 `workflow_github_runs` links a run to its item. When a run ends, the oldest waiting delivery of its
 item starts. The event, marked as data, is the trigger's output.
@@ -205,9 +211,13 @@ and only an owner or admin changes a Discord node (`route-workflows.ts`).
 A Telegram trigger uses the Telegram connections of the host's messaging. It has no route, secret or
 table of its own, and Signal does not change: it already passes on each update of a linked chat. One
 connection is one chat. `MessagingService` gives each new conversation in a group (a message that
-mentions the bot or replies to it; not a direct chat, not a message of an existing conversation) to
-`Workflows.receiveTelegram` before it goes to the Telegram Orchestrator. The trigger matches the
-connection (empty: any linked chat) and a text filter (`telegram-matching.ts`). A matched message
+mentions the bot or replies to it; not a message of an existing conversation) and each message of a
+direct chat to `Workflows.receiveTelegram` before it goes to the Telegram Orchestrator. The trigger
+matches the connection (empty: any linked chat) and a text filter (`telegram-matching.ts`); the text
+of a photo is its caption. A direct message matches only a trigger with a text filter, so a trigger
+with no text does not take the direct chat from the Orchestrator. A host with
+`workflows-telegram-direct-v1` does this; the editors on desktop, web and mobile then show the
+direct-chat note under the text filter. A matched message
 starts one run for each trigger, with source `telegram` (schema v52) and the idempotency key
 `telegram:<node>:<connection>:<message>`, because a Telegram message ID is unique only in its chat. It
 does not start an agent conversation. A workflow with an open run
@@ -223,14 +233,17 @@ only an owner or admin changes a Telegram node (`route-workflows.ts`).
 ### Workflow Slack triggers
 
 A Slack trigger uses the Slack connection of the host's messaging. It has no route, secret or table
-of its own. The only event is `app_mention` in a channel. `MessagingService` gives each mention in a
-channel (not a direct message, not a reply in an existing conversation) to `Workflows.receiveSlack`
-before it goes to an agent. The trigger matches the connection, the channel (empty: any) and a text
-filter (`slack-matching.ts`). Slack has no people filter: the host has no catalog of Slack people. A
+of its own. `MessagingService` gives explicit channel mentions to `Workflows.receiveSlack` before
+they go to an agent. Direct messages, ordinary replies, replies from a person the agent pinged,
+and stop commands in linked threads keep their usual routes. The trigger matches the connection,
+the channel and a text filter (`slack-matching.ts`). An empty channel matches any channel. An empty
+text filter matches only outside linked threads. In a linked thread the mention must contain the
+filter text after the host trims the filter. The match ignores case. Slack has no people filter. A
 matched mention starts one run for each trigger, with source `slack` (schema v53) and the idempotency
 key `slack:<node>:<channel>:<message timestamp>`, because a Slack timestamp is unique only in its
-channel. A workflow with an open run skips the mention; when all matched triggers skip it, OpenBot
-adds the failed reaction to the message.
+channel. If any workflow starts or queues a run, the agent does not get the mention. If all matches
+skip it, a linked thread keeps the mention with the agent. In an unlinked thread OpenBot adds the
+failed reaction.
 
 The run payload is the mention, marked as data, with the file names, types and sizes but not their
 addresses, because these need the bot token. A Slack output reads the channel, message and thread

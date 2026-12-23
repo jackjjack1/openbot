@@ -110,6 +110,8 @@ export const messages = {
   "mcp.panel.notTested": "Jeszcze nie przetestowano.",
   "mcp.panel.signIn": "Zaloguj się",
   "mcp.panel.signOut": "Wyloguj się",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot jest już zalogowany do {name}. Aby zalogować się ponownie, wybierz „Wyloguj się”, a potem „Zaloguj się”.",
   "mcp.panel.cancelSignIn": "Anuluj logowanie",
   "mcp.panel.useAddress": "Użyj tego adresu",
   "mcp.panel.signInTo": "Zaloguj się do {name}",
@@ -126,6 +128,7 @@ export const messages = {
     many: "Otwieranie strony logowania na: {host}. OpenBot przestanie czekać po {count} minutach.",
     other: "Otwieranie strony logowania na: {host}. OpenBot przestanie czekać po {count} minuty.",
   },
+  "mcp.panel.addSignInApp": "Dodaj aplikację logowania",
   "mcp.panel.appTitle": "Aplikacja logowania",
   "mcp.panel.appDescription":
     "Użyj aplikacji OAuth zarejestrowanej u dostawcy serwera. OpenBot używa jej, gdy serwer nie może sam zarejestrować OpenBot. Zostaw puste, aby OpenBot zarejestrował się sam.",
@@ -166,4 +169,22 @@ export const messages = {
   "mcp.signIn.relaySend": "Wyślij",
   "mcp.panel.callbackUrlRelayed":
     "Strona logowania otwiera się w twojej przeglądarce, a OpenBot na twoim komputerze wysyła logowanie do {host}. Dodaj dokładnie ten adres URL do dozwolonych adresów przekierowania aplikacji.",
+  "mcp.installLink.title": "Dodaj serwer MCP z linku",
+  "mcp.installLink.refusedTitle": "OpenBot nie może użyć tego linku MCP",
+  "mcp.installLink.description":
+    "Ten link wysłała aplikacja spoza OpenBot. OpenBot wypełnia formularz. Nic nie zapisuje, dopóki nie sprawdzisz wartości i nie wybierzesz Zapisz.",
+  "mcp.installLink.noServer":
+    "Nie możesz dodawać serwerów MCP na swoich serwerach OpenBot. Poproś administratora serwera o dostęp.",
+  "mcp.installLink.server": "Serwer, do którego go dodać",
+  "mcp.installLink.noticeTitle": "Te wartości pochodzą z linku",
+  "mcp.installLink.notice":
+    "Tę nazwę i adres wysłała aplikacja spoza OpenBot. Sprawdź je przed zapisaniem. Dodawaj tylko serwery, którym ufasz.",
+  "mcp.installLink.refused.config": "Link jest uszkodzony lub niekompletny.",
+  "mcp.installLink.refused.name": "W linku brakuje nazwy, jest za długa albo OpenBot już jej używa.",
+  "mcp.installLink.refused.stdio":
+    "Link prosi OpenBot o uruchomienie polecenia. Z linku OpenBot dodaje tylko serwery MCP HTTP.",
+  "mcp.installLink.refused.transport": "Serwer używa SSE. OpenBot łączy się tylko z serwerami MCP Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "Link zawiera nagłówki lub zmienne środowiskowe. OpenBot nie przyjmuje kluczy z linku. Serwer musi używać logowania.",
+  "mcp.installLink.refused.url": "Adres serwera w linku nie jest poprawnym adresem http ani https.",
 } as const satisfies PartialTranslation<typeof source>;

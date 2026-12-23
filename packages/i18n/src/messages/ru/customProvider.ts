@@ -30,7 +30,7 @@ export const messages = {
   "customProvider.error.modelIdRequired": "Укажите ID модели.",
   "customProvider.error.modelIdDuplicate": "У этого провайдера уже есть {id}.",
   "customProvider.error.modelIdInvalid":
-    "Этот ID модели нельзя использовать. Уберите пробелы, кавычки и другие знаки препинания.",
+    "Этот ID модели нельзя использовать. Уберите кавычки и другие знаки препинания.",
   "customProvider.error.contextWindowInvalid": "Введите целое число токенов от {min} до {max}.",
   "customProvider.error.maxOutputInvalid": "Введите целое число токенов от {min} до {max}.",
   "customProvider.error.maxOutputNeedsWindow": "Для максимального вывода нужно контекстное окно.",
@@ -295,4 +295,10 @@ export const messages = {
   "customProvider.list.confirmTitle": "Удалить {name}?",
   "customProvider.list.confirmDescription":
     "API-ключ будет удалён, его модели исчезнут из списка выбора, а каждый агент, который использует одну из них, перейдёт на модель по умолчанию.",
+  "customProvider.unreadable.unnamed": "Эндпоинт без имени",
+  "customProvider.unreadable.summary": "Не удаётся прочитать: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot не может прочитать этот сохранённый эндпоинт, поэтому агенты не могут использовать его модели. Удалите его и добавьте снова.",
+  "customProvider.unreadable.confirmDescription":
+    "Сохранённые адрес, модели и ключ API будут удалены. Это действие нельзя отменить.",
 } as const satisfies PartialTranslation<typeof source>;

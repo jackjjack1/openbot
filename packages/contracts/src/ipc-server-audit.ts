@@ -35,8 +35,6 @@ export type ServerAuditChange =
       to: AgentAccessLevel;
     };
 
-export type ServerAuditChangeKind = ServerAuditChange["kind"];
-
 export interface ServerAuditEntry {
   id: string;
   at: string;

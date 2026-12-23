@@ -68,6 +68,8 @@ export const messages = {
   "import.review.selected": "נבחרו {selected} מתוך {total}",
   "import.review.importItem": "ייבוא {name}",
   "import.review.importing": "מייבא…",
+  "import.review.waitForResult":
+    "הסוכנים עשויים להופיע לפני ש־OpenBot יסיים לייבא את הקבצים, המיומנויות, הזיכרונות והערוצים. יש להמתין לתוצאה ולא להתחיל את הייבוא שוב.",
   "import.review.channelNeedsMember": "יש לבחור לפחות אחד מהסוכנים שלו כדי לייבא אותו.",
   "import.review.channelWithout": "מיובא בלי {names}.",
   "import.review.nameExists": "כבר קיים סוכן בשם {name}. הייבוא מוסיף עוד אחד.",
@@ -96,6 +98,8 @@ export const messages = {
   "import.source.grokNote": "בענן. סוכן ייצוא שם יוצר קובץ .zip.",
   "import.source.transfer": "מחשב OpenBot אחר",
   "import.source.transferNote": "העברה מעבירה סוכנים והגדרות יחד.",
+  "import.hermes.waitForResult":
+    "הסוכנים עשויים להופיע לפני ש־OpenBot יסיים לייבא את המיומנויות והזיכרונות. יש להמתין לתוצאה ולא להתחיל את הייבוא שוב.",
   "import.hermes.reading": "קורא את פרופילי Hermes…",
   "import.hermes.readFailed": "לא ניתן לקרוא את תיקיית Hermes",
   "import.hermes.notFound": "אין פרופילי Hermes במחשב הזה",

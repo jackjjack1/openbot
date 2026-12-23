@@ -8,6 +8,7 @@ export const messages = defineMessages("routine", {
   "routine.kind.monthly": "Monthly",
   "routine.kind.yearly": "Yearly",
   "routine.kind.custom": "Custom",
+  "routine.kind.interval": "Interval",
 
   "routine.feed.calendarName": "OpenBot routines",
   "routine.feed.eventAgent": "Agent: {name}",
@@ -101,6 +102,8 @@ export const messages = defineMessages("routine", {
   "routine.picker.cronExpression": "Cron expression",
   "routine.picker.lateMonthDay": "Skipped in months without day {day}.",
   "routine.picker.cronHint": "Five fields: minute, hour, day of month, month, day of week.",
+  "routine.picker.intervalFirstRun": "First run: {start}",
+  "routine.picker.intervalStarted": "Started: {start}",
 
   "routine.history.title": "History",
   "routine.history.empty": "No runs yet.",
@@ -130,6 +133,7 @@ export const messages = defineMessages("routine", {
   "routine.card.ran": { one: "Ran {count} routine", other: "Ran {count} routines" },
   "routine.card.settings": "Routine settings",
   "routine.card.stopped": { one: "{count} stopped", other: "{count} stopped" },
+  "routine.card.showEarlier": { one: "Show {count} earlier run", other: "Show {count} earlier runs" },
   "routine.card.progressLabel": "Routines finished",
   "routine.card.actions": "More actions for {name}",
   "routine.runStatus.queued": "Queued",
@@ -290,6 +294,7 @@ export const messages = defineMessages("routine", {
   "routine.trigger.monthlyDescription": "Every month on a chosen day",
   "routine.trigger.yearlyDescription": "Every year on a chosen date",
   "routine.trigger.customDescription": "On a cron schedule",
+  "routine.trigger.intervalDescription": "At a fixed interval",
   "routine.trigger.webhookDescription": "When this webhook receives a request",
 
   "routine.webhook.url": "Endpoint",

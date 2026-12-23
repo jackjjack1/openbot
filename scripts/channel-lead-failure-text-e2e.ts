@@ -48,6 +48,20 @@ const turnStart = (message) => {
   write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
   write({ method: "turn/started", params: { threadId, turn: { id: turnId } } });
   if (text.includes("ROUTE-EXIT")) return setTimeout(() => process.exit(1), 20);
+  const gateway = /ROUTE-502 ([a-z-]+)/.exec(text)?.[1];
+  if (gateway) {
+    const plain = { message: "HTTP 502 Bad Gateway", codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 502 } } };
+    const tls = { ...plain, additionalDetails: "TLS verification failed" };
+    if (gateway === "retry") write({ method: "error", params: { threadId, turnId, willRetry: true, error: tls } });
+    if (gateway !== "turn") {
+      const error = gateway === "message" ? { message: "HTTP 502: TLS verification failed" } : tls;
+      const causeCode = gateway === "auth" ? "authentication" : undefined;
+      const diagnostic = gateway === "plain" || gateway === "retry" ? plain : error;
+      write({ method: "error", params: { threadId, turnId, willRetry: false, causeCode, error: diagnostic } });
+    }
+    const error = gateway === "turn" ? { ...plain, message: "HTTP 502: certificate verify failed" } : plain;
+    return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
+  }
   const failedThenExited = /ROUTE-FAIL-EXIT cause:([a-z_]+)/.exec(text);
   if (failedThenExited) {
     const error = { message: "The upstream service refused the call." };
@@ -234,6 +248,17 @@ async function route(name: string, text: string, leadId: string, memberId: strin
 }
 
 const CASES = [
+  { name: "plain gateway error", text: "ROUTE-502 plain", shown: sourceText("error.backend.channelLeadBusy") },
+  { name: "TLS in message", text: "ROUTE-502 message", shown: sourceText("error.backend.channelLeadOffline") },
+  { name: "TLS in details", text: "ROUTE-502 details", shown: sourceText("error.backend.channelLeadOffline") },
+  { name: "TLS in failed turn", text: "ROUTE-502 turn", shown: sourceText("error.backend.channelLeadOffline") },
+  { name: "TLS only before retry", text: "ROUTE-502 retry", shown: sourceText("error.backend.channelLeadBusy") },
+  {
+    name: "sign-in error with TLS details",
+    text: "ROUTE-502 auth",
+    shown: sourceText("error.backend.channelLeadSignIn"),
+  },
+  { name: "rate limit", text: "ROUTE-FAIL cause:rate_limit", shown: sourceText("error.backend.channelLeadBusy") },
   { name: "billing", text: "ROUTE-FAIL cause:billing", shown: sourceText("error.backend.channelLeadBilling") },
   {
     name: "usage limit",
@@ -248,7 +273,7 @@ const CASES = [
   {
     name: "content blocked",
     text: "ROUTE-FAIL cause:content_blocked",
-    shown: sourceText("error.backend.channelLeadBlocked"),
+    shown: sourceText("error.backend.channelLeadSafetyBlocked"),
   },
   {
     name: "empty answer",

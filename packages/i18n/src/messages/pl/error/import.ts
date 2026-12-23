@@ -43,6 +43,20 @@ export const messages = {
   "error.import.entryDamaged": "Plik w eksporcie jest uszkodzony.",
   "error.import.foldersSkipped":
     "Pominięto {number} plików z folderów .git i node_modules. Narzędzie może je utworzyć ponownie.",
+  "error.import.fullPathsSkipped": {
+    one: "Pominięto {count} plik, ponieważ jego nazwa to pełna ścieżka komputera.",
+    few: "Pominięto {count} pliki, ponieważ ich nazwy to pełne ścieżki komputera.",
+    many: "Pominięto {count} plików, ponieważ ich nazwy to pełne ścieżki komputera.",
+    other: "Pominięto {count} pliku, ponieważ ich nazwy to pełne ścieżki komputera.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: pominięto {count} umiejętność, ponieważ nazwa jej folderu to pełna ścieżka komputera.",
+    few: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
+    many: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
+    other: "{name}: pominięto {count} umiejętności, ponieważ nazwy ich folderów to pełne ścieżki komputera.",
+  },
+  "error.import.onlyFullPaths":
+    "Wszystkie nazwy plików w eksporcie to pełne ścieżki komputera, więc nie można nic zaimportować. Utwórz eksport ponownie za pomocą agenta eksportu OpenBot.",
   "error.import.empty": "Eksport jest pusty.",
   "error.import.remoteZipTooLarge":
     "Aby zaimportować na dołączony serwer, eksport musi być plikiem .zip poniżej 100 MB.",
@@ -95,6 +109,14 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: plik zawiera tylko początkowe umiejętności tego agenta ({limit} z {total}), ponieważ agent może mieć maksymalnie {limit} umiejętności.",
   "error.import.transferFilesGone": "Liczba plików usuniętych podczas eksportu: {number}. Nie ma ich w pliku.",
+  "error.import.transferFileBusy":
+    "Inny program używa „{item}”, więc eksport nie może tego odczytać. Zamknij ten program i spróbuj ponownie.",
+  "error.import.transferFileNoAccess":
+    "OpenBot nie ma uprawnień do odczytu „{item}”. Zmień uprawnienia i spróbuj ponownie.",
+  "error.import.transferFilePathLong":
+    "Ścieżka do „{item}” jest za długa, więc eksport nie może tego odczytać. Przenieś to lub zmień nazwę, aby skrócić ścieżkę, i spróbuj ponownie.",
+  "error.import.transferFileUnreadable":
+    "Eksport nie może odczytać „{item}”. Zamknij programy, które tego używają, albo przenieś to poza ten folder i spróbuj ponownie.",
   "error.import.transferProviderKey": "{name}: wpisz ponownie klucz API w Ustawieniach.",
   "error.import.transferAgentEnv": "{name}: wpisz ponownie wartości {names} w Ustawieniach.",
   "error.import.transferMcpValues":
@@ -107,4 +129,6 @@ export const messages = {
     "Liczba plików z folderu współdzielonego, które już tu są: {number}. Zostają bez zmian.",
   "error.import.transferPartSkipped":
     "Nie udało się zaimportować części pliku. Pozostałe części są na tym serwerze, więc nie importuj pliku ponownie.",
+  "error.import.transferStalled":
+    "Przesyłanie zatrzymało się, bo serwer nie odpowiedział. Sprawdź połączenie i spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

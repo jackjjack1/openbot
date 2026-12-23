@@ -139,6 +139,8 @@ held tab and its download notes from their results.
 
 An element reference includes its revision, frame target and node ID. If the agent sends only
 the first number, the tool explains how to copy the full reference. It sends no input to the page.
+The Chrome extension gives references such as `e2`. Both forms pass the shared argument check, because
+a `run_script` step does not name its tab. The browser that owns the tab then looks up the reference.
 
 Targeted typing checks that the target still holds focus before the End key, the text, and the
 Enter key. A page focus or input handler that moves focus stops it with an error that says if the
@@ -146,6 +148,28 @@ text is already in the field. The check also reads each frame element that holds
 because a frame in another process can keep its active element after the page takes focus.
 `bun run test:browser --scenario=typing-focus` covers it and writes
 `.openbot-build/browser-typing-focus.json`.
+
+Typing with no target sends keys to the focus, and a line break is an Enter key press. That lets one
+call fill the rows of a canvas grid. When the focus is a text field that the user can see, text with a
+line break goes in as one paste or one insert, as with a target. Otherwise a chat box would send each
+line as its own message. Google Sheets and xterm.js keep the focus in an editable field that is
+outside the page or has no size, so they still get Enter. Text with a tab also stays key by key,
+because Tab moves between fields and columns.
+
+Thai, Hindi, Arabic and other scripts with combining marks go to a rich-text field as one
+input-method composition for each run (`dispatchComposition`), not key by key. Google Sheets
+completes a cell from its column after each key. Its selection cannot start inside a visible
+character, so the mark of the suggestion stayed and the next key doubled it: `ติดขัด` became
+`ติิดขัด`. This applies to a visible field too, because an open cell has the same fault. Such a page
+gets composition events and no key press events for this text. Some editors, such as Draft.js, apply
+a composition a moment after it ends. The next Enter or Tab, or the end of the call, thus waits 50
+ms in the page. Without the wait, `submit` sent a message with no last word. Inputs, text areas and
+all other scripts keep one key for each character: xterm.js mixes up a composition with the keys
+that follow it. Sheets can still complete a short word to a longer one from the column, in all
+languages, as it does for a person.
+`bun run test:browser --scenario=typing-at-focus` covers it and writes
+`.openbot-build/browser-typing-at-focus.json`.
+
 The browser session and service-worker fallback remove the `OpenBot/` and `Electron/` user-agent
 tokens. They keep the installed Chromium major version and host platform, and give the other version
 parts as `0.0.0` (`Chrome/156.0.0.0`), as Chrome does: some bot checks refuse the full version that
@@ -184,7 +208,13 @@ system Print dialog over the app, also not for a person in takeover. In the same
 `navigator.setAppBadge()` and `navigator.clearAppBadge()` do nothing. Each tab session also registers
 a service worker preload (`src/preload/browser-service-worker.ts`) that does the same in the service
 workers of a site. Electron sends these calls to the badge of the OpenBot app icon (the Dock on
-macOS), and no web page must change it. A blank frame that the page
+macOS), and no web page must change it. `showOpenFilePicker()` opens the file window of an
+`<input type="file">` that is not in the document. Electron asks the session's permission check for
+each read of a picked file, and the check refuses `fileSystem`: it cannot tell a new pick from a handle
+that a site saved before, so it must not permit the read. The handle that the page gets holds only the
+picked file: it refuses to write, and a site cannot save it. The agent's `upload_files` also works on
+such a button. With no user input, and in a frame from another site, Chromium's own function answers.
+The check is `bun run test:browser-file-picker`. A blank frame that the page
 reaches only by index or name (`frames[0]`) is not covered. Each replaced function is a Proxy that
 reads as native code. Its `setPrototypeOf` trap throws `Cyclic __proto__ value` as a native function
 does, because V8 stops that check at a Proxy and bot checks find a Proxy that way. CDP calls do not
@@ -234,8 +264,14 @@ An agent tab refuses cookie banners (`browser-consent.ts`). On `dom-ready`, the 
 script of its own in an isolated world of the main frame. For up to 15 seconds, it looks for one
 visible reject button: the button of a common consent platform, or a button whose whole label
 refuses optional cookies ("Reject all", "Only necessary", and the same in some other languages)
-inside a dialog, a fixed or sticky box, or a consent container that shows the word "cookie". Text
-such as "consent" alone does not count, because sign-in and terms dialogs show it too. It also
+inside a dialog, a fixed or sticky box, or a consent container. That box must also prove that it is a
+cookie banner, in one of three ways: the button itself names cookies; the id, class or label of the
+box names cookies, consent or GDPR and its text has the word "cookie"; or the box has an accept
+button and one of its first three sentences is the cookie notice of the site ("we", "this site" or
+"your", and the word "cookie"). Links that stand alone and page footers do not count as text, so
+"Terms of use · Cookies" is not a notice. A box of about the size of the window counts only when it
+is an overlay around one card, and a box taller than the window never counts. So a "Reject" button in
+an action bar, a page shell or a candidate drawer is not clicked. It also
 looks in open shadow roots, because some platforms build the banner from web components. It clicks
 that button once and stops. It never accepts, so a banner with no reject button stays. A tab that a
 person opened keeps its banner, and so does a secret tab. A takeover, user control or secret entry
@@ -248,7 +284,8 @@ Each snapshot also looks for a bot check (`browser-challenge.ts`). It reads the 
 in an isolated world: vendor markers of the interstitial page (Cloudflare, DataDome, PerimeterX,
 Imperva, Akamai, AWS WAF) and, only on a short page, captcha frames and phrases such as "verify you
 are human". A long page that only mentions a captcha does not count. Akamai markers also count only
-on a short page, because Akamai can leave them, hidden, on the normal page after its check passed. A check that passes by itself
+when they are visible on a short page, because Akamai can leave them, hidden, on the normal page after its
+check passed, and an empty view of a web app (such as a mail search with no results) is short too. A check that passes by itself
 (`non-interactive`) makes the tab read wait: it reads the page again every second for up to 15
 seconds, and stops at once when the tab closes, a person takes control, or the tab holds a secret.
 All reads of one document share the 15 seconds: a read with a shorter timeout, such as `navigate`,
@@ -260,7 +297,16 @@ that needs a person, the agent first tries to solve it from a screenshot on a ta
 asked for, also in a routine run: it picks the images, moves the slider, or types the characters in
 the picture, and never types other data that the page asks for. After 3 tries that fail, when a
 screenshot is refused, or when the model cannot see the picture, it asks for `request_takeover` (in
-a routine run, a report). A block asks for a report. The `next` texts tell the agent not to reload
+a routine run, a report). A block asks for a report. When an agent calls `request_takeover` on a
+`needs-user` check before any input action on it, the host first shows an approval card
+(`AttentionRegistry.#askToSolveCheck`): the user lets the agent solve the checks of that site, or
+declines and gets the takeover. Full access does not answer this card. An approval is a memory of that
+agent with the `site` field, so later snapshots of the site show it, also in a routine run. When the user
+deletes the memory, the card shows again. The card does not show in a routine run, for an agent with
+OpenBot memory off, or after a try. A decline counts for the current turn. The approval opens no
+permission: it only tells the model what the user decided.
+`bun scripts/browser-check-approval-e2e.ts` and
+`bun scripts/browser-takeover-deadline-e2e.ts` cover it. The `next` texts tell the agent not to reload
 the check, and the needs-user text also forbids a solver service, so the guidance needs no separate
 rule.
 
@@ -716,6 +762,13 @@ with `browser-profiles-events-v1` sends `browser-profiles-changed` after each ch
 list and agent setting reads the profiles again. The phone shows the same operations in Server
 settings > Browser profiles and in Agent info > Advanced > Browser profile.
 
+The address bar offers "Switch to tab" only for tabs in the profile of the current tab
+(`browserTabsInProfile`). A page that is open only in another profile shows as a normal page, and opens
+in the current tab. "Only this agent" tabs all have the same empty name, so they must also have the same
+owner agent. With no current tab, the profile is not known, so the address bar offers no open tabs. The
+tab bar still shows the tabs of all profiles. `bun scripts/browser-address-profiles-e2e.ts` checks this
+in Chromium; `--browser-executable=<path>` selects the browser.
+
 A named profile can use a saved proxy (migration 56: `browser_proxies` and `browser_profile_proxies`).
 Without one it is "Automatic": `{ mode: "system" }`, the proxy settings of the computer that runs
 OpenBot. The shared profile and "Only this agent" are always Automatic. A proxy is one address,
@@ -805,6 +858,7 @@ refusal in `AgentService` stays beside it rather than being folded in: it also c
 | Not shown and idle 2 min | Stays open and loaded, but its page is frozen with `Page.setWebLifecycleState`: timers, animation and scripts stop. The next use (agent call, preview, live view, takeover or recording) makes it active again first. A tab that a page opened (a `target=_blank` link or `window.open`) is frozen too. A tab with an open dialog or a pending restore, a tab with a live link to its opener, and a tab that has such a linked tab are not frozen. On Linux a hidden tab stays visible to its page, so only the freeze stops its media. |
 | Idle 15 min (5 min when memory is low) | Stays open, but its page unloads and its renderer process ends. The next use loads the page again. A tab that a page opened does not unload. Its opener can sleep after the last linked popup closes. |
 | Close the selected tab while the browser is hidden | The replacement stays asleep until a person shows it or an agent uses it. |
+| Agent tab idle 1 hour while no chat of its agent runs | Closes, and the agent learns why on its next call. A tab that a person opened, a tab that an agent opened with `open` `keep: true` (for a page that the user wants to see), the shown tab, and a tab with typed text, picked upload files, a dialog, a teach recording or a sign-in takeover stay. At the tab limit, the least recently used tab that may close this way closes after 2 min idle. The `keep` mark is saved in the state file (`kept`). |
 | More than 3 idle tabs loaded | The least recently used ones beyond 3 sleep as above once they are idle for 2 min. A tab in use (shown to a person, busy, held, recording, playing audio, or with a secret) does not count. |
 | Agent deleted | That agent's tabs are closed, including a legacy tab holding only its thread id. Its own browser session is cleared. |
 | Browser profile changed | That agent's tabs are closed. Its next tab opens in the profile it chose. Both profiles keep their data. |
@@ -861,6 +915,41 @@ request, and keeps the debugger attached while the override is set. If the debug
 host attaches again and sets the override again. A load of another origin clears the override. A
 remote Allow without a location gets HTTP 400, so a page on a server never gets the location of the
 server. If the host cannot set the override, the request gets Block.
+
+### A press on the page takes control
+
+A click or a key press of a person on a page that an agent uses in the current turn starts user
+control, the same state as "Take over". Without it, the agent's next `type` moves the cursor to its
+own field and the letters of the person go there. The agent waits until the person clicks "I'm done"
+or leaves the page: closes the full view or opens another tab. A dialog over the page does not end
+the control. A "Take over" that the person clicked does not end when they open another tab.
+
+- It starts only in the full browser view, because only its dock has "I'm done". The renderer tells
+  the host with `offersUserControl` in `browser.setVisible`. The side panel, the separate window and
+  picture in picture do not start it.
+- It does not start on a secret tab, during a takeover or while the person picks an element. A
+  takeover or a secret request on the tab replaces it, so the agent continues after the person
+  answers the request. A "Take over" that the person clicked stays. When a member of a joined server
+  or a "Take over" holds the tab, `submit_secret` waits for the release, as the other tools do. The
+  client of a joined server ends its own press control when a takeover request arrives.
+- The agent's own input does not start it. The host skips a mouse press while an agent press command
+  is in progress (`BrowserCdpEngine.takeSentMousePress`). Electron sends no `before-input-event` for
+  the keys of the agent.
+- An input action in progress stops before its next command (`BrowserInputHold`). The agent gets the
+  usual result: the person gave the page back, and the agent must read it again.
+- When the person pressed in the page less than 60 seconds before the agent's first tool call of the
+  turn and the page still has the focus, that call starts the control and waits. An older press does
+  not, so a routine does not wait for a person who left the computer.
+- The control ends when the turn that uses the page ends, so it does not block a later turn. A
+  "Take over" stays. The client of a joined server knows this only for a turn of the open chat.
+- The press that starts the control is not a step of the user browsing log.
+- On a joined server, the client (`browser-press-hold.ts`) calls the released take route, so the
+  Team API does not change. The first agent action can run before that request arrives. The client
+  releases the tab when it no longer shows it: another tab, an agent with no tab, a channel, a
+  covering page, another server, or when the chat closes during the request.
+
+`scripts/browser-user-control-e2e.ts` covers the host and writes
+`.openbot-build/browser-user-control-e2e/report.json`. CI does not run it.
 
 ### Notes on page elements
 
@@ -939,7 +1028,8 @@ For a page's own `alert` with no watch, the engine calls the reply callback of E
 | Turn ends | Handed off: the box stays for a person, and the agent can no longer answer it. |
 | Person answers first | `handle_dialog` fails with "This dialog is closed". |
 | Tab closed or browser destroyed | The engine detaches its debugger, so the tab queue drains. Then it cancels every box of the tab, a person's box too, also a box that shows after the close: Electron keeps a box open after its page closes. |
-| `prompt()` or `beforeunload` | Electron answers `prompt` with no box, and `will-prevent-unload` handles `beforeunload`. Not intercepted. |
+| `prompt()` | Electron has no prompt box: its own `prompt` throws "prompt() is not supported.". The tab preload replaces `prompt` in each frame where it runs. After a trusted `pointerdown` or `keydown` in that document, the next 3 `prompt()` calls get `null` (Cancel) and write a fixed console marker; with no new input, it throws the same error as Electron's own `prompt`. So a page that asks again until it gets text stops, also when it shows an alert or waits for a request between the prompts, and a page that calls `prompt()` while it loads and then reloads itself loads once. In a child frame, Electron writes its own `prompt` again after the preload, so the preload puts its replacement back at `DOMContentLoaded` when the value is still Electron's native `prompt`. The host turns both into an error note in the agent's action result that says not to try again. After a Cancel, the page code goes on, so the note for the marker says to check the page before the agent reports the result. The note for Electron's error says that the action did not finish, and to tell the user to do the step in their own browser. A person sees no box. |
+| `beforeunload` | `will-prevent-unload` handles it. Not intercepted. |
 
 The agent never gets a dialog id for a dialog that an `evaluate`, `wait_for`, or `fill_fields` call opens,
 or one in a cross-origin frame. A `confirm` there stays native. An `alert` there in an agent tab gets
@@ -1055,6 +1145,13 @@ attribute, including open shadow roots, it keeps the document so a single-page s
 next step, and blocks evaluation and recording in the opener group until a main-frame navigation,
 which also clears history. While it keeps a password, text, css and role-name targets, text or
 address waits, screenshots and snapshot images are refused, and network and load diagnostics stop.
+One image stays available: `screenshot` without a `ref` shows only the box of a CAPTCHA
+(`browser-captcha-area.ts`), so the agent can solve a check that opens after the password. The host
+finds the box, not the agent. It refuses the image when a password field, a frame that is not from a
+CAPTCHA vendor, or an element or text that holds the password touches the box, and it checks again
+after the capture. It cannot see a password that the page draws on a canvas, in a picture or in a closed
+shadow root. The `secret-handoff` scenario of `bun run test:browser` covers it and writes
+`.openbot-build/browser-captcha-after-password.json`.
 The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
 holds the password (as a whole address value when the password is shorter than 8 characters), adds a
 load diagnostic for it, and does not save such an address. Otherwise it loads the current
@@ -1072,3 +1169,35 @@ that the user approved, and to a message that names the same merchant and amount
 newest code once. Any other case, or a refused code, goes to takeover, or in a routine run to the report.
 `bun run bench:browser-tools --variants=S --tasks=checkout-3ds-inbox-tab,checkout-3ds,checkout-3ds-mismatch`
 checks these cases on a loopback shop, bank frame and inbox.
+
+## Card payments
+
+`openbot_browser.fill_card` fills a saved card. The agent gives the amount in US dollars (converted
+from another currency) and what the payment is for, or says that the page shows no amount. The host
+keeps two limits on a card, in cents: one for each payment and one for each local calendar day
+(`VaultCardLimit`). `checkVaultCardLimit` (`packages/contracts/src/ipc-vault.ts`) decides.
+
+The host fills with no approval only when the site and the card frames are approved, the card has
+limits, the agent gave an amount, and the amount is in both limits. Each other fill asks the owner in
+the chat. A card with no limits asks for each payment, also on an approved site.
+
+- **The amount is what the agent says.** OpenBot does not compare it with the page or with the bank
+  record. The limits stop an agent that follows its instructions; they are not a bank control. A
+  limit at the bank is the only hard limit.
+- The host counts an amount when it allows the fill, also when the shop then does not charge it. An
+  approved payment over the limits also counts to the day. The chat note of the payment comes at the
+  same time, so a fill that stops later also has its note.
+- A form can need more than one fill. The tab remembers the payment that it counted and the card number
+  field, so the same payment in the same field counts one time. A new fill counts again after a
+  navigation, after an address change in the page, and when the shop makes a new form. A fill with no
+  amount always asks.
+- The limits and the amount of the day are in the encrypted Vault file. A `save_vault_item` call of an
+  agent cannot change the limits. A client that saves a card with no `limit` field keeps them.
+
+The approval on the wire is a plain `permissions` approval with a reason text, so each released client
+can answer it. `VaultState.cardPayments` (`vault-v5`) gives the amount, the site and the card of each
+open approval, and the desktop app and the web client then show the payment card in the chat. "Always
+allow" there saves the limits on the card and then accepts the approval, which approves the site. Only
+the owner can answer the approval, so only the owner sees "Always allow". An admin can set the limits
+in the Vault, where an admin can also show, change and delete the card. The phone shows the plain
+approval, and sets the limits in the Vault item form.

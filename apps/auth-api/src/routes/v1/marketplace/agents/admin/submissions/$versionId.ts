@@ -1,4 +1,4 @@
-import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { runApiResponse } from "../../../../../../server/effect-runtime";
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/v1/marketplace/agents/admin/submissions/$
               return apiError(401, "unauthorized", "Admin access is required.");
             yield* enforceMarketplaceMutationRateLimit("mutation", "marketplace-admin");
             const value = yield* readJsonObject(request);
-            if (!isDynamicRecord(value) || !isOneOf(["approved", "rejected"], value.status))
+            if (!isOneOf(["approved", "rejected"], value.status))
               return apiError(400, "invalid_review", "An approval or rejection is required.");
             const note = isString(value.note) && value.note.trim() ? value.note.trim() : null;
             if (value.status === "rejected" && !note)

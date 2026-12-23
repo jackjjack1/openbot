@@ -25,11 +25,13 @@ import { readFully, sha256Hex, writeFully } from "./instance-transfer-chunks";
 import { RemoteProtocolError, RemoteRequestError } from "./remote-server-errors";
 import { AGENT_IMPORT_UPLOAD_TIMEOUT_MS, type RemoteServerManager } from "./remote-server-manager";
 import { RemoteWorkflowError } from "./remote-service-effects";
+import { TeamFileStalledError } from "./team-webrtc-file-transfer";
 
 type Remote = Pick<RemoteServerManager, "request" | "sendInstanceTransferPart" | "readInstanceTransferPart">;
 type TransferError = ArchiveOperationError | RemoteWorkflowError;
 
 const PART_RETRIES = 3;
+const STALLED_PART_RETRIES = 1;
 const PROGRESS_INTERVAL_MS = 200;
 
 interface UploadState {
@@ -92,14 +94,30 @@ function isRefusal(error: TransferError): boolean {
   );
 }
 
-function retryPart<A>(part: Effect.Effect<A, TransferError>): Effect.Effect<A, TransferError> {
+function isStall(error: TransferError): boolean {
+  if (!(error instanceof RemoteWorkflowError)) return false;
+  const { cause } = error;
+  return (
+    cause instanceof TeamFileStalledError || (cause instanceof RemoteRequestError && cause.code === "remote_timeout")
+  );
+}
+
+function retryPart<A>(
+  part: Effect.Effect<A, TransferError>,
+  stallRetries = PART_RETRIES,
+): Effect.Effect<A, TransferError> {
+  let stalls = 0;
   return part.pipe(
     Effect.retry({
       times: PART_RETRIES,
       schedule: Schedule.exponential("1 second"),
-      while: (error) => !isRefusal(error),
+      while: (error) => !isRefusal(error) && (!isStall(error) || stalls++ < stallRetries),
     }),
   );
+}
+
+function stalledUpload(error: TransferError): TransferError {
+  return isStall(error) ? archiveFailure(new Error(sourceText("error.import.transferStalled"))) : error;
 }
 
 function invalidPart(): ArchiveOperationError {
@@ -116,8 +134,8 @@ async function hashFile(handle: FileHandle, size: number, buffer: Buffer): Promi
 function progressReporter(size: number, report: ((sent: number, total: number) => void) | undefined) {
   let reported = -1;
   let reportedAt = 0;
-  return (sent: number, force = false) => {
-    if (!report || sent <= reported) return;
+  return (sent: number, force = false, restarted = false) => {
+    if (!report || (sent <= reported && !restarted)) return;
     const now = Date.now();
     if (!force && now - reportedAt < PROGRESS_INTERVAL_MS) return;
     reported = sent;
@@ -165,7 +183,8 @@ export const uploadTransferInParts = Effect.fn("RemoteInstanceTransfer.upload")(
       const before = done;
       yield* retryPart(
         remote.sendInstanceTransferPart(serverId, part, bytes, (sent) => report(before + Math.min(sent, bytes.length))),
-      );
+        STALLED_PART_RETRIES,
+      ).pipe(Effect.mapError(stalledUpload));
       done += bytes.length;
       report(done, true);
     }
@@ -193,6 +212,7 @@ export const downloadTransferInParts = Effect.fn("RemoteInstanceTransfer.downloa
   input: ExportInstanceInput,
   destination: string,
   route: TransferExportRoute = "chunks",
+  onProgress?: (received: number, total: number) => void,
 ): Effect.fn.Return<{ warnings: string[] }, TransferError> {
   const begin = transferExportBegin(input, route);
   const file = yield* remote.request(serverId, begin.route, decodeExportState, {
@@ -201,15 +221,22 @@ export const downloadTransferInParts = Effect.fn("RemoteInstanceTransfer.downloa
     timeoutMs: AGENT_IMPORT_UPLOAD_TIMEOUT_MS,
   });
   const part = `${destination}.part`;
+  const report = progressReporter(file.size, onProgress);
   yield* Effect.gen(function* () {
     const handle = yield* archiveCall(() => open(part, "w"));
     yield* Effect.gen(function* () {
       const whole = createHash("sha256");
+      report(0, true);
       for (const [index, expected] of file.chunks.entries()) {
-        const length = Math.min(file.chunkBytes, file.size - index * file.chunkBytes);
+        const position = index * file.chunkBytes;
+        const length = Math.min(file.chunkBytes, file.size - position);
+        const partProgress = {
+          size: length,
+          onProgress: (received: number) => report(position + received, received === 0, received === 0),
+        };
         const bytes = yield* retryPart(
           remote
-            .readInstanceTransferPart(serverId, { exportId: file.exportId, index })
+            .readInstanceTransferPart(serverId, { exportId: file.exportId, index }, partProgress)
             .pipe(
               Effect.flatMap((bytes) =>
                 bytes.length === length && sha256Hex(bytes) === expected
@@ -219,7 +246,8 @@ export const downloadTransferInParts = Effect.fn("RemoteInstanceTransfer.downloa
             ),
         );
         whole.update(bytes);
-        yield* archiveCall(() => writeFully(handle, bytes, index * file.chunkBytes));
+        yield* archiveCall(() => writeFully(handle, bytes, position));
+        report(position + bytes.length, true);
       }
       if (whole.digest("hex") !== file.sha256) return yield* invalidPart();
     }).pipe(Effect.ensuring(archiveCall(() => handle.close()).pipe(Effect.ignore)));

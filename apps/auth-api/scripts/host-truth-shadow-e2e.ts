@@ -269,6 +269,12 @@ const report: {
     markClearedAfterMs: number | null;
   };
   sink?: {
+    sends: {
+      waiting: { session: number; host: number };
+      due: { session: number; host: number };
+      afterDue: { session: number; host: number };
+      shared: number | undefined;
+    };
     host: { beforeFlush: Record<string, number>; afterFlush: Record<string, number>; broken: Record<string, number> };
     session: {
       beforeFlush: Record<string, number>;
@@ -1143,7 +1149,37 @@ try {
     sessionBroken["probe.direct"] === 1 && sessionBroken["probe.sink"] === 3,
     { broken: sessionBroken },
   );
+
+  const sinkSends = async () => (await call("off", { op: "sink-sends" })).counts ?? {};
+  const newSends = (before: Record<string, number>, after: Record<string, number>) => ({
+    session: (after.session ?? 0) - (before.session ?? 0),
+    host: (after.host ?? 0) - (before.host ?? 0),
+  });
+  const sendsBefore = await sinkSends();
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, objectSink);
+  await call("off", { op: "session-count", kind: "probe.shared" }, objectSink);
+  const sendsWaiting = newSends(sendsBefore, await sinkSends());
+  clock.now += 300_000;
+  await call("off", { op: "session-count", kind: "probe.shared" }, objectSink);
+  const sendsDue = newSends(sendsBefore, await sinkSends());
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, objectSink);
+  const sendsAfterDue = newSends(sendsBefore, await sinkSends());
+  await call("off", { op: "sink-flush" });
+  const sharedCount = (await sessionCounts())["probe.shared"];
+  const sinkSendCounts = { waiting: sendsWaiting, due: sendsDue, afterDue: sendsAfterDue, shared: sharedCount };
+  check(
+    "sink object: an isolate sends the session and host counters together, one call for each table in 300 s",
+    sendsWaiting.session === 0 &&
+      sendsWaiting.host === 0 &&
+      sendsDue.session === 1 &&
+      sendsDue.host === 1 &&
+      sendsAfterDue.session === 1 &&
+      sendsAfterDue.host === 1 &&
+      sharedCount === 2,
+    sinkSendCounts,
+  );
   report.sink = {
+    sends: sinkSendCounts,
     host: { beforeFlush: hostBeforeFlush, afterFlush: hostAfterFlush, broken: hostBroken },
     session: { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush, broken: sessionBroken },
   };

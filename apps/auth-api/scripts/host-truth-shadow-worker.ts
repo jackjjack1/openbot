@@ -16,7 +16,7 @@ import type {
 import { deliverDueRemoteAuthEvents, RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
 import { type SessionTruth, sessionTruth, syncSessionTruthUsers } from "../src/server/session-truth";
 import { TruthCounterSink } from "../src/server/truth-counter-sink-object";
-import { TRUTH_COUNTER_SINK_NAME } from "../src/server/truth-counters";
+import { TRUTH_COUNTER_SINK_NAME, type TruthCounterTable, type TruthCounts } from "../src/server/truth-counters";
 import type { AuthUser } from "../src/server/types";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 
@@ -36,6 +36,17 @@ export class CountedAccountLive extends AccountLive {
 }
 
 export class ProbeTruthCounterSink extends TruthCounterSink {
+  readonly #sends: Record<TruthCounterTable, number> = { session: 0, host: 0 };
+
+  override async add(table: TruthCounterTable, day: string, counts: TruthCounts): Promise<void> {
+    this.#sends[table] += 1;
+    await super.add(table, day, counts);
+  }
+
+  sends(): Record<TruthCounterTable, number> {
+    return { ...this.#sends };
+  }
+
   async flushNow(): Promise<void> {
     await this.alarm();
   }
@@ -116,7 +127,8 @@ export type ProbeRequest =
   | { op: "session-read"; userId: string; sessionId: string }
   | { op: "session-revoke"; userId: string; token: string }
   | { op: "session-rename"; userId: string; name: string }
-  | { op: "sink-flush" };
+  | { op: "sink-flush" }
+  | { op: "sink-sends" };
 
 export interface ProbeOptions {
   mode: string;
@@ -452,6 +464,10 @@ async function run(
         ),
       );
       return { ok: true };
+    }
+    case "sink-sends": {
+      const sends = await env.TRUTH_COUNTERS.get(env.TRUTH_COUNTERS.idFromName(TRUTH_COUNTER_SINK_NAME)).sends();
+      return { ok: true, counts: { session: sends.session, host: sends.host } };
     }
     case "sink-flush": {
       await env.TRUTH_COUNTERS.get(env.TRUTH_COUNTERS.idFromName(TRUTH_COUNTER_SINK_NAME)).flushNow();

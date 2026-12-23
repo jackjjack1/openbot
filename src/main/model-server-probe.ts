@@ -156,20 +156,27 @@ const LISTED_INPUT_KINDS: ReadonlyMap<string, CustomProviderInputKind> = new Map
   ["file", "pdf"],
 ]);
 
+function listedInputs(entry: DynamicRecord): CustomProviderInputKind[] | undefined {
+  const listed = [
+    isDynamicRecord(entry.modalities) ? entry.modalities.input : undefined,
+    isDynamicRecord(entry.architecture) ? entry.architecture.input_modalities : undefined,
+  ].find(Array.isArray);
+  if (Array.isArray(listed)) {
+    return CUSTOM_PROVIDER_INPUT_KINDS.filter((kind) =>
+      listed.some((name) => isString(name) && LISTED_INPUT_KINDS.get(name) === kind),
+    );
+  }
+  if (entry.supports_image_input === true) return ["image"];
+  if (entry.supports_image_input === false) return [];
+  return undefined;
+}
+
 function modelDetails(entry: DynamicRecord): Omit<DetectedModel, "id"> {
   const limit = isDynamicRecord(entry.limit) ? entry.limit : {};
   const topProvider = isDynamicRecord(entry.top_provider) ? entry.top_provider : {};
   const contextWindow = [limit.context, entry.context_length, entry.max_model_len].find(isCustomProviderContextWindow);
   const maxOutput = [limit.output, topProvider.max_completion_tokens].find(isCustomProviderMaxOutput);
-  const listed = [
-    isDynamicRecord(entry.modalities) ? entry.modalities.input : undefined,
-    isDynamicRecord(entry.architecture) ? entry.architecture.input_modalities : undefined,
-  ].find(Array.isArray);
-  const inputs = Array.isArray(listed)
-    ? CUSTOM_PROVIDER_INPUT_KINDS.filter((kind) =>
-        listed.some((name) => isString(name) && LISTED_INPUT_KINDS.get(name) === kind),
-      )
-    : undefined;
+  const inputs = listedInputs(entry);
   const reasoning = isDynamicRecord(entry.reasoning) ? entry.reasoning : {};
   const listedEfforts = [reasoning.supported_efforts, entry.reasoning_efforts].find(Array.isArray);
   const reasoningEfforts = Array.isArray(listedEfforts)

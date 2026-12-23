@@ -32,6 +32,7 @@ type Failure = BillingError | BillingOperationError;
 export type WalletColumn = "user_id" | "server_id";
 
 const ISSUE_BATCH = 100;
+const LICENSE_PAGE = 2_000;
 const EXPIRE_BATCH = 50;
 const WELCOME_TENTHS = creditTenths(CREDIT_WELCOME);
 const WELCOME_SOURCE = "welcome";
@@ -97,6 +98,11 @@ interface LicenseRow {
   tier: string | null;
   billing_interval: string | null;
   current_period_end: number;
+}
+
+interface DueLicense {
+  license: LicenseRow;
+  slot: CreditGrantSlot;
 }
 
 interface DueGrantRow {
@@ -227,37 +233,9 @@ export class CreditGrants {
     subscriptionId: string | null,
   ): Effect.fn.Return<number, Failure> {
     const now = this.#now();
-    const licenses = yield* billingCall(() =>
-      this.#database
-        .prepare(
-          `SELECT l.stripe_subscription_id, l.user_id, l.users, l.tier, l.billing_interval, l.current_period_end
-             FROM licenses l
-            WHERE l.status = 'active' AND l.current_period_end > ?1
-              AND (?2 IS NULL OR l.stripe_subscription_id = ?2)
-              AND EXISTS (SELECT 1 FROM users WHERE id = l.user_id)
-            ORDER BY l.current_period_end`,
-        )
-        .bind(now, subscriptionId)
-        .all<LicenseRow>(),
-    );
-    if (licenses.results.length === 0) return 0;
-    const granted = yield* billingCall(() =>
-      this.#billing
-        .prepare(
-          `SELECT DISTINCT source FROM credit_grants
-            WHERE source IN (SELECT 'license:' || value FROM json_each(?1)) AND expires_at > ?2`,
-        )
-        .bind(JSON.stringify(licenses.results.map((license) => license.stripe_subscription_id)), now)
-        .all<{ source: string }>(),
-    );
-    const grantedSources = new Set(granted.results.map((row) => row.source));
-    const due = licenses.results
-      .filter((license) => !grantedSources.has(licenseSource(license.stripe_subscription_id)))
-      .slice(0, ISSUE_BATCH);
+    const due = yield* this.#dueLicenses(subscriptionId, now);
     let issued = 0;
-    for (const license of due) {
-      const slot = licenseCreditSlot(license.current_period_end, license.billing_interval, now);
-      if (!slot) continue;
+    for (const { license, slot } of due) {
       const source = licenseSource(license.stripe_subscription_id);
       const grantId = `${source}:${slot.startsAt}`;
       const [inserted] = yield* billingCall(() =>
@@ -296,6 +274,59 @@ export class CreditGrants {
       });
     }
     return issued;
+  }).bind(this);
+
+  readonly #dueLicenses = Effect.fn("CreditGrants.dueLicenses")(function* (
+    this: CreditGrants,
+    subscriptionId: string | null,
+    now: number,
+  ): Effect.fn.Return<DueLicense[], Failure> {
+    const due: DueLicense[] = [];
+    let after = "";
+    while (due.length < ISSUE_BATCH) {
+      const { results: page } = yield* billingCall(() =>
+        this.#database
+          .prepare(
+            `SELECT l.stripe_subscription_id, l.user_id, l.users, l.tier, l.billing_interval, l.current_period_end
+               FROM licenses l
+              WHERE l.stripe_subscription_id ${subscriptionId === null ? ">" : "="} ?2
+                AND l.status = 'active' AND l.current_period_end > ?1
+              ORDER BY l.stripe_subscription_id LIMIT ?3`,
+          )
+          .bind(now, subscriptionId ?? after, LICENSE_PAGE)
+          .all<LicenseRow>(),
+      );
+      const last = page.at(-1);
+      if (!last) break;
+      const granted = yield* billingCall(() =>
+        this.#billing
+          .prepare(
+            `SELECT DISTINCT source FROM credit_grants
+              WHERE source IN (SELECT 'license:' || value FROM json_each(?1)) AND expires_at > ?2`,
+          )
+          .bind(JSON.stringify(page.map((license) => license.stripe_subscription_id)), now)
+          .all<{ source: string }>(),
+      );
+      const grantedSources = new Set(granted.results.map((row) => row.source));
+      const ungranted = page.flatMap((license) => {
+        if (grantedSources.has(licenseSource(license.stripe_subscription_id))) return [];
+        const slot = licenseCreditSlot(license.current_period_end, license.billing_interval, now);
+        return slot ? [{ license, slot }] : [];
+      });
+      if (ungranted.length > 0) {
+        const users = yield* billingCall(() =>
+          this.#database
+            .prepare("SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?1))")
+            .bind(JSON.stringify(ungranted.map(({ license }) => license.user_id)))
+            .all<{ id: string }>(),
+        );
+        const userIds = new Set(users.results.map((row) => row.id));
+        due.push(...ungranted.filter(({ license }) => userIds.has(license.user_id)));
+      }
+      if (subscriptionId !== null || page.length < LICENSE_PAGE) break;
+      after = last.stripe_subscription_id;
+    }
+    return due.slice(0, ISSUE_BATCH);
   }).bind(this);
 
   readonly welcome = Effect.fn("CreditGrants.welcome")(function* (

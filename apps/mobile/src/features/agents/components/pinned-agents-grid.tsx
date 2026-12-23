@@ -7,7 +7,7 @@ import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ReduceMotion } fro
 import { useAgentChatPreview } from "@/features/agents/components/agent-chat-preview";
 import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/components/agent-context-menu";
 import { type AgentListRevealState, AgentListRowReveal } from "@/features/agents/components/agent-list-reveal";
-import { pinnedTileEntering, pinnedTileExiting } from "@/features/agents/components/agent-pin-motion";
+import { pinnedTileEntering, pinnedTileExiting, usePinMotion } from "@/features/agents/components/agent-pin-motion";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
 import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
@@ -34,6 +34,7 @@ import {
 import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
+import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { fitTallScript } from "@/shared/lib/tall-script";
 import { useText } from "@/shared/lib/text";
@@ -111,8 +112,13 @@ export function PinnedAgentsGrid({
 function PinDropZone({ dropTarget }: { dropTarget: ReturnType<typeof useChatDropTarget> }) {
   const { t } = useText();
   const [border] = useThemeColor(["border"]);
+  const reducedMotion = useReducedMotion();
   return (
-    <Animated.View entering={PINNED_ENTER} exiting={PINNED_EXIT} style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+    <Animated.View
+      entering={reducedMotion ? undefined : PINNED_ENTER}
+      exiting={PINNED_EXIT}
+      style={{ paddingHorizontal: 16, paddingVertical: 12 }}
+    >
       <View
         ref={dropTarget}
         collapsable={false}
@@ -230,11 +236,12 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
 
 export function PinnedChatItem({ chatId, children }: PropsWithChildren<{ chatId: string }>) {
   const place = useContext(PinnedRevealContext);
-  const entering = useMemo(() => pinnedTileEntering(chatId), [chatId]);
+  const motion = usePinMotion(chatId);
+  const reducedMotion = useReducedMotion();
   const exiting = useMemo(() => pinnedTileExiting(chatId), [chatId]);
   return (
     <Animated.View
-      entering={entering}
+      entering={motion === "pin" && !reducedMotion ? pinnedTileEntering : undefined}
       exiting={exiting}
       layout={PINNED_LAYOUT}
       style={{ width: `${100 / PINNED_COLUMNS}%`, alignItems: "center" }}

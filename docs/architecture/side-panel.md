@@ -108,5 +108,9 @@ its user can view.
 - A read with `exactPath`, such as an inline picture that loads with no click, keeps the agent's
   limits: the workspace and the added folders, or all files with Full access.
 - Other members read only the agent's workspace (`resolveWorkspaceFile`).
+- When a click finds no file, the client asks the host to search the subfolders of the workspace
+  (`findWorkspacePath`) and opens the path that the host answers. The tab keeps that path. A refresh, a
+  reopened tab and a cell edit do not search. The host answers a path only when one file matches. It
+  skips hidden folders and `node_modules`, does not follow folder links, and stops after 100,000 entries.
 
 `scripts/workspace-file-viewer-access-e2e.ts` checks these rules with a real host.

@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
 import { completeLines } from "./complete-lines";
+import { idleAgentBrowser as browser } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-stop-turn-commands-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-stop-turn-commands-"));
@@ -15,6 +14,8 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const logPath = join(root, "protocol.jsonl");
 const fakeCodex = join(root, "codex");
+const heldThreadPath = `${logPath}.held-thread`;
+const refuseStartPath = `${logPath}.refuse-start`;
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -93,6 +94,19 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
+      const heldThreadPath = process.env.OPENBOT_FAKE_CODEX_LOG + ".held-thread";
+      const refuseStartPath = process.env.OPENBOT_FAKE_CODEX_LOG + ".refuse-start";
+      if (fs.existsSync(heldThreadPath) && fs.readFileSync(heldThreadPath, "utf8") === params.threadId) {
+        log({ answered: "turn/start held", threadId: params.threadId });
+        const timer = setInterval(() => {
+          if (fs.existsSync(heldThreadPath)) return;
+          clearInterval(timer);
+          if (!fs.existsSync(refuseStartPath)) return answer(message);
+          fs.rmSync(refuseStartPath);
+          write({ id: message.id, error: { code: -32603, message: "failed to submit turn input: ActiveTurnNotSteerable { turn_kind: Compact }" } });
+        }, 25);
+        return;
+      }
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const threadId = params.threadId;
       const text = textOf(params.input);
@@ -208,28 +222,16 @@ interface CaseReport {
   passed: boolean;
 }
 
-const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
+interface StartReport {
+  name: string;
+  cancelledMessages: number;
+  answer: string;
+}
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
+const report: { cases: CaseReport[]; starts: StartReport[]; passed: boolean; error?: string } = {
+  cases: [],
+  starts: [],
+  passed: false,
 };
 
 async function waitFor<T>(
@@ -372,6 +374,47 @@ async function checkCase(name: string, from: number, threadIds: string[], ended:
   result.passed = true;
 }
 
+async function holdStart(agentId: string): Promise<void> {
+  const threadId = threadOf(agentId);
+  assert.ok(threadId, "no Codex thread to hold");
+  await writeFile(heldThreadPath, threadId);
+}
+
+function startIsHeld(agentId: string): boolean {
+  return protocol().some((entry) => entry.answered === "turn/start held" && entry.threadId === threadOf(agentId));
+}
+
+function deliveryStatus(deliveryId: string): string | undefined {
+  return mailbox.getDelivery(deliveryId)?.delivery.status;
+}
+
+async function sendRequest(callerId: string, agentId: string): Promise<string> {
+  const known = new Set(requestsFrom(callerId, agentId));
+  await waitFor("the caller is idle", async () => (await activeTurn(callerId)) === null);
+  await runCauseEffect(agents.sendMessage({ agentId: callerId, text: `CALL:send_message:${agentId}` }));
+  return waitFor("the request arrives", () => requestsFrom(callerId, agentId).find((id) => !known.has(id)));
+}
+
+function requestsFrom(callerId: string, agentId: string): string[] {
+  return mailbox
+    .listQueue(agentId)
+    .deliveries.filter(({ sender }) => sender.kind === "agent" && sender.agentId === callerId)
+    .map(({ id }) => id);
+}
+
+async function askToStop(callerId: string, agentId: string): Promise<number> {
+  await waitFor("the caller is idle", async () => (await activeTurn(callerId)) === null);
+  const from = protocol().length;
+  await runCauseEffect(agents.sendMessage({ agentId: callerId, text: `CALL:interrupt_agent:${agentId}` }));
+  return from;
+}
+
+async function stopResult(from: number): Promise<{ cancelledMessages: number; answer: string }> {
+  const answer = await waitFor("the interrupt_agent result", () => toolResult(from, "interrupt_agent"));
+  const count = /cancelledMessages\\":(\d+)/.exec(answer)?.[1];
+  return { cancelledMessages: Number(count ?? 0), answer };
+}
+
 try {
   await runCauseEffect(agents.initialize());
 
@@ -495,6 +538,45 @@ try {
   );
   assert.ok(stopped.includes(encoderTurn), `director: the stop did not interrupt the encode turn: ${stopped}`);
   await checkCase("agent stop", agentStopFrom, [encoderThread], ["encode-child", "encode-job"], ["preview-server"]);
+
+  const painter = await startAgent("Painter", "Start the preview server.");
+  await waitFor("painter: the server turn ends", () => serverTurnEnded(painter, "The preview server runs."));
+  await holdStart(painter);
+  await runCauseEffect(agents.sendMessage({ agentId: painter, text: "Render the video." }));
+  await waitFor("painter: the user's turn is starting", () => startIsHeld(painter));
+  const directorRequest = await sendRequest(director, painter);
+  const outsiderRequest = await sendRequest(outsider, painter);
+  const startingStopFrom = await askToStop(director, painter);
+  await waitFor(
+    "director: the queued request ends during the start",
+    () => deliveryStatus(directorRequest) === "cancelled",
+  );
+  assert.equal(toolResult(startingStopFrom, "interrupt_agent"), null, "director: the stop did not wait for the start");
+  assert.equal(deliveryStatus(outsiderRequest), "queued", "director: the stop changed another agent's request");
+  rmSync(heldThreadPath);
+  const startingStop = await stopResult(startingStopFrom);
+  assert.equal(startingStop.cancelledMessages, 1, "director: wrong number of cancelled requests");
+  const paintTurn = await waitFor("painter: the user's turn runs", () => activeTurn(painter));
+  assert.equal(deliveryStatus(outsiderRequest), "queued", "director: the stop released another agent's request");
+  report.starts.push({ name: "agent stop during a start", ...startingStop });
+
+  const sketcher = await startAgent("Sketcher", "Start the preview server.");
+  await waitFor("sketcher: the server turn ends", () => serverTurnEnded(sketcher, "The preview server runs."));
+  await waitFor("director: idle after the stop", async () => (await activeTurn(director)) === null);
+  await holdStart(sketcher);
+  const returnedRequest = await sendRequest(director, sketcher);
+  await waitFor("sketcher: the director's turn is starting", () => startIsHeld(sketcher));
+  const laterRequest = await sendRequest(director, sketcher);
+  const returnedStopFrom = await askToStop(director, sketcher);
+  await waitFor("director: the later request ends", () => deliveryStatus(laterRequest) === "cancelled");
+  assert.equal(deliveryStatus(returnedRequest), "starting", "director: the first request is not starting");
+  writeFileSync(refuseStartPath, "");
+  rmSync(heldThreadPath);
+  const returnedStop = await stopResult(returnedStopFrom);
+  assert.equal(deliveryStatus(returnedRequest), "cancelled", "director: a request that returned to the queue stayed");
+  assert.equal(returnedStop.cancelledMessages, 2, "director: the returned request was not counted");
+  report.starts.push({ name: "agent stop of a request that returns to the queue", ...returnedStop });
+  await runCauseEffect(agents.interrupt(painter, paintTurn));
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

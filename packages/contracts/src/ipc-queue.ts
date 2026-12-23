@@ -125,7 +125,6 @@ function isQueueSender(value: unknown): value is QueueDelivery["sender"] {
 }
 
 export const QUEUE_HOLD_REASONS = ["channel-task", "provider-restart", "sign-in"] as const;
-export type QueueHoldReason = (typeof QUEUE_HOLD_REASONS)[number];
 
 export type QueueHold =
   | {

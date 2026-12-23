@@ -4,6 +4,8 @@ import {
   type BrowserProfileSummary,
   type BrowserProxyComputer,
   type BrowserProxySummary,
+  type ClientAgentModelOption,
+  type ClientAgentSummary,
   type HostStatus,
   type HostUpdateStatus,
   nextBrowserProfileHue,
@@ -25,9 +27,11 @@ import type { OwnerTransferCalls } from "../src/features/servers/ServerOwnerTran
 import type { ServerAgentAccessOptions } from "../src/features/servers/ServerRolesSection";
 import { ServerSettingsModal, type ServerSettingsModalProps } from "../src/features/servers/ServerSettingsModal";
 import {
+  STORY_AGENT_STATUS,
   STORY_AGENT_SUMMARIES,
   STORY_HOST_STATUS,
   STORY_HOSTED_SITES,
+  STORY_MODELS,
   STORY_PRESENCE,
   STORY_SERVER_AUDIT_ENTRIES,
 } from "../src/preview/fixtures";
@@ -776,4 +780,55 @@ export const OwnerTransferIncoming: Story = {
 
 export const Personality: Story = {
   args: { initialSection: "personality", hostPersonality: {}, hostSharedInstructions: {} },
+};
+
+const STORY_NEWEST_MODEL: ClientAgentModelOption = {
+  provider: "claude",
+  id: "claude-opus-5-6",
+  name: "Claude Opus 5.6",
+  description: "Most capable Claude model for complex work.",
+  defaultReasoningEffort: "high",
+  supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "max"],
+};
+
+const STORY_MODEL_MIX: ReadonlyArray<Pick<ClientAgentSummary, "provider" | "model" | "reasoningEffort">> = [
+  { provider: "claude", model: "claude-opus-5-5", reasoningEffort: "high" },
+  { provider: "claude", model: "claude-opus-5-5", reasoningEffort: "medium" },
+  { provider: "claude", model: "claude-sonnet-5", reasoningEffort: "high" },
+  { provider: "codex", model: "gpt-5.6-luna", reasoningEffort: "medium" },
+  { provider: "claude", model: "claude-haiku-5-5", reasoningEffort: "medium" },
+  { provider: "codex", model: "gpt-6.3-astra", reasoningEffort: "high" },
+  { provider: "grok", model: "grok-4.7", reasoningEffort: "medium" },
+];
+
+function storyAgentModels(): NonNullable<ServerSettingsModalProps["agentDefaults"]> {
+  const agents = MANY_AGENTS.map((agent, index) => ({
+    ...agent,
+    ...STORY_MODEL_MIX[index % STORY_MODEL_MIX.length],
+  }));
+  return {
+    listAgents: async () => agents.map((agent) => ({ ...agent })),
+    models: {
+      calls: {
+        getStatus: async () => STORY_AGENT_STATUS,
+        listModels: async () => [STORY_NEWEST_MODEL, ...STORY_MODELS],
+        listAgents: async () => agents.map((agent) => ({ ...agent })),
+        updateAgent: async ({ agentId, provider, model, reasoningEffort }) => {
+          const agent = agents.find((item) => item.id === agentId);
+          if (!agent) return;
+          if (provider && model) Object.assign(agent, { provider, model });
+          if (reasoningEffort) agent.reasoningEffort = reasoningEffort;
+        },
+      },
+    },
+  };
+}
+
+export const AgentModels: Story = {
+  render: (args) => (
+    <>
+      <ServerSettingsStory settings={{ ...args, initialSection: "agents", agentDefaults: storyAgentModels() }} />
+      <Toaster />
+    </>
+  ),
 };

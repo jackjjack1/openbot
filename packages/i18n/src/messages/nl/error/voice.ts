@@ -70,4 +70,8 @@ export const messages = {
     "Gemini live spraak heeft de verbinding verloren. Zet de microfoon weer aan om opnieuw te starten.",
   "error.voice.server.modelUnsupported":
     "{host} kan niet transcriberen met {model}. Kies in Instellingen een ander dicteermodel voor de spraakserver.",
+  "error.voice.server.speechModelUnsupported":
+    "{host} kan geen antwoorden voorlezen met {model}. Kies in Instellingen een ander model voor gesproken antwoorden voor de spraakserver.",
+  "error.voice.server.noModels":
+    "{host} heeft geen modellen voor dicteren of gesproken antwoorden. Controleer het adres.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -15,6 +15,7 @@ import { hasSchemaLoop } from "./mcp-schema-loops";
 const MUSE_WAIT_MS = 15_000;
 const MUSE_LIMIT_MS = 2 * 60_000;
 const KIMI_LIMIT_MS = 10_000;
+const OPENCODE_LIMIT_MS = 30_000;
 const RECHECK_MS = 30 * 60_000;
 const RETRY_MS = 5 * 60_000;
 const KIMI_SCHEMA_BYTES = 15_000;
@@ -23,12 +24,22 @@ const KIMI_CLI_FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 const kimiSchema: McpToolRule = (_name, schema) =>
   Buffer.byteLength(JSON.stringify(schema ?? {})) > KIMI_SCHEMA_BYTES ? "unsupported_schema" : null;
 
+const loopingSchema: McpToolRule = (_name, schema) => (hasSchemaLoop(schema) ? "unsupported_schema" : null);
+
 const rules = {
-  muse: (_name, schema) => (hasSchemaLoop(schema) ? "unsupported_schema" : null),
+  muse: loopingSchema,
+  opencode: loopingSchema,
   kimi: kimiSchema,
   "kimi-cli": (name, schema) =>
     KIMI_CLI_FUNCTION_NAME.test(name) ? kimiSchema(name, schema) : "unsupported_tool_name",
 } satisfies Record<string, McpToolRule>;
+
+const limits: Record<keyof typeof rules, number> = {
+  muse: MUSE_LIMIT_MS,
+  opencode: OPENCODE_LIMIT_MS,
+  kimi: KIMI_LIMIT_MS,
+  "kimi-cli": KIMI_LIMIT_MS,
+};
 
 interface Check {
   readonly tool: Deferred.Deferred<UnsupportedMcpTool | null>;
@@ -78,7 +89,8 @@ export class McpToolCheck {
 
   readonly #check = Effect.fn("McpToolCheck.check")(function* (this: McpToolCheck, server: ResolvedMcpServer) {
     const key = createHash("sha256").update(JSON.stringify(server)).digest("hex");
-    const limit = this.kind === "muse" ? MUSE_LIMIT_MS : KIMI_LIMIT_MS;
+    const limit = limits[this.kind];
+    const retryMs = this.kind === "opencode" ? 0 : RETRY_MS;
     const known = this.#checks.get(key);
     const check = known ?? {
       tool: Deferred.makeUnsafe<UnsupportedMcpTool | null>(),
@@ -95,7 +107,7 @@ export class McpToolCheck {
               return Deferred.interrupt(check.tool);
             }
             const found = Exit.isSuccess(done) ? done.value : undefined;
-            check.until = Date.now() + (found === undefined ? RETRY_MS : RECHECK_MS);
+            check.until = Date.now() + (found === undefined ? retryMs : RECHECK_MS);
             return Deferred.succeed(check.tool, found ?? null);
           }),
         ),

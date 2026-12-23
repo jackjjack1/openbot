@@ -10,7 +10,7 @@ import { STORY_AGENT_STATUS } from "./fixtures";
 import { createMockOpenBot } from "./mock-openbot";
 import { createFakeConnection } from "./provider-connection-fixture";
 
-export const noProvidersConnectedAgentStatus: AgentStatus = {
+const noProvidersConnectedAgentStatus: AgentStatus = {
   ...STORY_AGENT_STATUS,
   phase: "blocked",
   cliVersion: null,
@@ -91,20 +91,9 @@ const downloadedRuntimeStatuses = (): Record<ManagedProviderId, ProviderRuntimeS
   grok: { phase: "ready", progress: 100, message: null, version: "1.0.5" },
 });
 
-export function MockedOnboardingApi(props: { permissions?: boolean; children: JSX.Element }) {
+export function MockedOnboardingApi(props: { children: JSX.Element }) {
   const previousApi = window.openbot;
-  const mock = createMockOpenBot();
-  if (props.permissions) {
-    mock.api.computerUse.getState = async () => ({
-      browserProfileAccess: true,
-      status: "permissions-required",
-      permissions: [
-        { id: "screen-recording", granted: false },
-        { id: "accessibility", granted: false },
-      ],
-      message: null,
-    });
-  }
+  const mock = createMockOpenBot({ voiceModelsReady: [] });
   window.openbot = mock.api;
   onCleanup(() => {
     mock.dispose();
@@ -136,7 +125,7 @@ type FakeProviderArgs = Pick<
 
 export function FakeProviderDownloads(props: {
   render: (fake: FakeProviderArgs) => JSX.Element;
-  failGrokOnce?: boolean | undefined;
+  failOnce?: AgentProviderId | undefined;
   downloaded?: boolean | undefined;
   initialAgentStatus?: AgentStatus | undefined;
   tickMs?: number | undefined;
@@ -147,7 +136,7 @@ export function FakeProviderDownloads(props: {
   const [runtimeStatuses, setRuntimeStatuses] = createSignal(
     untrack(() => (props.downloaded ? downloadedRuntimeStatuses() : initialRuntimeStatuses())),
   );
-  const [grokFailed, setGrokFailed] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
   const [availableVersions, setAvailableVersions] = createSignal<Partial<Record<AgentProviderId, string | null>>>({
     claude: "2.1.250",
   });
@@ -203,10 +192,10 @@ export function FakeProviderDownloads(props: {
     let progress = 0;
     const interval = window.setInterval(() => {
       progress = Math.min(100, progress + 4);
-      if (props.failGrokOnce && provider === "grok" && !grokFailed() && progress >= 56) {
+      if (provider === props.failOnce && !failed() && progress >= 56) {
         window.clearInterval(interval);
         providerTimers.delete(provider);
-        setGrokFailed(true);
+        setFailed(true);
         updateRuntime(provider, {
           phase: "download-error",
           progress: 55,

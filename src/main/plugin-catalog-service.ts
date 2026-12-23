@@ -1,13 +1,15 @@
+import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { decodePluginCatalog, PLUGIN_CATALOG_PATH, type PluginCatalog } from "@openbot/contracts/plugin-catalog";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Effect, Schema } from "effect";
-import { type CatalogPluginServer, catalogPluginServersOf } from "./analytics-plugin-catalog";
+import { Clock, Effect, Schema } from "effect";
+import { type CatalogPluginServer, catalogPluginServersOf, catalogPluginSlug } from "./analytics-plugin-catalog";
 
 const logger = createOpenBotLogger("plugin-catalog");
 
 const CATALOG_LIFETIME_MS = 30 * 60 * 1000;
 const CATALOG_REQUEST_TIMEOUT_MS = 10_000;
-const CATALOG_REFRESH_INTERVAL = "30 minutes";
+const CATALOG_REFRESH_INTERVAL = "6 hours";
+const CATALOG_RETRY_INTERVAL = "30 minutes";
 
 class PluginCatalogLoadFailed extends Schema.TaggedError<PluginCatalogLoadFailed>()("PluginCatalogLoadFailed", {
   cause: Schema.Defect(),
@@ -45,20 +47,35 @@ export class PluginCatalogService {
 
   load(): Effect.Effect<PluginCatalog | null> {
     return Effect.gen({ self: this }, function* () {
-      if (this.#catalog && Date.now() - this.#loadedAt < CATALOG_LIFETIME_MS) return this.#catalog;
+      if (this.#catalog && (yield* this.#current())) return this.#catalog;
       const catalog = yield* this.#fetch().pipe(
         Effect.tapError((error) =>
           Effect.sync(() => logger.warn("The plugin catalog did not load.", toLogValue(error.cause))),
         ),
         Effect.catch(() => Effect.succeed(null)),
       );
-      if (catalog) this.#accept(catalog);
+      if (catalog) this.#accept(catalog, yield* Clock.currentTimeMillis);
       return this.#catalog;
     });
   }
 
+  loadForServer(config: McpServerConfig, homeDirectory: string): Effect.Effect<void> {
+    return Effect.suspend(() =>
+      catalogPluginSlug(config, this.#servers, homeDirectory) === null ? Effect.asVoid(this.load()) : Effect.void,
+    );
+  }
+
   refreshLoop(): Effect.Effect<never> {
-    return Effect.forever(this.load().pipe(Effect.andThen(Effect.sleep(CATALOG_REFRESH_INTERVAL))));
+    return Effect.forever(
+      this.load().pipe(
+        Effect.andThen(this.#current()),
+        Effect.flatMap((current) => Effect.sleep(current ? CATALOG_REFRESH_INTERVAL : CATALOG_RETRY_INTERVAL)),
+      ),
+    );
+  }
+
+  #current(): Effect.Effect<boolean> {
+    return Effect.map(Clock.currentTimeMillis, (now) => now - this.#loadedAt < CATALOG_LIFETIME_MS);
   }
 
   #fetch(): Effect.Effect<PluginCatalog, PluginCatalogLoadFailed> {
@@ -85,11 +102,11 @@ export class PluginCatalogService {
     });
   }
 
-  #accept(catalog: PluginCatalog): void {
+  #accept(catalog: PluginCatalog, loadedAt: number): void {
     const remote = catalogPluginServersOf(catalog.plugins);
     const listed = new Set(catalog.plugins.map((plugin) => plugin.slug));
     this.#catalog = catalog;
-    this.#loadedAt = Date.now();
+    this.#loadedAt = loadedAt;
     this.#servers = [...remote, ...this.#bundled.filter((server) => !listed.has(server.slug))];
   }
 }

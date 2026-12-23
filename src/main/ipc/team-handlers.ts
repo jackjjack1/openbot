@@ -159,12 +159,6 @@ export function teamIpcHandlers({
           remote: () => runCauseEffect(remoteServers.listDirectThreads()),
         }),
       ),
-      readDirectConversation: payloadHandler(stringPayload("memberId"), (memberId) =>
-        routeToServer(remoteServers.activeServerId, {
-          local: () => host.readDirectConversation(memberId),
-          remote: () => runCauseEffect(remoteServers.readDirectConversation(memberId)),
-        }),
-      ),
       readDirectConversationPage: payloadHandler(parseReadDirectConversationPage, (parsed) =>
         routeToServer(remoteServers.activeServerId, {
           local: () => host.readDirectConversationPage(parsed.memberId, parsed.anchor, parsed.limit),

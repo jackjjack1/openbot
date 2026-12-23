@@ -37,6 +37,24 @@ export const messages = {
   "error.import.zipInvalid": "الملف المحدد ليس ملف .zip صالحًا. إذا كان Grok Bot لا يزال يحفظه، فانتظر واختره مرة أخرى.",
   "error.import.entryDamaged": "الملف تالف في التصدير.",
   "error.import.foldersSkipped": "تُرك {number} ملف في مجلدات .git وnode_modules. يمكن لأداة إنشاؤها مرة أخرى.",
+  "error.import.fullPathsSkipped": {
+    zero: "لم يُترك أي ملف.",
+    one: "تُرك ملف واحد لأن اسمه مسار كامل في الكمبيوتر.",
+    two: "تُرك ملفان لأن اسميهما مساران كاملان في الكمبيوتر.",
+    few: "تُركت {count} ملفات لأن أسماءها مسارات كاملة في الكمبيوتر.",
+    many: "تُرك {count} ملفًا لأن أسماءها مسارات كاملة في الكمبيوتر.",
+    other: "تُرك {count} ملف لأن أسماءها مسارات كاملة في الكمبيوتر.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    zero: "{name}: لم تُترك أي مهارة.",
+    one: "{name}: تُركت مهارة واحدة لأن اسم مجلدها مسار كامل في الكمبيوتر.",
+    two: "{name}: تُركت مهارتان لأن اسمي مجلديهما مساران كاملان في الكمبيوتر.",
+    few: "{name}: تُركت {count} مهارات لأن أسماء مجلداتها مسارات كاملة في الكمبيوتر.",
+    many: "{name}: تُركت {count} مهارة لأن أسماء مجلداتها مسارات كاملة في الكمبيوتر.",
+    other: "{name}: تُركت {count} مهارة لأن أسماء مجلداتها مسارات كاملة في الكمبيوتر.",
+  },
+  "error.import.onlyFullPaths":
+    "كل أسماء الملفات في التصدير مسارات كاملة في الكمبيوتر، لذا لا يمكن استيراد أي شيء. أنشئ التصدير مرة أخرى باستخدام وكيل التصدير في OpenBot.",
   "error.import.empty": "التصدير فارغ.",
   "error.import.remoteZipTooLarge": "للاستيراد إلى خادم منضم إليه، يجب أن يكون التصدير ملف .zip بحجم أقل من 100 MB.",
   "error.import.hostBusy": "يقرأ الخادم عمليات تصدير أخرى. حاول مرة أخرى بعد بضع دقائق.",
@@ -100,6 +118,13 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: يحتوي الملف على أول {limit} من مهاراته البالغة {total} فقط، لأن الوكيل يمكن أن يمتلك {limit} مهارة.",
   "error.import.transferFilesGone": "حُذف {number} من الملفات أثناء تشغيل التصدير، لذا ليست في الملف.",
+  "error.import.transferFileBusy":
+    "يستخدم برنامج آخر «{item}»، لذا لا يمكن للتصدير قراءته. أغلق ذلك البرنامج، ثم حاول مرة أخرى.",
+  "error.import.transferFileNoAccess": "لا يملك OpenBot إذنًا لقراءة «{item}». غيّر الأذونات، ثم حاول مرة أخرى.",
+  "error.import.transferFilePathLong":
+    "مسار «{item}» طويل جدًا، لذا لا يمكن للتصدير قراءته. انقله أو أعد تسميته لتقصير المسار، ثم حاول مرة أخرى.",
+  "error.import.transferFileUnreadable":
+    "لا يمكن للتصدير قراءة «{item}». أغلق البرامج التي تستخدمه أو انقله خارج هذا المجلد، ثم حاول مرة أخرى.",
   "error.import.transferProviderKey": "{name}: أدخل مفتاح API الخاص به مرة أخرى في الإعدادات.",
   "error.import.transferAgentEnv": "{name}: أدخل قيم {names} مرة أخرى في الإعدادات.",
   "error.import.transferMcpValues":
@@ -110,4 +135,5 @@ export const messages = {
   "error.import.transferSharedKept": "{number} من الملفات في المجلد المشترك موجودة هنا بالفعل، لذا تبقى كما هي.",
   "error.import.transferPartSkipped":
     "تعذّر استيراد بعض أجزاء الملف. الأجزاء الأخرى موجودة على هذا الخادم، لذا لا تستورد الملف مرة أخرى.",
+  "error.import.transferStalled": "توقف الرفع لأن الخادم لم يستجب. تحقّق من الاتصال، ثم حاول مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

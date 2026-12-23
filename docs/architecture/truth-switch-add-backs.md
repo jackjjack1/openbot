@@ -13,8 +13,8 @@ There are two cadences:
   carries all the changes of its host in 5 min, and the object copies stay warm.
 - **Event (upper bound).** Each event pays one copy, and each host list misses the object copy.
 
-`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has seventeen cuts:
-`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity`, `list`, `members`, `list-store`, `hosted-list`, `claim`, `hosted-lifecycle`, `credits`, `register`, `ingress` and `ticket-host`. The members `host-d1-shadow`, `host-d1-compare`, `host-d1-read` and `host-d1-write` are not cuts (see
+`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has nineteen cuts:
+`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity`, `list`, `members`, `list-store`, `hosted-list`, `claim`, `hosted-lifecycle`, `credits`, `register`, `ingress`, `ticket-host`, `ticket-account` and `session-open`. The members `host-d1-shadow`, `host-d1-compare`, `host-d1-read` and `host-d1-write` are not cuts (see
 [Host D1 mode](host-d1.md#mode)). "ticket + flush" is
 the state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity,list,members`,
 with `AUTH_EVENT_PUSH` `on`, which the `notices` and `members` cuts need.

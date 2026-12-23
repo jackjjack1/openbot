@@ -152,7 +152,10 @@ into the menu. Android shows the categories as one more group of the menu, not a
 Android menu draws a sub-menu as a layer under its row, which runs off the screen above a bottom field.
 The Android menu opens above a button in the lower half of the screen and fits its height to the room
 there. Each filter that is set shows as a token in the field, and a tap on a token removes it. A filter or a query turns the overview into one grouped list in place;
-there is no results overlay. A close button comes in beside the field while it has focus or text.
+there is no results overlay. The skills that the server keeps in its own library, and that the catalog
+does not have, are a group above that list ("Skills on this server") with six rows and See all. They have no
+category, so a category filter hides them. A tap opens
+the agent choice at once, because the host sends no page for them. A close button comes in beside the field while it has focus or text.
 
 A listing opens as one sheet with a nested stack. The first page shows the listing as the desktop
 page does: one header card on the listing's gradient (`ListingGradient`, the still colours of the
@@ -235,10 +238,16 @@ layout as an iPad.
   stack reports. The bars start at `useBarTop()` (at least 20 pt from the top edge), and the
   large-title screens pad their content themselves (`scroll.ownsInset`, as on Android), so the
   caption stays below the scroll edge effect. Without the vertical bar nothing changes.
-- Phones stay in portrait. A display with a smallest width of 600 dp or more rotates: the iPad by its
-  Info.plist, an Android tablet or an open foldable by `plugins/with-android-large-screen-rotation.js`.
-  The plugin removes the portrait lock of `MainActivity` and locks portrait again while the display
-  (not the window) is narrower than 600 dp, also after a fold or unfold.
+- Phones use portrait except in the agent browser, its tabs, and its help. Those routes follow the
+  system orientation. A landscape phone keeps the browser at full width without the chat pane.
+  Tabs and Help use native form sheets in both orientations. In landscape they open from the
+  bottom at 70% height. Keep a visible way to dismiss Help in landscape. The iPhone can hide
+  the grabber in compact height. On Android, the native stack showed no grabber in the Pixel 9
+  Release test. Close replaces Back in the same header position. Back returns in portrait.
+  Tabs keeps the address field on the same screen when the phone rotates.
+- The iPad and Android displays with a smallest width of 600 dp or more can rotate across the app.
+  The Android activity maps portrait requests to the display policy in
+  `plugins/with-android-large-screen-rotation.js` and applies it again after a fold or unfold.
 - Check folded, open, partially open, Split View and rotation on iPhone Duo, iPad, an Android
   foldable and an Android tablet in both orientations, and a standard iPhone and Android phone,
   which must not change.
@@ -474,6 +483,40 @@ collapse, full visuals). Each tab holds the sections of one topic, so the page s
 preview follows every setting, the text size too, so add a new appearance setting to a tab and to
 the preview when it changes how a chat looks. The preview and the tabs scroll with the page: a
 sticky header would stick under the native bar.
+
+### Language scene
+
+Settings › Language shows a scene of the selected language (`LanguageScene`) on the bottom edge of the
+sheet. It moves while the sheet is open. On a language change, the scene goes down and the next one
+comes up.
+
+Each scene shows a place of today where people speak the language, such as Dubai with the Burj Khalifa
+and the metro, or Seoul with its bridge fountain. Do not show the past: no historical ships, costumes
+or machines. An old building is fine when it stands in the city today.
+
+Keep a scene calm. It has one main movement and at most one quiet second one, next to slow water. Give
+each scene its own composition. Do not make a new scene from the layout of another one.
+
+A scene is a list of layers from back to front in `features/settings/model/language-scene-art.ts`. A
+layer has its pictures (`assets/language-scenes`, WebP with a transparent background; two or more
+pictures make a walk or a wing beat), a box in shares of the stage width, a delay, one motion and the
+places where it shows. `features/settings/model/language-scene-motion.ts` has all motions as one pure
+function of the time. A new app language needs its own list.
+
+The scene takes no touches and has no text, and screen readers skip it. The page content has free
+space of the same height at its end, so large text scrolls clear of the scene. With reduced motion,
+the scene stands still, fades in and out, and nothing falls. Turn a picture only in 2D (`rotate`,
+`scaleX`): a 3D turn can change the order of the layers on iOS.
+
+### Proactivity
+
+Settings › Proactivity has the tabs, the pictures and the order of the desktop page: the main switch,
+then Topics, Follow-ups, Alerts and Sources (`ProactivityTabs`). A tab that is not selected shows only
+its icon. The selected tab shows its icon and its name, as the desktop tabs do in a narrow window. The
+names of all four tabs do not fit on a phone in every language. The selected tab is wider through
+`flexGrow` only: React Native keeps the first `flexBasis` of a view and ignores a later change, so a
+tab that changes its basis collapses. A private alert opens the Follow-ups tab for its server. A follow-up opens in its row. All open, History, Servers and
+Primary agent are inner pages of the sheet.
 
 ### Backdrop
 

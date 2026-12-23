@@ -149,6 +149,7 @@ export type AgentRuntimeSettingsPatch =
 
 export interface AgentSettingsPanelProps {
   agent: AgentProfile;
+  providerHistoryDeleted?: boolean | undefined;
   runtimeSettings: AgentRuntimeSettings;
   agentStatus: AgentStatus;
   modelOptions: ClientAgentModelOption[];
@@ -422,6 +423,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
 
   const agentForeignProvider = () => foreignProvider(props.agent.provider);
   const knownProvider = () => (agentForeignProvider() === undefined ? draft.runtime.provider : undefined);
+  const workspaceAvailable = () =>
+    !props.modelOptions.some((option) => option.provider === knownProvider() && option.workspaceOnlyUnavailable);
   const avatarFace = createMemo(() => bloubAvatarProfile(draft.avatar.seed, null));
   const avatarStyle = createMemo(() => avatarStyleForSeed(draft.avatar.seed));
   const avatarResetSeed = createMemo(() => avatarDefaultSeed(props.agent.id, avatarStyle()));
@@ -1409,6 +1412,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   onManageProviders={props.onManageProviders}
                   disabledReason={t("agentSettings.runtime.modelUnavailable")}
                   accountChoice
+                  confirmsSelection
                   providerAccountId={agentNextProviderAccountId(props.agent)}
                   workspaceOnly={workspaceAccessEnforced(props.agent)}
                   onChange={(nextModel, provider, accountId, effort) =>
@@ -1499,7 +1503,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 <SettingsLinkGroup inset class="agent-settings-runtime-rows">
                   <Select<AgentPermissionLevel>
                     class="agent-settings-runtime-select"
-                    options={[...agentPermissionLevels(knownProvider(), currentPermission())]}
+                    options={[...agentPermissionLevels(knownProvider(), currentPermission(), workspaceAvailable())]}
                     value={draft.permission}
                     onChange={(next) => {
                       if (!next || next === draft.permission) return;
@@ -1773,7 +1777,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   </div>
                 )}
               </Show>
-              <Show when={props.onDeleteAgent}>
+              <Show when={!props.agent.setupGuide && props.onDeleteAgent}>
                 <div class="agent-settings-notifications">
                   <div>
                     <strong>{t("agentSettings.deleteAgent.title")}</strong>
@@ -1821,10 +1825,11 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
             />
           )}
         </Show>
-        <Show when={props.onDeleteAgent && agentToDelete()}>
+        <Show when={!props.agent.setupGuide && props.onDeleteAgent && agentToDelete()}>
           {(agent) => (
             <AgentDeleteDialog
               agent={agent()}
+              providerHistoryDeleted={props.providerHistoryDeleted}
               onClose={() => setAgentToDelete(null)}
               remove={() => props.onDeleteAgent?.(agent().id) ?? Promise.resolve()}
             />

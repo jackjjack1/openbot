@@ -62,7 +62,6 @@ export function MediaFilePreview(props: {
             onLoad={props.onLoad}
             onPlay={props.onPlay}
             onError={props.onError}
-            fullControls
             onDownload={props.onDownload}
             onMetadata={(video) => {
               const next = { width: video.videoWidth, height: video.videoHeight };

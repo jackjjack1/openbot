@@ -208,7 +208,6 @@ async function scenario(
           createdAt: "2026-10-01T00:00:00.000Z",
           updatedAt: editedRoutineIds.has(id) ? "2026-10-02T00:00:00.000Z" : "2026-10-01T00:00:00.000Z",
         })),
-    resolveAvatar: () => null,
     createAgentProfile: (profile) =>
       Effect.sync(() => {
         const agent = summary(randomUUID(), workspace, profile);
@@ -262,7 +261,6 @@ async function scenario(
       Effect.succeed(
         options.modifiedSkills ? [changed(detail.skills[0]?.skillId ?? ""), changed(DROPPED_SKILL_ID)] : [],
       ),
-    listPublishable: () => Effect.succeed([]),
     installVersion: ({ skillId, versionId }) =>
       options.skillFailure
         ? Effect.fail(new SkillMarketplaceFailure({ cause: "test-skill" }))

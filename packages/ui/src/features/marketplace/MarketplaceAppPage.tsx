@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { mcpFlowFields } from "@openbot/contracts/mcp-connect-flows";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import { pluginLinkText } from "@openbot/contracts/plugin-links";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -751,7 +752,12 @@ function CustomServerPage(props: { scope: MarketplaceScope; app: CustomApp }) {
   );
 }
 
-export function MarketplaceServerPage(props: { scope: MarketplaceScope; id: string | null }) {
+export function MarketplaceServerPage(props: {
+  scope: MarketplaceScope;
+  id: string | null;
+  draft?: McpInstallServer | undefined;
+}) {
+  const { t } = useText();
   const nav = () => props.scope.nav;
   const close = (saved: McpServerConfig | null) => {
     if (saved && props.id === null)
@@ -762,7 +768,20 @@ export function MarketplaceServerPage(props: { scope: MarketplaceScope; id: stri
   };
   return (
     <div class="marketplace-view marketplace-server-page">
-      <Show when={props.scope.model.servers}>{(slots) => <>{slots().form({ id: props.id, onClose: close })}</>}</Show>
+      <Show when={props.draft}>
+        <Alert tone="warning" role="note" aria-label={t("mcp.installLink.noticeTitle")}>
+          <AlertIcon>
+            <TriangleAlert />
+          </AlertIcon>
+          <AlertContent>
+            <AlertTitle>{t("mcp.installLink.noticeTitle")}</AlertTitle>
+            <AlertDescription>{t("mcp.installLink.notice")}</AlertDescription>
+          </AlertContent>
+        </Alert>
+      </Show>
+      <Show when={props.scope.model.servers}>
+        {(slots) => <>{slots().form({ id: props.id, draft: props.draft, onClose: close })}</>}
+      </Show>
     </div>
   );
 }

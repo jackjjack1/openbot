@@ -1,6 +1,9 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["ShortcutsModule"]
+  },
+  "android": {
+    "modules": ["run.openbot.shortcuts.AssistantModule"]
   }
 }

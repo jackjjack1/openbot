@@ -107,6 +107,8 @@ export const messages = {
   "mcp.panel.notTested": "لم يتم الاختبار بعد.",
   "mcp.panel.signIn": "تسجيل الدخول",
   "mcp.panel.signOut": "تسجيل الخروج",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot مسجّل الدخول بالفعل إلى {name}. لتسجيل الدخول مرة أخرى، اختر «تسجيل الخروج» ثم «تسجيل الدخول».",
   "mcp.panel.cancelSignIn": "إلغاء تسجيل الدخول",
   "mcp.panel.useAddress": "استخدم هذا العنوان",
   "mcp.panel.signInTo": "تسجيل الدخول إلى {name}",
@@ -127,6 +129,7 @@ export const messages = {
     many: "جارٍ فتح صفحة تسجيل الدخول على {host}. يتوقف OpenBot عن الانتظار بعد {count} دقيقة.",
     other: "جارٍ فتح صفحة تسجيل الدخول على {host}. يتوقف OpenBot عن الانتظار بعد {count} دقيقة.",
   },
+  "mcp.panel.addSignInApp": "إضافة تطبيق تسجيل الدخول",
   "mcp.panel.appTitle": "تطبيق تسجيل الدخول",
   "mcp.panel.appDescription":
     "استخدم تطبيق OAuth سجّلته لدى مزوّد الخادم. يستخدمه OpenBot عندما لا يستطيع الخادم تسجيل OpenBot بنفسه. اتركه فارغًا ليسجّل OpenBot بنفسه.",
@@ -164,4 +167,20 @@ export const messages = {
   "mcp.signIn.relaySend": "إرسال",
   "mcp.panel.callbackUrlRelayed":
     "تُفتح صفحة تسجيل الدخول في متصفحك، ويرسل OpenBot على حاسوبك تسجيل الدخول إلى {host}. أضف هذا URL بالضبط إلى عناوين URL المسموح بإعادة التوجيه إليها في التطبيق.",
+  "mcp.installLink.title": "إضافة خادم MCP من رابط",
+  "mcp.installLink.refusedTitle": "لا يمكن لـ OpenBot استخدام رابط MCP هذا",
+  "mcp.installLink.description":
+    "أرسل هذا الرابط تطبيق من خارج OpenBot. يملأ OpenBot النموذج. لا يُحفظ شيء حتى تتحقق من القيم وتختار حفظ.",
+  "mcp.installLink.noServer": "لا يمكنك إضافة خوادم MCP على خوادم OpenBot الخاصة بك. اطلب الوصول من مسؤول الخادم.",
+  "mcp.installLink.server": "الخادم الذي ستضيفه إليه",
+  "mcp.installLink.noticeTitle": "هذه القيم جاءت من رابط",
+  "mcp.installLink.notice":
+    "أرسل هذا الاسم والعنوان تطبيق من خارج OpenBot. تحقق منهما قبل الحفظ. أضف فقط الخوادم التي تثق بها.",
+  "mcp.installLink.refused.config": "الرابط تالف أو غير مكتمل.",
+  "mcp.installLink.refused.name": "الاسم في الرابط مفقود أو طويل جدًا، أو يستخدمه OpenBot بالفعل.",
+  "mcp.installLink.refused.stdio": "يطلب الرابط من OpenBot تشغيل أمر. يضيف OpenBot من الرابط خوادم MCP عبر HTTP فقط.",
+  "mcp.installLink.refused.transport": "يستخدم الخادم SSE. يتصل OpenBot فقط بخوادم MCP من نوع Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "يحتوي الرابط على ترويسات أو متغيرات بيئة. لا يقبل OpenBot مفاتيح من رابط. يجب أن يستخدم الخادم تسجيل الدخول.",
+  "mcp.installLink.refused.url": "عنوان الخادم في الرابط ليس عنوان http أو https صالحًا.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,13 +1,12 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
-import { ConfirmDialog, Spinner, toast } from "@openbot/ui";
-import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, For, onCleanup, Show, untrack } from "solid-js";
-import { CircleCheck, CircleDot, RotateCcw, TriangleAlert } from "../../icons";
+import { ConfirmDialog, toast } from "@openbot/ui";
+import { createEffect, createSignal, For, onCleanup, untrack } from "solid-js";
+import { RotateCcw, TriangleAlert } from "../../icons";
 import { useText } from "../../text";
+import { formatElapsed, StepIcon, type StepStatus } from "./server-steps";
 
 type RestartServer = Pick<ServerSummary, "id" | "name" | "state" | "hostedIssue">;
 type RestartPhase = "confirm" | "stopping" | "starting" | "online" | "failed";
-type StepStatus = "done" | "active" | "failed" | "pending";
 
 const STEPS = [
   { label: "server.settings.restartStepStop", detail: "server.settings.restartStepStopDetail" },
@@ -260,20 +259,4 @@ export function RestartServerDialog(props: {
       {phase() === "confirm" ? undefined : steps}
     </ConfirmDialog>
   );
-}
-
-function StepIcon(props: { status: StepStatus }): JSX.Element {
-  return (
-    <Show when={props.status !== "active"} fallback={<Spinner />}>
-      <Show when={props.status !== "done"} fallback={<CircleCheck />}>
-        <Show when={props.status === "failed"} fallback={<CircleDot />}>
-          <TriangleAlert />
-        </Show>
-      </Show>
-    </Show>
-  );
-}
-
-function formatElapsed(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

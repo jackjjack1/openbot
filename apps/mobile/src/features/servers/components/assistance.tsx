@@ -22,20 +22,25 @@ import {
   frequencyLabel,
   offerLabel,
   primarySelection,
+  unavailableReason,
 } from "@openbot/team-client/follow-ups";
-import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
+import { EditableDraft, FollowUpEvidence } from "@/features/servers/components/follow-up-draft";
 import { FollowUpToggle, ReloadSettings, useFinish } from "@/features/servers/components/follow-up-forms";
+import { MenuButton } from "@/features/servers/components/menu-button";
+import { ProactivityArt } from "@/features/servers/components/proactivity-art";
+import { ServerAvatar } from "@/features/servers/components/server-avatar";
 import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import {
   type FollowUpsScreenState,
+  type PersonalFollowUps,
   useAgentAssistance,
-  type usePersonalFollowUps,
+  usePersonalFollowUps,
 } from "@/features/servers/model/use-follow-ups";
 import {
   SettingsContent,
@@ -47,18 +52,17 @@ import { SettingsPicker } from "@/features/settings/components/settings-controls
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
-import { InlineAction, RetryLine } from "@/shared/components/states/state-views";
-import { useText } from "@/shared/lib/text";
+import { RetryLine } from "@/shared/components/states/state-views";
+import { type MobileText, useText } from "@/shared/lib/text";
 
-type Personal = ReturnType<typeof usePersonalFollowUps>;
 type Page = FollowUpsScreenState & { data: AssistanceSnapshot };
 
-export function AlertHours({ state }: { state: Personal }) {
+export function AlertHours({ state }: { state: PersonalFollowUps }) {
   const { t, format } = useText();
   const { theme } = useUniwind();
   const { preferences, pending, save } = state;
   return (
-    <SettingsSection footer={preferences.timezone}>
+    <SettingsSection footer={preferences.alerts ? preferences.timezone : t("followUps.silent")}>
       <FollowUpToggle
         label={t("followUps.alerts")}
         disabled={pending}
@@ -91,6 +95,64 @@ export function AlertHours({ state }: { state: Personal }) {
           })
         : null}
     </SettingsSection>
+  );
+}
+
+function primaryAgentName({ assistance, snapshot }: FollowUpGroup) {
+  const agentId = assistance?.settings.agentId;
+  if (!agentId) return null;
+  const agent = snapshot?.agents.find((entry) => entry.id === agentId);
+  return agent?.name ?? assistance.choices.find((entry) => entry.agentId === agentId)?.model ?? null;
+}
+
+export function primaryAgentSummary(
+  groups: readonly FollowUpGroup[],
+  t: MobileText["t"],
+  format: MobileText["format"],
+) {
+  if (groups.some((group) => !group.assistance)) return undefined;
+  const chosen = groups.filter((group) => group.assistance?.settings.agentId);
+  if (!chosen.length) return t("followUps.off");
+  const name = chosen.length === 1 && chosen[0] ? primaryAgentName(chosen[0]) : null;
+  return (
+    name ?? t("followUps.serverCount", { included: format.number(chosen.length), total: format.number(groups.length) })
+  );
+}
+
+export function PrimaryAgentList() {
+  const { t } = useText();
+  const { groups } = usePersonalFollowUps();
+  return (
+    <SettingsContent>
+      <SettingsSection footer={t("followUps.primaryInfo")}>
+        {groups.map((group) => {
+          const { id, name, server, online, hasAssistance, assistance } = group;
+          const leading = <ServerAvatar server={server} size={28} showStatus={false} />;
+          if (!online || !hasAssistance)
+            return (
+              <SettingsRow
+                key={id}
+                leading={leading}
+                value={t(online ? "followUps.updateServer" : unavailableReason(group))}
+                disclosure={false}
+              >
+                <Typography.Paragraph>{name}</Typography.Paragraph>
+              </SettingsRow>
+            );
+          const chosen = assistance?.settings.agentId ? "followUps.agent" : "followUps.off";
+          return (
+            <SettingsRow
+              key={id}
+              leading={leading}
+              value={assistance ? (primaryAgentName(group) ?? t(chosen)) : undefined}
+              onPress={() => router.push({ pathname: "/settings/proactivity-primary", params: { serverId: id } })}
+            >
+              <Typography.Paragraph>{name}</Typography.Paragraph>
+            </SettingsRow>
+          );
+        })}
+      </SettingsSection>
+    </SettingsContent>
   );
 }
 
@@ -425,7 +487,7 @@ function PrimaryForm({ data, snapshot, agents, serverName, serverId, assistance,
   );
 }
 
-export function Suggestions({ groups, state }: { groups: readonly FollowUpGroup[]; state: Personal }) {
+export function Suggestions({ groups, state }: { groups: readonly FollowUpGroup[]; state: PersonalFollowUps }) {
   const { t } = useText();
   return (
     <>
@@ -434,7 +496,7 @@ export function Suggestions({ groups, state }: { groups: readonly FollowUpGroup[
         if (state.assistanceFailed(server.id))
           return <RetryLine key={server.id} message={t("error.agent.followUpsRead")} onRetry={state.retry} />;
         const data = server.assistance;
-        if (!data) return <SettingsNote key={server.id}>{t("common.loading")}</SettingsNote>;
+        if (!data) return null;
         return (
           <Offers
             key={server.id}
@@ -470,9 +532,6 @@ function Offer({
 }) {
   const { t, format } = useText();
   const [draft, setDraft] = useState(offer.draft);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [showDraft, setShowDraft] = useState(false);
   const [showWhy, setShowWhy] = useState(false);
   const date = (time: string) => format.date(new Date(time), followUpDateFormat(time, timezone));
   const act = (action: Extract<AssistanceChange, { kind: "offer" }>["action"]) =>
@@ -483,83 +542,63 @@ function Offer({
       version: offer.version,
       revision: data.revision,
     });
-  function openSource(messageId: string | null) {
-    const agentId = data.settings.agentId;
-    if (agentId && messageId)
-      router.dismissTo({
-        pathname: "/chat/[agentId]",
-        params: { agentId, serverId, messageId, focusAt: String(Date.now()) },
-      });
-  }
-  async function copy() {
-    try {
-      setError(null);
-      setCopied(await Clipboard.setStringAsync(draft, { android: { isSensitive: true } }));
-    } catch (cause) {
-      setError(cause);
-    }
+  const openSource = (messageId: string | null) => {
+    const { agentId } = data.settings;
+    return agentId && messageId
+      ? () =>
+          router.dismissTo({
+            pathname: "/chat/[agentId]",
+            params: { agentId, serverId, messageId, focusAt: String(Date.now()) },
+          })
+      : undefined;
+  };
+  function choose(action: string) {
+    if (action === "why") setShowWhy((shown) => !shown);
+    if (action === "later") act(offer.laterUntil ? "resume" : "later");
+    if (action === "useful") act("accept");
+    if (action === "dismiss") act("dismiss");
+    if (action === "stop") act("stop");
   }
   return (
-    <SettingsSection title={[serverName, t(offerLabel[offer.kind])].join(" · ")}>
-      <View className="gap-2 px-4 py-3">
-        <Typography.Paragraph weight="medium">{offer.message}</Typography.Paragraph>
-        {offer.laterUntil ? (
-          <Typography type="body-xs">{t("followUps.snoozed", { time: date(offer.laterUntil) })}</Typography>
-        ) : null}
-        <View className="flex-row flex-wrap items-center gap-3">
-          <InlineAction
-            label={t(showDraft ? "followUps.hideDraft" : "followUps.viewDraft")}
-            onPress={() => setShowDraft(!showDraft)}
-          />
-          <InlineAction label={t("followUps.why")} onPress={() => setShowWhy(!showWhy)} />
-          <InlineAction
+    <SettingsSection>
+      <View className="gap-3 p-4">
+        <View className="flex-row items-center gap-3">
+          <ProactivityArt size={28} />
+          <View className="min-w-0 flex-1">
+            <Typography.Paragraph weight="semibold">{t(offerLabel[offer.kind])}</Typography.Paragraph>
+            <Typography.Paragraph type="body-xs" className="text-grouped-secondary">
+              {[serverName, offer.laterUntil ? t("followUps.snoozed", { time: date(offer.laterUntil) }) : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </Typography.Paragraph>
+          </View>
+          <MenuButton
+            iconOnly
+            label={`${t("followUps.more")} · ${t(offerLabel[offer.kind])}`}
             disabled={pending}
-            label={t(offer.laterUntil ? "followUps.unsnooze" : "followUps.later")}
-            onPress={() => act(offer.laterUntil ? "resume" : "later")}
+            actions={[
+              { id: "why", title: t(showWhy ? "followUps.hide" : "followUps.why") },
+              { id: "later", title: t(offer.laterUntil ? "followUps.unsnooze" : "followUps.later") },
+              { id: "useful", title: t("followUps.useful") },
+              { id: "dismiss", title: t("followUps.skip") },
+              { id: "stop", title: t("followUps.stop"), attributes: { destructive: true } },
+            ]}
+            onAction={choose}
           />
-          <InlineAction disabled={pending} label={t("followUps.skip")} onPress={() => act("dismiss")} />
         </View>
-        {showDraft ? (
-          <>
-            <SheetFormField
-              label={t("followUps.viewDraft")}
-              hideLabel
-              multiline
-              editable={!pending}
-              value={draft}
-              onChangeText={(text) => {
-                setDraft(text);
-                setCopied(false);
-              }}
-            />
-            <View className="flex-row flex-wrap items-center gap-3">
-              <InlineAction
-                disabled={pending || !draft}
-                label={t(copied ? "common.copied" : "common.copy")}
-                onPress={() => void copy()}
+        <Typography.Paragraph>{offer.message}</Typography.Paragraph>
+        <EditableDraft text={draft} disabled={pending} onChange={setDraft} />
+        {showWhy
+          ? offer.sources.map((source) => (
+              <FollowUpEvidence
+                key={JSON.stringify([source.messageId, source.at])}
+                text={source.evidence}
+                caption={date(source.at)}
+                onOpen={openSource(source.messageId)}
               />
-              <InlineAction disabled={pending} label={t("followUps.useful")} onPress={() => act("accept")} />
-            </View>
-            {error ? <SaveError error={t("common.tryAgain")} cause={error} /> : null}
-          </>
-        ) : null}
+            ))
+          : null}
       </View>
-      {showWhy ? (
-        <>
-          {offer.sources.map((source) => (
-            <SettingsRow
-              key={JSON.stringify([source.messageId, source.at])}
-              supportingText={date(source.at)}
-              {...(source.messageId ? { onPress: () => openSource(source.messageId) } : {})}
-            >
-              <Typography.Paragraph selectable>{source.evidence}</Typography.Paragraph>
-            </SettingsRow>
-          ))}
-          <SettingsRow disabled={pending} disclosure={false} onPress={() => act("stop")}>
-            <Typography.Paragraph>{t("followUps.stop")}</Typography.Paragraph>
-          </SettingsRow>
-        </>
-      ) : null}
     </SettingsSection>
   );
 }

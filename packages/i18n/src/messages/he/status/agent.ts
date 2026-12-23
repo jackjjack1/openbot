@@ -5,13 +5,28 @@ export const messages = {
   "status.agent.followUpsFailedTitle": "תיקון הבדיקות של {pull}",
   "status.agent.followUpsFailedReason": "בדיקת GitHub נכשלה בקומיט האחרון.",
   "status.agent.mcpToolApproval": "שימוש באפליקציה {app}: {tool}",
+  "status.agent.mcpConsentAllowOnce": "אישור פעם אחת",
+  "status.agent.mcpConsentAllowOnceDetail": "אישור הבקשה הזו של {name}.",
+  "status.agent.mcpConsentAllowAlways": "אישור תמיד",
+  "status.agent.mcpConsentAllowAlwaysDetail": "לזכור את הגישה הזו לבקשות הבאות של {name}.",
+  "status.agent.mcpConsentDecline": "לא לאשר",
+  "status.agent.mcpConsentDeclineDetail": "הגישה תישאר חסומה.",
   "status.agent.claudeWriteOutside": "כתיבה אל {path}, מחוץ לסביבת העבודה של הסוכן, לתיקייה המשותפת ולתיקיות הזמניות.",
   "status.agent.contextCleared": "ההקשר נוקה. צ'אט חדש מתחיל כאן.",
   "status.agent.instructionsChanged": "עדכן את ההוראות שלו",
   "status.agent.modelSwitchedForLimit": "הגעת למכסת השימוש. עבר אל {model}.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "הגעת למכסת השימוש אחרי שהעבודה התחילה, ולכן היא המשיכה ב-{model}, המודל הזמין הראשון בסדר מודלי הגיבוי.",
   "status.agent.modelReturnedAfterLimit": "מכסת השימוש התאפסה. חזר אל {model}.",
   "status.agent.modelTriedAfterLimit": "חזר אל {model} כדי לנסות שוב. הספק לא הראה אם מכסת השימוש התאפסה.",
   "status.agent.routineSkippedRunOpen": "דולגה ריצה: הריצה הקודמת עוד לא הסתיימה",
+  "status.agent.routineSkippedRunQueued": "דולגה ריצה: הריצה הקודמת עדיין ממתינה בתור",
+  "status.agent.routineSkippedRunWaitsOtherWork": "דולגה ריצה: הריצה הקודמת ממתינה לסיום עבודה אחרת של הסוכן",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "דולגה ריצה: הריצה הקודמת ממתינה לסיום מכסת השימוש",
+  "status.agent.routineSkippedRunWaitsSignIn": "דולגה ריצה: הריצה הקודמת ממתינה להתחברות לספק",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "דולגה ריצה: הריצה הקודמת ממתינה למשאבים פנויים במחשב שמריץ את OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider": "דולגה ריצה: הריצה הקודמת ממתינה להפעלת הספק",
   "status.agent.routineSkippedUsageLimit": "דולגה ריצה: הגעת למכסת השימוש",
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -42,14 +57,23 @@ export const messages = {
   "status.agent.screenCaptureWindow": "צילום החלון {name} ושליחת התמונה אל המודל של הסוכן.",
   "status.agent.screenCaptureRegion":
     "צילום אזור המסך ב-{x}, {y}, {width} × {height} נקודות ושליחת התמונה אל המודל של הסוכן.",
-  "status.agent.vaultCardFill":
-    "מילוי הכרטיס השמור {card} ב-{site}. אחרי האישור שלך, סוכנים יוכלו למלא את הכרטיס הזה באתר הזה בלי אישור. אפשר להסיר את האתר בהגדרות שרת > כספת.",
+  "status.agent.vaultCardPayment":
+    "תשלום של {amount} ל-{site} בכרטיס השמור {card}: {item}. אחרי האישור שלך, סוכנים יוכלו להשתמש בכרטיס הזה באתר הזה במסגרת מגבלות הכרטיס. אפשר להסיר את האתר בהגדרות השרת > כספת.",
+  "status.agent.vaultCardFillNoAmount":
+    "מילוי הכרטיס השמור {card} ב-{site}. הדף לא מציג סכום. אחרי האישור שלך, סוכנים יוכלו להשתמש בכרטיס הזה באתר הזה במסגרת מגבלות הכרטיס. אפשר להסיר את האתר בהגדרות השרת > כספת.",
+  "status.agent.vaultCardUsed": "הכרטיס {card} מולא ב-{site} עבור {amount}: {item}",
+  "status.agent.solveSecurityCheck":
+    "לאפשר לסוכן הזה לפתור את בדיקות האבטחה (CAPTCHA) של {site}. לאחר האישור, הוא יעשה זאת גם במשימות ובשגרות הבאות. כדי להפסיק, יש למחוק את הזיכרון של {site} בהגדרות הסוכן. אפשר לדחות כדי לפתור את הבדיקה הזו בעצמך.",
   "status.agent.reportProblem": "זה יהפוך לבעיה ציבורית ב-GitHub, עם גרסת האפליקציה והמערכת שלך. השם שלך לא מוצג.",
   "status.agent.reportPhoneProblem":
     "זה יהפוך לבעיה ציבורית ב-GitHub, עם גרסת האפליקציה והמערכת שלך, ועם הגרסה, המערכת ויומן התמיכה של הטלפון שלך. השם שלך לא מוצג.",
   "status.agent.sendIdea": "זה יהפוך ל-issue ציבורי ב-GitHub. השם שלך לא מוצג.",
   "status.agent.feedbackRecentErrors": "שגיאות אחרונות בצ'אט:",
   "status.agent.feedbackSameAs": "מתווסף ל-issue #{issue}",
+  "status.agent.feedbackKnown": "נשלח לצוות OpenBot: {title}\nכבר דווח",
+  "status.agent.feedbackKnownIssue": "נשלח לצוות OpenBot: {title}\nכבר במעקב ב-issue #{issue}",
+  "status.agent.feedbackDone": "נשלח לצוות OpenBot: {title}\nבוצע",
+  "status.agent.feedbackDoneVersion": "נשלח לצוות OpenBot: {title}\nבוצע ב-OpenBot {version}",
   "status.agent.feedbackSent": "נשלח לצוות OpenBot: {title}",
   "status.agent.feedbackWithdrawn": "הוסר מ-GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "הסרת הדיווח #{issue} מ-GitHub",
@@ -73,6 +97,8 @@ export const messages = {
   "status.agent.feedbackSending": "שולח את המשוב שלך לצוות OpenBot…",
   "status.agent.workflowDelete": "מחיקת תהליך העבודה {title} יחד עם ההרצות והגרסאות שלו. השלבים הפתוחים שלו ייעצרו.",
   "status.agent.deleteAgents": "מחיקת {agents} יחד עם הצ'אטים והקבצים שלהם. לא ניתן לבטל פעולה זו.",
+  "status.agent.deleteAgentsWithProviderHistory":
+    "מחיקת {agents} יחד עם הצ'אטים, הקבצים והיסטוריית הספק שלהם. Codex רק מעביר את הצ'אטים שלו לארכיון, וחלק מהיסטוריית הספק עשוי להישאר. לא ניתן לבטל פעולה זו.",
   "status.agent.vaultCardFillFrames": "שדות הכרטיס נמצאים במסגרות מ-{origins}.",
   "status.agent.linkCardFill": "מילוי כרטיס Link חד-פעמי {card} ב-{site}. אישרת את התשלום הזה ב-Link עבור {merchant}.",
   "status.agent.nearSignatureReceived": "OpenBot קיבל את החתימה. אפשר לסגור את הכרטיסייה הזו.",
@@ -93,6 +119,13 @@ export const messages = {
   "status.agent.nearSummaryUnfreeze": "הסוכנים יכולים שוב לשלם מהארנק הזה, במסגרת הכללים שלך.",
   "status.agent.screenCaptureProgress": "מבקש לצלם את המסך…",
   "status.agent.screenCaptureReviewing": "בודק את צילום המסך…",
+  "status.agent.meetSearchNotConnected":
+    "לא הצלחתי לחפש באינטרנט. חיפוש באינטרנט בשיחות דורש את ChatGPT. יש לחבר או להפעיל אותו בהגדרות השרת ← ספקים.",
+  "status.agent.meetSearchUsageLimit":
+    "לא הצלחתי לחפש באינטרנט. חשבון ChatGPT הגיע למגבלת השימוש שלו. בקשו ממני שוב אחרי שהמגבלה תתאפס.",
+  "status.agent.meetSearchBusy": "לא הצלחתי לחפש באינטרנט. פועלים יותר מדי חיפושים. בקשו ממני שוב בעוד דקה.",
+  "status.agent.meetSearchFailed":
+    "החיפוש באינטרנט לא הסתיים. בקשו ממני שוב. אם הוא ייכשל שוב, בדקו את ChatGPT בהגדרות השרת ← ספקים.",
   "status.agent.browserOpening": "פותח דף אינטרנט…",
   "status.agent.browserReading": "קורא את דף האינטרנט…",
   "status.agent.browserClicking": "לוחץ בדף האינטרנט…",
@@ -154,6 +187,7 @@ export const messages = {
   "status.agent.mcpToolCall": "הפעלת הכלי {tool} של שרת MCP {name}.",
   "status.agent.mcpSignInRequested": "שרת MCP {name} דורש התחברות. אפשר להתחבר מהחנות, אפליקציות, {name}.",
   "status.agent.uiBlockClosedByMessage": "נסגר בגלל הודעה חדשה",
+  "status.agent.emailClosedByMessage": "האימייל לא נשלח. נסגר בגלל הודעה חדשה.",
   "status.agent.vaultAdded": "נשמר בכספת: {name}",
   "status.agent.vaultUpdated": "שונה בכספת: {name}",
   "status.agent.vaultDeleted": "נמחק מהכספת: {name}",
@@ -210,9 +244,14 @@ export const messages = {
   "status.agent.gmailSend.noSubject": "(ללא נושא)",
   "status.agent.gmailSend.bodyCut": "האימייל ארוך יותר. יש לפתוח את הטיוטה ב-Gmail כדי לקרוא את כולו.",
   "status.agent.outlookSend.bodyCut": "האימייל ארוך יותר. יש לפתוח את הטיוטה ב-Outlook כדי לקרוא את כולו.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail שינה את הקישורים שלמטה לקישורי הפניה של Google. הנמען יקבל את קישורי ההפניה. כדי לשלוח את הקישורים המקוריים, אין לשלוח את האימייל הזה, ויש לתקן את הטיוטה ב-Gmail.",
   "status.agent.gmailSend.textVersion": "אפליקציות דואר שמציגות טקסט פשוט בלבד מציגות את הגרסה הזו:",
   "status.agent.gmailSend.send": "שליחת האימייל",
   "status.agent.gmailSend.cancel": "לא לשלוח",
   "status.agent.gmailSend.sendAlways": "לשלוח ולא לשאול שוב",
   "status.agent.gmailSend.automaticTitle": "האימייל הזה נשלח",
+  "status.agent.questionLateSkipped": "דילגתי על השאלה הזו.",
+  "status.agent.channelAssignedTo": "הוקצה ל{name}.",
+  "status.agent.channelContinuedWith": "{name} ממשיך את העבודה הקיימת.",
 } as const satisfies PartialTranslation<typeof source>;

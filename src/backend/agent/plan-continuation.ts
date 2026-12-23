@@ -21,10 +21,13 @@ type ContinuationKind = "plan" | "nextStep" | "finishCheck" | "compaction" | "pr
 
 export type FinishCheckMode = "no" | "allowed" | "only";
 
+type StepContinuationKind = Extract<ContinuationKind, "plan" | "nextStep">;
+
 export interface FinishCheckPending {
   kind: "check";
   continuations: number;
   earlierGaps: readonly string[];
+  replaces?: StepContinuationKind;
 }
 
 const STOPPED = { kind: "stopped" } as const;
@@ -203,6 +206,34 @@ const TALKS_ABOUT_WORK =
   /(?:i['’]ll|i\s+will|let\s+me|i['’]m\s+going\s+to|i\s+am\s+going\s+to)\s+(?:now\s+|first\s+|quickly\s+)?(?:explain|walk\s+you|summari[sz]e|recap|clarify|break\s+(?:it\s+|this\s+)?down|describe|outline|show\s+you|answer|be\s+(?:honest|brief|clear|direct))(?!\p{L})/iu;
 const STILL_OPEN = /(?:^|[^\p{L}])(?:yet|ainda)(?!\p{L})/iu;
 
+const JAPANESE_KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const ZH_NOW =
+  "(?:现在|現在|马上|馬上|立即|立刻|这就|這就|正在|正要|继续|繼續|接着|接著|接下来|接下來|下一步[：:]?|下面|开始|開始)";
+const ZH_ADVERB = `(?:${ZH_NOW}|先|再|来|來|去|会|會|将|將|要|就|打算|准备|準備|重新|直接|尽快|盡快|[帮幫为為给給][你您])`;
+const ZH_ACTION = String.raw`(?!\s*(?:${ZH_ADVERB}\s*)*(?:[不没沒等待是有在能可的很都还還只已需应應时時你您们們好说說讲講想]|通知|告诉|告訴|提醒|解释|解釋|介绍|介紹|总结|總結|建议|建議|推荐|推薦|认为|認為|觉得|覺得|记住|記住|记得|記得|保持|避免|一直|一切|随时|隨時|尽力|盡力|尽量|盡量|运行正常|運行正常|行(?!动|動)))(?![^，,]{0,4}(?:了(?!解)|过(?!程)|過(?!程)|完(?!整|善)))\s*\p{L}`;
+const ZH_CLAUSE_START = String.raw`(?:^|[，,、：:\s])`;
+const ZH_PROMISES_WORK = new RegExp(
+  String.raw`(?<!要|希望|想)我(?:这边|這邊)?\s*(?:(?:${ZH_ADVERB}\s*)+${ZH_ACTION}|\p{Script=Han}{1,2}一下)|(?<![要想你您能会會]|希望)[让讓]我\s*(?:${ZH_ADVERB}\s*)*${ZH_ACTION}|${ZH_CLAUSE_START}(?:${ZH_NOW}\s*(?:${ZH_ADVERB}\s*)*${ZH_ACTION}|先\p{Script=Han}{1,3}一下)`,
+  "u",
+);
+const ZH_STARTS_WITH_WORK = new RegExp(
+  String.raw`^(?:(?:好|没问题|沒問題|收到|明白|了解|行|嗯|抱歉|对不起|對不起)[^，,。！!]{0,3}[，,。！!]\s*)?先${ZH_ACTION}`,
+  "u",
+);
+const ZH_ADMITS_WORK_NOT_DONE =
+  /(?<![你您][^，,]{0,6})(?:还没|還沒|尚未|仍未|还未|還未)有?(?:开始|開始|真正|实际|實際|全部|完全|被)*(?:创建|創建|建立|添加|设置|設置|设定|設定|配置|运行|運行|执行|執行|进行|進行|测试|測試|修复|修復|修改|解决|解決|更新|编写|編寫|写|寫|安装|安裝|生成|处理|處理|部署|启动|啟動|提交|完成|打开|打開|检查|檢查|核对|核對|查|看|跑|做|改|发|發|动手|動手|开始|開始)/u;
+const ZH_CONDITION =
+  /如果|如需|若|要是|只要|一旦|除非|的话|的話|(?<![稍等])[等待](?!等)|确认|確認|同意|批准|授权|授權|回复|回覆|[请請](?!稍)|明天|后天|後天|以后|以後|稍后|稍後|晚点|晚點|下次|下周|下週/u;
+const ZH_ASKS_USER =
+  /[请請][你您]?先?(?:告诉|告訴|确认|確認|提供|回复|回覆|选择|選擇|决定|決定|登录|登錄|登入|授权|授權|发|發|补充|補充)|(?<!稍)[等待][你您]|[你您](?:确认|確認|同意|批准|回复|回覆)[后後之]|[吗嗎呢][。.!！\s]*$/u;
+
+function leavesChineseWorkUndone(sentence: string): boolean {
+  if (ZH_ASKS_USER.test(sentence)) return false;
+  if (ZH_ADMITS_WORK_NOT_DONE.test(sentence)) return true;
+  const promise = ZH_PROMISES_WORK.exec(sentence);
+  return promise !== null && !ZH_CONDITION.test(sentence.slice(0, promise.index));
+}
+
 interface ClosingParts {
   earlier: string[];
   closing: string[];
@@ -222,11 +253,11 @@ function closingParts(plain: string): ClosingParts {
     .map((line) => line.replace(LIST_ITEM, ""));
   const intro = lines[end - 1];
   const introduced =
-    intro !== undefined && items[0] !== undefined ? [`${intro.replace(/:\s*$/u, "")} ${items[0]}`] : [];
+    intro !== undefined && items[0] !== undefined ? [`${intro.replace(/[:：]\s*$/u, "")} ${items[0]}`] : [];
   const sentences = lines
     .slice(start, end)
     .join("\n")
-    .split(/(?<=[.!…])\s+|\n+/u)
+    .split(/(?<=[.!…])\s+|(?<=[。！；])|\n+/u)
     .filter((sentence) => !blank(sentence));
   return {
     earlier: sentences.slice(0, -1),
@@ -248,6 +279,13 @@ export function leavesWorkUndone(answer: string | undefined): boolean {
   if (waitsForUser(answer)) return false;
   const { earlier, closing, asksBeforeList } = closingParts(plain);
   if (asksBeforeList) return false;
+  const sentences = [...earlier, ...closing];
+  if (
+    !JAPANESE_KANA.test(plain) &&
+    !closing.some((sentence) => ZH_ASKS_USER.test(sentence)) &&
+    (ZH_STARTS_WITH_WORK.test(plain) || sentences.some(leavesChineseWorkUndone))
+  )
+    return true;
   const admitsOpenWork = (sentence: string) => ADMITS_WORK_NOT_DONE.test(sentence) && STILL_OPEN.test(sentence);
   return (
     closing.some((sentence) => PROMISES_WORK.test(sentence) || admitsOpenWork(sentence)) ||
@@ -280,6 +318,7 @@ interface Chain {
   evidence: ReadonlySet<string>;
   origin?: string | undefined;
   briefedThread?: true;
+  replaces?: StepContinuationKind;
 }
 
 function laneKey(agentId: string, taskId: string | null): string {
@@ -351,6 +390,7 @@ export class PlanContinuation {
     answer: string | undefined;
     finishCheck?: FinishCheckMode;
     nextStep?: boolean;
+    checkFirst?: boolean;
     origin?: string | undefined;
     worked: boolean;
     evidence?: readonly (string | null)[];
@@ -422,9 +462,11 @@ export class PlanContinuation {
     )
       return checkAtLimit();
     if (count >= this.#limit) return chained && open.length > 0 ? STOPPED : checkAtLimit();
-    let kind: ContinuationKind;
+    let kind: StepContinuationKind;
     if (open.length > 0 && mode !== "only") {
-      if (chained && previous.kind !== "nextStep" && previous.kind !== "finishCheck" && !progressed) return STOPPED;
+      const afterPlanStep =
+        chained && previous.kind !== "nextStep" && (previous.kind !== "finishCheck" || previous.replaces === "plan");
+      if (afterPlanStep && !progressed) return STOPPED;
       kind = "plan";
     } else if (
       mode !== "only" &&
@@ -453,6 +495,27 @@ export class PlanContinuation {
       });
       return { kind: "check", continuations: count, earlierGaps };
     } else return checkAtLimit();
+    if (input.checkFirst === true) {
+      this.#keep(key, {
+        deliveryIds: new Set(input.deliveryIds),
+        count,
+        kind: "finishCheck",
+        shown: this.#shown(count, idleTurns),
+        idleTurns,
+        answer,
+        gap: null,
+        earlierGaps,
+        failureContinued: chained ? previous.failureContinued : false,
+        plan,
+        openSteps: openSignature,
+        earlierSteps,
+        evidence,
+        origin: input.origin,
+        replaces: kind,
+        ...briefed,
+      });
+      return { kind: "check", continuations: count, earlierGaps, replaces: kind };
+    }
     const shown = this.#shown(count, kind === "plan" ? 0 : idleTurns);
     this.#keep(key, {
       deliveryIds: new Set(input.deliveryIds),
@@ -508,6 +571,19 @@ export class PlanContinuation {
       shown,
     });
     return { kind: "finishCheck", ...shown };
+  }
+
+  continueReplacedStep(
+    agentId: string,
+    taskId: string | null,
+  ): ({ kind: StepContinuationKind } & ContinuationCount) | null {
+    const key = laneKey(agentId, taskId);
+    const chain = this.#chains.get(key);
+    if (chain?.replaces === undefined || chain.gap !== null) return null;
+    const { replaces: kind, ...rest } = chain;
+    const shown = this.#shown(chain.count, kind === "plan" ? 0 : chain.idleTurns);
+    this.#keep(key, { ...rest, kind, count: chain.count + 1, shown });
+    return { kind, ...shown };
   }
 
   waitsForCheck(agentId: string, taskId: string | null): boolean {
@@ -592,10 +668,15 @@ export class PlanContinuation {
     if (chain.kind === "compaction") return compactionContinuationPrompt(briefed);
     if (chain.kind === "providerExit") return providerExitContinuationPrompt();
     if (chain.kind === "finishCheck" && chain.gap !== null)
-      return finishCheckContinuationPrompt(chain.gap, chain.shown, briefed);
+      return finishCheckContinuationPrompt(chain.gap, chain.shown, briefed, chain.answer.length > 0);
     return chain.kind === "plan" && chain.plan
       ? planContinuationPrompt(openSteps(chain.plan, chain.earlierSteps), chain.shown, briefed)
       : nextStepContinuationPrompt(chain.shown, briefed);
+  }
+
+  mayEndEmpty(agentId: string, taskId: string | null): boolean {
+    const kind = this.#chains.get(laneKey(agentId, taskId))?.kind;
+    return kind === "plan" || kind === "nextStep";
   }
 
   #shown(count: number, idleTurns: number): ContinuationCount {

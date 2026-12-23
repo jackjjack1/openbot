@@ -1039,6 +1039,17 @@
   height: var(--openbot-icon-md);
 }
 
+.mention-picker-app-icon {
+  overflow: hidden;
+  border-radius: var(--openbot-radius-sm);
+}
+
+.mention-picker-app-icon > .skills-marketplace-icon {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
 .mention-picker-option > strong {
   min-width: 0;
   color: var(--mention-picker-name-color);

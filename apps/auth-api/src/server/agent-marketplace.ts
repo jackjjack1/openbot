@@ -72,6 +72,36 @@ export class AgentMarketplaceError extends Schema.TaggedError<AgentMarketplaceEr
   }
 }
 
+interface ApprovedSkillVersion {
+  id: string;
+  skill_id: string;
+  version: number;
+  slug: string;
+  name: string;
+}
+
+type SkillVersionReference = Pick<MarketplaceAgentSkill, "skillId" | "versionId" | "version" | "slug">;
+
+export async function approvedSkillVersions(
+  database: D1Database,
+  skills: readonly SkillVersionReference[],
+): Promise<ReadonlyMap<string, ApprovedSkillVersion>> {
+  if (skills.length === 0) return new Map();
+  const approved = await database
+    .prepare(
+      `SELECT versions.id, versions.skill_id, versions.version, skills.slug, versions.name
+         FROM marketplace_skill_versions versions JOIN marketplace_skills skills ON skills.id = versions.skill_id
+         WHERE versions.id IN (SELECT value FROM json_each(?)) AND +versions.status = 'approved'`,
+    )
+    .bind(JSON.stringify(skills.map((skill) => skill.versionId)))
+    .all<ApprovedSkillVersion>();
+  return new Map(approved.results.map((row) => [row.id, row]));
+}
+
+export function isSameSkillVersion(row: ApprovedSkillVersion, skill: SkillVersionReference): boolean {
+  return row.skill_id === skill.skillId && row.version === skill.version && row.slug === skill.slug;
+}
+
 export class AgentMarketplace {
   private readonly cache: ReturnType<typeof marketplaceCache>;
   private readonly catalogBindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">;
@@ -371,13 +401,23 @@ export class AgentMarketplace {
         }).pipe(Effect.result);
         if (Result.isFailure(operationResult)) {
           const error = operationResult.failure;
-          if (avatarKey) yield* marketplaceCall(() => bindings.SKILLS.delete(avatarKey));
-          if (!input.agentId)
-            yield* marketplaceCall(() =>
-              bindings.DB.prepare("DELETE FROM marketplace_agents WHERE id = ? AND approved_version_id IS NULL")
-                .bind(agentId)
-                .run(),
-            );
+          const cleanup = yield* marketplaceCall(() =>
+            bindings.DB.batch<{ id: string }>([
+              bindings.DB.prepare("DELETE FROM marketplace_agent_versions WHERE id = ? AND status = 'pending'").bind(
+                versionId,
+              ),
+              bindings.DB.prepare("SELECT id FROM marketplace_agent_versions WHERE id = ?").bind(versionId),
+              ...(input.agentId
+                ? []
+                : [
+                    bindings.DB.prepare(
+                      "DELETE FROM marketplace_agents WHERE id = ? AND approved_version_id IS NULL",
+                    ).bind(agentId),
+                  ]),
+            ]),
+          ).pipe(Effect.result);
+          if (avatarKey && Result.isSuccess(cleanup) && cleanup.success[1]?.results?.length === 0)
+            yield* marketplaceCall(() => bindings.SKILLS.delete(avatarKey)).pipe(Effect.result);
           return yield* Effect.fail(marketplaceError(error));
         }
         const row = yield* this.versionRowEffect(versionId);
@@ -544,23 +584,27 @@ export class AgentMarketplace {
           );
         const now = Date.now();
         const reviewed = yield* marketplaceCall(() =>
-          bindings.DB.prepare(
-            "UPDATE marketplace_agent_versions SET status = ?, rejection_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
-          )
-            .bind(status, status === "rejected" ? note : null, now, versionId)
-            .first<{ id: string }>(),
+          bindings.DB.batch<{ id: string }>([
+            bindings.DB.prepare(
+              "UPDATE marketplace_agent_versions SET status = ?, rejection_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
+            ).bind(status, status === "rejected" ? note : null, now, versionId),
+            ...(status === "approved"
+              ? [
+                  bindings.DB.prepare(
+                    `UPDATE marketplace_agents SET approved_version_id = ?1, updated_at = ?2
+           WHERE id = ?3 AND EXISTS (
+             SELECT 1 FROM marketplace_agent_versions WHERE id = ?1 AND status = 'approved' AND reviewed_at = ?2
+           )`,
+                  ).bind(versionId, now, row.agent_id),
+                ]
+              : []),
+          ]),
         );
-        if (!reviewed)
+        if (!reviewed[0]?.results?.[0])
           return yield* Effect.fail(
             marketplaceError(
               new AgentMarketplaceError(409, "already_reviewed", "The submission was already reviewed."),
             ),
-          );
-        if (status === "approved")
-          yield* marketplaceCall(() =>
-            bindings.DB.prepare("UPDATE marketplace_agents SET approved_version_id = ?, updated_at = ? WHERE id = ?")
-              .bind(versionId, now, row.agent_id)
-              .run(),
           );
       }),
     )().pipe(
@@ -622,17 +666,10 @@ export class AgentMarketplace {
       Effect.gen({ self: this }, function* () {
         const bindings = yield* MarketplaceStorage;
 
+        const approved = yield* marketplaceCall(() => approvedSkillVersions(bindings.DB, skills));
         for (const skill of skills) {
-          const row = yield* marketplaceCall(() =>
-            bindings.DB.prepare(
-              `SELECT versions.id, versions.skill_id, versions.version, skills.slug, versions.name
-         FROM marketplace_skill_versions versions JOIN marketplace_skills skills ON skills.id = versions.skill_id
-         WHERE versions.id = ? AND versions.skill_id = ? AND versions.status = 'approved'`,
-            )
-              .bind(skill.versionId, skill.skillId)
-              .first<{ id: string; skill_id: string; version: number; slug: string; name: string }>(),
-          );
-          if (!row || row.version !== skill.version || row.slug !== skill.slug || row.name !== skill.name)
+          const row = approved.get(skill.versionId);
+          if (!row || !isSameSkillVersion(row, skill) || row.name !== skill.name)
             return yield* Effect.fail(
               marketplaceError(
                 new AgentMarketplaceError(400, "invalid_skill", `The skill ${skill.name} is not an approved version.`),

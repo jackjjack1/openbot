@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Birebir mesaj gönder",
   "conversation.header.settings": "Ajanın ayarlarına bak",
   "conversation.header.mainChat": "Ana sohbeti aç",
+  "conversation.newChat.mainChatStarted": "Ana sohbette yeni bir sohbet başladı. Bu yan konu değişmedi.",
   "conversation.header.resumeRemote": "Uzaktan kontrole devam et",
   "conversation.header.openRemote": "Uzaktan denetim ekranını aç",
   "conversation.header.publish": "Ajanı yayımla",
@@ -51,6 +52,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Modeller, bir ajan CLI'ı bağlandıktan sonra kullanılabilir.",
   "conversation.header.modelNextTurn": "Bu turdan sonra",
   "conversation.header.modelNextTurnDetail": "{running} bu turu bitirir. {next} bir sonrakiyle başlar.",
+  "conversation.header.modelAfterThreads": "Yan konulardan sonra",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next}, yan konular bitince başlar. O zamana kadar yeni mesajlar bekler.",
+  "conversation.header.modelKeepRunning": "{running} kalsın",
   "conversation.sidePanel.label": "Yan panel",
   "conversation.sidePanel.open": "Yan paneli aç",
   "conversation.sidePanel.close": "Yan paneli kapat",

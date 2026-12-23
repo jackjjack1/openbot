@@ -50,6 +50,9 @@ export const messages = {
   "error.team.agentNotFound": "لم يُعثر على الوكيل.",
   "error.team.routeNotFound": "لم يُعثر على المسار.",
   "error.team.requestFailed": "فشل الطلب.",
+  "error.team.browserPageNotOpened": "تعذّر على المتصفح في الخادم فتح هذه الصفحة. تأكد من أن العنوان يعمل على الخادم.",
+  "error.team.browserProfileProxyFailed":
+    "لم تُفتح الصفحة لأن وكيل ملف تعريف المتصفح هذا لا يردّ أو رفض تسجيل الدخول. يمكن للمالك أو المسؤول التحقق من الوكيل.",
   "error.team.tooManySignInAttempts": "محاولات تسجيل دخول كثيرة جدًا. أعد المحاولة لاحقًا.",
   "error.team.newAddressSignInLimit":
     "لا يوجד حساب OpenBot لعنوان البريد الإلكتروني هذا بعد، لذلك يتلقى عددًا قليلًا فقط من رموز تسجيل الدخول. حاول مرة أخرى لاحقًا.",

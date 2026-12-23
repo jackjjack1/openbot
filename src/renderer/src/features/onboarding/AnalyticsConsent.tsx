@@ -10,6 +10,7 @@ export interface AnalyticsConsentRowProps {
   agents: readonly OnboardingAvatarVariant[];
   onChange: (enabled: boolean) => void;
   class?: string;
+  compact?: boolean;
 }
 
 export interface ConsentNoticeProps {
@@ -26,38 +27,52 @@ const THANKS_MS = 2400;
 export function AnalyticsConsentRow(props: AnalyticsConsentRowProps) {
   const { t } = useText();
   const inputId = createUniqueId();
-  const titleId = createUniqueId();
   const detailId = createUniqueId();
   const [thanks, setThanks] = createSignal({ round: 0, showing: false });
   let thanksTimer: ReturnType<typeof setTimeout> | undefined;
+  let thanksToast: ReturnType<typeof toast> | undefined;
   onCleanup(() => clearTimeout(thanksTimer));
   const change = (enabled: boolean) => {
     props.onChange(enabled);
-    if (!enabled) return;
+    clearTimeout(thanksTimer);
+    if (!enabled) {
+      if (thanksToast !== undefined) toast.dismiss(thanksToast);
+      setThanks({ round: thanks().round, showing: false });
+      return;
+    }
     const round = thanks().round + 1;
     setThanks({ round, showing: true });
     if (round === 1) {
-      toast(t("onboarding.consent.thanksToast"), { description: t("onboarding.consent.thanksToastDetail") });
+      thanksToast = toast(t("onboarding.consent.thanksToast"), {
+        description: t("onboarding.consent.thanksToastDetail"),
+      });
     }
-    clearTimeout(thanksTimer);
     thanksTimer = setTimeout(() => setThanks({ round, showing: false }), THANKS_MS);
   };
+  const detailClass = () => (props.compact ? "sr-only" : undefined);
   const rowClass = () => (props.class ? `first-run-choice-improve ${props.class}` : "first-run-choice-improve");
   return (
-    <label class={rowClass()} for={inputId}>
+    <label class={rowClass()} for={inputId} data-swapped={thanks().round > 0 ? "" : undefined}>
       <Checkbox
         id={inputId}
-        aria-labelledby={titleId}
+        aria-label={t("onboarding.consent.analyticsTitle")}
         aria-describedby={detailId}
         checked={props.checked}
         disabled={props.disabled}
         onChange={(event) => change(event.currentTarget.checked)}
       />
       <span class="first-run-choice-improve-text">
-        <strong id={titleId}>
-          {thanks().showing ? t("onboarding.consent.thanksTitle") : t("onboarding.consent.analyticsTitle")}
+        <strong>
+          <Show
+            when={thanks().showing}
+            fallback={<span class="first-run-choice-improve-title">{t("onboarding.consent.analyticsTitle")}</span>}
+          >
+            <span class="first-run-choice-improve-title">{t("onboarding.consent.thanksTitle")}</span>
+          </Show>
         </strong>
-        <span id={detailId}>{t("onboarding.consent.analyticsDetail")}</span>
+        <span id={detailId} class={detailClass()}>
+          {t("onboarding.consent.analyticsDetail")}
+        </span>
       </span>
       <Show when={thanks().showing && thanks().round} keyed>
         <span class="first-run-choice-improve-pop" aria-hidden="true">

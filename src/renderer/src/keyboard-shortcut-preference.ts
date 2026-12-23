@@ -91,6 +91,10 @@ export function insideOverlay(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null;
 }
 
+export function popupOpenIn(root: ParentNode): boolean {
+  return root.querySelector('[aria-haspopup][aria-expanded="true"]') !== null;
+}
+
 export function createShortcut(
   command: Exclude<ShortcutCommand, GlobalShortcutCommand>,
   action: () => void,

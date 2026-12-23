@@ -1,4 +1,5 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { isMcpAppAccount } from "@openbot/contracts/mcp-accounts";
 import { isListingUrl, type McpAuthValues, mcpFlowFields } from "@openbot/contracts/mcp-connect-flows";
 import type {
   MobilePlugin,
@@ -60,13 +61,19 @@ export function pluginKeyLinkError(
 
 function isPluginAppConfig(config: McpServerConfig, app: MobilePluginApp): boolean {
   const server = app.server;
-  if (config.name !== server.name || config.transport !== server.transport) return false;
+  if (config.transport !== server.transport) return false;
   if (server.transport === "http") {
-    if (config.url === server.url) return true;
+    if (config.transport !== "http") return false;
     const userLink = (server.auth ?? []).some((flow) => flow.kind === "key" && flow.fields.some((field) => field.url));
-    if (userLink && isListingUrl(config.url, server.url)) return true;
-    return (server.earlierUrls ?? []).some((earlier) => isListingUrl(config.url, earlier));
+    return isMcpAppAccount(
+      config,
+      server,
+      (url) =>
+        (userLink && isListingUrl(url, server.url)) ||
+        (server.earlierUrls ?? []).some((earlier) => isListingUrl(url, earlier)),
+    );
   }
+  if (config.name !== server.name) return false;
   return (
     config.command === server.command &&
     config.args.length === server.args.length &&

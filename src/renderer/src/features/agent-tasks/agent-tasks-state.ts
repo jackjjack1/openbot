@@ -916,7 +916,8 @@ export function createAgentTasks(options: AgentTasksOptions) {
       () => port().deleteTask({ agentId, taskId }, serverId),
       "conversation.threads.error.delete",
     );
-    if (done === null || !scopeIsCurrent()) return false;
+    if (done === null) return false;
+    if (!scopeIsCurrent()) return true;
     setState((current) => {
       delete current.conversations[taskId];
       delete current.history[taskId];

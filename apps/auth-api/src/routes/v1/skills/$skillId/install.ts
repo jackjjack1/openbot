@@ -1,4 +1,4 @@
-import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { isString } from "@openbot/contracts/runtime-values";
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { runApiResponse } from "../../../../server/effect-runtime";
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/v1/skills/$skillId/install")({
             if (!user) return apiError(401, "unauthorized", "Sign in is required.");
             yield* enforceMarketplaceMutationRateLimit("mutation", user.id);
             const value = yield* readJsonObject(request);
-            if (!isDynamicRecord(value) || !isString(value.receiptId) || value.receiptId.length > 128) {
+            if (!isString(value.receiptId) || value.receiptId.length > 128) {
               return apiError(400, "invalid_receipt", "A valid install receipt is required.");
             }
             yield* requestSkillMarketplace().recordInstall(params.skillId, user.id, value.receiptId);

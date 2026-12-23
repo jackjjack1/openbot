@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Mudar {name} para {plan}",
   "billing.planChange.keepTitle": "Manter {name} em {plan}",
   "billing.planChange.moveNote":
-    "O servidor passa para a máquina maior quando ninguém o usa. Ele fica offline por alguns minutos.",
+    "O servidor passa para a máquina maior quando ninguém o usa. Ele fica offline normalmente por 5 a 30 minutos.",
   "billing.planChange.keepsUntil": "{name} mantém {plan} até {date}.",
   "billing.planChange.keepDescription": "A mudança para {plan} em {date} foi cancelada.",
   "billing.planChange.restOfPeriod": "{plan}, restante deste período",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Não foi possível carregar o preço. Tente de novo.",
   "billing.planChange.moveTitle": "Mover {name} para a máquina {plan}",
   "billing.planChange.moveChoice":
-    "Mova agora ou ele será movido sozinho quando ninguém o estiver usando. Ele fica offline por alguns minutos durante a mudança.",
+    "Mova agora ou ele será movido sozinho quando ninguém o estiver usando. Ele fica offline normalmente por 5 a 30 minutos durante a mudança.",
   "billing.planChange.moveNow": "Mover agora",
   "billing.planChange.moveLater": "Mais tarde",
   "billing.planChange.movingDescription":
-    "O servidor fica offline por alguns minutos. Você pode fechar esta janela: a mudança continua.",
+    "O servidor fica offline normalmente por 5 a 30 minutos. Você pode fechar esta janela: a mudança continua.",
   "billing.planChange.moveWaiting": "Aguardando o início da mudança",
   "billing.planChange.movedTitle": "{name} está rodando na máquina {plan}",
   "billing.planChange.movedDescription": "Seus agentes, chats e arquivos estão na nova máquina.",
@@ -86,15 +86,10 @@ export const messages = {
   "billing.storage.failed": "Não foi possível adicionar armazenamento.",
   "billing.lifecycle.cancelRenewal": "Cancelar renovação",
   "billing.lifecycle.cancelTitle": "Cancelar a renovação de {name}?",
-  "billing.lifecycle.cancelDescription":
-    "Este servidor funciona até o fim do período pago. Depois ele para. Seus agentes, conversas e arquivos são mantidos. Outros servidores não são afetados.",
   "billing.lifecycle.resumeDescription":
     "A renovação automática será retomada para este servidor. Seus agentes, conversas e arquivos são mantidos.",
   "billing.lifecycle.dataStays": "A renovação está desligada. Seus dados são mantidos quando o plano termina.",
   "billing.lifecycle.deleteServer": "Excluir servidor…",
-  "billing.lifecycle.planEndsLabel": "O plano termina",
-  "billing.lifecycle.plansDescription":
-    "Gerencie cada servidor separadamente. Cancelar a renovação mantém os dados dele.",
   "billing.lifecycle.actions": "Ações para {name}",
   "billing.lifecycle.serverLabel": "Servidor",
   "billing.lifecycle.renewalLabel": "Próxima renovação",
@@ -116,8 +111,6 @@ export const messages = {
   "billing.lifecycle.deleteTitle": "Excluir {name}?",
   "billing.lifecycle.saving": "Salvando…",
   "billing.lifecycle.failed": "A mudança não pôde ser confirmada. Atualize a Cobrança e tente de novo.",
-  "billing.lifecycle.label": "Prévia do design · Apenas ações simuladas",
-  "billing.lifecycle.reset": "Restaurar prévia",
   "billing.license.title": "Licença",
   "billing.license.description": "Para trabalho em uma empresa. Não inclui um servidor.",
   "billing.license.loadFailed": "Não foi possível carregar a licença.",
@@ -283,6 +276,13 @@ export const messages = {
   "billing.license.invite.title": "Adicionar um usuário à licença?",
   "billing.license.invite.description": "Este convite adiciona 1 usuário à sua licença: {price} a mais por mês.",
   "billing.license.invite.confirm": "Adicionar e convidar",
+  "billing.license.invite.linkDescription":
+    "Para que uma pessoa nova entre com este link, adicione 1 usuário à sua licença: {price} a mais por mês.",
+  "billing.license.invite.linkOneUser":
+    "Sua licença é para 1 usuário. Para que uma pessoa nova entre com este link, mude-a para Team com {users} usuários: {price} a mais por mês.",
+  "billing.license.invite.linkNote":
+    "Quem já usa seus servidores pode entrar com o link sem custo extra. Enquanto sua licença estiver cheia, uma pessoa nova não pode entrar com ele.",
+  "billing.license.invite.linkOnly": "Só criar link",
   "billing.license.invite.oneUser":
     "Sua licença é para 1 usuário. Este convite a muda para Team com {users} usuários: {price} a mais por mês.",
   "billing.license.invite.confirmTeam": "Mudar para Team e convidar",
@@ -341,4 +341,24 @@ export const messages = {
   "billing.credits.explainer.next": "Avançar",
   "billing.credits.explainer.gotIt": "Entendi",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "O servidor funciona até {date}. Depois, ele para. Seus agentes, conversas e arquivos são mantidos.",
+  "billing.cancelReason.title": "Conte o motivo à equipe do OpenBot",
+  "billing.cancelReason.optional": "(opcional)",
+  "billing.cancelReason.price": "Custa caro demais",
+  "billing.cancelReason.priceQuestion": "Qual preço seria adequado para você?",
+  "billing.cancelReason.unused": "Não uso o suficiente",
+  "billing.cancelReason.unusedQuestion": "Para que você queria usar?",
+  "billing.cancelReason.missing": "Falta um recurso de que preciso",
+  "billing.cancelReason.missingQuestion": "De qual recurso você precisa?",
+  "billing.cancelReason.quality": "Estava lento ou não funcionava bem",
+  "billing.cancelReason.qualityQuestion": "O que deu errado?",
+  "billing.cancelReason.complex": "É difícil demais de usar",
+  "billing.cancelReason.complexQuestion": "Qual parte foi difícil?",
+  "billing.cancelReason.switched": "Mudei para outra ferramenta",
+  "billing.cancelReason.switchedQuestion": "Qual ferramenta você usa agora?",
+  "billing.cancelReason.other": "Outro motivo",
+  "billing.cancelReason.otherQuestion": "Qual é o motivo?",
+  "billing.cancelReason.thanks": "Renovação cancelada. Agradecemos sua resposta.",
+  "billing.cancelReason.cancelled": "Renovação cancelada.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.publicAddressUnavailable": "공개 HTTPS 주소가 준비되지 않았습니다. 1분 후에 다시 시도하세요.",
+  "error.mcp.linkOwner": "서버를 연결할 수 없습니다. 두 서버가 같은 소유자 계정에 게시되었는지 확인하세요.",
+  "error.mcp.linkCheckFailed": "OpenBot에서 서버 계정을 확인할 수 없습니다. 나중에 다시 시도하세요.",
   "error.mcp.redirectByName": "이 주소는 이름으로 접근할 수 없어요.",
   "error.mcp.redirectNotSignIn": "이 주소는 로그인 과정에 속하지 않아요.",
   "error.mcp.redirectRefused": "로그인이 거부되었어요. OpenBot으로 돌아가 다시 시도해 주세요.",

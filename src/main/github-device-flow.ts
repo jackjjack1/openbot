@@ -7,6 +7,7 @@ const GITHUB_DEVICE_CODE_URL = "https://github.com/login/device/code";
 const GITHUB_ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token";
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const SLOW_DOWN_MS = 5_000;
+const REFUSED_REFRESH_TOKEN_ERRORS = new Set(["bad_refresh_token", "incorrect_client_credentials"]);
 export const GITHUB_REQUEST_TIMEOUT_MS = 30_000;
 
 const text = z.string().min(1).optional().catch(undefined);
@@ -154,6 +155,8 @@ export const refreshGitHubToken = Effect.fn("GitHub.refreshToken")(function* (
     grant_type: "refresh_token",
     refresh_token: options.refreshToken,
   });
+  if (body.error && REFUSED_REFRESH_TOKEN_ERRORS.has(body.error))
+    return yield* new GitHubOperationError({ cause: refreshRejected() });
   if (body.error) return yield* new GitHubOperationError({ cause: flowError(body.error, body) });
   return yield* githubDecode(() => tokenSet(body, now()));
 });
@@ -199,6 +202,10 @@ const postFormEffect = Effect.fn("GitHub.postForm")(function* (
   return answer.data;
 });
 
+function refreshRejected(): GitHubDeviceFlowError {
+  return new GitHubDeviceFlowError("refresh_rejected", sourceText("error.connector.githubExpired"));
+}
+
 function flowError(code: string, body: OAuthAnswer | null): GitHubDeviceFlowError {
   switch (code) {
     case "access_denied":
@@ -211,8 +218,6 @@ function flowError(code: string, body: OAuthAnswer | null): GitHubDeviceFlowErro
     case "incorrect_client_credentials":
     case "unauthorized_client":
       return new GitHubDeviceFlowError("client_unknown", sourceText("error.connector.githubClientUnknown"));
-    case "bad_refresh_token":
-      return new GitHubDeviceFlowError("refresh_rejected", sourceText("error.connector.githubExpired"));
     default:
       return unexpected([code, body?.error_description].filter(Boolean).join(": "));
   }

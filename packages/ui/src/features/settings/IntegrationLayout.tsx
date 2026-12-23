@@ -119,7 +119,6 @@ export interface DetailHeaderProps {
 
 export interface IntegrationPageSlots {
   tagline?: string | undefined;
-  intro?: JSX.Element;
   details?: JSX.Element;
 }
 
@@ -132,6 +131,7 @@ export function IntegrationPage(
       failure?: { title: string; message: string } | null | undefined;
       lead?: JSX.Element;
       alert?: JSX.Element;
+      intro?: JSX.Element;
       danger?: JSX.Element;
       children?: JSX.Element;
     },

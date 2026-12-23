@@ -70,6 +70,8 @@ export const messages = defineMessages("import", {
   "import.review.selected": "{selected} of {total} selected",
   "import.review.importItem": "Import {name}",
   "import.review.importing": "Importing…",
+  "import.review.waitForResult":
+    "Agents can appear before OpenBot finishes importing files, skills, memories and channels. Wait for the result. Do not start the import again.",
   "import.review.channelNeedsMember": "Select at least one of its agents to import it.",
   "import.review.channelWithout": "Imports without {names}.",
   "import.review.nameExists": "An agent named {name} already exists. The import adds another one.",
@@ -98,6 +100,8 @@ export const messages = defineMessages("import", {
   "import.source.grokNote": "In the cloud. An export agent there makes a .zip file.",
   "import.source.transfer": "Another OpenBot computer",
   "import.source.transferNote": "Use Transfer to move agents and settings together.",
+  "import.hermes.waitForResult":
+    "Agents can appear before OpenBot finishes importing skills and memories. Wait for the result. Do not start the import again.",
   "import.hermes.reading": "Reading the Hermes profiles…",
   "import.hermes.readFailed": "The Hermes folder could not be read",
   "import.hermes.notFound": "No Hermes profiles on this computer",

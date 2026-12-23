@@ -85,6 +85,8 @@ export function serverSupportsCapability(
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||
       capability === "vault-v3" ||
+      capability === "vault-v4" ||
+      capability === "vault-v5" ||
       capability === "near-wallet-v1" ||
       capability === "browser-secret-vault-v1" ||
       capability === "vault-member-save-v1" ||

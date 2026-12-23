@@ -23,7 +23,7 @@ export const Route = createFileRoute("/v1/me/license/renewal")({
             if (!billing) return apiError(503, "billing_unavailable", "Billing is not available.");
             const input = parseLicenseRenewalRequest(yield* readJsonObject(request));
             if (!input) return apiError(400, "invalid_billing_request", "The billing request is invalid.");
-            return json(yield* billing.license.setRenewal(user.id, input.cancel));
+            return json(yield* billing.license.setRenewal(user.id, input.cancel, input.feedback));
           }),
           billingErrorResponse,
         ),

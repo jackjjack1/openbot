@@ -33,6 +33,8 @@ const DEFAULT_NODE_PADDING = 24;
 const NODE_RADIUS = 4;
 const LABEL_OFFSET = 12;
 const VALUE_GAP = 16;
+const LABEL_SPACING = VALUE_GAP * 2;
+const MIN_FLOW_ROOM_PER_NODE = 8;
 const NAME_CHARACTER_WIDTH = 7.5;
 const VALUE_CHARACTER_WIDTH = 6.5;
 const EDGE_ROOM = 8;
@@ -63,6 +65,7 @@ export type SankeyChartProps = Readonly<{
   nodePadding?: number;
   align?: SankeyAlign;
   labels?: boolean;
+  spreadLabels?: boolean;
   valueLabels?: boolean;
   valueLabel?: string;
   height?: number;
@@ -150,7 +153,12 @@ export function SankeyChart(props: SankeyChartProps) {
     const left = roomFor(probe.nodes.filter((node) => column(node) < 0.01));
     const right = roomFor(probe.nodes.filter((node) => column(node) > 0.99));
     const bottom = showLabels() && showValues() ? BOTTOM_ROOM : TOP_ROOM;
-    const layout = runLayout(props.data, nodeWidth, props.nodePadding ?? DEFAULT_NODE_PADDING, align, [
+    const spread = props.spreadLabels === true && showLabels() && showValues();
+    const plotHeight = height - bottom - TOP_ROOM;
+    const tallest = largestColumn(probe.nodes);
+    const labelGapFits = plotHeight - (tallest - 1) * LABEL_SPACING >= tallest * MIN_FLOW_ROOM_PER_NODE;
+    const padding = props.nodePadding ?? (spread && labelGapFits ? LABEL_SPACING : DEFAULT_NODE_PADDING);
+    const layout = runLayout(props.data, nodeWidth, padding, align, [
       [left, TOP_ROOM],
       [Math.max(left + nodeWidth, width - right), Math.max(TOP_ROOM + 1, height - bottom)],
     ]);
@@ -454,6 +462,12 @@ function SankeyDataTable(props: SankeyChartProps) {
       </table>
     </div>
   );
+}
+
+function largestColumn(nodes: readonly LayoutNode[]): number {
+  const counts = new Map<number, number>();
+  for (const node of nodes) counts.set(node.x0 ?? 0, (counts.get(node.x0 ?? 0) ?? 0) + 1);
+  return Math.max(1, ...counts.values());
 }
 
 function endpoint(end: number | string | LayoutNode): LayoutNode | null {

@@ -34,6 +34,7 @@ import type { ProfileClients } from "./profile-clients";
 import { type GenerationObserver, GenerationUsageLimitError, generateTextWithoutTools } from "./profile-generation";
 import type { ProviderOperationFailed } from "./provider-runtime";
 import {
+  addsFilterMarker,
   type LearnedSkillDraft,
   revisionKeepsSkill,
   type SkillLearner,
@@ -159,6 +160,7 @@ export class MemoryReview {
   }).bind(this);
 
   readonly cancel = Effect.fn("MemoryReview.cancel")(function* (this: MemoryReview, agentId: string) {
+    yield* this.#forgetAgentData(agentId);
     for (const conversation of [...this.#conversations.values()]) {
       if (conversation.agentId !== agentId) continue;
       this.#conversations.delete(conversation.key);
@@ -166,9 +168,15 @@ export class MemoryReview {
     }
     const running = this.#running;
     if (running?.agentId === agentId) yield* Fiber.interrupt(running.fiber);
-    yield* this.#options.cursors?.forgetAgent(agentId) ?? Effect.void;
-    yield* this.#options.browsing?.forgetAgent(agentId) ?? Effect.void;
+    yield* this.#forgetAgentData(agentId);
   }).bind(this);
+
+  #forgetAgentData(agentId: string): Effect.Effect<void> {
+    return Effect.andThen(
+      this.#options.cursors?.forgetAgent(agentId) ?? Effect.void,
+      this.#options.browsing?.forgetAgent(agentId) ?? Effect.void,
+    );
+  }
 
   readonly saveSuggestion = Effect.fn("MemoryReview.saveSuggestion")(function* (
     this: MemoryReview,
@@ -468,6 +476,7 @@ export class MemoryReview {
             skillId: skill.skillId,
             name: redact(skill.name),
             description: skill.description === undefined ? undefined : redact(skill.description),
+            updatable: skill.updatable,
           })),
           earlierSuggestions: earlierSkillLines(messages).map(redact),
           automatic: mode === "automatic" && skillLearner !== undefined,
@@ -533,6 +542,14 @@ export class MemoryReview {
         return yield* Effect.fail(
           new Error("The revision drops text or letters of the skill, so the review does not save it."),
         );
+      const holdsRedactedText = (text: string, before = "") =>
+        options.redact(text) !== text || addsFilterMarker(before, text);
+      if (
+        (!current && holdsRedactedText(suggestion.name)) ||
+        holdsRedactedText(written.description, current?.description) ||
+        holdsRedactedText(written.instructions, current?.instructions)
+      )
+        return yield* Effect.fail(new Error("The skill holds redacted text, so the review does not save it."));
       if (options.stopping()) return null;
       const draft: LearnedSkillDraft =
         skillId && current
@@ -540,16 +557,16 @@ export class MemoryReview {
               action: "update",
               skillId,
               expectedRevision: current.revision,
-              description: options.redact(written.description),
-              instructions: options.redact(written.instructions),
+              description: written.description,
+              instructions: written.instructions,
             }
           : {
               action: "create",
-              name: options.redact(suggestion.name),
-              description: options.redact(written.description),
-              instructions: options.redact(written.instructions),
+              name: suggestion.name,
+              description: written.description,
+              instructions: written.instructions,
             };
-      const event = yield* learner.save(agent.id, draft);
+      const event = yield* learner.save(agent.id, draft, userAsked ? "manual" : "automatic");
       const line: ConversationMessage = {
         id: `${turnId}:skill-${event.action}`,
         turnId,
@@ -613,6 +630,7 @@ function redactedMessage(message: ConversationMessage, redact: (text: string) =>
             steps: trace.steps.map((step) => ({
               ...step,
               ...(step.text === undefined ? {} : { text: redact(step.text) }),
+              ...(step.toolName === undefined ? {} : { toolName: redact(step.toolName) }),
               ...(step.command === undefined ? {} : { command: redact(step.command) }),
               ...(step.error === undefined ? {} : { error: redact(step.error) }),
             })),

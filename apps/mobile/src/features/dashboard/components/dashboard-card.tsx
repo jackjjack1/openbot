@@ -1,11 +1,13 @@
 import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
 import { type DashboardCard, dashboardCardChart } from "@openbot/contracts/ipc";
+import { useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { type AccessibilityActionInfo, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
+import { cardAgeText, useMinuteClock } from "@/features/dashboard/model/card-age";
 import { ChartView, chartScrolls } from "@/shared/components/chart-view";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { isAndroid } from "@/shared/lib/platform";
@@ -158,6 +160,18 @@ function cardSource(
   return agentName ?? card.request ?? null;
 }
 
+function CardAge({ updatedAt }: { updatedAt: string }) {
+  const text = useText();
+  const now = useMinuteClock(useIsFocused());
+  const age = cardAgeText(updatedAt, now, text);
+  if (!age) return null;
+  return (
+    <Typography.Paragraph className="text-grouped-secondary" numberOfLines={1} style={typeScale.caption}>
+      {age}
+    </Typography.Paragraph>
+  );
+}
+
 function CardHeader({
   card,
   title,
@@ -191,6 +205,7 @@ function CardHeader({
             {source}
           </Typography.Paragraph>
         ) : null}
+        <CardAge updatedAt={card.updatedAt} />
       </View>
       <CardRefresh card={card} title={title} actions={actions} />
       {actions.canAct ? <CardMenu card={card} actions={actions} /> : null}

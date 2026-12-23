@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AGENT_DATABASE_LIMITS } from "../agent-data/agent-database-protocol";
 import { checkAgentParameters } from "../agent-data/agent-database-rules";
 import type { AgentDatabaseQueryResult, AgentTableSummary, AgentTables } from "../agent-data/agent-tables";
+import { profileToolErrorMessage } from "./profile-tools";
 import { openBotToolFailure, openBotToolResult } from "./routine-tools";
 import { ToolOperationFailed, toolStep } from "./tool-operation";
 
@@ -21,7 +22,7 @@ export const DATA_TOOL_DEFINITIONS = [
   {
     name: "list_tables",
     description:
-      "List shared tables, owners, row counts and CREATE statements when they fit. Call this first to reuse existing tables. All agents can read and write their rows.",
+      "List shared tables, owners, row counts and CREATE statements that fit. Call this first to reuse tables. All agents can read and write their rows.",
     shape: {},
   },
   {
@@ -33,15 +34,28 @@ export const DATA_TOOL_DEFINITIONS = [
   {
     name: "execute_data",
     description:
-      "Run one INSERT, UPDATE, DELETE, CREATE TABLE, or other write against the shared database. One statement per call, with values passed in params. Keep structured information here rather than in a JSON or CSV file. Write many rows in one call with one multi-row statement such as INSERT INTO people (name, email) VALUES (?, ?), (?, ?) rather than one call per row. Give each table a primary key and a UNIQUE natural key, and write with INSERT ... ON CONFLICT DO UPDATE so re-running a task updates a row instead of duplicating it. You become the owner of a table you create; you can change the rows of any table, but you can drop or alter only your own. Transactions, ATTACH, PRAGMA, and VACUUM are unavailable.",
+      "Run one INSERT, UPDATE, DELETE, CREATE TABLE, or other write on the shared database. One statement per call, with values in params. Keep structured information here, not in a JSON or CSV file. Write many rows with one multi-row statement such as INSERT INTO people (name, email) VALUES (?, ?), (?, ?), not one call per row. Give each table a primary key and a UNIQUE natural key, and write with INSERT ... ON CONFLICT DO UPDATE so a repeated task updates a row instead of duplicating it. You own a table you create. Change rows of any table, but drop or alter only your own, or one with ownerDeleted true when the user asks. Transactions, ATTACH, PRAGMA and VACUUM are unavailable.",
     shape: dataStatementSchema.shape,
   },
   {
     name: "delete_table",
-    description: "Delete a table and every row in it. You can delete only a table you created. This cannot be undone.",
+    description:
+      "Delete a table and all its rows. Delete only a table you own, or one with ownerDeleted true when the user asks. This cannot be undone.",
     shape: tableNameSchema.shape,
   },
 ];
+
+export function isDataTool(tool: string): boolean {
+  return DATA_TOOL_DEFINITIONS.some((definition) => definition.name === tool);
+}
+
+export function dataToolErrorMessage(tool: string, error: unknown): string {
+  const fields = Object.keys(DATA_TOOL_DEFINITIONS.find((definition) => definition.name === tool)?.shape ?? {});
+  return profileToolErrorMessage(
+    error,
+    () => `Remove the fields that ${tool} does not take. It takes: ${fields.join(", ")}.`,
+  );
+}
 
 export const handleDataTool = Effect.fn("DataTools.handle")(function* (
   tool: string,
@@ -49,7 +63,7 @@ export const handleDataTool = Effect.fn("DataTools.handle")(function* (
   agentId: string,
   tables: AgentTables | null,
 ) {
-  if (!DATA_TOOL_DEFINITIONS.some((definition) => definition.name === tool)) return null;
+  if (!isDataTool(tool)) return null;
   if (!tables) return openBotToolFailure("Shared data is unavailable.");
 
   switch (tool) {
@@ -90,7 +104,12 @@ function tableListResult(listed: AgentTableSummary[]) {
   )
     return openBotToolResult({ tables });
   const summary = {
-    tables: tables.map(({ name, ownerAgentId, rowCount }) => ({ name, ownerAgentId, rowCount })),
+    tables: tables.map(({ name, ownerAgentId, ownerDeleted, rowCount }) => ({
+      name,
+      ownerAgentId,
+      ownerDeleted,
+      rowCount,
+    })),
     note: "The definitions exceed the page size. Use query_data with SELECT sql FROM sqlite_master WHERE type='table' AND name=? and the table name in params.",
   };
   if (Buffer.byteLength(JSON.stringify(summary)) > QUERY_PAGE_BYTES)

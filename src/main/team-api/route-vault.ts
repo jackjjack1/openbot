@@ -1,4 +1,11 @@
-import type { VaultItemSummary, VaultLoginSummary, VaultState } from "@openbot/contracts/ipc";
+import {
+  VAULT_TEXT_LIMIT,
+  type VaultCardPayment,
+  type VaultCardSummary,
+  type VaultItemSummary,
+  type VaultLoginSummary,
+  type VaultState,
+} from "@openbot/contracts/ipc";
 import {
   VAULT_CAPABILITY,
   VAULT_ROUTES,
@@ -23,6 +30,14 @@ import {
   VAULT_V4_WIRE_ITEM_LIMIT,
   VAULT_V4_WIRE_NAME_LIMIT,
 } from "@openbot/contracts/team-protocol/vault-v4";
+import {
+  VAULT_V5_CAPABILITY,
+  VAULT_V5_ROUTES,
+  VAULT_V5_WIRE_FRAME_LIMIT,
+  VAULT_V5_WIRE_ITEM_LIMIT,
+  VAULT_V5_WIRE_NAME_LIMIT,
+  VAULT_V5_WIRE_PAYMENT_LIMIT,
+} from "@openbot/contracts/team-protocol/vault-v5";
 import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { decodeVaultSaveInput, decodeVaultSecretRequest } from "../vault-inputs";
@@ -35,8 +50,9 @@ const V1_ROUTES: ReadonlySet<string> = new Set(Object.values(VAULT_ROUTES));
 const V2_ROUTES: ReadonlySet<string> = new Set(Object.values(VAULT_V2_ROUTES));
 const V3_ROUTES: ReadonlySet<string> = new Set(Object.values(VAULT_V3_ROUTES));
 const V4_ROUTES: ReadonlySet<string> = new Set(Object.values(VAULT_V4_ROUTES));
+const V5_ROUTES: ReadonlySet<string> = new Set(Object.values(VAULT_V5_ROUTES));
 
-type VaultWireVersion = 1 | 2 | 3 | 4;
+type VaultWireVersion = 1 | 2 | 3 | 4 | 5;
 
 const WIRE = {
   1: { capability: VAULT_CAPABILITY, routes: VAULT_ROUTES, items: VAULT_WIRE_ITEM_LIMIT, name: VAULT_WIRE_NAME_LIMIT },
@@ -58,33 +74,67 @@ const WIRE = {
     items: VAULT_V4_WIRE_ITEM_LIMIT,
     name: VAULT_V4_WIRE_NAME_LIMIT,
   },
+  5: {
+    capability: VAULT_V5_CAPABILITY,
+    routes: VAULT_V5_ROUTES,
+    items: VAULT_V5_WIRE_ITEM_LIMIT,
+    name: VAULT_V5_WIRE_NAME_LIMIT,
+  },
 } as const;
 
 function wireVersion(path: string): VaultWireVersion | null {
+  if (V5_ROUTES.has(path)) return 5;
   if (V4_ROUTES.has(path)) return 4;
   if (V3_ROUTES.has(path)) return 3;
   if (V2_ROUTES.has(path)) return 2;
   return V1_ROUTES.has(path) ? 1 : null;
 }
 
-type WireItem = Omit<VaultItemSummary, "agents"> | Omit<VaultLoginSummary, "hasTwoStep" | "agents">;
+type WireItem =
+  | Omit<VaultItemSummary, "agents">
+  | Omit<VaultLoginSummary, "hasTwoStep" | "agents">
+  | Omit<VaultCardSummary, "limit" | "spentTodayCents">;
+
+function withoutCardLimit(item: VaultItemSummary): VaultItemSummary {
+  if (item.kind !== "card") return item;
+  const { limit: _limit, spentTodayCents: _spentTodayCents, ...released } = item;
+  return released;
+}
 
 function wireItem(item: VaultItemSummary, version: VaultWireVersion): WireItem {
-  const named = item.addedBy === undefined ? item : { ...item, addedBy: item.addedBy.slice(0, WIRE[version].name) };
-  if (version === 4) return named;
+  const known = version >= 5 ? item : withoutCardLimit(item);
+  const named = known.addedBy === undefined ? known : { ...known, addedBy: known.addedBy.slice(0, WIRE[version].name) };
+  if (version >= 4) return named;
   const { agents: _agents, ...unscoped } = named;
   if (unscoped.kind !== "login" || version === 3) return unscoped;
   const { hasTwoStep: _hasTwoStep, ...released } = unscoped;
   return released;
 }
 
-function wireState(state: VaultState, version: VaultWireVersion): { status: VaultState["status"]; items: WireItem[] } {
+function wireCardPayment({ requestId, cardId, amountCents, site, frames, item }: VaultCardPayment): VaultCardPayment {
+  return {
+    requestId: requestId.slice(0, VAULT_TEXT_LIMIT),
+    cardId,
+    amountCents,
+    site: site.slice(0, VAULT_TEXT_LIMIT),
+    frames: frames.slice(0, VAULT_V5_WIRE_FRAME_LIMIT).map((frame) => frame.slice(0, VAULT_TEXT_LIMIT)),
+    item: item.slice(0, VAULT_TEXT_LIMIT),
+  };
+}
+
+function wireState(
+  state: VaultState,
+  version: VaultWireVersion,
+): { status: VaultState["status"]; items: WireItem[]; cardPayments?: VaultCardPayment[] } {
   return {
     status: state.status,
     items: state.items
       .filter((item) => version > 1 || item.kind !== "apiKey")
       .slice(0, WIRE[version].items)
       .map((item) => wireItem(item, version)),
+    ...(version >= 5
+      ? { cardPayments: (state.cardPayments ?? []).slice(-VAULT_V5_WIRE_PAYMENT_LIMIT).map(wireCardPayment) }
+      : {}),
   };
 }
 
@@ -120,6 +170,7 @@ export async function routeVault(
         return answer(await runCauseEffect(vault.reset()));
       case VAULT_V3_ROUTES.codes:
       case VAULT_V4_ROUTES.codes:
+      case VAULT_V5_ROUTES.codes:
         return json(200, await runCauseEffect(vault.codes()));
       default:
         return answer(await runCauseEffect(vault.reload()));

@@ -13,6 +13,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Fiber, Result, Schema } from "effect";
 import type { AgentClient } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
+import { codexTurnedOffServers } from "../mcp-provider-shapes";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -226,8 +227,7 @@ export const toollessConfig = Effect.fnUntraced(function* (client: AgentClient, 
           .request("config/read", { includeLayers: false }, decodeRecordResponse)
           .pipe(toProfileGenerationFailed)
       : {};
-  const configuredServers = getRecord(getRecord(providerConfig, "config"), "mcp_servers");
-  const mcpServers = Object.fromEntries(Object.keys(configuredServers ?? {}).map((name) => [name, { enabled: false }]));
+  const mcpServers = codexTurnedOffServers(getRecord(getRecord(providerConfig, "config"), "mcp_servers"));
   if (mode === "media")
     return {
       web_search: "disabled",

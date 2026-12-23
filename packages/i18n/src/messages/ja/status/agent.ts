@@ -5,15 +5,30 @@ export const messages = {
   "status.agent.followUpsFailedTitle": "{pull} のチェックを修正",
   "status.agent.followUpsFailedReason": "最新のコミットで GitHub のチェックが失敗しました。",
   "status.agent.mcpToolApproval": "{app} アプリを使用: {tool}",
+  "status.agent.mcpConsentAllowOnce": "今回のみ許可",
+  "status.agent.mcpConsentAllowOnceDetail": "{name} のこのリクエストを許可します。",
+  "status.agent.mcpConsentAllowAlways": "常に許可",
+  "status.agent.mcpConsentAllowAlwaysDetail": "今後の {name} のリクエストでもこのアクセスを記憶します。",
+  "status.agent.mcpConsentDecline": "許可しない",
+  "status.agent.mcpConsentDeclineDetail": "アクセスはブロックされたままです。",
   "status.agent.claudeWriteOutside":
     "{path} に書き込みます。これはエージェントのワークスペース、共有フォルダー、一時フォルダーの外です。",
   "status.agent.contextCleared": "コンテキストを消去しました。ここから新しいチャットが始まります。",
   "status.agent.instructionsChanged": "指示を更新しました",
   "status.agent.modelSwitchedForLimit": "使用量の上限に達しました。{model} に切り替えました。",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "作業の開始後に使用量の上限に達したため、バックアップモデルの順番で最初に使える {model} で作業を続けました。",
   "status.agent.modelReturnedAfterLimit": "使用量の上限が解除されました。{model} に戻しました。",
   "status.agent.modelTriedAfterLimit":
     "{model} に戻して再試行します。使用量の上限が解除されたかどうかは、プロバイダーが示していません。",
   "status.agent.routineSkippedRunOpen": "スキップ: 前回の実行がまだ終わっていませんでした",
+  "status.agent.routineSkippedRunQueued": "スキップ: 前回の実行はまだキューで待機中です",
+  "status.agent.routineSkippedRunWaitsOtherWork": "スキップ: 前回の実行はエージェントの他の作業の完了を待っています",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "スキップ: 前回の実行は使用上限の解除を待っています",
+  "status.agent.routineSkippedRunWaitsSignIn": "スキップ: 前回の実行はプロバイダーへのサインインを待っています",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "スキップ: 前回の実行は OpenBot を実行しているコンピューターの空きを待っています",
+  "status.agent.routineSkippedRunWaitsProvider": "スキップ: 前回の実行はプロバイダーの起動を待っています",
   "status.agent.routineSkippedUsageLimit": "スキップ: 使用量の上限に達しました",
   "status.agent.modelSwitchedForError": "プロバイダーのエラーが発生しました。{model} に切り替えました。",
   "status.agent.modelSwitchedForSpentBalance":
@@ -48,6 +63,13 @@ export const messages = {
   "status.agent.screenCaptureWindow": "ウィンドウ {name} をキャプチャし、その画像をエージェントのモデルに送信します。",
   "status.agent.screenCaptureRegion":
     "画面の {x}, {y}, {width} × {height} ポイントの領域をキャプチャし、その画像をエージェントのモデルに送信します。",
+  "status.agent.vaultCardPayment":
+    "保存済みカード {card} で {site} に {amount} を支払います: {item}。承認すると、エージェントはカードの上限内でこのサイトでこのカードを使用できます。サイトは「サーバーの設定 > Vault」で削除できます。",
+  "status.agent.vaultCardFillNoAmount":
+    "保存済みカード {card} を {site} に入力します。ページに金額が表示されていません。承認すると、エージェントはカードの上限内でこのサイトでこのカードを使用できます。サイトは「サーバーの設定 > Vault」で削除できます。",
+  "status.agent.vaultCardUsed": "カード {card} を {site} に入力しました ({amount}): {item}",
+  "status.agent.solveSecurityCheck":
+    "このエージェントに {site} のセキュリティチェック（CAPTCHA）を解くことを許可します。承認すると、以降のタスクやルーティンでも同じように解きます。やめるには、エージェントの設定で {site} のメモリを削除してください。自分で解く場合は拒否してください。",
   "status.agent.reportProblem":
     "アプリのバージョンとシステム情報付きで、公開の GitHub issue になります。あなたの名前は表示されません。",
   "status.agent.reportPhoneProblem":
@@ -55,6 +77,10 @@ export const messages = {
   "status.agent.sendIdea": "公開の GitHub issue になります。あなたの名前は表示されません。",
   "status.agent.feedbackRecentErrors": "チャットの最近のエラー:",
   "status.agent.feedbackSameAs": "issue #{issue} に追加します",
+  "status.agent.feedbackKnown": "OpenBot チームに送信しました: {title}\n報告済み",
+  "status.agent.feedbackKnownIssue": "OpenBot チームに送信しました: {title}\nissue #{issue} で追跡中",
+  "status.agent.feedbackDone": "OpenBot チームに送信しました: {title}\n完了",
+  "status.agent.feedbackDoneVersion": "OpenBot チームに送信しました: {title}\nOpenBot {version} で完了",
   "status.agent.feedbackSent": "OpenBot チームに送信しました: {title}",
   "status.agent.feedbackWithdrawn": "GitHub から削除しました: {title}",
   "status.agent.feedbackWithdrawCommand": "レポート #{issue} を GitHub から削除",
@@ -80,6 +106,8 @@ export const messages = {
   "status.agent.workflowDelete":
     "ワークフロー {title} を実行履歴とバージョンごと削除します。実行中のステップは停止します。",
   "status.agent.deleteAgents": "{agents} をチャットとファイルごと削除します。元に戻せません。",
+  "status.agent.deleteAgentsWithProviderHistory":
+    "{agents} をチャット、ファイル、プロバイダーの履歴ごと削除します。Codex はチャットをアーカイブするだけで、プロバイダーの履歴が一部残ることがあります。元に戻せません。",
   "status.agent.nearSignatureReceived": "OpenBot が署名を受け取りました。このタブは閉じてかまいません。",
   "status.agent.nearSignatureUnknown": "OpenBot はこの署名を待っていません。OpenBot でもう一度始めてください。",
   "status.agent.nearPayment":
@@ -103,6 +131,14 @@ export const messages = {
     "エージェントは、あなたのルールの範囲内で再びこのウォレットから支払えるようになります。",
   "status.agent.screenCaptureProgress": "画面のキャプチャを要求しています…",
   "status.agent.screenCaptureReviewing": "画面のキャプチャを確認しています…",
+  "status.agent.meetSearchNotConnected":
+    "Web を検索できませんでした。通話中の Web 検索には ChatGPT が必要です。サーバーの設定 → プロバイダーで接続するか、オンにしてください。",
+  "status.agent.meetSearchUsageLimit":
+    "Web を検索できませんでした。ChatGPT アカウントが使用量の上限に達しました。上限がリセットされたら、もう一度頼んでください。",
+  "status.agent.meetSearchBusy":
+    "Web を検索できませんでした。実行中の検索が多すぎます。1 分後にもう一度頼んでください。",
+  "status.agent.meetSearchFailed":
+    "Web 検索が完了しませんでした。もう一度頼んでください。また失敗する場合は、サーバーの設定 → プロバイダーで ChatGPT を確認してください。",
   "status.agent.browserOpening": "Web ページを開いています…",
   "status.agent.browserReading": "Web ページを読み取っています…",
   "status.agent.browserClicking": "Web ページをクリックしています…",
@@ -151,6 +187,7 @@ export const messages = {
     "メモリー: {saved} 件保存、{updated} 件更新、{forgotten} 件忘却、{notChanged} 件は別のスレッドが先に変更したため未変更。",
   "status.agent.mcpToolCall": "MCP サーバー {name} のツール {tool} を実行します。",
   "status.agent.uiBlockClosedByMessage": "新しいメッセージで閉じられました",
+  "status.agent.emailClosedByMessage": "メールは送信されていません。新しいメッセージで閉じられました。",
   "status.agent.apiKeyScope.label": "保存先",
   "status.agent.apiKeyScope.vault": "すべてのエージェント（Vault）",
   "status.agent.apiKeyScope.agent": "このエージェントのみ",
@@ -188,9 +225,14 @@ export const messages = {
   "status.agent.gmailSend.noSubject": "(件名なし)",
   "status.agent.gmailSend.bodyCut": "メールはもっと長いです。全文は Gmail で下書きを開いて確認してください。",
   "status.agent.outlookSend.bodyCut": "メールはもっと長いです。全文は Outlook で下書きを開いて確認してください。",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail が下のリンクを Google のリダイレクト リンクに変更しました。受信者にはリダイレクト リンクが届きます。元のリンクを送るには、このメールを送信せずに、Gmail で下書きを修正してください。",
   "status.agent.gmailSend.textVersion": "プレーンテキストだけを表示するメールアプリでは、この版が表示されます:",
   "status.agent.gmailSend.send": "メールを送信",
   "status.agent.gmailSend.cancel": "送信しない",
   "status.agent.gmailSend.sendAlways": "送信して今後は確認しない",
   "status.agent.gmailSend.automaticTitle": "このメールを送信します",
+  "status.agent.questionLateSkipped": "この質問はスキップしました。",
+  "status.agent.channelAssignedTo": "{name} に割り当てました。",
+  "status.agent.channelContinuedWith": "{name} が既存の作業を続けます。",
 } as const satisfies PartialTranslation<typeof source>;

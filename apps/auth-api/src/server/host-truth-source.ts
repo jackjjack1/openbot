@@ -12,6 +12,7 @@ import type {
 } from "./host-truth-object";
 import { hostTruthSource } from "./host-truth-outbox";
 import { CheckingLiveCredential, LIVE_CREDENTIAL_READ_LIMIT, noteLiveCheck } from "./live-credential";
+import { type ObjectFailure, objectFailure } from "./object-failure";
 import { locationTruthAnswerCache, type TruthAnswerCache } from "./truth-answer-cache";
 
 const HOST_TRUTH_ANSWER_MAX_AGE_MS = 60_000;
@@ -29,16 +30,6 @@ export interface HostTruthSourceBindings {
 }
 
 type Unavailable = { readonly state: "unavailable" };
-type ObjectFailure =
-  | "overloaded"
-  | "remote"
-  | "connection_lost"
-  | "transient"
-  | "code_updated"
-  | "reset"
-  | "internal"
-  | "timeout"
-  | "other";
 type ObjectReply<A> = A | { readonly state: "slow" } | { readonly state: "failed"; readonly failure: ObjectFailure };
 type JoinedReply =
   | { readonly state: "joined"; readonly answer: HostTruthHostSessionsAnswer }
@@ -79,10 +70,26 @@ export interface HostTruthSourceStore {
   readonly copy: (hostId: string) => Effect.Effect<void>;
 }
 
+interface HostTruthSourceSessions {
+  readonly cached: (
+    hostId: string,
+    sessionId: string,
+    now: number,
+  ) => Effect.Effect<Valid<HostTruthSessionAnswer> | null>;
+  readonly keep: (
+    hostId: string,
+    sessionId: string,
+    answer: Valid<HostTruthSessionAnswer>,
+    cachedAt: number,
+  ) => Effect.Effect<void>;
+  readonly count: (kind: string, now: number) => void;
+}
+
 export interface HostTruthSourceOptions {
   readonly repair: (hostId: string, now: number) => Effect.Effect<void>;
   readonly schedule: ((work: Effect.Effect<void>) => void) | null;
   readonly cache?: TruthAnswerCache;
+  readonly sessions?: HostTruthSourceSessions | undefined;
 }
 
 const Role = Schema.Literals(["owner", "admin", "member"]);
@@ -121,20 +128,6 @@ const decodeHost = Schema.decodeUnknownOption(Schema.fromJsonString(CachedHost))
 const decodeSession = Schema.decodeUnknownOption(Schema.fromJsonString(CachedSession));
 
 const sharedCache = locationTruthAnswerCache();
-
-function objectFailure(error: unknown): ObjectFailure {
-  const flags = typeof error === "object" && error !== null ? error : {};
-  if ("overloaded" in flags && flags.overloaded === true) return "overloaded";
-  const message = error instanceof Error ? error.message : String(error);
-  if (/network connection lost|connection reset|disconnected/i.test(message)) return "connection_lost";
-  if (/transient/i.test(message)) return "transient";
-  if (/code (was|has been) updated/i.test(message)) return "code_updated";
-  if (/reset|memory limit/i.test(message)) return "reset";
-  if (/internal error/i.test(message)) return "internal";
-  if (/timed? ?out/i.test(message)) return "timeout";
-  if ("remote" in flags && flags.remote === true) return "remote";
-  return "other";
-}
 
 function objectCall<A>(
   call: () => Promise<A>,
@@ -181,7 +174,7 @@ function needsRepair(state: string): boolean {
   return state === "unsynced" || state === "stale";
 }
 
-function hostTruthSourceOn(bindings: HostTruthSourceBindings): boolean {
+export function hostTruthSourceOn(bindings: HostTruthSourceBindings): boolean {
   return (
     hostTruthSource(bindings) !== "d1" &&
     bindings.HOST_TRUTH_MODE?.trim() === "read" &&
@@ -198,12 +191,13 @@ export function hostTruthSourceStore(
   if (!namespace || !hostTruthSourceOn(bindings)) return null;
   const cache = options.cache ?? sharedCache;
   const stub = (hostId: string) => namespace.get(namespace.idFromName(hostId));
-  const keep = (key: string, value: unknown, now: number): Effect.Effect<void> => {
-    const stored = cache.put(key, JSON.stringify(value), now);
-    if (!options.schedule) return stored;
-    options.schedule(stored);
+  const later = (work: Effect.Effect<void>): Effect.Effect<void> => {
+    if (!options.schedule) return work;
+    options.schedule(work);
     return Effect.void;
   };
+  const keep = (key: string, value: unknown, now: number): Effect.Effect<void> =>
+    later(cache.put(key, JSON.stringify(value), now));
 
   const ask = Effect.fn("HostTruthSource.ask")(function* <A extends { readonly state: string }>(
     hostId: string,
@@ -275,16 +269,28 @@ export function hostTruthSourceStore(
     return found ?? UNAVAILABLE;
   });
 
+  const sessions = options.sessions;
+
   const session = Effect.fn("HostTruthSource.session")(function* (
     hostId: string,
     sessionId: string,
     now: number,
   ): Effect.fn.Return<SourceSession> {
+    const local = sessions && !(yield* CheckingLiveCredential) ? sessions : null;
+    const cached = local ? yield* local.cached(hostId, sessionId, now) : null;
+    if (local && cached && cached.session.expires_at > now) {
+      local.count("open.session.cached", now);
+      return cached;
+    }
     const reply = yield* ask<HostTruthSessionAnswer>(
       hostId,
       now,
       async () => await stub(hostId).readTruthSession(sessionId, now),
     );
+    if (local) {
+      local.count("open.session.read", now);
+      if (reply.state === "valid") yield* later(local.keep(hostId, sessionId, reply, now));
+    }
     return yield* settleSession(hostId, sessionId, reply, now);
   });
 

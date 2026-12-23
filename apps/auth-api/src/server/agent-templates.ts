@@ -9,7 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Result, Schema } from "effect";
-import { AgentMarketplaceError } from "./agent-marketplace";
+import { AgentMarketplaceError, approvedSkillVersions, isSameSkillVersion } from "./agent-marketplace";
 import { encodeBase64Url } from "./crypto";
 import { marketplaceCreatorName } from "./marketplace-pagination";
 import { MarketplaceStorage } from "./marketplace-storage";
@@ -327,18 +327,11 @@ export class AgentTemplates {
       Effect.gen({ self: this }, function* () {
         const bindings = yield* MarketplaceStorage;
 
-        for (const skill of snapshot.skills) {
-          if (skill.kind !== "marketplace") continue;
-          const row = yield* marketplaceCall(() =>
-            bindings.DB.prepare(
-              `SELECT versions.version, skills.slug
-         FROM marketplace_skill_versions versions JOIN marketplace_skills skills ON skills.id = versions.skill_id
-         WHERE versions.id = ? AND versions.skill_id = ? AND versions.status = 'approved'`,
-            )
-              .bind(skill.versionId, skill.skillId)
-              .first<{ version: number; slug: string }>(),
-          );
-          if (!row || row.version !== skill.version || row.slug !== skill.slug)
+        const skills = snapshot.skills.filter((skill) => skill.kind === "marketplace");
+        const approved = yield* marketplaceCall(() => approvedSkillVersions(bindings.DB, skills));
+        for (const skill of skills) {
+          const row = approved.get(skill.versionId);
+          if (!row || !isSameSkillVersion(row, skill))
             return yield* Effect.fail(
               marketplaceError(
                 new AgentMarketplaceError(400, "invalid_skill", `The skill ${skill.name} is not an approved version.`),

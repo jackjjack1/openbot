@@ -132,12 +132,18 @@ function codexKeepsHostedWebSearch(config: unknown): boolean {
   return codexWebSearchChosen(config) || codexRoutesToOpenai(config) || codexRoutesToAzure(config);
 }
 
-export const readCodexKeepsHostedWebSearch = Effect.fn("Agent.readCodexKeepsHostedWebSearch")(function* (
+export interface CodexModelRoute {
+  readonly routesToOpenai: boolean;
+  readonly keepsHostedWebSearch: boolean;
+}
+
+export const readCodexModelRoute = Effect.fn("Agent.readCodexModelRoute")(function* (
   client: AgentClient,
   timeoutMs: number,
 ) {
   const response = yield* client.request("config/read", { includeLayers: false }, decodeRecordResponse, timeoutMs);
-  return codexKeepsHostedWebSearch(getRecord(response, "config"));
+  const config = getRecord(response, "config");
+  return { routesToOpenai: codexRoutesToOpenai(config), keepsHostedWebSearch: codexKeepsHostedWebSearch(config) };
 });
 
 export const readCodexModelSource = Effect.fn("Agent.readCodexModelSource")(function* (

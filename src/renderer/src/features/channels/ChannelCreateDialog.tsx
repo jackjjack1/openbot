@@ -14,6 +14,7 @@ import {
   X,
 } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
+import { agentTint } from "@openbot/ui/features/agents/agent-tint";
 import { ChannelMemberRow } from "@openbot/ui/features/channels/ChannelMemberRow";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, createStore, For, onSettled, Show, snapshot } from "solid-js";
@@ -130,6 +131,7 @@ export function ChannelCreateDialog() {
                               <Checkbox
                                 id={`channel-member-${agent.id}`}
                                 checked={draft.members.some((member) => member.agentId === agent.id)}
+                                tint={agentTint(agent)}
                                 onChange={(event) => toggle(agent.id, event.currentTarget.checked)}
                               />
                             }

@@ -218,6 +218,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "第一個之後的每個 Cursor 帳號都使用 API 金鑰。在 Cursor 控制台的 Integrations 中建立金鑰，然後貼上到這裡。金鑰儲存在主機上。",
   "provider.cursorKey.label": "Cursor API 金鑰",
+  "provider.openCodeAccountKey.title": "新增 OpenCode Go 帳號",
+  "provider.openCodeAccountKey.description":
+    "第一個之後的每個 OpenCode 帳號都使用一個 OpenCode Go 金鑰。在 OpenCode 控制台中建立金鑰並貼上到這裡。金鑰儲存在這台電腦上。",
+  "provider.openCodeAccountKey.descriptionHost":
+    "第一個之後的每個 OpenCode 帳號都使用一個 OpenCode Go 金鑰。在 OpenCode 控制台中建立金鑰並貼上到這裡。金鑰儲存在主機上。",
   "provider.inceptionKey.title": "Inception API 金鑰",
   "provider.inceptionKey.description":
     "在這台電腦上儲存 Inception API 金鑰後即可使用 Mercury 模型。OpenBot 會在它自己下載的 Pi CLI 中執行這些模型。",
@@ -341,6 +346,9 @@ export const messages = {
   "provider.settings.geminiKeyInUse": "Gemini 使用此金鑰，而不是你的 Google AI 方案。不會顯示該方案的用量。",
   "provider.settings.geminiKeyReplacesAccount":
     "已儲存的 Gemini API 金鑰代替 Google 登入使用。要使用 Google 方案及其模型，請刪除該金鑰。",
+  "provider.settings.claudeKeyAlternative":
+    "或使用 Anthropic API 金鑰。沒有 Claude 方案也能用，Anthropic 按金鑰對每個請求計費。",
+  "provider.settings.claudePlanHint": "登入 Claude 需要包含 Claude Code 的 Claude 方案。",
   "provider.settings.museKeyInUse": "Muse 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
   "provider.settings.addKey": "新增金鑰",
   "provider.settings.changeKey": "更改金鑰",

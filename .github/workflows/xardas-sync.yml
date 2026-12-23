@@ -1,0 +1,33 @@
+name: xardas sync
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: xardas-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: vars.XARDAS_HOME != ''
+    runs-on: [xardas]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: openbot-hub/xardas
+          ref: 68c856e16eddc1c4d19d1e4235ecef62a8d86e00
+          token: ${{ secrets.XARDAS_READ_TOKEN }}
+          path: .xardas
+          persist-credentials: false
+      - uses: ./.xardas
+        with:
+          command: sync
+          home: ${{ vars.XARDAS_HOME }}

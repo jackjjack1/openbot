@@ -60,6 +60,7 @@ interface FakeCall {
     recipientAgentIds?: string[];
     text?: string;
     expectsReply?: boolean;
+    replyToMessageId?: string;
   };
 }
 
@@ -102,6 +103,7 @@ const finish = (turn) => {
   }
   if (turn.silentFail) return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed" } } });
   if (turn.quietHang) return;
+  if (turn.quietEmptyRetry) return write({ method: "openbot/quiet-turn-empty-answer", params: { threadId, turnId } });
   if (turn.noFinal) return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
   if (turn.emptyAnswer) {
     write({ method: "error", params: { threadId, turnId, message: ${JSON.stringify(NO_ANSWER_ERROR)}, causeCode: "empty_answer" } });
@@ -156,7 +158,7 @@ const answer = (message) => {
       const named = answered || /<<CALLS([\\s\\S]*?)CALLS>>/.exec(task);
       const next = /<<NEXT([\\s\\S]*?)NEXT>>/.exec(task);
       const request = !named && task.includes("TEAMMATE-REQUEST") ? /Message from OpenBot teammate .*? \\(([^()\\s]+)\\)\\.\\nMessage ID: (\\S+)/.exec(task) : null;
-      const requestReply = request && { tool: "send_message", arguments: { recipientAgentIds: [request[1]], replyToMessageId: request[2], text: "Status: done\\nResult: The build passed.\\nEvidence: none", expectsReply: false } };
+      const requestReply = request && { tool: "send_message", arguments: { recipientAgentIds: [request[1]], replyToMessageId: request[2], text: task.includes("PLACEHOLDER-RESULT") ? "Status: done\\nResult: The cache is warm. PLACEHOLDER-REPLY <<ANSWERNo response requested.ANSWER>>" : "Status: done\\nResult: The build passed.\\nEvidence: none", expectsReply: false } };
       const textOnly = task.includes("TEAMMATE-REQUEST-TEXT") || task.includes("TEAMMATE-REQUEST-FILLER");
       const filler = task.includes("FILLER") ? "(empty)" : null;
       const turnCalls = named ? JSON.parse(named[1]) : task.includes("TEAMMATE-REQUEST-NOREPLY") ? [] : textOnly ? [requestReply] : requestReply ? [{ tool: "routine_no_update", arguments: {} }, requestReply, { tool: "routine_no_update", arguments: {} }] : task.includes("TEAMMATE-QUIET") ? [{ tool: "routine_no_update", arguments: {} }] : [];
@@ -177,7 +179,7 @@ const answer = (message) => {
       }
       const answerOverride = answered ? null : /<<ANSWER([\\s\\S]*?)ANSWER>>/.exec(task);
       const reply = answerOverride ? answerOverride[1] : next ? "Relay report <<CALLS" + next[1] + "CALLS>>" : filler ? filler : textOnly ? "The result went to the teammate." : turnCalls.length ? ${JSON.stringify(FAILED_ANSWER)} : "All good.";
-      return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, holdReply: start < 0 && task.includes("SHOWN-ASK"), providerFail: task.includes("PROVIDER-FAIL"), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
+      return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, holdReply: start < 0 && task.includes("SHOWN-ASK"), providerFail: task.includes("PROVIDER-FAIL"), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG"), quietEmptyRetry: task.includes("QUIET-EMPTY-RETRY"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
     }
     case "turn/interrupt": {
       log({ method: "turn/interrupt", threadId: params.threadId, turnId: params.turnId });
@@ -411,6 +413,11 @@ try {
   const quietOk = createRoutine(checker.id, "Quiet ok", `Check quietly. NOTICE ${calls(noUpdate)}`);
   const quietEmpty = createRoutine(checker.id, "Quiet empty", `Check quietly. EMPTY-ANSWER ${calls(noUpdate)}`);
   const quietHang = createRoutine(checker.id, "Quiet hang", `Check quietly. QUIET-HANG ${calls(noUpdate)}`);
+  const quietEmptyRetry = createRoutine(
+    checker.id,
+    "Quiet empty retry",
+    `Check quietly. QUIET-EMPTY-RETRY ${calls(noUpdate)}`,
+  );
   const quietLoop = createRoutine(checker.id, "Quiet loop", "Check quietly. QUIET-LOOP");
   const quietSteps = createRoutine(
     checker.id,
@@ -569,6 +576,12 @@ try {
   };
   const textRequest = await requestTurnOf("Check the docs build. TEAMMATE-REQUEST-TEXT");
   pass(
+    "The prompt of a teammate request says that the user can read the answer that stays in the chat",
+    textRequest.turn.text?.includes("The user can read your written answer in this chat.") === true &&
+      !textRequest.turn.text.includes("The user does not see your written answer"),
+    textRequest.turn.text,
+  );
+  pass(
     "An answered teammate request keeps the agent's text answer in the chat without the no-update tool",
     toolResults(textRequest.turn.turnId, "send_message")[0]?.result?.success === true &&
       toolResults(textRequest.turn.turnId, "routine_no_update").length === 0 &&
@@ -609,6 +622,109 @@ try {
       fillerResult.event.quiet !== true &&
       latestTurnAnswer(fillerResult.answers, fillerResult.turn.turnId)?.text === "(empty)",
     fillerResult,
+  );
+  const placeholderAsk: FakeCall = {
+    tool: "send_message",
+    arguments: {
+      recipientAgentIds: [relay.id],
+      text: "Check the cache build. TEAMMATE-REQUEST-TEXT PLACEHOLDER-RESULT",
+    },
+  };
+  await runCauseEffect(agents.sendMessage({ agentId: checker.id, text: `Ask the relay. ${calls(placeholderAsk)}` }));
+  const placeholderTurn = await waitFor("the turn on the relay's result", () =>
+    fakeEntries().find(
+      (entry) =>
+        entry.method === "turn/start" &&
+        entry.text?.includes("PLACEHOLDER-REPLY") === true &&
+        entry.text.includes("This replies to message:"),
+    ),
+  );
+  const placeholderEvent = await waitFor("the turn-completed of the relay's result", () =>
+    events.find((event) => event.type === "turn-completed" && event.turnId === placeholderTurn.turnId),
+  );
+  const placeholderAnswers = store.database.readTurnAssistantMessages(checker.id, placeholderTurn.turnId);
+  pass(
+    'A teammate\'s result turn that ends with only "No response requested." shows no answer and no error',
+    placeholderEvent.type === "turn-completed" &&
+      placeholderEvent.status === "completed" &&
+      placeholderAnswers.every((message) => message.text.trim() !== "No response requested.") &&
+      latestTurnAnswer(placeholderAnswers, placeholderTurn.turnId) === undefined,
+    { placeholderTurn, placeholderEvent, placeholderAnswers },
+  );
+  const userPlaceholderReceipt = await runCauseEffect(
+    agents.sendMessage({ agentId: checker.id, text: `Any news? ${finalAnswer("No response requested.")}` }),
+  );
+  const userPlaceholderId = userPlaceholderReceipt.deliveries[0]?.id;
+  assert.ok(userPlaceholderId);
+  const userPlaceholder = await waitFor("the user turn that answers the placeholder phrase", () => {
+    const found = mailbox.getDelivery(userPlaceholderId)?.delivery;
+    return ended(found?.status) ? found : null;
+  });
+  pass(
+    'A turn that the user started keeps an answer "No response requested."',
+    turnAnswer(checker.id, userPlaceholder.turnId ?? "") === "No response requested.",
+    userPlaceholder,
+  );
+  const placeholderRequest = await requestTurnOf(
+    `Check the queue build. TEAMMATE-REQUEST-NOREPLY ${finalAnswer("No response requested.")}`,
+  );
+  const placeholderRequestId = /Message ID: (\S+)/.exec(placeholderRequest.turn.text ?? "")?.[1];
+  const placeholderRequestResults = await waitFor("the result for the placeholder request", () => {
+    const results = agents
+      .listQueue(relay.id)
+      .deliveries.filter(
+        (delivery) =>
+          delivery.sender.kind === "agent" &&
+          delivery.sender.agentId === checker.id &&
+          delivery.replyToMessageId === placeholderRequestId,
+      );
+    return results.length > 0 && results;
+  });
+  pass(
+    'A teammate request with no reply keeps an answer "No response requested." because it is the only result',
+    placeholderRequest.event.type === "turn-completed" &&
+      latestTurnAnswer(placeholderRequest.answers, placeholderRequest.turn.turnId)?.text === "No response requested." &&
+      placeholderRequestResults.length === 1 &&
+      placeholderRequestResults[0]?.text.includes("No response requested.") === true,
+    { placeholderRequest, placeholderRequestResults },
+  );
+  const followUpReplyTo = repliesToRelay[0]?.messageId;
+  assert.ok(followUpReplyTo);
+  const followUp: FakeCall = {
+    tool: "send_message",
+    arguments: {
+      recipientAgentIds: [checker.id],
+      replyToMessageId: followUpReplyTo,
+      text: `Is the release build still green? ${finalAnswer("No response requested.")}`,
+    },
+  };
+  await runCauseEffect(agents.sendMessage({ agentId: relay.id, text: `Follow up. ${calls(followUp)}` }));
+  const followUpTurn = await waitFor("the turn of the follow-up request", () =>
+    fakeEntries().find(
+      (entry) =>
+        entry.method === "turn/start" &&
+        entry.text?.includes("Is the release build still green?") === true &&
+        !entry.text.includes("<<CALLS"),
+    ),
+  );
+  const followUpMessageId = /Message ID: (\S+)/.exec(followUpTurn.text ?? "")?.[1];
+  const followUpResults = await waitFor("the result for the follow-up request", () => {
+    const results = agents
+      .listQueue(relay.id)
+      .deliveries.filter(
+        (delivery) =>
+          delivery.sender.kind === "agent" &&
+          delivery.sender.agentId === checker.id &&
+          delivery.replyToMessageId === followUpMessageId,
+      );
+    return results.length > 0 && results;
+  });
+  pass(
+    'A follow-up request in a reply keeps an answer "No response requested." because it is the only result',
+    turnAnswer(checker.id, followUpTurn.turnId) === "No response requested." &&
+      followUpResults.length === 1 &&
+      followUpResults[0]?.text.includes("No response requested.") === true,
+    { followUpTurn, followUpResults },
   );
   const unanswered = await requestTurnOf("Check the site build. TEAMMATE-REQUEST-NOREPLY");
   const unansweredMessageId = /Message ID: (\S+)/.exec(unanswered.turn.text ?? "")?.[1];
@@ -833,6 +949,25 @@ try {
       quietHangRun.delivery.status === "completed" &&
       fakeEntries().some((entry) => entry.method === "turn/interrupt" && entry.turnId === quietHangRun.delivery.turnId),
     quietHangRun.run,
+  );
+  const quietEmptyRetryStarted = Date.now();
+  const quietEmptyRetryRun = await settledRun(
+    "Quiet empty retry",
+    await runCauseEffect(
+      agents.runRoutineFromAutomation({ agentId: checker.id, routineId: quietEmptyRetry.id, payload: "" }),
+    ),
+    20_000,
+  );
+  pass(
+    "A script run whose provider retries an empty reply after routine_no_update ends as succeeded at once",
+    quietEmptyRetryRun.run.status === "succeeded" &&
+      !quietEmptyRetryRun.run.error &&
+      quietEmptyRetryRun.delivery.status === "completed" &&
+      Date.now() - quietEmptyRetryStarted < 15_000 &&
+      fakeEntries().some(
+        (entry) => entry.method === "turn/interrupt" && entry.turnId === quietEmptyRetryRun.delivery.turnId,
+      ),
+    { run: quietEmptyRetryRun.run, ms: Date.now() - quietEmptyRetryStarted },
   );
   const quietLoopStarted = Date.now();
   const quietLoopRun = await settledRun(

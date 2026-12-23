@@ -13,6 +13,7 @@ import {
   EMAIL_LINK_ROUTES,
   EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
+  EMAIL_SENT_RECIPIENT_CAPABILITY,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_TEMPLATE_ROUTES,
@@ -206,7 +207,12 @@ export async function routeEmail(
       return json(200, await run(email.removeAccount(parse(parseEmailAccountRef, body))));
     case EMAIL_ROUTES.list: {
       const input = parse(parseEmailList, body);
-      return json(200, fittedList(await run(email.list(input)), input.folderPath));
+      const page = await run(email.list(input));
+      if (!capabilities.has(EMAIL_SENT_RECIPIENT_CAPABILITY) && page.threads.some((thread) => thread.sentRecipient)) {
+        const threads = page.threads.map(({ sentRecipient: _, ...thread }) => thread);
+        return json(200, fittedList({ ...page, threads }, input.folderPath));
+      }
+      return json(200, fittedList(page, input.folderPath));
     }
     case EMAIL_ROUTES.thread:
       return json(200, fittedThread(await run(email.thread(parse(parseEmailThread, body)))));

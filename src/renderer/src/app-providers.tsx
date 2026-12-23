@@ -73,7 +73,7 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
   const stableConversation = createStableConversationState(
     { onTypingChange: secondaryWindow ? () => undefined : notifyTeamTyping },
     !secondaryWindow,
-    readStoredComposerDrafts(),
+    readStoredComposerDrafts(!secondaryWindow),
   );
   if (!secondaryWindow) followBrowserWindowEvents(stableConversation);
   const creditModels = createCreditModels(() => appPort().credits.getCatalog());

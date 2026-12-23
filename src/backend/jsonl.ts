@@ -29,14 +29,62 @@ export function limitLineLength(overflow: () => Error, limitBytes = PROVIDER_LIN
   });
 }
 
-export class JsonLineDecoder {
+export class LineSplitter {
+  readonly #overflow: () => Error;
   readonly #limitBytes: number;
   #parts: Buffer[] = [];
   #held = 0;
+
+  constructor(overflow: () => Error, limitBytes = PROVIDER_LINE_LIMIT_BYTES) {
+    this.#overflow = overflow;
+    this.#limitBytes = limitBytes;
+  }
+
+  *push(chunk: Buffer): Generator<Buffer, void> {
+    let start = 0;
+    for (let newline = chunk.indexOf(NEWLINE); newline >= 0; newline = chunk.indexOf(NEWLINE, start)) {
+      const line = this.#take(chunk.subarray(start, newline));
+      start = newline + 1;
+      yield line;
+    }
+    if (start === chunk.length) return;
+    this.#count(chunk.length - start);
+    this.#parts.push(Buffer.from(chunk.subarray(start)));
+  }
+
+  end(): Buffer {
+    return this.#take(Buffer.alloc(0));
+  }
+
+  #take(tail: Buffer): Buffer {
+    this.#count(tail.length);
+    const line = this.#parts.length ? Buffer.concat([...this.#parts, tail]) : tail;
+    this.#clear();
+    return line;
+  }
+
+  #count(bytes: number): void {
+    this.#held += bytes;
+    if (this.#held <= this.#limitBytes) return;
+    this.#clear();
+    throw this.#overflow();
+  }
+
+  #clear(): void {
+    this.#parts = [];
+    this.#held = 0;
+  }
+}
+
+export class JsonLineDecoder {
+  readonly #lines: LineSplitter;
   #overflowed = false;
 
   constructor(limitBytes = PROVIDER_LINE_LIMIT_BYTES) {
-    this.#limitBytes = limitBytes;
+    this.#lines = new LineSplitter(() => {
+      this.#overflowed = true;
+      return new LineTooLongError("Codex");
+    }, limitBytes);
   }
 
   push(chunk: Uint8Array | string): RpcMessage[] {
@@ -46,42 +94,18 @@ export class JsonLineDecoder {
       ? Buffer.from(chunk, "utf8")
       : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.length);
     const messages: RpcMessage[] = [];
-    let start = 0;
-    for (let newline = bytes.indexOf(NEWLINE); newline >= 0; newline = bytes.indexOf(NEWLINE, start)) {
-      const line = this.#takeLine(bytes.subarray(start, newline));
-      start = newline + 1;
+    for (const lineBytes of this.#lines.push(bytes)) {
+      const line = lineBytes.toString("utf8").trim();
       if (line) messages.push(this.#parseLine(line));
     }
-    if (start < bytes.length) this.#hold(Buffer.from(bytes.subarray(start)));
     return messages;
   }
 
   end(chunk?: Uint8Array | string): RpcMessage[] {
     const messages = chunk ? this.push(chunk) : [];
-    const trailing = this.#takeLine(Buffer.alloc(0));
+    const trailing = this.#lines.end().toString("utf8").trim();
     if (trailing) messages.push(this.#parseLine(trailing));
     return messages;
-  }
-
-  #hold(part: Buffer): void {
-    this.#held += part.length;
-    if (this.#held > this.#limitBytes) this.#overflow();
-    this.#parts.push(part);
-  }
-
-  #takeLine(tail: Buffer): string {
-    if (this.#held + tail.length > this.#limitBytes) this.#overflow();
-    const bytes = this.#parts.length ? Buffer.concat([...this.#parts, tail]) : tail;
-    this.#parts = [];
-    this.#held = 0;
-    return bytes.toString("utf8").trim();
-  }
-
-  #overflow(): never {
-    this.#parts = [];
-    this.#held = 0;
-    this.#overflowed = true;
-    throw new LineTooLongError("Codex");
   }
 
   #parseLine(line: string): RpcMessage {

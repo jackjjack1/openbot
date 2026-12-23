@@ -24,6 +24,7 @@ import {
   pointOutside,
   type Rect,
   RectSchema,
+  SCALE,
   screenshot,
   startDesktopAndRecorder,
   startHarness,
@@ -124,7 +125,10 @@ const StatsSchema = Schema.Struct({
   aboveAppsWindows: Schema.Number,
 });
 type Stats = typeof StatsSchema.Type;
+const ShapesSchema = Schema.Struct({ bounding: Schema.Array(RectSchema), input: Schema.Array(RectSchema) });
+type Shapes = typeof ShapesSchema.Type;
 const decodeIsland = Schema.decodeUnknownSync(IslandInfoSchema);
+const decodeShapes = Schema.decodeUnknownSync(ShapesSchema);
 const decodeNumbers = Schema.decodeUnknownSync(Schema.Array(Schema.Number));
 const decodeStats = Schema.decodeUnknownSync(StatsSchema);
 const decodeString = Schema.decodeUnknownSync(Schema.String);
@@ -304,6 +308,20 @@ try {
   desktop.move(AWAY.x, AWAY.y);
   steps.push({ step: "the pointer on the idle island moves it again" });
 
+  await app.hideIdleIsland();
+  await until(async () => (await app.stats()).regions.at(-1)?.rects.length === 0, "the hidden idle island");
+  const hidden = await until(async () => {
+    const shapes = await app.shapes();
+    return shapes.input.length === 0 && shapes.bounding.length === 1 ? shapes : undefined;
+  }, "a drawing shape and no click area on the hidden idle island");
+  const drawnPixels = hidden.bounding.reduce((sum, rect) => sum + rect.width * rect.height, 0);
+  assert.ok(
+    drawnPixels <= Math.ceil(SCALE) ** 2,
+    `the hidden idle island draws at most one point (${drawnPixels} pixels)`,
+  );
+  screenshot(session, "08-idle-hidden");
+  steps.push({ step: "hidden idle island keeps a drawing shape", detail: hidden });
+
   stats = await app.stats();
   assert.deepEqual(stats.unhandled, [], "the island renderer calls no missing IPC channel");
   assert.equal(stats.aboveAppsWindows, 1, "the app has one island window: one display");
@@ -351,6 +369,8 @@ interface App {
   island: () => Promise<IslandInfo>;
   stats: () => Promise<Stats>;
   publish: (presentation: DynamicIslandPresentation) => Promise<void>;
+  shapes: () => Promise<Shapes>;
+  hideIdleIsland: () => Promise<void>;
   eval: <A>(target: "island" | "main", js: string, decode: (value: unknown) => A) => Promise<A>;
   quit: () => Promise<void>;
 }
@@ -358,6 +378,8 @@ interface App {
 type Command =
   | { op: "island" }
   | { op: "stats" }
+  | { op: "shapes" }
+  | { op: "hideIdleIsland" }
   | { op: "publish"; presentation: DynamicIslandPresentation }
   | { op: "eval"; target: "island" | "main"; js: string };
 
@@ -367,6 +389,8 @@ function islandApp(harness: Harness<Command>): App {
     island: () => harness.send({ op: "island" }, decodeIsland),
     stats: () => harness.send({ op: "stats" }, decodeStats),
     publish: (presentation) => harness.send({ op: "publish", presentation }, () => undefined),
+    shapes: () => harness.send({ op: "shapes" }, decodeShapes),
+    hideIdleIsland: () => harness.send({ op: "hideIdleIsland" }, () => undefined),
     eval: (target, js, decode) => harness.send({ op: "eval", target, js }, decode),
     quit: harness.quit,
   };

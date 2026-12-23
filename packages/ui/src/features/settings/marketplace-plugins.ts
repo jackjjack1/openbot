@@ -1,5 +1,5 @@
 import type { MacAutomationTarget, McpServerConfig, McpTransport, SkillCategory } from "@openbot/contracts/ipc";
-import { mcpAccountFragment, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
+import { isMcpAppAccount, mcpAccountFragment, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { isListingUrl, type McpAuth, mcpFlowFields } from "@openbot/contracts/mcp-connect-flows";
 
 export interface MarketplacePluginPrompt {
@@ -31,12 +31,15 @@ export function isPluginAppConfig(config: McpServerConfig, app: MarketplacePlugi
   const server = app.server;
   if (config.transport !== server.transport) return false;
   if (server.transport === "http") {
-    if (mcpAccountFragment(config.url) === null && config.name !== server.name) return false;
-    const url = withoutMcpAccountFragment(config.url);
-    if (url === server.url) return true;
+    if (config.transport !== "http") return false;
     const userLink = (server.auth ?? []).some((flow) => mcpFlowFields(flow).some((field) => field.url));
-    if (userLink && isListingUrl(url, server.url)) return true;
-    return (server.earlierUrls ?? []).some((earlier) => isListingUrl(url, earlier));
+    return isMcpAppAccount(
+      config,
+      server,
+      (url) =>
+        (userLink && isListingUrl(url, server.url)) ||
+        (server.earlierUrls ?? []).some((earlier) => isListingUrl(url, earlier)),
+    );
   }
   if (config.name !== server.name) return false;
   return (

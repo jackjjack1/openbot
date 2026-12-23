@@ -34,6 +34,8 @@ import {
   type CustomProviderSummary,
   isCustomProviderResult,
   isCustomProviderSummary,
+  isUnreadableCustomProvider,
+  type UnreadableCustomProvider,
 } from "./ipc-custom-providers";
 import { decodeMcpSignInRelayPage } from "./ipc-mcp-servers";
 import { isDynamicRecord, isHttpsUrl, isNumber, isOneOf, isString } from "./runtime-values";
@@ -288,6 +290,12 @@ function runtimeRows(rows: readonly unknown[]): Map<string, unknown> {
 
 export function decodeCustomProviderSummaries(value: unknown): CustomProviderSummary[] {
   if (!Array.isArray(value) || !value.every(isCustomProviderSummary)) throw new Error("Invalid custom providers.");
+  return value;
+}
+
+export function decodeUnreadableCustomProviders(value: unknown): UnreadableCustomProvider[] {
+  if (!Array.isArray(value) || !value.every(isUnreadableCustomProvider))
+    throw new Error("Invalid unreadable custom providers.");
   return value;
 }
 

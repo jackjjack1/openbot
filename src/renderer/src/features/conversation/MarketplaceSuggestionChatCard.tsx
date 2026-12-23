@@ -1,19 +1,18 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
-import { connectorSummary } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
 import { CONNECTOR_LISTINGS } from "@openbot/ui/features/connectors/connector-catalog";
 import { isConnectorId } from "@openbot/ui/features/connectors/connectors";
 import {
   MarketplaceSuggestionCard,
   type MarketplaceSuggestionState,
 } from "@openbot/ui/features/conversation/MarketplaceSuggestionCard";
-import { isPluginAppConfig } from "@openbot/ui/features/settings/marketplace-plugins";
 import { useText } from "@openbot/ui/text";
-import { createMemo } from "solid-js";
+import { createEffect, createMemo } from "solid-js";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
 import { marketplacePlugins } from "../settings/marketplace-plugin-source";
 import { localizedPlugin } from "../settings/marketplace-plugin-text";
 import { useConversationViewScope } from "./conversation-scope";
+import { connectorConnectState, pluginConnectState } from "./marketplace-app-state";
 import { dismissMarketplaceSuggestion, marketplaceSuggestionDismissed } from "./marketplace-suggestion-dismissals";
 
 export interface MarketplaceSuggestionChatCardProps {
@@ -35,6 +34,11 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
     const id = props.appId;
     return isConnectorId(id) ? (props.connectors?.get(id) ?? { id, access: "hidden" as const }) : undefined;
   };
+  const watched = createMemo(() => {
+    const entry = connector();
+    return entry?.id === "whatsapp" && "controller" in entry ? entry.controller : null;
+  });
+  createEffect(watched, (controller) => controller?.watch());
   const listing = () => {
     const entry = connector();
     return entry ? CONNECTOR_LISTINGS[entry.id] : undefined;
@@ -45,22 +49,9 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
     const found = plugin();
     return found ? localizedPlugin(found, t).tagline : "";
   };
-  const pluginState = (): MarketplaceSuggestionState => {
-    const apps = plugin()?.apps ?? [];
-    const held = apps.map((app) => (props.mcpServers ?? []).some((config) => isPluginAppConfig(config, app)));
-    if (held.length > 0 && held.every(Boolean)) return "connected";
-    return held.some(Boolean) ? "attention" : "available";
-  };
   const state = (): MarketplaceSuggestionState => {
     const entry = connector();
-    if (!entry) return pluginState();
-    if (entry.access === "loading") return "busy";
-    if (entry.access !== "available") return "unavailable";
-    if (entry.controller.busy()) return "busy";
-    const { status } = connectorSummary(entry.controller.detail, t);
-    if (status === "connected") return "connected";
-    if (status === "connecting") return "busy";
-    return status === "attention" ? "attention" : "available";
+    return entry ? connectorConnectState(entry, t) : pluginConnectState(plugin(), props.mcpServers ?? []);
   };
   const name = () => {
     const known = listing();

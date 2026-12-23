@@ -10,6 +10,7 @@ import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settin
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useBillingState } from "@/features/settings/model/billing";
 import { serverCreditHint, useCreditsState } from "@/features/settings/model/credits";
+import { assistant } from "@/features/shortcuts/assistant-native";
 import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
 import { useSavedCustomWidgets } from "@/features/widgets/model/custom-widget-cache";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
@@ -20,6 +21,7 @@ import {
   Bell,
   CreditCard,
   Gift,
+  Hand,
   Info,
   Languages,
   Layers2,
@@ -125,6 +127,9 @@ export function SettingsScreen() {
         <SettingsRow leading={<RowIcon icon={WandSparkles} />} onPress={() => router.push("/settings/animations")}>
           <Typography.Paragraph>{t("mobile.settings.animations.title")}</Typography.Paragraph>
         </SettingsRow>
+        <SettingsRow leading={<RowIcon icon={Hand} />} onPress={() => router.push("/settings/gestures")}>
+          <Typography.Paragraph>{t("mobile.settings.gestures.title")}</Typography.Paragraph>
+        </SettingsRow>
         <SettingsRow leading={<RowIcon icon={Vibrate} />} onPress={() => router.push("/settings/haptics")}>
           <Typography.Paragraph>{t("mobile.settings.feedback.haptics")}</Typography.Paragraph>
         </SettingsRow>
@@ -150,9 +155,15 @@ export function SettingsScreen() {
         <SettingsRow leading={<RowIcon icon={SquareMenu} />} onPress={() => router.push("/settings/quick-actions")}>
           <Typography.Paragraph>{t("mobile.settings.quickActions.title")}</Typography.Paragraph>
         </SettingsRow>
-        {shortcutsSupported ? (
-          <SettingsRow leading={<RowIcon icon={Layers2} />} onPress={() => router.push("/settings/shortcuts")}>
-            <Typography.Paragraph>{t("mobile.settings.shortcuts.title")}</Typography.Paragraph>
+        {shortcutsSupported || assistant ? (
+          <SettingsRow
+            leading={<RowIcon icon={assistant ? Sparkles : Layers2} />}
+            onPress={() => router.push("/settings/shortcuts")}
+            supportingText={shortcutsSupported ? t("mobile.settings.shortcuts.setup") : undefined}
+          >
+            <Typography.Paragraph>
+              {assistant ? t("mobile.settings.assistant.title") : t("mobile.settings.shortcuts.title")}
+            </Typography.Paragraph>
           </SettingsRow>
         ) : null}
         {widgetsSupported || widgetsSaved ? (

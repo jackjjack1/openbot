@@ -100,6 +100,7 @@ interface BrowserCheck {
   smoke?: boolean;
   quickJs?: boolean;
   fingerprint?: boolean;
+  pagePreload?: boolean;
 }
 
 async function readReport<T>(path: string, schema: z.ZodType<T>) {
@@ -177,10 +178,8 @@ export async function runBrowserFixture(config: BrowserCheck) {
   try {
     await mkdir(output, { recursive: true });
     const flags = [`--fixture-root=${work}`];
-    if (config.fingerprint) {
-      flags.push(`--page-preload=${await runner.preload(output)}`);
-      flags.push(`--arm-page-preload=${await runner.preload(output, true)}`);
-    }
+    if (config.fingerprint || config.pagePreload) flags.push(`--page-preload=${await runner.preload(output)}`);
+    if (config.fingerprint) flags.push(`--arm-page-preload=${await runner.preload(output, true)}`);
     const entry = await runner.entry(name, config.quickJs ? output : work, config.quickJs);
     revision = await sourceRevision();
     const version = await capture(process.execPath, ["--version"], "Unable to read fixture source SHA.");

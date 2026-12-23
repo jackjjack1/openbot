@@ -717,7 +717,14 @@ const hangFirst = (base: D1Database): D1Database => {
     batch: <T>(statements: D1PreparedStatement[]) => base.batch<T>(statements),
     exec: (query) => base.exec(query),
     dump: () => base.dump(),
-    withSession: (constraint) => base.withSession(constraint),
+    withSession: (constraint) => {
+      const session = base.withSession(constraint);
+      return {
+        prepare: (query) => wrap(session.prepare(query)),
+        batch: <T>(statements: D1PreparedStatement[]) => session.batch<T>(statements),
+        getBookmark: () => session.getBookmark(),
+      };
+    },
   };
 };
 const orphanedFirstHost = hangFirst(hostD1);
@@ -766,13 +773,13 @@ const doTwoWriteHandle = hostD1WriteTruth({
 host.prepare("UPDATE host_d1_state SET truth = 'main', closed = 0, reverse = 0 WHERE id = 1").run();
 forgetHostD1Truth(doOneHost);
 check(
-  "CF_VERSION_METADATA shares cached host_d1_state truth across distinct DO HOST_DB handles, keeps each caller's own handle, and invalidates together on forget",
+  "CF_VERSION_METADATA shares cached host_d1_state truth across distinct DO HOST_DB handles, keeps each caller's own handle, invalidates together on forget, and re-reads an unsettled replica truth from the primary",
   doOneTruth === "main" &&
     doTwoTruth === "main" &&
     doOneLog.stateReads === 1 &&
     doTwoReadsBeforeForget === 0 &&
     doTwoTruthAfterForget === "host" &&
-    doTwoLog.stateReads === 1 &&
+    doTwoLog.stateReads === 2 &&
     doTwoWriteHandle !== null &&
     d1Source(doTwoWriteHandle) === doTwoHost,
   {

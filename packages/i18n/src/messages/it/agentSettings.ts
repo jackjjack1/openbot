@@ -44,6 +44,7 @@ export const messages = {
   "agentSettings.folders.inShared": "{folder} è nella cartella condivisa, quindi {agent} può già modificarla",
   "agentSettings.folders.inFolder": "{folder} è in {parent}, che è già aggiunta",
   "agentSettings.folders.protected": "Non puoi aggiungere {folder}: contiene dati di OpenBot o i file di altri agenti",
+  "agentSettings.folders.wholeDrive": "{folder} è un’intera unità. Aggiungi una cartella al suo interno",
   "agentSettings.folders.missing": "{folder} non è una cartella di questo computer",
   "agentSettings.folders.limit": {
     one: "Puoi aggiungere al massimo {count} cartella",
@@ -85,7 +86,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Quando {model} raggiunge il limite di utilizzo prima che {name} inizi a scrivere, {name} ti chiede quale modello usare.",
   "agentSettings.backupModels.introAutomatic":
-    "Quando {model} raggiunge il limite di utilizzo o di spesa, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
+    "Quando {model} raggiunge il limite di utilizzo o di spesa, {name} passa al primo modello disponibile nell'ordine. {name} può cambiare modello anche quando {model} fallisce per un errore del provider.",
   "agentSettings.backupModels.ask": "Chiedi prima di cambiare",
   "agentSettings.backupModels.order": "Ordine",
   "agentSettings.backupModels.listLabel": "Modelli di riserva, in ordine",
@@ -196,11 +197,11 @@ export const messages = {
   "agentSettings.newChat.title": "Nuova chat",
 
   "agentSettings.newChat.description":
-    "L'agente riparte da zero e può ancora consultare questa chat quando serve. La sua configurazione resta.",
+    "L'agente riparte da zero nella chat principale e può ancora consultare i messaggi precedenti quando serve. I thread secondari e la sua configurazione restano.",
   "agentSettings.newChat.button": "Avvia",
   "agentSettings.newChat.confirmTitle": "Vuoi iniziare una nuova chat con {name}?",
   "agentSettings.newChat.confirmDescription":
-    "L’agente riparte da zero e può comunque consultare questa chat quando serve. I messaggi restano visibili sopra un divisore. Istruzioni, modello, strumenti, memorie, workspace e browser non cambiano.",
+    "L’agente riparte da zero nella chat principale e può comunque consultare i messaggi precedenti quando serve. I messaggi restano visibili sopra un divisore. Thread secondari, istruzioni, modello, strumenti, memorie, workspace e browser non cambiano.",
   "agentSettings.newChat.confirm": "Inizia nuova chat",
   "agentSettings.newChat.failed": "La nuova chat non è partita.",
   "agentSettings.newChat.busy": "L'agente sta lavorando. Per iniziare una nuova chat, attendi che finisca o fermalo.",
@@ -272,7 +273,7 @@ export const messages = {
     "Consenti agli script sull’host di inviare messaggi, eseguire routine, rispondere alle domande e accettare o rifiutare le approvazioni",
   "agentSettings.agentNewChat.title": "L'agente avvia nuove chat",
   "agentSettings.agentNewChat.description":
-    "L'agente può avviare una nuova chat quando la sua diventa lunga. Prima salva delle note.",
+    "L'agente può avviare una nuova chat quando la sua diventa lunga. Prima salva delle note. Anche altri agenti possono avviarla per lui.",
   "agentSettings.quickAcknowledgement.title": "Mostra il piano prima delle attività lunghe",
   "agentSettings.quickAcknowledgement.description": "Prima di un'attività lunga, l'agente mostra il suo piano.",
   "agentSettings.emailSendWithoutAsking.title": "Invia email senza chiedere",

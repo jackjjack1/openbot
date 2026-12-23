@@ -14,6 +14,7 @@ import {
   requiredStringColumn,
 } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
+import { cachedStatement } from "./statement-cache";
 
 export interface ProviderHistorySessionInput {
   sessionId: string;
@@ -39,6 +40,11 @@ export interface ProviderHistoryCompactionBatch {
   lastRowId: number | null;
   rows: number;
   bytes: number;
+}
+
+export interface ProviderHistoryItemCursor {
+  itemIndex: number;
+  itemKey: string;
 }
 
 export interface ProviderHistoryStagedTurn {
@@ -77,7 +83,8 @@ const compactedSql = (column: string) => `substr(${column}, 1, ${COMPACTED_PREFI
 const COMPACTION_SCHEMA_VERSION = compactionMigration.version;
 const COMPACTION_BATCH_ROWS = 256;
 const COMPACTION_BATCH_BYTES = 4 * 1024 * 1024;
-const COMPACTION_SCAN_ROWS = 1024;
+const COMPACTION_SCAN_ROWS = 64;
+const COMPACTION_PHASE_MS = 15;
 
 export function compactedItemJson(itemJson: string): string {
   return JSON.stringify(`sha256:${createHash("sha256").update(itemJson).digest("hex")}`);
@@ -128,20 +135,18 @@ export class ProviderHistoryStore {
       const existing = this.#readImport(db, input.sessionId);
       if (!existing) throw new Error(`Unknown provider history session: ${input.sessionId}`);
       const existingTurn = databaseRow(
-        db
-          .prepare(
-            `SELECT complete, imported, turn_status FROM provider_history_turns
+        cachedStatement(
+          db,
+          `SELECT complete, imported, turn_status FROM provider_history_turns
              WHERE session_id = ? AND turn_id = ?`,
-          )
-          .get(input.sessionId, input.fragment.turnId),
+        ).get(input.sessionId, input.fragment.turnId),
       );
       const maxItemRow = databaseRow(
-        db
-          .prepare(
-            `SELECT MAX(item_index) AS max_item_index FROM provider_history_staging
+        cachedStatement(
+          db,
+          `SELECT MAX(item_index) AS max_item_index FROM provider_history_staging
              WHERE session_id = ? AND turn_id = ?`,
-          )
-          .get(input.sessionId, input.fragment.turnId),
+        ).get(input.sessionId, input.fragment.turnId),
       );
       const maxItemIndex = maxItemRow ? optionalNumberColumn(maxItemRow, "max_item_index") : null;
       const itemOffset = input.fragment.itemOffset ?? (maxItemIndex === null ? 0 : maxItemIndex + 1);
@@ -154,7 +159,8 @@ export class ProviderHistoryStore {
           (input.fragment.complete || requiredNumberColumn(existingTurn, "complete") === 1 ? 1 : 0) ||
         optionalStringColumn(existingTurn, "turn_status") !==
           (input.fragment.status ?? optionalStringColumn(existingTurn, "turn_status"));
-      db.prepare(
+      cachedStatement(
+        db,
         `INSERT INTO provider_history_turns
            (session_id, turn_id, turn_status, turn_started_at, complete, imported, updated_at)
          VALUES (?, ?, ?, ?, ?, 0, ?)
@@ -176,7 +182,8 @@ export class ProviderHistoryStore {
         input.fragment.complete ? 1 : 0,
         now,
       );
-      const writeItem = db.prepare(
+      const writeItem = cachedStatement(
+        db,
         `INSERT INTO provider_history_staging
            (session_id, turn_id, item_key, item_index, item_json, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)
@@ -187,7 +194,8 @@ export class ProviderHistoryStore {
            item_json = excluded.item_json,
            updated_at = excluded.updated_at`,
       );
-      const readItem = db.prepare(
+      const readItem = cachedStatement(
+        db,
         `SELECT item_index, item_json FROM provider_history_staging
          WHERE session_id = ? AND turn_id = ? AND item_key = ?`,
       );
@@ -230,12 +238,14 @@ export class ProviderHistoryStore {
         write();
       }
       if (changed) {
-        db.prepare(
+        cachedStatement(
+          db,
           "UPDATE provider_history_turns SET imported = 0, updated_at = ? WHERE session_id = ? AND turn_id = ?",
         ).run(now, input.sessionId, input.fragment.turnId);
       }
       if (changed || existing.state !== "complete" || input.cursor !== undefined) {
-        db.prepare(
+        cachedStatement(
+          db,
           `UPDATE provider_history_imports
            SET cursor_json = ?, state = ?, updated_at = ?
            WHERE session_id = ?`,
@@ -392,55 +402,99 @@ export class ProviderHistoryStore {
     });
   }
 
-  compactImportedTurn(sessionId: string, turnId: string): void {
-    this.#transaction((db) => {
-      if (!hasCompactionSchema(db)) return;
-      const rows = databaseRows(
-        db
-          .prepare(
-            `SELECT s.rowid AS row_id, s.item_json FROM provider_history_staging s
-             JOIN provider_history_turns t ON t.session_id = s.session_id AND t.turn_id = s.turn_id
-             JOIN provider_history_imports i ON i.session_id = s.session_id
-             WHERE s.session_id = ? AND s.turn_id = ? AND s.imported = 1 AND NOT ${compactedSql("s.item_json")}
-               AND t.complete = 1 AND t.imported = 1 AND i.provider IN ${COMPACTED_PROVIDERS_SQL}`,
-          )
-          .all(sessionId, turnId),
-      );
-      compactRows(db, rows);
-    });
+  compactImportedTurn(
+    sessionId: string,
+    turnId: string,
+    after?: ProviderHistoryItemCursor,
+  ): ProviderHistoryItemCursor | null {
+    const db = this.#core.connection;
+    if (!hasCompactionSchema(db)) return null;
+    const rows = this.#readCompactableTurn(sessionId, turnId, after);
+    if (rows.length === 0) return null;
+    const saved = this.#transaction(() => compactRows(db, rows, performance.now() + COMPACTION_PHASE_MS));
+    const lastSaved = rows[saved.rows - 1];
+    return lastSaved
+      ? {
+          itemIndex: requiredNumberColumn(lastSaved, "item_index"),
+          itemKey: requiredStringColumn(lastSaved, "item_key"),
+        }
+      : null;
+  }
+
+  #readCompactableTurn(sessionId: string, turnId: string, after?: ProviderHistoryItemCursor): DynamicRecord[] {
+    const select = this.#core.statement(
+      `SELECT s.rowid AS row_id, s.item_index, s.item_key, s.item_json
+       FROM provider_history_staging s INDEXED BY provider_history_staging_turn
+       WHERE s.session_id = ? AND s.turn_id = ? AND (s.item_index, s.item_key) > (?, ?)
+         AND s.imported = 1 AND NOT ${compactedSql("s.item_json")}
+         AND EXISTS (
+           SELECT 1 FROM provider_history_turns t
+           JOIN provider_history_imports i ON i.session_id = t.session_id
+           WHERE t.session_id = s.session_id AND t.turn_id = s.turn_id
+             AND t.complete = 1 AND t.imported = 1 AND i.provider IN ${COMPACTED_PROVIDERS_SQL}
+         )
+       ORDER BY s.item_index, s.item_key`,
+    );
+    const deadline = performance.now() + COMPACTION_PHASE_MS;
+    const rows: DynamicRecord[] = [];
+    let bytes = 0;
+    for (const value of select.iterate(sessionId, turnId, after?.itemIndex ?? -1, after?.itemKey ?? "")) {
+      const row = databaseRow(value);
+      if (!row) continue;
+      rows.push(row);
+      bytes += Buffer.byteLength(requiredStringColumn(row, "item_json"));
+      if (compactionBatchFull(rows.length, bytes, deadline)) break;
+    }
+    return rows;
   }
 
   compactImportedItems(afterRowId: number): ProviderHistoryCompactionBatch {
-    return this.#transaction((db) => {
-      if (!hasCompactionSchema(db)) return { lastRowId: null, rows: 0, bytes: 0 };
-      const select = db.prepare(
-        `SELECT s.rowid AS row_id, s.item_json FROM provider_history_staging s
-         CROSS JOIN provider_history_turns t ON t.session_id = s.session_id AND t.turn_id = s.turn_id
-         CROSS JOIN provider_history_imports i ON i.session_id = s.session_id
-         WHERE s.rowid > ? AND s.rowid <= ? AND s.imported = 1 AND NOT ${compactedSql("s.item_json")}
-           AND t.complete = 1 AND t.imported = 1 AND i.provider IN ${COMPACTED_PROVIDERS_SQL}
-         ORDER BY s.rowid`,
-      );
-      const maxRow = databaseRow(db.prepare("SELECT MAX(rowid) AS max_row_id FROM provider_history_staging").get());
-      const maxRowId = maxRow ? optionalNumberColumn(maxRow, "max_row_id") : null;
-      if (maxRowId === null || maxRowId <= afterRowId) return { lastRowId: null, rows: 0, bytes: 0 };
-      const scanEnd = Math.min(afterRowId + COMPACTION_SCAN_ROWS, maxRowId);
-      const rows: DynamicRecord[] = [];
-      let lastRowId = scanEnd;
-      let bytes = 0;
-      for (const value of select.iterate(afterRowId, scanEnd)) {
+    const db = this.#core.connection;
+    const ended = { lastRowId: null, rows: 0, bytes: 0 };
+    if (!hasCompactionSchema(db)) return ended;
+    const maxRow = databaseRow(
+      this.#core.statement("SELECT MAX(rowid) AS max_row_id FROM provider_history_staging").get(),
+    );
+    const maxRowId = maxRow ? optionalNumberColumn(maxRow, "max_row_id") : null;
+    if (maxRowId === null || maxRowId <= afterRowId) return ended;
+    const { rows, lastRowId } = this.#readCompactable(afterRowId, maxRowId);
+    if (rows.length === 0) return { lastRowId, rows: 0, bytes: 0 };
+    const saved = this.#transaction(() => compactRows(db, rows, performance.now() + COMPACTION_PHASE_MS));
+    const lastSaved = rows[saved.rows - 1];
+    return {
+      lastRowId: saved.rows < rows.length && lastSaved ? requiredNumberColumn(lastSaved, "row_id") : lastRowId,
+      rows: saved.rows,
+      bytes: saved.bytes,
+    };
+  }
+
+  #readCompactable(afterRowId: number, maxRowId: number): { rows: DynamicRecord[]; lastRowId: number } {
+    const select = this.#core.statement(
+      `SELECT s.rowid AS row_id, s.item_json FROM provider_history_staging s
+       CROSS JOIN provider_history_turns t ON t.session_id = s.session_id AND t.turn_id = s.turn_id
+       CROSS JOIN provider_history_imports i ON i.session_id = s.session_id
+       WHERE s.rowid > ? AND s.rowid <= ? AND s.imported = 1 AND NOT ${compactedSql("s.item_json")}
+         AND t.complete = 1 AND t.imported = 1 AND i.provider IN ${COMPACTED_PROVIDERS_SQL}
+       ORDER BY s.rowid`,
+    );
+    const deadline = performance.now() + COMPACTION_PHASE_MS;
+    const rows: DynamicRecord[] = [];
+    let lastRowId = afterRowId;
+    let bytes = 0;
+    while (lastRowId < maxRowId) {
+      const scanEnd = Math.min(lastRowId + COMPACTION_SCAN_ROWS, maxRowId);
+      for (const value of select.iterate(lastRowId, scanEnd)) {
         const row = databaseRow(value);
         if (!row) continue;
         rows.push(row);
         bytes += Buffer.byteLength(requiredStringColumn(row, "item_json"));
-        if (rows.length >= COMPACTION_BATCH_ROWS || bytes >= COMPACTION_BATCH_BYTES) {
-          lastRowId = requiredNumberColumn(row, "row_id");
-          break;
-        }
+        if (compactionBatchFull(rows.length, bytes, deadline))
+          return { rows, lastRowId: requiredNumberColumn(row, "row_id") };
       }
-      const saved = compactRows(db, rows);
-      return { lastRowId, rows: rows.length, bytes: saved };
-    });
+      lastRowId = scanEnd;
+      if (performance.now() >= deadline) break;
+    }
+    return { rows, lastRowId };
   }
 
   dropCompactedItems(sessionId: string, turnId: string): void {
@@ -454,24 +508,22 @@ export class ProviderHistoryStore {
   #hasCompactedItems(db: DatabaseSync, sessionId: string, turnId: string): boolean {
     return (
       databaseRow(
-        db
-          .prepare(
-            `SELECT 1 AS found FROM provider_history_staging
+        cachedStatement(
+          db,
+          `SELECT 1 AS found FROM provider_history_staging
              WHERE session_id = ? AND turn_id = ? AND ${compactedSql("item_json")} LIMIT 1`,
-          )
-          .get(sessionId, turnId),
+        ).get(sessionId, turnId),
       ) !== null
     );
   }
 
   #readImport(db: DatabaseSync, sessionId: string): ProviderHistoryImportState | null {
     const row = databaseRow(
-      db
-        .prepare(
-          `SELECT session_id, thread_id, provider, external_session_id, cursor_json, state, created_at, updated_at
+      cachedStatement(
+        db,
+        `SELECT session_id, thread_id, provider, external_session_id, cursor_json, state, created_at, updated_at
            FROM provider_history_imports WHERE session_id = ?`,
-        )
-        .get(sessionId),
+      ).get(sessionId),
     );
     if (!row) return null;
     const cursorJson = optionalStringColumn(row, "cursor_json");
@@ -506,24 +558,37 @@ export class ProviderHistoryStore {
 function hasCompactionSchema(db: DatabaseSync): boolean {
   return (
     databaseRow(
-      db.prepare("SELECT 1 AS found FROM schema_migrations WHERE version = ?").get(COMPACTION_SCHEMA_VERSION),
+      cachedStatement(db, "SELECT 1 AS found FROM schema_migrations WHERE version = ?").get(COMPACTION_SCHEMA_VERSION),
     ) !== null
   );
 }
 
-function compactRows(db: DatabaseSync, rows: readonly DynamicRecord[]): number {
-  const select = db.prepare(
+function compactionBatchFull(rows: number, bytes: number, deadline: number): boolean {
+  return rows >= COMPACTION_BATCH_ROWS || bytes >= COMPACTION_BATCH_BYTES || performance.now() >= deadline;
+}
+
+function compactRows(
+  db: DatabaseSync,
+  rows: readonly DynamicRecord[],
+  deadline: number,
+): { rows: number; bytes: number } {
+  const select = cachedStatement(
+    db,
     `SELECT session_id, turn_id, item_key, item_index, imported, updated_at
      FROM provider_history_staging WHERE rowid = ?`,
   );
-  const remove = db.prepare("DELETE FROM provider_history_staging WHERE rowid = ?");
-  const insert = db.prepare(
+  const remove = cachedStatement(db, "DELETE FROM provider_history_staging WHERE rowid = ?");
+  const insert = cachedStatement(
+    db,
     `INSERT INTO provider_history_staging
        (rowid, session_id, turn_id, item_key, item_index, item_json, imported, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   let bytes = 0;
+  let handled = 0;
   for (const row of rows) {
+    if (handled > 0 && performance.now() >= deadline) break;
+    handled += 1;
     const rowId = requiredNumberColumn(row, "row_id");
     const itemJson = requiredStringColumn(row, "item_json");
     const kept = databaseRow(select.get(rowId));
@@ -541,7 +606,7 @@ function compactRows(db: DatabaseSync, rows: readonly DynamicRecord[]): number {
     );
     bytes += Buffer.byteLength(itemJson);
   }
-  return bytes;
+  return { rows: handled, bytes };
 }
 
 function boundedLimit(value: number): number {

@@ -1287,13 +1287,6 @@ async function main(): Promise<void> {
 
   await resetProfile();
   const authApi = await ensureBenchAuthApi(PROJECT_ROOT, OUTPUT_ROOT, logger);
-  const app = await launchBenchApp({
-    projectRoot: PROJECT_ROOT,
-    instanceId: INSTANCE_ID,
-    logger,
-    environment: { OPENBOT_AUTH_API_URL: authApi.url },
-    logPath: join(OUTPUT_ROOT, "app.log"),
-  });
   const rows: RunRow[] = [];
   const startedAt = new Date().toISOString();
   const write = async () => {
@@ -1304,8 +1297,16 @@ async function main(): Promise<void> {
     );
     return summary;
   };
+  let app: BenchApp | null = null;
   let browser: Browser | null = null;
   try {
+    app = await launchBenchApp({
+      projectRoot: PROJECT_ROOT,
+      instanceId: INSTANCE_ID,
+      logger,
+      environment: { OPENBOT_AUTH_API_URL: authApi.url },
+      logPath: join(OUTPUT_ROOT, "app.log"),
+    });
     const connected = await connect(app);
     browser = connected.browser;
     const page = connected.page;
@@ -1331,7 +1332,7 @@ async function main(): Promise<void> {
   } finally {
     await browser?.close().catch(() => undefined);
     if (variants.some((variant) => variant.id === "D")) await stopHarnessDaemon();
-    await app.stop();
+    await app?.stop();
     await authApi.stop();
     if (lessonCalendarServer.listening) {
       lessonCalendarServer.closeAllConnections();

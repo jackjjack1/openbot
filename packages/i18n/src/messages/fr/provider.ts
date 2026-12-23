@@ -204,7 +204,7 @@ export const messages = {
   "provider.geminiKey.label": "Clé d’API Gemini",
   "provider.claudeKey.title": "Clé d’API Anthropic",
   "provider.claudeKey.description":
-    "Enregistrez une clé API Anthropic sur l'hôte. Anthropic facture chaque requête au crédit API de la clé, pas à votre forfait Claude. Pour l'utiliser pour un agent, sélectionnez le compte « Clé API » dans le menu des modèles de l'agent. Si Claude n'est pas connecté, tous les agents utilisent la clé.",
+    "Enregistrez une clé API Anthropic sur l'hôte. Anthropic facture chaque requête au crédit API de la clé, pas à votre forfait Claude. Pour l'utiliser pour un agent, sélectionnez le compte « Clé API » dans le menu des modèles de l'agent. Si vous ne vous êtes jamais connecté à Claude, ou si vous le déconnectez, tous les agents utilisent la clé. Si votre connexion à Claude expire, les agents de ce compte s'arrêtent jusqu'à ce que vous vous reconnectiez.",
   "provider.claudeKey.label": "Clé d’API Anthropic",
   "provider.codexAccountKey.description":
     "Codex enregistre la clé sur cet ordinateur pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Vos autres comptes ne changent pas.",
@@ -224,6 +224,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "Chaque compte Cursor après le premier utilise une clé d’API. Créez une clé dans le tableau de bord Cursor, sous Integrations, puis collez-la ici. La clé est enregistrée sur l’hôte.",
   "provider.cursorKey.label": "Clé d’API Cursor",
+  "provider.openCodeAccountKey.title": "Ajouter un compte OpenCode Go",
+  "provider.openCodeAccountKey.description":
+    "Chaque compte OpenCode après le premier utilise une clé OpenCode Go. Créez une clé dans la console OpenCode et collez-la ici. La clé est enregistrée sur cet ordinateur.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "Chaque compte OpenCode après le premier utilise une clé OpenCode Go. Créez une clé dans la console OpenCode et collez-la ici. La clé est enregistrée sur l’hôte.",
   "provider.inceptionKey.title": "Clé d’API Inception",
   "provider.inceptionKey.description":
     "Enregistrez une clé d’API Inception sur cet ordinateur pour utiliser les modèles Mercury. OpenBot les exécute dans la CLI Pi qu’il télécharge.",
@@ -313,6 +318,9 @@ export const messages = {
   "provider.settings.disconnectHost": "OpenBot déconnecte {provider} sur le serveur.",
   "provider.settings.geminiKeyReplacesAccount":
     "Une clé API Gemini enregistrée est utilisée à la place d'une connexion Google. Pour utiliser un abonnement Google et ses modèles, supprimez la clé.",
+  "provider.settings.claudeKeyAlternative":
+    "Ou utilisez une clé d’API Anthropic. Elle fonctionne sans forfait Claude. Anthropic facture chaque requête à la clé.",
+  "provider.settings.claudePlanHint": "La connexion à Claude demande un forfait Claude qui inclut Claude Code.",
   "provider.settings.museKeyInUse":
     "Muse utilise cette clé, pas votre connexion. Pour utiliser votre connexion, supprimez la clé.",
   "provider.settings.versionInstalledByUser": "{version} · installée par vous",

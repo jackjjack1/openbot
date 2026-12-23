@@ -80,6 +80,12 @@ export function agentFolderName(path: string): string {
   return parts.at(-1) ?? path;
 }
 
+const WHOLE_DRIVE_PATH = /^(?:\/|[A-Za-z]:[\\/]?|[\\/]{2}[^\\/]+[\\/][^\\/]+[\\/]?)$/;
+
+export function isWholeDrivePath(path: string): boolean {
+  return WHOLE_DRIVE_PATH.test(path);
+}
+
 export function agentFolderParent(path: string): string {
   const end = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   if (end === 0) return path.slice(0, 1);

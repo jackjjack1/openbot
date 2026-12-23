@@ -188,6 +188,16 @@ async function mainOpen(main: D1Database | undefined): Promise<boolean> {
   }
 }
 
+const STATE_SQL = `SELECT truth, closed, reverse, hold, updated_at, synced_at FROM ${HOST_D1.prefix}_d1_state WHERE id = 1`;
+
+async function readStateRow(source: D1Database, mode: HostD1Mode, fresh: boolean): Promise<StateRow | null> {
+  if (!fresh) {
+    const replica = await source.withSession("first-unconstrained").prepare(STATE_SQL).first<StateRow>();
+    if (isSettledTruth(mode, replica)) return replica;
+  }
+  return source.prepare(STATE_SQL).first<StateRow>();
+}
+
 export async function resolveHostD1Truth(
   bindings: HostD1TruthBindings,
   options?: { readonly fresh?: boolean },
@@ -217,11 +227,7 @@ export async function resolveHostD1Truth(
     }
   }
   try {
-    const row = await key
-      .prepare(
-        `SELECT truth, closed, reverse, hold, updated_at, synced_at FROM ${HOST_D1.prefix}_d1_state WHERE id = 1`,
-      )
-      .first<StateRow>();
+    const row = await readStateRow(key, mode, options?.fresh === true);
     const truth: HostD1Truth = row?.truth === HOST_D1.prefix ? "host" : "main";
     const ttl = isSettledTruth(mode, row) ? SETTLED_TRUTH_TTL_MS : TRUTH_TTL_MS;
     const entry: CachedTruth = { truth, at: Date.now(), ttl };

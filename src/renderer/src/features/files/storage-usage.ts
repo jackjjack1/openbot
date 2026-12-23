@@ -11,7 +11,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { StoredFileAction, StoredFileRow } from "@openbot/ui/features/files/files-view";
 import { currentText } from "@openbot/ui/text";
-import { type Accessor, createEffect, createSignal, createStore, untrack } from "solid-js";
+import { type Accessor, createEffect, createSignal, createStore, reconcile, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { toAgentProfile } from "../../app-message-projection";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
@@ -156,7 +156,10 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
       if (key) rememberUsage(key, usage);
       const unchanged = sameFiles(state.usage, usage);
       setState((draft) => {
-        if (!unchanged) draft.usage = usage;
+        if (!unchanged) {
+          if (draft.usage && usage) reconcile(usage, "id")(draft.usage);
+          else draft.usage = usage;
+        }
         draft.loaded = true;
         draft.loading = false;
       });
@@ -170,14 +173,18 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     }
   }
 
+  let shownKey: string | null | undefined;
   createEffect(
     () => targetKey(target()),
     (key) => {
-      const cached = key ? usageCache.get(key) : undefined;
-      setState((draft) => {
-        draft.usage = cached ?? null;
-        draft.loaded = cached !== undefined;
-      });
+      if (key !== shownKey) {
+        shownKey = key;
+        const cached = key ? usageCache.get(key) : undefined;
+        setState((draft) => {
+          draft.usage = cached ?? null;
+          draft.loaded = cached !== undefined;
+        });
+      }
       void untrack(() => refresh());
     },
   );

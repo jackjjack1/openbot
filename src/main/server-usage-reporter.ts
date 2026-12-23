@@ -3,6 +3,7 @@ import { TEAM_CLIENT_KINDS, type TeamClientUseKind } from "@openbot/contracts/te
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Result, Semaphore } from "effect";
 import { isMissingFileError } from "../backend/file-errors";
+import { DAY_CHANGE_SPREAD_MS } from "./account-activity-reporter";
 import { readPreferenceFile, writePreferenceFile } from "./preference-file";
 
 export const SERVER_USAGE_PATH = "/v1/me/server-usage";
@@ -68,6 +69,8 @@ export interface ServerUsageReporterOptions {
   now?: () => number;
   saveDelayMs?: number;
   checkIntervalMs?: number;
+  dayChangeSpreadMs?: number;
+  random?: () => number;
 }
 
 function usageDay(time: number): string {
@@ -133,6 +136,8 @@ export class ServerUsageReporter {
   readonly #now: () => number;
   readonly #saveDelayMs: number;
   readonly #checkIntervalMs: number;
+  readonly #dayChangeSpreadMs: number;
+  readonly #random: () => number;
   readonly #days = new Map<string, DayCounts>();
   readonly #writes = Semaphore.makeUnsafe(1);
   readonly #sends = Semaphore.makeUnsafe(1);
@@ -141,6 +146,7 @@ export class ServerUsageReporter {
   #stopped = false;
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
   #checkTimer: ReturnType<typeof setInterval> | null = null;
+  #dayChangeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: ServerUsageReporterOptions) {
     this.#path = options.path;
@@ -150,6 +156,8 @@ export class ServerUsageReporter {
     this.#now = options.now ?? Date.now;
     this.#saveDelayMs = options.saveDelayMs ?? SAVE_DELAY_MS;
     this.#checkIntervalMs = options.checkIntervalMs ?? CHECK_INTERVAL_MS;
+    this.#dayChangeSpreadMs = options.dayChangeSpreadMs ?? DAY_CHANGE_SPREAD_MS;
+    this.#random = options.random ?? Math.random;
     this.#today = usageDay(this.#now());
   }
 
@@ -242,6 +250,8 @@ export class ServerUsageReporter {
     this.#stopped = true;
     if (this.#checkTimer) clearInterval(this.#checkTimer);
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    if (this.#dayChangeTimer) clearTimeout(this.#dayChangeTimer);
+    this.#dayChangeTimer = null;
     this.#checkTimer = null;
     this.#saveTimer = null;
     yield* this.save();
@@ -251,7 +261,7 @@ export class ServerUsageReporter {
     const today = usageDay(this.#now());
     if (today !== this.#today) {
       this.#today = today;
-      this.#check();
+      this.#checkAfterDayChange();
     }
     let counts = this.#days.get(today);
     if (!counts) {
@@ -316,6 +326,15 @@ export class ServerUsageReporter {
       this.#run(this.save(), "The server usage counts could not be saved.");
     }, this.#saveDelayMs);
     this.#saveTimer.unref?.();
+  }
+
+  #checkAfterDayChange(): void {
+    if (this.#dayChangeTimer || this.#stopped) return;
+    this.#dayChangeTimer = setTimeout(() => {
+      this.#dayChangeTimer = null;
+      this.#check();
+    }, this.#random() * this.#dayChangeSpreadMs);
+    this.#dayChangeTimer.unref?.();
   }
 
   #check(): void {

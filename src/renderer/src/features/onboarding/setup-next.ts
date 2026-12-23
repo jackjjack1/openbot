@@ -5,7 +5,11 @@ import { useText } from "@openbot/ui/text";
 import { createMemo } from "solid-js";
 import type { SetupProviders } from "./SetupProviderPicker";
 
-export function createSetupNext(providers: SetupProviders) {
+export interface SetupNextOptions {
+  announce?: () => boolean;
+}
+
+export function createSetupNext(providers: SetupProviders, options: SetupNextOptions = {}) {
   const { t, sourceText } = useText();
   const selectedOption = () => providers.options().find((candidate) => candidate.id === providers.selectedProvider());
 
@@ -40,7 +44,8 @@ export function createSetupNext(providers: SetupProviders) {
     const kind = source.connection?.connectKind(provider);
     if (kind === "browser") {
       return () => {
-        toast.info(t("onboarding.toast.connecting", { provider: selectedOption()?.name ?? provider }));
+        if (options.announce?.() ?? true)
+          toast.info(t("onboarding.toast.connecting", { provider: selectedOption()?.name ?? provider }));
         void providers.connectProvider(provider);
       };
     }

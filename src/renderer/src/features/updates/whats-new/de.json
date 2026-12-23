@@ -1,5 +1,152 @@
 [
   {
+    "version": "0.95.0",
+    "date": "2026-12-22",
+    "notices": [
+      "Aktualisiere deinen verbundenen Server auf 0.95.0, um die neuen Serverfunktionen und Korrekturen zu nutzen.",
+      "Deine Claude-Agenten können nach diesem Update anhalten, wenn deine Claude-Anmeldung abgelaufen ist und sie deinen gespeicherten API-Schlüssel verwendet haben. Um weiterzumachen, öffne Servereinstellungen › Anbieter › Claude und wähle „Erneut anmelden“."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lege das Modell und den Aufwand aller Agenten auf einer Seite fest. Öffne Servereinstellungen › Standardwerte für Agenten › Modell und Aufwand. „Rückgängig“ stellt die alten Modelle wieder her.",
+          "Richte OpenBot in einem kurzen Chat auf einem neuen Computer ein. Nutze dein KI-Abo oder ein kostenloses Modell, wähle deine Aufgaben aus und erhalte drei Agenten, die dazu passen.",
+          "Lass einen Agenten die CAPTCHAs einer Website selbst lösen. OpenBot fragt dich vorher, und du kannst es in den Einstellungen des Agenten ausschalten.",
+          "Sieh dir in der Fensterleiste an, wie voll die Festplatte deines Servers ist. Klicke auf die Festplatte, um Servereinstellungen › Speicher zu öffnen.",
+          "Verbinde Paper Cloud im Marketplace. Du meldest dich im Browser an und brauchst kein Paper Desktop."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Neue Claude-Agenten nutzen Claude Sonnet 5.6. Deine vorhandenen Agenten behalten ihr Modell.",
+          "Claude Opus 5.6 und Claude Sonnet 5.6 starten mit dem Aufwand „Mittel“. Ein Agent, der schon einen Aufwand hat, behält ihn.",
+          "OpenBot nutzt weniger CPU, wenn du es nicht benutzt, und etwa 70 MB weniger Arbeitsspeicher."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot schließt sich nicht mehr kurz nach jedem Start, wenn ein Codex- oder Claude-Chat eine sehr große Runde hat.",
+          "Ein Kanal lässt sich wieder öffnen, auch wenn die App eine seiner Nachrichten nicht lesen kann. Früher konnte eine solche Nachricht nach einem Neustart auch alle Agenten stoppen.",
+          "Agenten nutzen deinen Anthropic-API-Schlüssel nicht mehr ohne Warnung, wenn deine Claude-Anmeldung abläuft.",
+          "Eine Video- oder Audiodatei im Chat läuft weiter, während der Agent arbeitet.",
+          "Eine pausierte Routine startet keine Ausführungen mehr, die in der Warteschlange standen.",
+          "/compact und deine Befehle für Fähigkeiten funktionieren wieder in Claude-Code-Chats.",
+          "Die Spracheingabe verliert keine Aufnahme mehr, wenn die Transkription fehlschlägt. Klicke auf „Wiederholen“, um dieselbe Aufnahme zu verwenden.",
+          "Die Chrome-Erweiterung zeigt die Karte, wenn ein Agent deine Zustimmung braucht. Du kannst die Anfrage in der Seitenleiste erlauben oder ablehnen."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stoppe die Hintergrundarbeit eines Claude-Agenten. Klicke in der Zeile, die sagt, dass der Agent darauf wartet, auf „Hintergrundarbeit stoppen“. Der Agent behält seinen Chat.",
+          "Sieh dir den Fortschritt und die verbleibende Zeit an, wenn du einen verbundenen Server in Servereinstellungen › Übertragung exportierst.",
+          "Schreibe und sende eine Nachricht, während das Sprachmodell lädt. Du kannst auch die Spracheingabe abbrechen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten zeigen die Kosten und warten auf dein Ja, bevor sie deine Credits in einer verbundenen App nutzen, zum Beispiel in Higgsfield. Das ist kein Ausgabenlimit.",
+          "Excalidraw ist nicht mehr im Apps-Katalog. Agenten zeichnen jetzt Diagramme, die du im Chat siehst. Eine installierte Excalidraw-App bleibt in deinen Apps.",
+          "Ein Telegram-Workflow mit Text unter „Text enthält“ startet jetzt auch aus einem Direktchat mit dem Bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Die Seite Zeitplan bringt die App nicht mehr zum Stillstand, wenn ein Server viele Routinen-Ausführungen hat.",
+          "Dateien in einem Entwurf verschwinden nicht mehr, wenn das Fenster neu lädt oder die App neu startet.",
+          "Ein gehosteter Server startet nicht mehr immer wieder neu, wenn Agenten große temporäre Dateien hinterlassen.",
+          "Übertragungen und große Anhänge an einen verbundenen Server werden fortgesetzt, wo sie aufgehört haben, wenn die Verbindung zurückkehrt.",
+          "Verbundene Apps wie Gmail, Google Drive und Linear funktionieren jetzt auch in einem langsamen Netzwerk.",
+          "Ein Anmelde-, Karten- oder Kontaktformular eines Agenten bleibt offen, wenn du eine neue Nachricht schreibst.",
+          "Nachrichten in einem Chat springen nicht mehr, wenn ältere Nachrichten geladen werden.",
+          "OpenBot nutzt im Leerlauf viel weniger CPU und GPU."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.0",
+    "date": "2026-12-21",
+    "notices": [
+      "Aktualisiere deinen verbundenen Server auf 0.94.0, um die neuen Serverfunktionen und Korrekturen zu nutzen."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Verwende OpenBot auf Bahasa Indonesia. Wähle es unter Einstellungen › Sprache.",
+          "Ein Agent kann für einen anderen Agenten einen neuen Chat starten. Schalte in den Einstellungen des anderen Agenten „Agent startet neue Chats“ ein."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Routinen-Läufe in einem Chat sind kompakter. Jeder Lauf zeigt eine Zeile. Nur ein fehlgeschlagener Lauf zeigt den Grund darunter.",
+          "Eine Seite in einem Chat wird nicht mehr mit einem Klick zum Fensterhintergrund. Klicke auf der Seite auf „Weitere Aktionen“ und dann auf „Als Fensterhintergrund verwenden“."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot lässt sich auch mit einem sehr großen Nachrichtenverlauf wieder starten. Die Datenbankprüfung beim Start ist außerdem auf einer langsamen Festplatte viel schneller.",
+          "Große Zeitpläne verlangsamen den Server nicht mehr.",
+          "Ein Chat bleibt nicht mehr bei „Wird durchdacht…“ hängen, nachdem der Agent seine Arbeit beendet hat.",
+          "Claude komprimiert einen Chat bei der Größe, die du unter „Chats komprimieren bei“ eingestellt hast. Eine Umgebungsvariable ersetzt diese Größe nicht mehr.",
+          "Die Nutzung zählt die Arbeit der Codex- und Claude-Subagenten mit.",
+          "Die Übertragung stoppt und zeigt einen Fehler, wenn der Server nicht antwortet. Vorher konnte die Fortschrittsanzeige bis zu 40 Minuten bei derselben Prozentzahl stehen bleiben."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.93.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lies markierten Text vor. Schalte das unter Einstellungen › Tastatur ein, markiere Text in einer App und klicke auf das Lautsprechersymbol.",
+          "Agenten können einem Google-Meet-Anruf beitreten. Sie beantworten gesprochene Fragen und speichern das Transkript und eine Zusammenfassung in einem Meeting-Thread.",
+          "Bearbeite die Zellen einer Excel-Arbeitsmappe im Seitenbereich eines Chats.",
+          "Gib einer Routine eine Endzeit. Die Routine stoppt zu dieser Zeit oder wenn der Agent die Antwort erhält, auf die er wartet.",
+          "Agenten-Erinnerungen haben ein Archiv. Hat ein Agent zu viele Erinnerungen, archiviert er die am wenigsten genutzte. Du kannst sie unter Einstellungen › Erinnerungen wiederherstellen.",
+          "Füge Outlook Mail und Outlook Calendar aus dem Marketplace hinzu und mehr als ein OpenCode-Konto unter Einstellungen › Anbieter."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Du kannst chatten, während ein Agent Routinen ausführt. Jeder Lauf einer Routine hat seinen eigenen Thread.",
+          "Ein Thread ohne Aktivität seit 14 Tagen wird nach „Archiviert“ verschoben. Du kannst ihn jederzeit wiederherstellen.",
+          "Agenten mit Computersteuerung können deine angemeldeten Chrome-Profile verwenden. Um das zu stoppen, schalte „Angemeldete Browserprofile verwenden“ unter Einstellungen › PC-Steuerung aus.",
+          "OpenBot aktualisiert die Kimi CLI 1.x, die es installiert hat, auf Kimi Code 2.x. Deine Chats bleiben erhalten. Du musst dich eventuell erneut anmelden."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Lange Antworten werden schneller gespeichert, und die App stockt seltener kurz, wenn du einen langen Verlauf hast.",
+          "Die Bibliothek öffnet sich viel schneller.",
+          "Stoppen beendet auch die Befehle, die ein gestoppter Codex-Durchlauf gestartet hat.",
+          "Die App verbindet sich zuverlässiger neu, wenn der Kontodienst langsam ist oder ein Zugriffstoken abläuft."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

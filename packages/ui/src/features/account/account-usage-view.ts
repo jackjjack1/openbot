@@ -17,7 +17,7 @@ import {
   usageRemainingPercent,
   usageTone,
 } from "@openbot/team-client/plan-limits";
-import { isApiKeyAccount, providerAccountName } from "../../components/provider-accounts";
+import { isPlanlessAccount, providerAccountName } from "../../components/provider-accounts";
 import { currentText, type TextValue } from "../../text";
 
 type UsageText = Pick<TextValue, "t" | "format">;
@@ -77,7 +77,7 @@ export function accountUsageProviderRows(
         ? accounts.flatMap((account) =>
             account.id === DEFAULT_PROVIDER_ACCOUNT_ID
               ? [null]
-              : account.state === "connected" && !isApiKeyAccount(account.id, provider.id)
+              : account.state === "connected" && !isPlanlessAccount(account.id, provider.id)
                 ? [account.id]
                 : [],
           )
@@ -178,7 +178,7 @@ function usageRow(
   const account = accounts.find((item) => item.id === id);
   const accountName = account ? providerAccountName(text.t, accounts, id) : undefined;
   const pool = info?.accountPool;
-  const excluded = pool && (pool.leftOut.includes(id) || account?.usesApiKey || isApiKeyAccount(id, provider));
+  const excluded = pool && (pool.leftOut.includes(id) || account?.usesApiKey || isPlanlessAccount(id, provider));
   return {
     provider,
     accountId,

@@ -90,6 +90,7 @@ const Turns = createSimpleContext({
     const [approvals, setApprovals] = createSignal<AgentApproval[]>(
       Object.values(seed?.pendingApprovals ?? {}).filter((approval) => approval !== undefined),
     );
+    const [approvalsComplete, setApprovalsComplete] = createSignal(false);
     const pendingApprovals = createMemo(() =>
       Object.fromEntries(approvals().map((approval) => [approval.agentId, approval] as const)),
     );
@@ -629,6 +630,15 @@ const Turns = createSimpleContext({
         });
     }
 
+    function stopBackgroundWork() {
+      const agent = activeAgent();
+      if (!agent) return;
+      const serverId = activeServerId();
+      void turnsPort()
+        .agent.stopBackgroundWork(agent.id)
+        .catch((error) => appendUiError(agent.id, error, currentText().t("app.errorStatus.stop"), serverId));
+    }
+
     const activeQueue = createMemo(() => {
       const agent = activeAgent();
       return agent ? queues()[agent.id] : undefined;
@@ -685,6 +695,8 @@ const Turns = createSimpleContext({
       setSubmittedPromptRequests,
       approvals,
       setApprovals,
+      approvalsComplete,
+      setApprovalsComplete,
       pendingApprovals,
       approvalOfThread,
       forgetApproval,
@@ -712,6 +724,7 @@ const Turns = createSimpleContext({
       updateQueuedMessage,
       reorderQueue,
       stopActiveTurn,
+      stopBackgroundWork,
       stoppableSubagentTurn,
     };
   },

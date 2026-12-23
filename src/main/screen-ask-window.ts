@@ -36,8 +36,10 @@ interface ScreenAskOptions extends DesktopShortcutOptions {
   createWindow: (bounds: Rectangle) => BrowserWindow;
   loadWindow: (window: BrowserWindow) => Promise<void>;
   showInDock: (target: ScreenAskTarget, displayId: number) => boolean;
-  reportFailure: (reason: "permission" | "denied" | "capture" | "send") => void;
+  reportFailure: (reason: ScreenAskFailure) => void;
 }
+
+export type ScreenAskFailure = "permission" | "denied" | "capture" | "monitor" | "send";
 
 interface SelectionWindow {
   window: BrowserWindow;
@@ -69,9 +71,10 @@ function relativeWorkArea({ bounds, workArea }: Display): Rectangle {
   return { ...workArea, x: Math.max(0, workArea.x - bounds.x), y: Math.max(0, workArea.y - bounds.y) };
 }
 
-function failureReason(reason: string): "permission" | "denied" | "capture" {
+function failureReason(reason: string): ScreenAskFailure {
   if (reason === sourceText("error.agent.screenCapturePermissionMissing")) return "permission";
-  return reason === sourceText("error.agent.screenCaptureDenied") ? "denied" : "capture";
+  if (reason === sourceText("error.agent.screenCaptureDenied")) return "denied";
+  return reason === sourceText("error.agent.screenCaptureMonitorUnknown") ? "monitor" : "capture";
 }
 
 export class ScreenAskWindowController {
@@ -274,7 +277,7 @@ export class ScreenAskWindowController {
     );
   }
 
-  #fail(entry: SelectionWindow, reason: "permission" | "denied" | "capture"): void {
+  #fail(entry: SelectionWindow, reason: ScreenAskFailure): void {
     if (this.#selection !== entry) return;
     if (!entry.opened) this.#standbyFailed = true;
     this.close();

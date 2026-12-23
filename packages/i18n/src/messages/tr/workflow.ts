@@ -79,6 +79,7 @@ export const messages = {
   "workflow.node.place.choose": "Kanal seç",
   "workflow.node.result.title": "Sonuç",
   "workflow.node.result.copy": "Sonucu kopyala",
+  "workflow.node.result.empty": "Çıktı yok",
   "workflow.node.result.yes": "Evet",
   "workflow.node.result.no": "Hayır",
   "workflow.node.result.list": "Sonuçlar",
@@ -368,6 +369,9 @@ export const messages = {
   "workflow.telegram.event.mention": "OpenBot anıldı",
   "workflow.telegram.text": "Metin içerir",
   "workflow.telegram.anyText": "Herhangi bir metin",
+  "workflow.telegram.directChat": "Özel sohbet",
+  "workflow.telegram.directChatText": "Bu metni içeren bir mesaj onu başlatır",
+  "workflow.telegram.directChatNoText": "Özel sohbette başlatmak için metin ekleyin",
   "workflow.telegram.on": "Hedef",
   "workflow.telegram.sameMessage": "Aynı mesaj",
   "workflow.telegram.action": "Eylem",
@@ -421,6 +425,8 @@ export const messages = {
   "workflow.github.alert.missing": "OpenBot, GitHub'da {repository} deposunu göremiyor.",
   "workflow.github.alert.readOnly": "OpenBot, {repository} deposundaki sorunları ve çekme isteklerini değiştiremez.",
   "workflow.github.alert.eventsOff": "GitHub henüz {repository} deposundan olay göndermiyor.",
+  "workflow.github.alert.notReceiving":
+    "OpenBot şu anda {repository} deposundan olay almıyor. Yeniden bağlanana kadar yeni olaylar çalıştırma başlatmaz.",
   "workflow.github.alert.noEvent": "Tetikleyici bir GitHub olayı değil. Bir depo seçin ve numarayı girdiden alın.",
   "workflow.github.alert.pullRequestOnly":
     "“{action}” yalnızca çekme isteklerinde çalışır. Tetikleyici sorunlarda başlar.",

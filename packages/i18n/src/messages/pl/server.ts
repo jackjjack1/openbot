@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Żądania i odpowiedzi przechodzą przez OpenBot. OpenBot ich nie przechowuje.",
   "server.connection.planEnded": "Plan serwera {name} wygasł",
   "server.connection.wakeFailed": "Nie udało się uruchomić: {name}",
   "server.connection.startTimeout": "{name} nie uruchomił się na czas",
@@ -542,9 +543,11 @@ export const messages = {
     "Usuń ten serwer z usługi kont dla wszystkich członków. Użyj tej opcji, gdy jego komputer nie jest już dostępny.",
   "server.settings.removeConfirmTitle": "Usunąć: {name}?",
   "server.settings.removeConfirmDescription":
-    "Serwer zostanie usunięty z usługi kont dla wszystkich członków, a zdalny dostęp się zakończy. Pliki i czaty na jego komputerze pozostaną nienaruszone. Aby użyć go ponownie, zarejestruj go z tamtego komputera.",
+    "Serwer zostanie usunięty z twojego konta na wszystkich twoich urządzeniach i dla wszystkich członków, a zdalny dostęp się zakończy. Pliki i czaty na jego komputerze pozostaną nienaruszone. Aby użyć go ponownie, włącz Opublikuj ten serwer w Ustawienia serwera > Członkowie w aplikacji OpenBot na tamtym komputerze. Jeśli tamten komputer nie ma okna OpenBot, uruchom na nim openbot mobile-connect. Pozostali członkowie potrzebują nowego zaproszenia.",
   "server.settings.removing": "Usuwanie…",
   "server.settings.removedTitle": "Usunięto: {name}",
+  "server.settings.removedDescription":
+    "Aby użyć go ponownie, włącz Opublikuj ten serwer w Ustawienia serwera > Członkowie w aplikacji OpenBot na jego komputerze. Jeśli tamten komputer nie ma okna OpenBot, uruchom na nim openbot mobile-connect.",
   "server.settings.leaveTitle": "Opuść serwer",
   "server.settings.leaveDescription":
     "Usuń ten serwer ze swojej listy serwerów. Serwer i jego pozostali członkowie pozostaną.",

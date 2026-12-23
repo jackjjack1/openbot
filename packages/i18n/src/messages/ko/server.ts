@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "요청과 응답은 OpenBot을 거칩니다. OpenBot은 이를 저장하지 않습니다.",
   "server.connection.planEnded": "{name}의 요금제가 종료되었어요",
   "server.connection.wakeFailed": "{name}을(를) 시작하지 못했어요",
   "server.connection.startTimeout": "{name}이(가) 제때 시작되지 않았어요",
@@ -521,9 +522,11 @@ export const messages = {
     "모든 멤버에 대해 계정 서비스에서 이 서버를 제거해요. 서버의 컴퓨터를 더 이상 사용할 수 없을 때 사용하세요.",
   "server.settings.removeConfirmTitle": "{name}을(를) 제거할까요?",
   "server.settings.removeConfirmDescription":
-    "모든 멤버에 대해 계정 서비스에서 서버가 제거되고 원격 접근이 종료돼요. 서버 컴퓨터의 파일과 채팅은 그대로 남아요. 다시 사용하려면 해당 컴퓨터에서 등록하세요.",
+    "내 모든 기기와 모든 멤버에게서 이 서버가 계정에서 제거되고 원격 접근이 종료돼요. 서버 컴퓨터의 파일과 채팅은 그대로 남아요. 다시 사용하려면 해당 컴퓨터의 OpenBot 앱에서 서버 설정 > 멤버로 이동해 이 서버 게시를 켜세요. 그 컴퓨터에 OpenBot 창이 없으면 그곳에서 openbot mobile-connect를 실행하세요. 다른 멤버는 새 초대가 필요해요.",
   "server.settings.removing": "제거 중…",
   "server.settings.removedTitle": "{name}을(를) 제거했어요",
+  "server.settings.removedDescription":
+    "다시 사용하려면 서버 컴퓨터의 OpenBot 앱에서 서버 설정 > 멤버로 이동해 이 서버 게시를 켜세요. 그 컴퓨터에 OpenBot 창이 없으면 그곳에서 openbot mobile-connect를 실행하세요.",
   "server.settings.leaveTitle": "서버 나가기",
   "server.settings.leaveDescription": "내 서버 목록에서 이 서버를 제거해요. 서버와 다른 멤버는 그대로 남아요.",
   "server.settings.leaveConfirmTitle": "{name}에서 나갈까요?",

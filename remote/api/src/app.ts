@@ -30,6 +30,13 @@ import {
 } from "@openbot/contracts/signal-protocol/google-oauth";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
+  MCP_RELAY_HOST_TIMEOUT_MS,
+  MCP_RELAY_PATH,
+  MCP_RELAY_REQUEST_BYTES_LIMIT,
+  MCP_RELAY_RESPONSE_BYTES_LIMIT,
+  MCP_RELAY_TOKEN_PATTERN,
+} from "@openbot/contracts/signal-protocol/mcp-relay";
+import {
   SIGNAL_MESSAGE_BYTES_LIMIT,
   SIGNAL_TEAM_RELAY_PATH,
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
@@ -83,7 +90,13 @@ import {
   googleAppsOverLimit,
   googleOAuthError,
 } from "./google-oauth";
-import { type ForwardCheck, forwardRefusedResponse, type IngressForward } from "./ingress-forward";
+import {
+  EVENT_FORWARD_LIMITS,
+  type ForwardCheck,
+  type ForwardLimits,
+  forwardRefusedResponse,
+  type IngressForward,
+} from "./ingress-forward";
 import type { IngressHome } from "./ingress-queue";
 import { SLACK_DELIVERY_BODY_BYTES_LIMIT, type SlackDeliveryKind } from "./protocol";
 import {
@@ -221,7 +234,12 @@ export interface AppHandoff {
   isOld(): boolean;
   forwarded(request: Request): boolean;
   address(request: Request): string | null;
-  forward(request: Request, body: Uint8Array<ArrayBuffer>, remoteAddress: string | undefined): Promise<Response | null>;
+  forward(
+    request: Request,
+    body: Uint8Array<ArrayBuffer>,
+    remoteAddress: string | undefined,
+    timeoutMilliseconds?: number,
+  ): Promise<Response | null>;
   authEvent(body: string): Promise<boolean>;
   discordCall(contentType: string, body: Uint8Array<ArrayBuffer>): Promise<Response | null>;
 }
@@ -279,10 +297,11 @@ export function createRemoteApiApp(
     request: Request,
     body: Uint8Array<ArrayBuffer>,
     remoteAddress: string | undefined,
+    timeoutMilliseconds?: number,
   ): Promise<Response | null> => {
     if (!handoff?.linked()) return null;
     if (handoff.forwarded(request)) return handoff.isOld() ? notHeldResponse() : null;
-    return handoff.forward(request, body, handoff.address(request) ?? remoteAddress);
+    return handoff.forward(request, body, handoff.address(request) ?? remoteAddress, timeoutMilliseconds);
   };
   const clientAddress = (request: Request, remoteAddress: string | undefined) =>
     signalClientIp(
@@ -300,13 +319,14 @@ export function createRemoteApiApp(
     body: Uint8Array<ArrayBuffer>,
     address: string,
     forward: ForwardCheck,
+    limits = EVENT_FORWARD_LIMITS,
   ): Promise<Response | null> => {
     if (!ingressForward || forward.kind !== "direct") return null;
     const sendTo = async (home: IngressHome | null): Promise<Response | null> => {
       if (!home || isThisHome(home.id)) return null;
       const origin = ingressForward.origin(home);
       if (!origin) return null;
-      return runtime.runPromise(ingressForward.forward(origin, home, request, body, address), {
+      return runtime.runPromise(ingressForward.forward(origin, home, request, body, address, limits), {
         signal: request.signal,
       });
     };
@@ -338,7 +358,7 @@ export function createRemoteApiApp(
     }
     const mediaType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
     const form = mediaType === FORM_MEDIA_TYPE;
-    if (mediaType !== "application/json" && !form) return answer(415);
+    if (!isJsonMediaType(mediaType) && !form) return answer(415);
     const signed = webhookSignedHeaders(request.headers, pathToken);
     if (form && signed?.format !== URL_TOKEN_WEBHOOK_FORMAT) return answer(415);
     if (!signed) return answer(401);
@@ -375,6 +395,40 @@ export function createRemoteApiApp(
     const result = await runtime.runPromise(signal.deliverWebhook(routeId, delivery), { signal: request.signal });
     const senderAccepted = signed.format !== undefined && result.status === 202;
     return answer(senderAccepted ? 200 : result.status);
+  };
+  const receiveMcp = async (
+    request: Request,
+    routeId: string,
+    remoteAddress: string | undefined,
+  ): Promise<Response> => {
+    if (!WEBHOOK_ROUTE_ID_PATTERN.test(routeId)) return mcpResponse(404);
+    if (request.headers.has("origin")) return mcpResponse(403);
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (!Number.isFinite(declaredLength) || declaredLength > MCP_RELAY_REQUEST_BYTES_LIMIT) return mcpResponse(413);
+    const mediaType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+    if (mediaType !== "application/json") return mcpResponse(415);
+    const token = BEARER_PATTERN.exec(request.headers.get("authorization") ?? "")?.[1];
+    if (!token || !MCP_RELAY_TOKEN_PATTERN.test(token)) return mcpResponse(401);
+    let address = clientAddress(request, remoteAddress);
+    const body = await readBounded(request, MCP_RELAY_REQUEST_BYTES_LIMIT);
+    if (!body) return mcpResponse(413);
+    const forward = ingressForward?.marked(request) ? checkForward(request, body) : DIRECT_REQUEST;
+    if (forward.kind === "refused") return forwardRefusedResponse();
+    if (forward.kind === "forwarded") address = forward.address;
+    if (!signal.acceptMcpRequest(`${routeId}:${address}`)) return mcpResponse(429);
+    if (!signal.holdsWebhookRoute(routeId)) {
+      const moved = await handOff(request, body, remoteAddress, MCP_FORWARD_LIMITS.deadlineMilliseconds);
+      if (moved) return moved;
+      const route = { platform: "webhook", routeId } as const;
+      const forwarded = await forwardToHome(route, request, body, address, forward, MCP_FORWARD_LIMITS);
+      if (forwarded) return forwarded;
+      const kept = keepLocally(forward);
+      if (kept === "refuse") return forwardRefusedResponse();
+      if (kept === "keep") signal.wakeWebhookRoute(routeId, address);
+      return mcpResponse(503);
+    }
+    const answer = await runtime.runPromise(signal.relayMcp(routeId, token, body), { signal: request.signal });
+    return mcpResponse(answer.status, answer.body);
   };
   const releaseSlackWorkspace = (workspace: { appId: string; teamId: string }, removedAt: number): Promise<boolean> => {
     const removed = options.slackWorkspaceRemoved;
@@ -519,6 +573,13 @@ export function createRemoteApiApp(
         receiveWebhook(request, params.routeId, params.token, server?.requestIP(request)?.address),
       { parse: "none" },
     )
+    .post(
+      `${MCP_RELAY_PATH}/:routeId`,
+      ({ request, params, server }) => receiveMcp(request, params.routeId, server?.requestIP(request)?.address),
+      { parse: "none" },
+    )
+    .get(`${MCP_RELAY_PATH}/:routeId`, () => mcpResponse(405))
+    .delete(`${MCP_RELAY_PATH}/:routeId`, () => mcpResponse(405))
     .post(
       GITHUB_EVENTS_PATH,
       async ({ request, server }) => {
@@ -816,6 +877,7 @@ interface ElysiaSocketLike {
   data?: { request?: Request };
   remoteAddress?: string;
   send(data: string): unknown;
+  readonly raw: object;
   close(code?: number, reason?: string): void;
 }
 
@@ -826,8 +888,15 @@ function socketAdapter(ws: ElysiaSocketLike, trustProxy: boolean): SignalSocket 
     send: (message) => {
       ws.send(message);
     },
+    bufferedBytes: () => bufferedBytes(ws.raw),
     close: (code, reason) => ws.close(code, reason.slice(0, 123)),
   };
+}
+
+function bufferedBytes(socket: object): number {
+  if (!("getBufferedAmount" in socket) || typeof socket.getBufferedAmount !== "function")
+    throw new Error("The WebSocket does not report its buffered bytes.");
+  return Number(socket.getBufferedAmount());
 }
 
 function signalClientIp(
@@ -940,6 +1009,7 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array<Arr
 }
 
 const FORM_MEDIA_TYPE = "application/x-www-form-urlencoded";
+const STRUCTURED_JSON_MEDIA_TYPE_PATTERN = /^application\/[a-z0-9][a-z0-9!#$&^_.+-]*\+json$/u;
 const BEARER_PATTERN = /^Bearer\s+(\S+)$/iu;
 
 interface WebhookHeaderSet {
@@ -988,6 +1058,12 @@ function webhookSignedHeaders(headers: Headers, pathToken: string | null): Omit<
   return null;
 }
 
+function isJsonMediaType(mediaType: string | undefined): boolean {
+  return (
+    mediaType === "application/json" || (mediaType !== undefined && STRUCTURED_JSON_MEDIA_TYPE_PATTERN.test(mediaType))
+  );
+}
+
 function bearerToken(authorization: string | null): string | null {
   const match = authorization === null ? null : BEARER_PATTERN.exec(authorization);
   return match?.[1] ?? null;
@@ -1000,6 +1076,21 @@ function senderDelivery(
 ): Omit<WebhookDelivery, "body"> | null {
   if (!pattern.test(signature)) return null;
   return { timestamp: String(Math.floor(Date.now() / 1000)), deliveryId: randomUUID(), signature, format };
+}
+
+const MCP_FORWARD_LIMITS: ForwardLimits = {
+  deadlineMilliseconds: MCP_RELAY_HOST_TIMEOUT_MS + 5_000,
+  answerBytes: MCP_RELAY_RESPONSE_BYTES_LIMIT,
+};
+const MCP_RETRY_AFTER_SECONDS = "30";
+
+function mcpResponse(status: number, body: Uint8Array<ArrayBuffer> | null = null): Response {
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  if (body) headers.set("Content-Type", "application/json");
+  if (status === 401) headers.set("WWW-Authenticate", "Bearer");
+  if (status === 405) headers.set("Allow", "POST");
+  if (status === 429 || status === 503) headers.set("Retry-After", MCP_RETRY_AFTER_SECONDS);
+  return new Response(body, { status, headers });
 }
 
 function webhookResponse(status: WebhookAnswerStatus): Response {

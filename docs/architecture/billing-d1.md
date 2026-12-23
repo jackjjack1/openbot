@@ -38,8 +38,8 @@ is `BILLING_DB` (`billing_d1_mixed_batch`).
 | --- | --- |
 | Mode, sampled decision handle, display read handle | `apps/auth-api/src/server/billing-d1.ts` |
 | Display reads with readiness and fallback | `apps/auth-api/src/server/billing-d1-reads.ts` |
-| Copy engine (lease, backfill, drain, compare, `synced_at`) | `apps/auth-api/src/server/billing-d1-copy.ts` |
-| Aggregate check SQL (row count, content length, sums) | `apps/auth-api/src/server/billing-d1-verify.ts` |
+| Copy engine (lease, backfill, drain, compare, `synced_at`) | `apps/auth-api/src/server/d1-split-copy.ts`; `billing-d1-copy.ts` starts it for billing |
+| Aggregate check SQL (row count, content length, sums) | `apps/auth-api/src/server/d1-split-verify.ts` |
 | Truth routing, `billing_d1_moved` retry | `apps/auth-api/src/server/billing-d1-route.ts` |
 | Main capture triggers and outbox | `apps/auth-api/migrations/0093_billing_d1_capture.sql` |
 | Main fence, audit triggers with the copy guard | `apps/auth-api/migrations/0101_billing_d1_fence.sql` |

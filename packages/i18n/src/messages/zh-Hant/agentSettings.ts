@@ -44,6 +44,7 @@ export const messages = {
   "agentSettings.folders.inShared": "{folder} 位於共享資料夾中，{agent} 已可更改它",
   "agentSettings.folders.inFolder": "{folder} 位於已新增的 {parent} 中",
   "agentSettings.folders.protected": "無法新增 {folder}：其中包含 OpenBot 資料或其他助手的檔案",
+  "agentSettings.folders.wholeDrive": "{folder} 是整個磁碟。請新增其中的資料夾",
   "agentSettings.folders.missing": "{folder} 不是此電腦上的資料夾",
   "agentSettings.folders.limit": { one: "最多可新增 {count} 個資料夾", other: "最多可新增 {count} 個資料夾" },
   "agentSettings.folders.browse.places": "前往",
@@ -78,7 +79,7 @@ export const messages = {
   "agentSettings.backupModels.valueCount": { one: "{mode} · {count}", other: "{mode} · {count}" },
   "agentSettings.backupModels.intro": "當 {model} 在 {name} 開始寫入前達到用量上限時，{name} 會詢問你使用哪個模型。",
   "agentSettings.backupModels.introAutomatic":
-    "當 {model} 達到用量上限或消費上限時，{name} 會切換到順序中第一個可用的模型。如果 {model} 在 {name} 開始寫入前因供應商錯誤而失敗，{name} 也會切換。",
+    "當 {model} 達到用量上限或消費上限時，{name} 會切換到順序中第一個可用的模型。如果 {model} 因供應商錯誤而失敗，{name} 也可能會切換。",
   "agentSettings.backupModels.ask": "切換前先詢問",
   "agentSettings.backupModels.order": "先後順序",
   "agentSettings.backupModels.listLabel": "備用模型，按順序排列",
@@ -184,11 +185,12 @@ export const messages = {
     "此選項僅對你生效，並適用於你的所有裝置。當伺服器已靜音或設為「無」時，此助手也保持靜默。",
   "agentSettings.newChat.title": "新聊天",
 
-  "agentSettings.newChat.description": "助手會重新開始，需要時仍可查詢目前對話，已有設定保持不變。",
+  "agentSettings.newChat.description":
+    "助手會在主聊天中重新開始，需要時仍可查詢之前的訊息，側邊執行緒和已有設定保持不變。",
   "agentSettings.newChat.button": "啟動",
   "agentSettings.newChat.confirmTitle": "與{name}開始新聊天？",
   "agentSettings.newChat.confirmDescription":
-    "助手會重新開始，需要時仍可查閱這段對話。訊息會保留在分隔線上方。指令、模型、工具、記憶、工作區和瀏覽器均不變。",
+    "助手會在主聊天中重新開始，需要時仍可查閱之前的訊息。訊息會保留在分隔線上方。側邊執行緒、指令、模型、工具、記憶、工作區和瀏覽器均不變。",
   "agentSettings.newChat.confirm": "開始新聊天",
   "agentSettings.newChat.failed": "無法開始新聊天。",
   "agentSettings.newChat.busy": "助手正在工作。要開始新對話，請等待它完成或停止它。",
@@ -245,7 +247,8 @@ export const messages = {
   "agentSettings.automation.description":
     "允許主機上的指令碼傳送訊息、執行自動化任務、回答問題，以及接受或拒絕批准請求",
   "agentSettings.agentNewChat.title": "助手自行開啟新對話",
-  "agentSettings.agentNewChat.description": "當對話變長時，允許助手開啟新對話。它會先儲存筆記。",
+  "agentSettings.agentNewChat.description":
+    "當對話變長時，允許助手開啟新對話。它會先儲存筆記。其他助手也可以為它開啟新對話。",
   "agentSettings.quickAcknowledgement.title": "長任務開始前先顯示計劃",
   "agentSettings.quickAcknowledgement.description": "長任務開始前，助手會先顯示計劃。",
   "agentSettings.emailSendWithoutAsking.title": "無需詢問即可傳送郵件",

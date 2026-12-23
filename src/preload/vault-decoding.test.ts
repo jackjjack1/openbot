@@ -70,6 +70,35 @@ describe("decodeVaultState", () => {
     expect(() => decodeVaultState({ status: "ready", items: [], agentScope: "yes" })).toThrow();
   });
 
+  it("keeps the limit of a card, what it paid today and the payments that wait", () => {
+    const card = { ...CARD, limit: { paymentCents: 5000, dayCents: 10000 }, spentTodayCents: 3890 };
+    const payment = {
+      requestId: "7",
+      cardId: "c1",
+      amountCents: 3890,
+      site: "https://shop.example",
+      frames: ["https://pay.example"],
+      item: "Printer paper",
+    };
+    const state = {
+      status: "ready",
+      items: [card],
+      cardLimits: true,
+      cardPayments: [payment, { ...payment, amountCents: null }],
+    };
+    expect(decodeVaultState(state)).toEqual(state);
+    expect(() =>
+      decodeVaultState({ ...state, items: [{ ...card, limit: { paymentCents: -1, dayCents: 1 } }] }),
+    ).toThrow();
+    expect(() => decodeVaultState({ ...state, items: [{ ...card, spentTodayCents: 1.5 }] })).toThrow();
+    expect(() => decodeVaultState({ ...state, cardPayments: [{ ...payment, amountCents: "3890" }] })).toThrow();
+    expect(() => decodeVaultState({ ...state, cardPayments: [{ ...payment, frames: [1] }] })).toThrow();
+    expect(() => decodeVaultState({ ...state, cardLimits: "yes" })).toThrow();
+    expect(
+      decodeVaultState({ ...state, cardPayments: [{ ...payment, number: "4242424242424242" }] }).cardPayments,
+    ).toEqual([payment]);
+  });
+
   it("refuses a card whose last four are not four digits", () => {
     expect(() => decodeVaultState({ status: "ready", items: [{ ...CARD, last4: "4242424242424242" }] })).toThrow();
   });

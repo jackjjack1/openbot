@@ -175,6 +175,7 @@ export function storyWorkflowHost(workflows: readonly StoryWorkflow[]): Workflow
     mediaSizeSupported: () => true,
     agentFilesSupported: () => true,
     answersSupported: () => true,
+    telegramDirectSupported: () => true,
     stepSettingsSupported: () => true,
     pauseSupported: () => true,
     concurrencySupported: () => true,

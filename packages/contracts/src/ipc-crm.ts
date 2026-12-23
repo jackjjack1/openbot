@@ -314,21 +314,6 @@ export type CrmChange =
   | { kind: "agent-access"; agentIds: string[] }
   | { kind: "proposal-decide"; proposalId: string; approve: boolean };
 
-export const CRM_CHANGE_KINDS = [
-  ...CRM_PROPOSED_KINDS,
-  "customer-delete",
-  "tag-create",
-  "tag-delete",
-  "status-create",
-  "status-rename",
-  "status-delete",
-  "plan-delete",
-  "payment-delete",
-  "private-fields",
-  "agent-access",
-  "proposal-decide",
-] as const satisfies readonly CrmChange["kind"][];
-
 export type CrmApplyResult =
   | { ok: true /** The id of a new customer, tag, status, plan or payment. */; id: string | null }
   | { ok: false; conflict: "revision" };

@@ -167,7 +167,6 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
       disconnectAllSummary={disconnectAllSummary()}
       onDisconnectAll={props.onDisconnectAll}
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
       sections={
         <>

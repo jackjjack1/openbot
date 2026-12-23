@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderRuntimeSnapshot } from "@openbot/contracts/ipc";
@@ -54,6 +54,7 @@ interface Report {
   firstInstall?: { version: string | null; offer: string | null };
   systemManualUpdate?: { offerBefore: string | null; versionAfter: string | null };
   rejectedRepair?: { versionAfterRepair: string | null; offerAfterRepair: string | null };
+  changedNewerCopy?: Record<string, ChangedCopyResult>;
   lockRollout?: {
     versionAfterRollout: string | null;
     offerAfterRollout: string | null;
@@ -61,6 +62,12 @@ interface Report {
   };
   untrustedRemoteLock?: { version: string | null; offer: string | null };
   pinScript?: { version: string; digestRejected: boolean };
+}
+
+interface ChangedCopyResult {
+  versionAtRestart: string | null;
+  versionAfterCheck: string | null;
+  downloads: number;
 }
 
 function sha256(data: Buffer | Uint8Array | string): string {
@@ -192,6 +199,24 @@ function mockFetchFor(options: {
     }
     throw new TypeError(`Unmocked fetch URL: ${url}`);
   };
+}
+
+type CopyChange = "self-update" | "fails-version-check";
+
+async function changeInstalledCopy(root: string, archive: FakeArchive, change: CopyChange): Promise<void> {
+  const versionRoot = join(root, "antigravity", archive.target, archive.version);
+  const executable = join(versionRoot, "bin", archive.executable);
+  if (change === "self-update") {
+    await copyFile(executable, `${executable}.1.old`);
+    await writeFile(executable, "#!/bin/sh\necho 1.6.1\n", { mode: 0o755 });
+    return;
+  }
+  const content = "#!/bin/sh\nexit 7\n";
+  await writeFile(executable, content, { mode: 0o755 });
+  const recordPath = join(versionRoot, "openbot-install.json");
+  const record = JSON.parse(await readFile(recordPath, "utf8"));
+  record.files[`bin/${archive.executable}`] = sha256(content);
+  await writeFile(recordPath, `${JSON.stringify(record)}\n`);
 }
 
 async function createFakePinRelease(version: string) {
@@ -331,6 +356,131 @@ try {
       versionAfterRepair: afterRepair.providers.antigravity.version,
       offerAfterRepair: afterRepair.providers.antigravity.availableVersion ?? null,
     };
+
+    const a160 = await buildFakeAntigravityArchive("1.6.0", target);
+    const a161 = await buildFakeAntigravityArchive("1.6.1", target);
+    const changedCopyCase = async (options: {
+      name: string;
+      change?: CopyChange;
+      olderCopy?: boolean;
+      upstream?: FakeArchive;
+      laterUpstream?: FakeArchive;
+      blocked?: readonly string[];
+      offAtFirstCheck?: boolean;
+      repairedElsewhere?: boolean;
+    }): Promise<ChangedCopyResult> => {
+      const dir = join(root, options.name);
+      const archives = [v1, a160, a161];
+      let providerOn = true;
+      const open = (fetchImpl: PinFetch) => {
+        const manager = new ProviderRuntimeManager({
+          root: dir,
+          lock: bundledLock,
+          isProviderOn: (provider) => provider === "antigravity" && providerOn,
+          availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
+          fetchImpl,
+        });
+        managers.push(manager);
+        return manager;
+      };
+      await seedInstalledPinned(dir, v1);
+      const before = open(mockFetchFor({ upstream: a160, remoteLock: bundledLock, archives }));
+      await runCauseEffect(before.initialize());
+      before.startUpdateChecks();
+      await runCauseEffect(before.checkForUpdates());
+      await runCauseEffect(before.downloadAndWait("antigravity"));
+      assert.equal(before.getStatus().providers.antigravity.version, "1.6.0");
+      await runCauseEffect(before.stop());
+      const versionRoot = join(dir, "antigravity", target, "1.6.0");
+      const intactRoot = join(root, `${options.name}-intact`);
+      await cp(versionRoot, intactRoot, { recursive: true });
+      await changeInstalledCopy(dir, a160, options.change ?? "self-update");
+      if (options.olderCopy === false)
+        await rm(join(dir, "antigravity", target, "1.5.4"), { recursive: true, force: true });
+
+      let downloads = 0;
+      let upstream = options.upstream;
+      const after = open(async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (archives.some((archive) => archive.url === url)) downloads += 1;
+        return mockFetchFor({
+          ...(upstream ? { upstream } : {}),
+          remoteLock: bundledLock,
+          archives,
+          blocked: options.blocked ?? [],
+        })(input, init);
+      });
+      await runCauseEffect(after.initialize());
+      const versionAtRestart = after.getStatus().providers.antigravity.version;
+      if (options.repairedElsewhere) {
+        await rm(versionRoot, { recursive: true, force: true });
+        await cp(intactRoot, versionRoot, { recursive: true });
+      }
+      if (options.offAtFirstCheck) providerOn = false;
+      after.startUpdateChecks();
+      const settle = async () => {
+        await runCauseEffect(after.checkForUpdates()).catch(() => undefined);
+        await waitForStatus(
+          after,
+          `${options.name} to settle`,
+          (snapshot) => !["downloading", "finishing"].includes(snapshot.providers.antigravity.phase),
+        );
+      };
+      await settle();
+      if (options.laterUpstream) {
+        assert.equal(after.getStatus().providers.antigravity.version, "1.5.4");
+        upstream = options.laterUpstream;
+        await settle();
+      }
+      if (options.offAtFirstCheck) {
+        assert.equal(after.getStatus().providers.antigravity.version, "1.5.4");
+        providerOn = true;
+        await settle();
+      }
+      const settled = after.getStatus().providers.antigravity;
+      assert.equal(settled.phase, "ready");
+      return { versionAtRestart, versionAfterCheck: settled.version, downloads };
+    };
+    const changedNewerCopy = {
+      newerRelease: await changedCopyCase({ name: "changed-newer-release", upstream: a161 }),
+      sameRelease: await changedCopyCase({ name: "changed-same-release", upstream: a160 }),
+      onlyCopy: await changedCopyCase({ name: "changed-only-copy", upstream: a161, olderCopy: false }),
+      releaseFoundLater: await changedCopyCase({ name: "changed-release-later", laterUpstream: a161 }),
+      blockedVersion: await changedCopyCase({ name: "changed-blocked", upstream: a161, blocked: ["1.6.0"] }),
+      intactCopy: await changedCopyCase({
+        name: "intact-fails-check",
+        upstream: a161,
+        change: "fails-version-check",
+      }),
+      intactOnlyCopy: await changedCopyCase({
+        name: "intact-only-fails-check",
+        upstream: a160,
+        change: "fails-version-check",
+        olderCopy: false,
+      }),
+      repairedElsewhere: await changedCopyCase({
+        name: "changed-repaired-elsewhere",
+        upstream: a161,
+        repairedElsewhere: true,
+      }),
+      offAtFirstCheck: await changedCopyCase({
+        name: "changed-off-at-first-check",
+        upstream: a161,
+        offAtFirstCheck: true,
+      }),
+    };
+    report.changedNewerCopy = changedNewerCopy;
+    assert.deepEqual(changedNewerCopy, {
+      newerRelease: { versionAtRestart: "1.5.4", versionAfterCheck: "1.6.1", downloads: 1 },
+      sameRelease: { versionAtRestart: "1.5.4", versionAfterCheck: "1.6.0", downloads: 1 },
+      onlyCopy: { versionAtRestart: null, versionAfterCheck: "1.6.1", downloads: 1 },
+      releaseFoundLater: { versionAtRestart: "1.5.4", versionAfterCheck: "1.6.1", downloads: 1 },
+      blockedVersion: { versionAtRestart: "1.5.4", versionAfterCheck: "1.5.4", downloads: 0 },
+      intactCopy: { versionAtRestart: "1.5.4", versionAfterCheck: "1.5.4", downloads: 0 },
+      intactOnlyCopy: { versionAtRestart: null, versionAfterCheck: "1.5.4", downloads: 1 },
+      repairedElsewhere: { versionAtRestart: "1.5.4", versionAfterCheck: "1.6.0", downloads: 0 },
+      offAtFirstCheck: { versionAtRestart: "1.5.4", versionAfterCheck: "1.6.1", downloads: 1 },
+    });
 
     const rolloutRoot = join(root, "rollout");
     await seedInstalledPinned(rolloutRoot, v1);

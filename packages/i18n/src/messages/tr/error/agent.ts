@@ -11,6 +11,8 @@ export const messages = {
     "Geçmiş bağımsız değişkenleri yanlış: {detail} Bağımsız değişkenleri düzeltip yeniden dene. openbot.tool_describe şemayı verir.",
   "error.agent.toolRequestInvalid":
     "Geçersiz araç keşfi bağımsız değişkenleri. Bildirilen şemayı ve özgün nitelikli araç adını kullanın.",
+  "error.agent.mcpTaskToolsOff":
+    "Araç çalışmadı. Başka bir sunucunun veya bir uygulamanın gönderdiği görevde OpenBot araçları kapalıdır. Yalnızca, gönderenin erişimi izin verdiğinde devretme çalışır. Bu görevde başka OpenBot araçlarını denemeyin. Yanıtınızı metin olarak verin. Görevi gönderen sunucunun bir aracı dosya kabul ediyorsa, dosyaları onunla gönderebilirsiniz.",
   "error.agent.toolCallArgumentsNotObject":
     "Araç çalışmadı. tool_call içinde arguments metin değil, bir JSON nesnesi olmalı. Çağrıyı arguments bir nesne olacak şekilde yeniden gönderin.",
   "error.agent.toolCallDiscoveryTool":
@@ -89,6 +91,7 @@ export const messages = {
     "“{model}” modeli “{effort}” akıl yürütme çabasını desteklemiyor. Desteklenen çabalar: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     '"{model}" modelinin akıl yürütme eforu ayarı yok, bu yüzden eforunu değiştiremezsiniz.',
+  "error.agent.providerNotConnected": "{provider} bağlı değil. Sunucu ayarları → Sağlayıcılar bölümünden bağlayın.",
   "error.agent.noStartingModelInSettings":
     "{provider} için kullanılabilir model yok ve oturum açılmış diğer sağlayıcılarda da yok. Bir sağlayıcıda oturum açın veya Sunucu ayarları → Sağlayıcılar bölümünden varsayılan sağlayıcıyı değiştirin.",
   "error.agent.noStartingModel":
@@ -148,7 +151,12 @@ export const messages = {
   "error.agent.profileNotStarted": "Profil oluşturma sağlayıcı tarafından başlatılamadı.",
   "error.agent.deletionBusy": "Ajan silme işlemi zaten sürüyor.",
   "error.agent.stopBeforeDelete": "Silmeden önce ajanı durdurun ve sıradaki mesajlarını iptal edin.",
+  "error.agent.setupGuideProtected": "OpenBot ajanını gizleyebilir veya taşıyabilirsiniz. Silemezsiniz.",
   "error.agent.deleteIncomplete": "Ajan verileri tamamen kaldırılamadı. Ajanı silmeyi yeniden deneyin.",
+  "error.agent.deleteDataDamaged":
+    "Bu ajanın çalıştığı bilgisayardaki OpenBot verileri hasarlı, bu yüzden ajan silinemedi. Yeniden denemek işe yaramaz. Bu ajanın bazı dosyaları zaten silinmiş olabilir. O bilgisayardaki OpenBot veri klasörünün bir kopyasını saklayın.",
+  "error.agent.deleteRepairLater":
+    "Bu ajanın çalıştığı bilgisayardaki OpenBot verileri hasarlı ve OpenBot bunları şu anda onaramadı. Ajan silinmedi, ancak bazı dosyaları zaten silinmiş olabilir. Bilgisayarda boş disk alanı olduğundan ve bilgisayarın yoğun olmadığından emin olun, sonra ajanı daha sonra tekrar silin.",
   "error.agent.deleteFolderInUse":
     "Başka bir ajanın işi bu ajanın klasörünü hâlâ kullanıyor. Bu iş bittiğinde veya OpenBot'u yeniden başlattıktan sonra ajanı tekrar silin.",
   "error.agent.deleteFolderLocked":
@@ -156,7 +164,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot'un bu ajanın klasöründeki bazı dosyaları kaldırma izni yok. Bu ajanın çalıştığı bilgisayarın yöneticisinden bu dosyaları kaldırmasını isteyin, sonra ajanı tekrar silin.",
   "error.agent.deleteWhenFolderFree":
-    "Başka bir ajanın işi bu ajanın klasörünü hâlâ kullanıyor. Bu iş bittiğinde OpenBot bu ajanı siler.",
+    "OpenBot'taki başka bir iş bu ajanın klasörünü hâlâ kullanıyor. Bu iş bittiğinde OpenBot bu ajanı siler. OpenBot daha önce kapanır veya yeniden başlarsa bu ajanı yeniden silin.",
   "error.agent.duplicationBusy": "Bu ajan zaten çoğaltılıyor.",
   "error.agent.waitBeforeDuplicate": "Çoğaltmadan önce ajanın bitmesini bekleyin ve kuyruğunu temizleyin.",
   "error.agent.saveOtherAgent": "Bu kaydetme işlemi başka bir ajana ait.",
@@ -201,6 +209,10 @@ export const messages = {
     "Yalnızca çalışma alanı seçeneği için OpenBot'un bulamadığı {tool} gerekiyor. Onu yükleyin veya ajan ayarlarında Tam erişim'i seçin.",
   "error.agent.codexSandboxUnavailable":
     "“Yalnızca çalışma alanı” Codex korumalı alanına ihtiyaç duyar, ancak Codex bu bilgisayarda onu başlatamıyor, bu yüzden ajanın komutları başarısız oluyor. Ajan ayarlarından Önce sor'u veya Tam erişim'i seçin.",
+  "error.agent.codexSandboxFolderRefused":
+    "“Sadece çalışma alanı”, “{folder}” klasörünü kullanamıyor: Windows, Codex'in onu korumasına izin vermedi. OpenBot klasörü dışarıda bıraktı, bu yüzden mesajınızı yeniden gönderin. Ajanın orada dosya değiştirmesi için ajan ayarlarında “Önce sor” veya “Tam erişim” seçin.",
+  "error.agent.codexSandboxFoldersFailed":
+    "“Sadece çalışma alanı” bu ajanın klasörlerini hazırlayamadı, bu yüzden komutları başarısız oluyor. Ajan ayarlarında bu bilgisayarın diskinde olmayan klasörleri kaldırın veya “Önce sor” ya da “Tam erişim” seçin.",
   "error.agent.codexSandboxLinkRefused":
     '"Yalnızca çalışma alanı" bu ajanın klasörlerinden birini kullanamıyor, çünkü yolu "Yalnızca çalışma alanı" olan bir ajanın değiştirebileceği bir bağlantıdan geçiyor. Bu bağlantıyı kaldırın veya ajan ayarlarında "Önce sor" ya da "Tam erişim" seçin.',
   "error.agent.claudeSandboxUnavailable":
@@ -209,6 +221,10 @@ export const messages = {
     "Claude bu bilgisayarda korumalı alan kullanamıyor, bu yüzden “Yalnızca çalışma alanı” onunla çalışmaz. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
   "error.agent.claudeSandboxBlocked":
     "“Yalnızca çalışma alanı” Claude korumalı alanına ihtiyaç duyar, ancak Claude bu bilgisayarda onu başlatamıyor, bu yüzden ajanın komutları başarısız oluyor. Ajan ayarlarından Tam erişim'i veya başka bir sağlayıcıyı seçin.",
+  "error.agent.claudeModelRestricted":
+    "Kuruluşunuz {requested} modeline izin vermiyor, bu yüzden Claude {effective} kullanıyor.",
+  "error.agent.claudeSkillsBlocked":
+    "Kuruluşunuzun Claude ayarları bu ajanın bu bilgisayarda becerilerini kullanmasına izin vermiyor. Ajan yine de sohbet edebilir ve diğer araçlarını kullanabilir.",
   "error.agent.screenCaptureOff":
     "Bu ajan için ekran yakalama kapalı. Kullanıcı, ajan ayarlarında Bilgisayar Kullanımı'nı açabilir.",
   "error.agent.screenCaptureUnavailable": "Ekran yakalama bu bilgisayarda kullanılamıyor.",
@@ -233,6 +249,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "Ekran yakalama başarısız oldu. Tekrar deneyin.",
   "error.agent.screenCaptureDenied":
     "Masaüstünüz OpenBot'un ekran görüntüsü almasına izin vermedi. Masaüstünüzün gizlilik ayarlarında OpenBot için ekran görüntülerine izin verin, sonra tekrar deneyin.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot, sistemin hangi monitörü yakaladığını belirleyemiyor. Bunun yerine sohbete bir ekran görüntüsü ekleyin.",
   "error.agent.terminalNoAgent": "Bu ajanın klasörü bu bilgisayarda değil.",
   "error.agent.terminalFailed": "Terminal başlatılamadı.",
   "error.agent.retryUnavailable": "Bu tur şu anda yeniden denenemez.",

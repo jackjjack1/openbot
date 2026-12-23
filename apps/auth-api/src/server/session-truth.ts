@@ -19,11 +19,10 @@ import {
   type SessionTruthWatchRow,
 } from "./session-truth-store";
 import {
-  sendTruthCounts,
-  TRUTH_COUNTER_SEND_MS,
+  countTruthLater,
+  flushTruthCounts,
   type TruthCounterBindings,
   truthCounterDay,
-  truthCounterSink,
   truthCounterStatement,
 } from "./truth-counters";
 import {
@@ -140,7 +139,6 @@ const SESSION_TRUTH_OUTBOX_BATCH = 100;
 const SESSION_TRUTH_OUTBOX_TRIES = 8;
 const SESSION_TRUTH_RETRY_BASE_MS = 60_000;
 const SESSION_TRUTH_RETRY_MAX_MS = 60 * 60_000;
-const SESSION_TRUTH_COUNT_FLUSH_MS = 300_000;
 const SESSION_TRUTH_SWEEP_RESTART_MS = 7 * 24 * 60 * 60_000;
 const SESSION_TRUTH_USER_CHANGES_BATCH = 100;
 const SESSION_TRUTH_USER_CHANGES_ROUNDS = 5;
@@ -153,6 +151,8 @@ const FAR_CONTINENTS: ReadonlySet<string> = new Set(["SA", "AF"]);
 const READ_CONTINENTS: ReadonlySet<string> = new Set(["AF", "AN", "AS", "EU", "NA", "OC", "SA"]);
 const DEFAULT_COMPARE_SAMPLE = 100;
 const DEFAULT_SWEEP_USERS = 100;
+const SWEEP_READ_USERS = 50;
+const SWEEP_READ_ROWS = 2_000;
 const SESSION_TRUTH_REPAIR_SKEW_MS = 5_000;
 const ACTIVITY_USES_KEPT = 10_000;
 const ACTIVITY_DAY_MS = 24 * 60 * 60_000;
@@ -169,6 +169,15 @@ const LAST_USE_COPY_SQL =
 const SNAPSHOT_WATCH_SQL = `SELECT watch_session_id, token_hash, auth_session_hash, public_key, created_at, expires_at,
   revoked_at
 FROM watch_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`;
+const SWEEP_USER_ROWS_SQL = `SELECT id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences
+FROM users WHERE id IN (SELECT value FROM json_each(?))`;
+const SWEEP_AUTH_SQL = `SELECT a.user_id, a.id, a.token_hash, a.created_at, a.expires_at, a.last_used_at, a.revoked_at,
+  m.device_id, m.device_name, m.platform, m.connect_link_host_id
+FROM auth_sessions a LEFT JOIN mobile_auth_sessions m ON m.session_id = a.id
+WHERE a.user_id IN (SELECT value FROM json_each(?)) LIMIT ?`;
+const SWEEP_WATCH_SQL = `SELECT user_id, watch_session_id, token_hash, auth_session_hash, public_key, created_at,
+  expires_at, revoked_at
+FROM watch_sessions WHERE user_id IN (SELECT value FROM json_each(?)) LIMIT ?`;
 const OUTBOX_ENQUEUE_SQL = `INSERT INTO session_truth_outbox(user_id, attempts, next_attempt_at, created_at)
 VALUES (?, 0, ?, ?)
 ON CONFLICT(user_id) DO UPDATE SET
@@ -225,6 +234,7 @@ interface WatchSnapshotRow {
 }
 
 type SnapshotRow = AuthSnapshotRow | WatchSnapshotRow | SessionTruthUser;
+type SweepRow = (AuthSnapshotRow & { user_id: string }) | (WatchSnapshotRow & { user_id: string }) | SessionTruthUser;
 
 interface ReadCheckRow {
   revoked_at: number | null;
@@ -239,11 +249,11 @@ interface ReadCheckRow {
   mobile: number;
 }
 
-function isAuthSnapshotRow(row: SnapshotRow): row is AuthSnapshotRow {
+function isAuthSnapshotRow<R extends SnapshotRow>(row: R): row is Extract<R, AuthSnapshotRow> {
   return "last_used_at" in row;
 }
 
-function isWatchSnapshotRow(row: SnapshotRow): row is WatchSnapshotRow {
+function isWatchSnapshotRow<R extends SnapshotRow>(row: R): row is Extract<R, WatchSnapshotRow> {
   return "auth_session_hash" in row;
 }
 
@@ -256,11 +266,6 @@ interface ProgressRow {
   started_at: number;
   completed_at: number | null;
 }
-
-const pendingCounts: { readonly counts: Map<string, number>; flushedAt: number | null } = {
-  counts: new Map<string, number>(),
-  flushedAt: null,
-};
 
 const repairs = new Map<string, number>();
 const activityUses = new Map<string, number>();
@@ -402,6 +407,23 @@ function watchSnapshotRow(row: WatchSnapshotRow): SessionTruthWatchRow {
   };
 }
 
+function snapshotOf(
+  readAt: number,
+  user: SessionTruthUser | null,
+  auth: readonly AuthSnapshotRow[],
+  watch: readonly WatchSnapshotRow[],
+): SessionTruthSnapshot {
+  return {
+    readAt,
+    userExists: user !== null,
+    user,
+    authComplete: auth.length <= SESSION_TRUTH_AUTH_LIMIT,
+    watchComplete: watch.length <= SESSION_TRUTH_WATCH_LIMIT,
+    auth: auth.slice(0, SESSION_TRUTH_AUTH_LIMIT).map(authSnapshotRow),
+    watch: watch.slice(0, SESSION_TRUTH_WATCH_LIMIT).map(watchSnapshotRow),
+  };
+}
+
 const readSnapshot = Effect.fn("SessionTruth.readSnapshot")(function* (database: D1Database, userId: string) {
   const readAt = Date.now();
   const primary = primaryD1(database);
@@ -412,19 +434,45 @@ const readSnapshot = Effect.fn("SessionTruth.readSnapshot")(function* (database:
       primary.prepare(SNAPSHOT_WATCH_SQL).bind(userId, SESSION_TRUTH_WATCH_LIMIT + 1),
     ]),
   );
+  return snapshotOf(
+    readAt,
+    (user?.results ?? []).find(isUserSnapshotRow) ?? null,
+    (auth?.results ?? []).filter(isAuthSnapshotRow),
+    (watch?.results ?? []).filter(isWatchSnapshotRow),
+  );
+});
+
+const readSweepSnapshots = Effect.fn("SessionTruth.readSweepSnapshots")(function* (
+  database: D1Database,
+  userIds: readonly string[],
+) {
+  const readAt = Date.now();
+  const primary = primaryD1(database);
+  const ids = JSON.stringify(userIds);
+  const [users, auth, watch] = yield* truthCall(() =>
+    primary.batch<SweepRow>([
+      primary.prepare(SWEEP_USER_ROWS_SQL).bind(ids),
+      primary.prepare(SWEEP_AUTH_SQL).bind(ids, SWEEP_READ_ROWS + 1),
+      primary.prepare(SWEEP_WATCH_SQL).bind(ids, SWEEP_READ_ROWS + 1),
+    ]),
+  );
+  const snapshots = new Map<string, SessionTruthSnapshot>();
   const authRows = (auth?.results ?? []).filter(isAuthSnapshotRow);
   const watchRows = (watch?.results ?? []).filter(isWatchSnapshotRow);
-  const profile = (user?.results ?? []).find(isUserSnapshotRow) ?? null;
-  const snapshot: SessionTruthSnapshot = {
-    readAt,
-    userExists: profile !== null,
-    user: profile,
-    authComplete: authRows.length <= SESSION_TRUTH_AUTH_LIMIT,
-    watchComplete: watchRows.length <= SESSION_TRUTH_WATCH_LIMIT,
-    auth: authRows.slice(0, SESSION_TRUTH_AUTH_LIMIT).map(authSnapshotRow),
-    watch: watchRows.slice(0, SESSION_TRUTH_WATCH_LIMIT).map(watchSnapshotRow),
-  };
-  return snapshot;
+  if (authRows.length > SWEEP_READ_ROWS || watchRows.length > SWEEP_READ_ROWS) return snapshots;
+  const profiles = new Map((users?.results ?? []).filter(isUserSnapshotRow).map((user) => [user.id, user]));
+  const authByUser = Map.groupBy(authRows, (row) => row.user_id);
+  const watchByUser = Map.groupBy(watchRows, (row) => row.user_id);
+  for (const userId of userIds) {
+    const snapshot = snapshotOf(
+      readAt,
+      profiles.get(userId) ?? null,
+      authByUser.get(userId) ?? [],
+      watchByUser.get(userId) ?? [],
+    );
+    if (snapshot.authComplete && snapshot.watchComplete) snapshots.set(userId, snapshot);
+  }
+  return snapshots;
 });
 
 const syncUser = Effect.fn("SessionTruth.syncUser")(function* (
@@ -432,8 +480,9 @@ const syncUser = Effect.fn("SessionTruth.syncUser")(function* (
   namespace: DurableObjectNamespace<AccountLive>,
   userId: string,
   limit: Duration.Input,
+  read?: SessionTruthSnapshot,
 ) {
-  const snapshot = yield* readSnapshot(database, userId);
+  const snapshot = read ?? (yield* readSnapshot(database, userId));
   yield* objectCall(() => truthObject(namespace, userId).sessionTruthSync(snapshot), limit);
   return snapshot.readAt;
 });
@@ -449,22 +498,8 @@ function countNow(database: D1Database, now: number, kind: string, count = 1): E
   return addCounts(database, now, new Map([[kind, count]]));
 }
 
-function countFlushMs(bindings: SessionTruthBindings) {
-  return truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : SESSION_TRUTH_COUNT_FLUSH_MS;
-}
-
 function countLater(bindings: SessionTruthBindings, now: number, kind: string): Effect.Effect<void> {
-  pendingCounts.flushedAt ??= now;
-  pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  return now - pendingCounts.flushedAt >= countFlushMs(bindings) ? flushSessionTruthCounts(bindings, now) : Effect.void;
-}
-
-function flushSessionTruthCounts(bindings: SessionTruthBindings, now: number): Effect.Effect<void> {
-  if (pendingCounts.counts.size === 0) return Effect.void;
-  const counts = Object.fromEntries(pendingCounts.counts);
-  pendingCounts.counts.clear();
-  pendingCounts.flushedAt = now;
-  return sendTruthCounts(bindings, bindings.DB, "session", now, counts).pipe(Effect.asVoid);
+  return countTruthLater(bindings, bindings.DB, "session", now, [kind]);
 }
 
 function enqueueUsers(database: D1Database, userIds: readonly string[], now: number): Effect.Effect<void> {
@@ -477,6 +512,29 @@ function enqueueUsers(database: D1Database, userIds: readonly string[], now: num
   );
 }
 
+interface FailedSync {
+  readonly userId: string;
+  readonly reason: SessionTruthFailure;
+}
+
+function syncEach(
+  database: D1Database,
+  namespace: DurableObjectNamespace<AccountLive>,
+  users: readonly string[],
+  limit: Duration.Input,
+  snapshots: ReadonlyMap<string, SessionTruthSnapshot>,
+): Effect.Effect<readonly FailedSync[]> {
+  return Effect.forEach(
+    users,
+    (userId) =>
+      syncUser(database, namespace, userId, limit, snapshots.get(userId)).pipe(
+        Effect.as(null),
+        Effect.catch((error) => Effect.succeed<FailedSync>({ userId, reason: error.reason })),
+      ),
+    { concurrency: SESSION_TRUTH_CONCURRENCY },
+  ).pipe(Effect.map((results) => results.filter((result) => result !== null)));
+}
+
 export const syncSessionTruthUsers = Effect.fn("SessionTruth.syncUsers")(function* (
   bindings: SessionTruthBindings,
   userIds: readonly (string | null | undefined)[],
@@ -485,37 +543,59 @@ export const syncSessionTruthUsers = Effect.fn("SessionTruth.syncUsers")(functio
   const namespace = truthNamespace(bindings);
   const users = uniqueUsers(userIds);
   if (!namespace || users.length === 0) return;
-  const direct = users.slice(0, SESSION_TRUTH_DIRECT_SYNC_LIMIT);
-  const results = yield* Effect.forEach(
-    direct,
-    (userId) =>
-      syncUser(bindings.DB, namespace, userId, limit).pipe(
-        Effect.as(null),
-        Effect.catch((error) => Effect.succeed({ userId, reason: error.reason })),
-      ),
-    { concurrency: SESSION_TRUTH_CONCURRENCY },
+  const failed = yield* syncEach(
+    bindings.DB,
+    namespace,
+    users.slice(0, SESSION_TRUTH_DIRECT_SYNC_LIMIT),
+    limit,
+    new Map(),
   );
-  const failed = results.filter((result) => result !== null);
+  yield* settleSync(bindings.DB, namespace, failed, users.slice(SESSION_TRUTH_DIRECT_SYNC_LIMIT));
+});
+
+const syncSweptUsers = Effect.fn("SessionTruth.syncSweptUsers")(function* (
+  bindings: SessionTruthBindings,
+  users: readonly string[],
+) {
+  const namespace = truthNamespace(bindings);
+  if (!namespace || users.length === 0) return;
+  const failed: FailedSync[] = [];
+  for (let from = 0; from < users.length; from += SWEEP_READ_USERS) {
+    const chunk = users.slice(from, from + SWEEP_READ_USERS);
+    failed.push(
+      ...(yield* readSweepSnapshots(bindings.DB, chunk).pipe(
+        Effect.flatMap((snapshots) =>
+          syncEach(bindings.DB, namespace, chunk, SESSION_TRUTH_CRON_CALL_LIMIT, snapshots),
+        ),
+        Effect.catch((error) => Effect.succeed(chunk.map((userId) => ({ userId, reason: error.reason })))),
+      )),
+    );
+  }
+  yield* settleSync(bindings.DB, namespace, failed, []);
+});
+
+const settleSync = Effect.fn("SessionTruth.settleSync")(function* (
+  database: D1Database,
+  namespace: DurableObjectNamespace<AccountLive>,
+  failed: readonly FailedSync[],
+  later: readonly string[],
+) {
   const now = Date.now();
   yield* markStale(
-    bindings.DB,
+    database,
     namespace,
     failed.map((result) => result.userId),
     now,
   );
   yield* addCounts(
-    bindings.DB,
+    database,
     now,
     failureCounts(
       "sync.failed",
       failed.map((result) => result.reason),
     ),
   );
-  yield* enqueueUsers(
-    bindings.DB,
-    [...failed.map((result) => result.userId), ...users.slice(SESSION_TRUTH_DIRECT_SYNC_LIMIT)],
-    now,
-  );
+  yield* enqueueUsers(database, [...failed.map((result) => result.userId), ...later], now);
 });
 
 function markStale(
@@ -966,7 +1046,7 @@ const deliverSessionTruthOutbox = Effect.fn("SessionTruth.deliverOutbox")(functi
   const namespace = truthNamespace(bindings);
   if (!namespace) return;
   const database = bindings.DB;
-  yield* flushSessionTruthCounts(bindings, now);
+  yield* flushTruthCounts(bindings, bindings.DB, now);
   const due = yield* truthCall(() =>
     database.prepare(OUTBOX_DUE_SQL).bind(now, SESSION_TRUTH_OUTBOX_BATCH).all<{ user_id: string; attempts: number }>(),
   ).pipe(Effect.map((result) => result.results));
@@ -1099,7 +1179,7 @@ const sweepSessionTruth = Effect.fn("SessionTruth.sweep")(function* (bindings: S
       : { cursor: last ?? progress.cursor, started_at: progress.started_at, completed_at: null },
     now,
   );
-  yield* syncSessionTruthUsers(bindings, users, SESSION_TRUTH_CRON_CALL_LIMIT);
+  yield* syncSweptUsers(bindings, users);
 });
 
 export function tickSessionTruthMinute(bindings: SessionTruthBindings, now: number): Effect.Effect<void> {

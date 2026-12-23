@@ -22,7 +22,7 @@ import { routineScheduleSummary } from "@openbot/ui/features/conversation/routin
 import { useText } from "@openbot/ui/text";
 import { For, Show } from "solid-js";
 import { IntegrationPage, type IntegrationStatus, LogoTile } from "../settings/IntegrationLayout";
-import { CopyListingLink, DetailState, SkillIcon } from "./MarketplaceParts";
+import { CopyListingLink, DetailState, InformationSection, SkillIcon } from "./MarketplaceParts";
 import { VerifiedMark } from "./MarketplaceSkills";
 import { CATEGORY_LABELS } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
@@ -159,35 +159,7 @@ function AgentInformation(props: { agent: MarketplaceAgentSummary | MarketplaceA
       value: format.date(new Date(props.agent.updatedAt), { dateStyle: "medium" }),
     },
   ];
-  return (
-    <SettingsSection title={t("plugin.section.information")}>
-      <ItemGroup class="settings-modal-card">
-        <div class="integration-card-body">
-          <Text as="p" variant="body-sm">
-            {props.agent.description}
-          </Text>
-          <dl class="marketplace-props marketplace-info">
-            <For each={facts()} keyed={(fact) => fact.label}>
-              {(fact) => (
-                <>
-                  <dt>
-                    <Text as="span" variant="caption" tone="muted">
-                      {fact().label}
-                    </Text>
-                  </dt>
-                  <dd>
-                    <Text as="span" variant="body-sm">
-                      {fact().value}
-                    </Text>
-                  </dd>
-                </>
-              )}
-            </For>
-          </dl>
-        </div>
-      </ItemGroup>
-    </SettingsSection>
-  );
+  return <InformationSection description={props.agent.description} facts={facts()} />;
 }
 
 function TrustLine(props: { model: MarketplaceModel; agent: MarketplaceAgentSummary | MarketplaceAgentDetail }) {

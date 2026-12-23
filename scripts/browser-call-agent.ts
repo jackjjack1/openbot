@@ -306,7 +306,12 @@ export async function checkInterruptedCall(root: string, browser: BrowserHost) {
     store,
     mailbox,
     browser,
-    meet: { browser, models: testModels(root), transcribe: () => Effect.succeed("") },
+    meet: {
+      browser,
+      models: testModels(root),
+      transcribe: () => Effect.succeed(""),
+      hasSpeech: () => Effect.succeed(true),
+    },
     preferredProvider: "codex",
     offProviders: [...AGENT_PROVIDERS],
     promptSuggestions: () => false,
@@ -468,7 +473,16 @@ export async function checkMeetDelivery(
       store,
       mailbox,
       browser,
-      ...(enabled ? { meet: { browser, models: testModels(root), transcribe: () => Effect.succeed("") } } : {}),
+      ...(enabled
+        ? {
+            meet: {
+              browser,
+              models: testModels(root),
+              transcribe: () => Effect.succeed(""),
+              hasSpeech: () => Effect.succeed(true),
+            },
+          }
+        : {}),
       preferredProvider: "codex",
       offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
       promptSuggestions: () => false,
@@ -678,6 +692,7 @@ export async function testTranscript(
           return transcribe(pcm.buffer);
         });
       },
+      hasSpeech: () => Effect.succeed(true),
     },
     preferredProvider: "codex",
     offProviders: AGENT_PROVIDERS.filter((provider) => !replies || provider !== "codex"),

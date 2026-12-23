@@ -1,3 +1,4 @@
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
 import type { ConversationMessage, QueueDelivery } from "@openbot/contracts/ipc";
 import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileAgentWait } from "@/features/workspace/model/agent-activity";
@@ -17,6 +18,7 @@ export function awaitingReplies(
   messages: readonly ConversationMessage[],
   replies: readonly QueueDelivery[],
   waits: Readonly<Record<string, MobileAgentWait>> = {},
+  agentName: (agentId: string) => string | undefined = () => undefined,
 ): AwaitingReply[] {
   const lastUserIndex = messages.findLastIndex((message) => message.author === "user");
   const lastRequestIndex = lastRequestIndexByRecipient(messages);
@@ -40,7 +42,7 @@ export function awaitingReplies(
           id,
           agentId: delivery.recipientAgentId,
           state: "replied",
-          preview: replyPreview(reply),
+          preview: replyPreview(reply, agentName),
           deliveryId: reply.id,
           wait: null,
         });
@@ -68,7 +70,7 @@ export function awaitingReplies(
       id: reply.id,
       agentId: reply.sender.agentId,
       state: "replied",
-      preview: replyPreview(reply),
+      preview: replyPreview(reply, agentName),
       deliveryId: reply.id,
       wait: null,
     });
@@ -104,8 +106,8 @@ function deliveryState(status: QueueDelivery["status"]): Exclude<AwaitingReplySt
   return null;
 }
 
-function replyPreview(reply: QueueDelivery): string {
+function replyPreview(reply: QueueDelivery, agentName: (agentId: string) => string | undefined): string {
   const result = /^\s*Result:[ \t]*(.*?)(?=^\s*Evidence:|(?![\s\S]))/imsu.exec(reply.text)?.[1]?.trim();
-  const text = markdownPreviewText(markdownPreviewSource(result || reply.text));
+  const text = markdownPreviewText(markdownPreviewSource(withCurrentAgentNames(result || reply.text, agentName)));
   return text || reply.attachments.map((file) => file.name).join(", ");
 }

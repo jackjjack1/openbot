@@ -45,6 +45,7 @@ import { DASHBOARD_PAGE_TOOL_DESCRIPTION, dashboardPageToolSchema } from "./agen
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
+import { readDocumentToolShape } from "./agent/document-reader";
 import { EMAIL_TOOL_DEFINITIONS } from "./agent/email-tool";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
 import { readImageToolShape } from "./agent/image-reader";
@@ -72,6 +73,7 @@ import {
   renameSectionToolSchema,
 } from "./agent/sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS } from "./agent/skill-tools";
+import { startNewChatToolSchema } from "./agent/start-new-chat-tool";
 import { readVideoToolShape } from "./agent/video-reader";
 import { CREATE_WEBHOOK_ROUTINE_TOOL, UPDATE_WEBHOOK_ROUTINE_TOOL } from "./agent/webhook-routine-tool";
 import {
@@ -372,6 +374,7 @@ export const sendToChannelToolSchema = z.strictObject({
   historyScope: channelHistoryScopeSchema
     .describe("Limit the earlier channel messages that members get to a time window and to runs.")
     .optional(),
+  note: z.boolean().optional(),
 });
 
 export const MARKETPLACE_APP_IDS: readonly string[] = [
@@ -523,6 +526,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     shape: readImageToolShape,
   },
   {
+    name: "read_document",
+    description:
+      "Read the text of a local PDF file, such as a PDF that the user attached. Returns up to 30 pages for each call, with page numbers. It does not read text in pictures or scans.",
+    shape: readDocumentToolShape,
+  },
+  {
     name: "list_sections",
     description:
       "List sidebar sections (folders), their stable ids, and assigned agents and channels before choosing message recipients or grouping.",
@@ -558,7 +567,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_to_channel",
     description:
-      "Post a request into a channel when the user gives it work. Members do not see this conversation: write the whole brief. paths attaches local files. recipientAgentIds names members; without it, the lead chooses. Results come back here. In a channel task, use channel_assign or channel_transfer.",
+      "Post a request into a channel when the user gives it work. Members do not see this conversation: write the whole brief. paths attaches local files. recipientAgentIds names members; without it, the lead chooses. Results come back here. In a channel task, use channel_assign or channel_transfer. For a progress update or notice that asks nobody to act, set note: true: it posts your text as you, starts no work and returns nothing.",
     shape: sendToChannelToolSchema.shape,
   },
   {
@@ -576,7 +585,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "list_agents",
     description:
-      "List local OpenBot agents: name, title, description (300 characters; read_agent has all), status (working, queued or ready), queuedMessages, turnStartedAt, waitingFor (approval, answer, browser) while working, lastActivityAt, openWaits. Changed files are not tracked.",
+      "List local OpenBot agents: name, title, description (300 characters; read_agent has all), status, queuedMessages, turnStartedAt, waitingFor (approval, answer, browser), lastActivityAt, openWaits. Changed files are not tracked.",
     shape: {},
   },
   {
@@ -636,14 +645,14 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "delete_agent",
     description:
-      "Delete other local agents with their chats and files when the user asks. The owner approves each call on a card; it cannot be undone. A busy agent cannot be deleted. The result gives ok or the error for each agent.",
+      "Delete other local agents with their chats, files and provider history when the user asks. The owner approves each call on a card; no undo. A busy agent cannot be deleted. The result gives ok or an error per agent.",
     shape: deleteAgentToolSchema.shape,
   },
   {
     name: "start_new_chat",
     description:
-      "Start a new chat for yourself when this chat is long and its earlier messages no longer matter, or when a routine asks for it. Each message then sends less context. Before you call it, keep what you need: use remember, or write notes to a file in your workspace. The user still sees the earlier messages; you find them with history_search. The new chat starts when this turn ends and your queue is empty or holds only routine runs. When another queued message runs first, the request ends; call it again. It works only in your own chat, and only when the user allows it in your settings.",
-    shape: {},
+      "Start a new chat for yourself, or with agentId from list_agents for another agent that allows it, such as before a new task. For yourself: when this chat is long and its earlier messages no longer matter, or when a routine asks for it. First keep what you need with remember or notes in a workspace file. The user still sees the earlier messages; you find them with history_search. It starts when this turn ends and your queue is empty or holds only routine runs; a queued message that runs first ends the request. Only from your own chat or routine, if your settings allow it.",
+    shape: startNewChatToolSchema.shape,
   },
   {
     name: "list_routines",
@@ -771,7 +780,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: ROUTINE_NO_UPDATE_TOOL,
     description:
-      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update with nothing new. Write no text before or with it; OpenBot sends no notification. A requested reminder, message or result is a report, unless the task's notification conditions say to send nothing. A Test run shows your answer.",
+      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update or task report with nothing new. Write no text before or with it; it sends no notification. A requested reminder, message or result is a report, unless the task's conditions say to send nothing. A Test run shows your answer.",
     shape: {},
   },
   {
@@ -835,7 +844,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user 1–3 short questions and wait for structured answers. Use it, not a question in a normal message, when you need a clarification or a choice.",
+      "Ask the user 1–3 short questions and wait for answers. Option labels are the choice text the user sees. Use it, not a message, to clarify or to choose.",
     shape: {
       questions: z
         .array(
@@ -852,7 +861,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
               ),
             options: z
               .array(
-                z.strictObject({
+                z.looseObject({
                   label: z.string().min(1).max(INPUT_LIMITS.promptOptionLabel),
                   description: z.string().max(INPUT_LIMITS.promptOptionDescription).optional(),
                 }),
@@ -1024,7 +1033,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       operation: z.string().max(80).describe("Exact failed OpenBot tool name without arguments.").optional(),
       found_by: z.enum(FEEDBACK_FINDERS).optional(),
       surface: z.enum(FEEDBACK_SURFACES).optional(),
-      same_as: z.number().int().positive().describe("Comment on this matching open issue.").optional(),
+      same_as: z.number().int().positive().describe("Comment on the user's own sent issue").optional(),
     },
   },
   {
@@ -1058,7 +1067,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_message",
     description:
-      "Queue an asynchronous message and optional local files for one or more OpenBot agents. On a reply, pass the original message id as replyToMessageId.",
+      "Queue a message and optional local files for one or more OpenBot agents. On a reply, pass the original message id as replyToMessageId. For an agent's new chat: start_new_chat with agentId.",
     shape: {
       recipientAgentIds: z.array(z.string()).min(1).max(32),
       text: z.string().min(1).max(100_000),

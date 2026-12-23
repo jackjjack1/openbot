@@ -12,7 +12,7 @@ export function onboardingSessionSeed(): string {
   return `onboarding-${randomUnit().toString(36)}-${Date.now().toString(36)}`;
 }
 
-export function createOnboardingAvatarVariant(sessionSeed: string, slot: string): OnboardingAvatarVariant {
+function createOnboardingAvatarVariant(sessionSeed: string, slot: string): OnboardingAvatarVariant {
   return {
     seed: `${sessionSeed}:${slot}:${randomUnit().toString(36)}`,
     hue: randomItem(ONBOARDING_AVATAR_HUES),

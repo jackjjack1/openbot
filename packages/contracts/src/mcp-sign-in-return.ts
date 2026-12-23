@@ -1,4 +1,6 @@
+import { GOOGLE_MCP_SCOPES } from "./google-mcp";
 import { isBoundedString } from "./ipc-bounded-values";
+import { isOutlookMcpUrl } from "./outlook-mcp";
 import { isDynamicRecord } from "./runtime-values";
 
 export const MCP_SIGN_IN_RETURN_CLIENTS = ["web", "app"] as const;
@@ -17,6 +19,21 @@ export const MCP_SIGN_IN_RETURN_URLS = {
 } as const satisfies Record<McpSignInReturnClient, string>;
 
 export const MOBILE_MCP_SIGN_IN_RETURN = "openbot://mcp-sign-in";
+
+export const META_ADS_MCP_URL = "https://mcp.facebook.com/ads";
+
+function isMetaAdsMcpUrl(resource: string): boolean {
+  try {
+    const url = new URL(resource);
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}` === META_ADS_MCP_URL;
+  } catch {
+    return false;
+  }
+}
+
+export function mcpSignInReturnsToLoopback(resource: string): boolean {
+  return Object.hasOwn(GOOGLE_MCP_SCOPES, resource) || isOutlookMcpUrl(resource) || isMetaAdsMcpUrl(resource);
+}
 
 export const WEB_MCP_SIGN_IN_CHANNEL = "openbot:mcp-sign-in";
 

@@ -5,15 +5,30 @@ export const messages = {
   "status.agent.followUpsFailedTitle": "{pull} kontrollerini düzelt",
   "status.agent.followUpsFailedReason": "Son işlemede bir GitHub kontrolü başarısız oldu.",
   "status.agent.mcpToolApproval": "{app} uygulamasını kullan: {tool}",
+  "status.agent.mcpConsentAllowOnce": "Bir kez izin ver",
+  "status.agent.mcpConsentAllowOnceDetail": "{name} için bu isteğe izin ver.",
+  "status.agent.mcpConsentAllowAlways": "Her zaman izin ver",
+  "status.agent.mcpConsentAllowAlwaysDetail": "Gelecekteki {name} istekleri için bu erişimi hatırla.",
+  "status.agent.mcpConsentDecline": "İzin verme",
+  "status.agent.mcpConsentDeclineDetail": "Erişim engelli kalır.",
   "status.agent.claudeWriteOutside":
     "Ajanın çalışma alanı, paylaşılan klasör ve geçici klasörler dışındaki {path} yoluna yaz.",
   "status.agent.contextCleared": "Bağlam temizlendi. Burada yeni bir sohbet başlıyor.",
   "status.agent.instructionsChanged": "Talimatlarını güncelledi",
   "status.agent.modelSwitchedForLimit": "Kullanım sınırına ulaşıldı. {model} modeline geçildi.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "Çalışma başladıktan sonra kullanım sınırına ulaşıldı. Çalışma, yedek modeller sırasındaki ilk kullanılabilir model olan {model} ile sürdü.",
   "status.agent.modelReturnedAfterLimit": "Kullanım sınırı bitti. {model} modeline geri dönüldü.",
   "status.agent.modelTriedAfterLimit":
     "Yeniden denemek için {model} modeline geri dönüldü. Sağlayıcı, kullanım sınırının bitip bitmediğini göstermedi.",
   "status.agent.routineSkippedRunOpen": "Atlandı: son çalıştırma henüz bitmemişti",
+  "status.agent.routineSkippedRunQueued": "Atlandı: son çalıştırma hâlâ kuyrukta bekliyor",
+  "status.agent.routineSkippedRunWaitsOtherWork": "Atlandı: son çalıştırma, ajanın diğer işinin bitmesini bekliyor",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "Atlandı: son çalıştırma, kullanım sınırının bitmesini bekliyor",
+  "status.agent.routineSkippedRunWaitsSignIn": "Atlandı: son çalıştırma, sağlayıcıda oturum açılmasını bekliyor",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Atlandı: son çalıştırma, OpenBot'u çalıştıran bilgisayarda boş kapasite bekliyor",
+  "status.agent.routineSkippedRunWaitsProvider": "Atlandı: son çalıştırma, sağlayıcının başlamasını bekliyor",
   "status.agent.routineSkippedUsageLimit": "Atlandı: kullanım sınırına ulaşıldı",
   "status.agent.modelSwitchedForError": "Sağlayıcı hatası. {model} modeline geçildi.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -46,6 +61,13 @@ export const messages = {
   "status.agent.screenCaptureWindow": "{name} penceresini yakala ve görüntüyü ajanın modeline gönder.",
   "status.agent.screenCaptureRegion":
     "{x}, {y} konumundaki {width} × {height} noktalık ekran alanını yakala ve görüntüyü ajanın modeline gönder.",
+  "status.agent.vaultCardPayment":
+    "Kayıtlı {card} kartıyla {site} sitesine {amount} öde: {item}. Onayınızdan sonra ajanlar bu kartı bu sitede kart limitleri içinde kullanabilir. Siteyi Sunucunun ayarları > Vault bölümünden kaldırın.",
+  "status.agent.vaultCardFillNoAmount":
+    "Kayıtlı {card} kartını {site} sitesinde doldur. Sayfa tutar göstermiyor. Onayınızdan sonra ajanlar bu kartı bu sitede kart limitleri içinde kullanabilir. Siteyi Sunucunun ayarları > Vault bölümünden kaldırın.",
+  "status.agent.vaultCardUsed": "{card} kartı {site} sitesinde {amount} için dolduruldu: {item}",
+  "status.agent.solveSecurityCheck":
+    "Bu ajanın {site} güvenlik kontrollerini (CAPTCHA) çözmesine izin ver. Onayladıktan sonra bunu sonraki görevlerde ve rutinlerde de yapar. Durdurmak için ajanın ayarlarından {site} belleğini sil. Bu kontrolü kendin çözmek için reddet.",
   "status.agent.reportProblem":
     "Bu, uygulama sürümü ve sisteminizle birlikte herkese açık bir GitHub issue'su olur. Adınız görünmez.",
   "status.agent.reportPhoneProblem":
@@ -53,6 +75,11 @@ export const messages = {
   "status.agent.sendIdea": "Bu, herkese açık bir GitHub issue'su olur. Adın gösterilmez.",
   "status.agent.feedbackRecentErrors": "Sohbetteki son hatalar:",
   "status.agent.feedbackSameAs": "#{issue} numaralı issue'ya eklenir",
+  "status.agent.feedbackKnown": "OpenBot ekibine gönderildi: {title}\nZaten bildirildi",
+  "status.agent.feedbackKnownIssue":
+    "OpenBot ekibine gönderildi: {title}\n#{issue} numaralı issue'da zaten takip ediliyor",
+  "status.agent.feedbackDone": "OpenBot ekibine gönderildi: {title}\nTamamlandı",
+  "status.agent.feedbackDoneVersion": "OpenBot ekibine gönderildi: {title}\nOpenBot {version} sürümünde tamamlandı",
   "status.agent.feedbackSent": "OpenBot ekibine gönderildi: {title}",
   "status.agent.feedbackWithdrawn": "GitHub'dan kaldırıldı: {title}",
   "status.agent.feedbackWithdrawCommand": "#{issue} numaralı raporu GitHub'dan kaldır",
@@ -78,6 +105,8 @@ export const messages = {
   "status.agent.workflowDelete":
     "{title} iş akışını çalıştırmaları ve sürümleriyle birlikte silin. Açık adımları durur.",
   "status.agent.deleteAgents": "{agents} ajanlarını sohbetleri ve dosyalarıyla birlikte silin. Bu işlem geri alınamaz.",
+  "status.agent.deleteAgentsWithProviderHistory":
+    "{agents} ajanlarını sohbetleri, dosyaları ve sağlayıcı geçmişiyle birlikte silin. Codex sohbetlerini yalnızca arşivler ve sağlayıcı geçmişinin bir kısmı kalabilir. Bu işlem geri alınamaz.",
   "status.agent.nearSignatureReceived": "OpenBot imzayı aldı. Bu sekmeyi kapatabilirsiniz.",
   "status.agent.nearSignatureUnknown": "OpenBot bu imzayı beklemiyor. OpenBot'ta yeniden başlatın.",
   "status.agent.nearPayment": "{domain} için kripto cüzdandan {recipient} alıcısına {amount} {symbol} öde: {reason}",
@@ -98,6 +127,14 @@ export const messages = {
   "status.agent.nearSummaryUnfreeze": "Ajanlar kurallarınız dahilinde bu cüzdandan yeniden ödeme yapabilir.",
   "status.agent.screenCaptureProgress": "Ekranı yakalamak için izin isteniyor…",
   "status.agent.screenCaptureReviewing": "Ekran görüntüsü inceleniyor…",
+  "status.agent.meetSearchNotConnected":
+    "Web'de arama yapamadım. Görüşmelerde web araması için ChatGPT gerekir. Sunucunun ayarları → Model sağlayıcıları bölümünden bağlayın veya açın.",
+  "status.agent.meetSearchUsageLimit":
+    "Web'de arama yapamadım. ChatGPT hesabı kullanım sınırına ulaştı. Sınır sıfırlandıktan sonra yeniden isteyin.",
+  "status.agent.meetSearchBusy":
+    "Web'de arama yapamadım. Çalışan çok fazla arama var. Bir dakika sonra yeniden isteyin.",
+  "status.agent.meetSearchFailed":
+    "Web araması tamamlanmadı. Yeniden isteyin. Yine başarısız olursa Sunucunun ayarları → Model sağlayıcıları bölümünde ChatGPT'yi kontrol edin.",
   "status.agent.browserOpening": "Web sayfası açılıyor…",
   "status.agent.browserReading": "Web sayfası okunuyor…",
   "status.agent.browserClicking": "Web sayfasında tıklanıyor…",
@@ -150,6 +187,7 @@ export const messages = {
     "Bellek: {saved} kaydedildi, {updated} güncellendi, {forgotten} unutuldu, {notChanged} değiştirilmedi çünkü önce başka bir mesaj dizisi değiştirdi.",
   "status.agent.mcpToolCall": "{name} MCP sunucusunun {tool} aracını çalıştır.",
   "status.agent.uiBlockClosedByMessage": "Yeni bir mesajla kapatıldı",
+  "status.agent.emailClosedByMessage": "E-posta gönderilmedi. Yeni bir mesajla kapatıldı.",
   "status.agent.apiKeyScope.label": "Şunun için kaydet",
   "status.agent.apiKeyScope.vault": "Tüm ajanlar (Vault)",
   "status.agent.apiKeyScope.agent": "Yalnızca bu ajan",
@@ -185,9 +223,14 @@ export const messages = {
   "status.agent.gmailSend.noSubject": "(konu yok)",
   "status.agent.gmailSend.bodyCut": "E-posta daha uzun. Tamamını okumak için taslağı Gmail'de aç.",
   "status.agent.outlookSend.bodyCut": "E-posta daha uzun. Tamamını okumak için taslağı Outlook'ta aç.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail aşağıdaki bağlantıları Google yönlendirme bağlantılarına çevirdi. Alıcı yönlendirme bağlantılarını alır. Özgün bağlantıları göndermek için bu e-postayı gönderme ve taslağı Gmail'de düzelt.",
   "status.agent.gmailSend.textVersion": "Yalnızca düz metin gösteren e-posta uygulamaları bu sürümü gösterir:",
   "status.agent.gmailSend.send": "E-postayı gönder",
   "status.agent.gmailSend.cancel": "Gönderme",
   "status.agent.gmailSend.sendAlways": "Gönder, bir daha sorma",
   "status.agent.gmailSend.automaticTitle": "Bu e-posta gönderiliyor",
+  "status.agent.questionLateSkipped": "Bu soruyu geçtim.",
+  "status.agent.channelAssignedTo": "{name} adlı ajana atandı.",
+  "status.agent.channelContinuedWith": "{name} mevcut işe devam ediyor.",
 } as const satisfies PartialTranslation<typeof source>;

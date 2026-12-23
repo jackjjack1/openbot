@@ -146,9 +146,10 @@ export const messages = {
   "dashboard.doc.prompt.ask": "بخصوص صفحة لوحة المعلومات «{title}» (معرّف الصفحة {id}): {request}",
   "dashboard.doc.prompt.comments":
     "غيّر صفحة لوحة المعلومات «{title}» (معرّف الصفحة {id}) كما تقول هذه التعليقات:\n\n{comments}",
-  "dashboard.doc.prompt.comment": "في هذا الجزء:\n\n{block}\n\nالتعليق: {comment}",
-  "dashboard.doc.prompt.commentQuote": "في هذا الجزء:\n\n{block}\n\nبخصوص هذا النص: «{quote}»\n\nالتعليق: {comment}",
-  "dashboard.doc.prompt.choice": "في هذا الجزء:\n\n{block}\n\nالاختيار: {choice} (الإجراء {action})",
+  "dashboard.doc.prompt.part": "في هذا الجزء:\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "التعليق: {comment}",
+  "dashboard.doc.prompt.commentQuote": "بخصوص هذا النص: «{quote}»\n\nالتعليق: {comment}",
+  "dashboard.doc.prompt.choice": "الاختيار: {choice} (الإجراء {action})",
   "dashboard.doc.prompt.notes":
     "في صفحة لوحة المعلومات «{title}» (معرّف الصفحة {id})، نفّذ ما تقوله هذه الاختيارات والتعليقات. ثم اكتب الصفحة من جديد لتعرض النتيجة:\n\n{notes}",
   "dashboard.doc.prompt.request": "بخصوص الصفحة كلها: {request}",

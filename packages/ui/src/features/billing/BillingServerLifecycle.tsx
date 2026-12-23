@@ -1,3 +1,4 @@
+import type { CancelFeedback } from "@openbot/contracts/cancel-feedback";
 import {
   Button,
   buttonVariants,
@@ -14,6 +15,7 @@ import {
 } from "@openbot/ui";
 import { createSignal, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
+import { CancelFeedbackDialog } from "./CancelFeedbackDialog";
 import "./billing-server-lifecycle-preview.css";
 
 export type BillingServerLifecycleAction = "cancel" | "keep" | "delete";
@@ -39,7 +41,7 @@ export interface BillingServerLifecycleProps {
   onAction: (action: BillingServerLifecycleAction) => void;
   onNameChange: (name: string) => void;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm: (feedback: CancelFeedback | null) => void;
 }
 
 export function BillingServerLifecycle(props: BillingServerLifecycleProps) {
@@ -55,21 +57,19 @@ export function BillingServerLifecycle(props: BillingServerLifecycleProps) {
     format.date(new Date(props.paidThrough), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const date = () =>
     format.date(new Date(props.paidThrough), { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
+  const longDate = () => format.date(new Date(props.paidThrough), { dateStyle: "long", timeZone: "UTC" });
   const dateLabel = () => t("billing.lifecycle.dateUtc", { date: date() });
   const confirmLabel = () => {
     if (props.action === "keep") return t("billing.lifecycle.keep");
-    if (props.action === "cancel") return t("billing.lifecycle.cancelRenewal");
     return t("billing.lifecycle.schedule");
   };
   const title = () => {
     if (props.action === "keep") return t("billing.lifecycle.keepTitle", { name: props.name });
-    if (props.action === "cancel") return t("billing.lifecycle.cancelTitle", { name: props.name });
     return t("billing.lifecycle.deleteTitle", { name: props.name });
   };
   const description = () => {
     if (props.action === "keep")
       return t(props.scheduled ? "billing.lifecycle.keepDescription" : "billing.lifecycle.resumeDescription");
-    if (props.action === "cancel") return t("billing.lifecycle.cancelDescription");
     return t("billing.lifecycle.scheduleDescription");
   };
 
@@ -194,8 +194,21 @@ export function BillingServerLifecycle(props: BillingServerLifecycleProps) {
           </Button>
         </div>
       </div>
+      <Show when={props.action === "cancel"}>
+        <CancelFeedbackDialog
+          title={t("billing.lifecycle.cancelTitle", { name: props.name })}
+          description={t("billing.lifecycle.cancelUntil", { date: longDate() })}
+          confirmLabel={t("billing.lifecycle.cancelRenewal")}
+          keepLabel={t("billing.lifecycle.keep")}
+          pending={props.pending}
+          error={props.error}
+          restoreFocusTarget={dialogTrigger()}
+          onKeep={() => props.onCancel()}
+          onConfirm={(feedback) => props.onConfirm(feedback)}
+        />
+      </Show>
       <ConfirmDialog
-        open={props.action !== null}
+        open={props.action === "keep" || props.action === "delete"}
         title={title()}
         description={description()}
         media={
@@ -211,7 +224,7 @@ export function BillingServerLifecycle(props: BillingServerLifecycleProps) {
         initialFocus="cancel"
         restoreFocusTarget={dialogTrigger()}
         onCancel={props.onCancel}
-        onConfirm={props.onConfirm}
+        onConfirm={() => props.onConfirm(null)}
       >
         <div class="billing-lifecycle-receipt">
           <div>
@@ -222,13 +235,7 @@ export function BillingServerLifecycle(props: BillingServerLifecycleProps) {
           </div>
           <div>
             <Text variant="caption" tone="muted">
-              {t(
-                props.action === "keep"
-                  ? "billing.lifecycle.renewalLabel"
-                  : props.action === "cancel"
-                    ? "billing.lifecycle.planEndsLabel"
-                    : "billing.lifecycle.deletionLabel",
-              )}
+              {t(props.action === "keep" ? "billing.lifecycle.renewalLabel" : "billing.lifecycle.deletionLabel")}
             </Text>
             <Text variant="label-sm">{dateLabel()}</Text>
           </div>

@@ -1,3 +1,4 @@
+import { type FeedbackOutcome, feedbackIssueUrl } from "@openbot/contracts/feedback";
 import type { WithdrawFeedbackStatus } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { Badge, Button, buttonVariants, Check, ExternalLink, Pencil, Trash2 } from "@openbot/ui";
@@ -13,6 +14,13 @@ const WITHDRAW_FAILURES = {
   moved: "chat.feedbackSent.removeMoved",
 } as const satisfies Record<Exclude<WithdrawFeedbackStatus, "withdrawn">, AppTextKey>;
 
+const CARD_TEXT = {
+  sent: { title: "chat.feedbackSent.title", badge: "chat.feedbackSent.badge" },
+  known: { title: "chat.feedbackKnown.title", badge: "chat.feedbackKnown.badge" },
+  done: { title: "chat.feedbackDone.title", badge: "chat.feedbackDone.badge" },
+  withdrawn: { title: "chat.feedbackWithdrawn.title", badge: "chat.feedbackWithdrawn.badge" },
+} as const satisfies Record<string, { title: AppTextKey; badge: AppTextKey }>;
+
 type Step = "closed" | "choosing" | "confirming";
 
 export function FeedbackSentCard(props: {
@@ -20,6 +28,7 @@ export function FeedbackSentCard(props: {
   number: number;
   url: string;
   withdrawn?: boolean | undefined;
+  outcome?: FeedbackOutcome | null | undefined;
   onOpenLink?: ((url: string) => void) | undefined;
   onFix?: (() => void) | undefined;
   onWithdraw?: (() => Promise<WithdrawFeedbackStatus>) | undefined;
@@ -33,6 +42,29 @@ export function FeedbackSentCard(props: {
   const [composerFilled, setComposerFilled] = createSignal(false);
   const [failure, setFailure] = createSignal<AppTextKey | null>(null);
   const withdrawn = () => props.withdrawn === true || removed();
+  const state = () => {
+    if (withdrawn()) return "withdrawn";
+    return props.outcome?.kind ?? "sent";
+  };
+  const original = () => (props.outcome?.kind === "known" ? props.outcome.original : null);
+  const linkNumber = () => original() ?? props.number;
+  const linkUrl = () => {
+    const issue = original();
+    return issue === null ? props.url : feedbackIssueUrl(issue);
+  };
+  const body = () => {
+    const outcome = props.outcome;
+    if (withdrawn()) return t("chat.feedbackWithdrawn.body");
+    if (outcome?.kind === "known")
+      return outcome.original === null
+        ? t("chat.feedbackKnown.body")
+        : t("chat.feedbackKnown.issueBody", { number: String(outcome.original) });
+    if (outcome?.kind === "done")
+      return outcome.version === null
+        ? t("chat.feedbackDone.body")
+        : t("chat.feedbackDone.versionBody", { version: outcome.version });
+    return t("chat.feedbackSent.body");
+  };
   const canChange = () => props.onFix !== undefined && (props.onWithdraw ?? props.onAskRemove) !== undefined;
 
   const fillComposer = (fill: () => void) => {
@@ -66,18 +98,15 @@ export function FeedbackSentCard(props: {
   };
 
   return (
-    <section
-      class="approval-card conversation-interaction-card feedback-sent"
-      aria-label={t(withdrawn() ? "chat.feedbackWithdrawn.title" : "chat.feedbackSent.title")}
-    >
+    <section class="approval-card conversation-interaction-card feedback-sent" aria-label={t(CARD_TEXT[state()].title)}>
       <header class="conversation-interaction-header">
-        <strong>{t(withdrawn() ? "chat.feedbackWithdrawn.title" : "chat.feedbackSent.title")}</strong>
+        <strong>{t(CARD_TEXT[state()].title)}</strong>
         <Show
           when={withdrawn()}
           fallback={
             <Badge variant="success-light" class="conversation-interaction-status feedback-sent-badge">
               <Check data-icon="inline-start" aria-hidden="true" />
-              {t("chat.feedbackSent.badge")}
+              {t(CARD_TEXT[state()].badge)}
             </Badge>
           }
         >
@@ -86,7 +115,7 @@ export function FeedbackSentCard(props: {
           </Badge>
         </Show>
       </header>
-      <p class="feedback-sent-body">{t(withdrawn() ? "chat.feedbackWithdrawn.body" : "chat.feedbackSent.body")}</p>
+      <p class="feedback-sent-body">{body()}</p>
       <Show when={composerFilled() && !withdrawn()}>
         <p class="feedback-sent-note" role="status">
           {t("chat.feedbackSent.composerFilled")}
@@ -172,17 +201,17 @@ export function FeedbackSentCard(props: {
             </Show>
             <a
               class={buttonVariants({ variant: "outline", size: "sm" })}
-              href={props.url}
+              href={linkUrl()}
               target="_blank"
               rel="noreferrer"
               onClick={(event) => {
                 if (!props.onOpenLink) return;
                 event.preventDefault();
-                props.onOpenLink(props.url);
+                props.onOpenLink(linkUrl());
               }}
-              aria-label={t("chat.feedbackSent.openNamed", { number: String(props.number) })}
+              aria-label={t("chat.feedbackSent.openNamed", { number: String(linkNumber()) })}
             >
-              #{props.number}
+              #{linkNumber()}
               <ExternalLink data-icon="inline-end" aria-hidden="true" />
             </a>
           </span>

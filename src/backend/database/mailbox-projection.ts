@@ -102,7 +102,6 @@ export class MailboxProjection {
     state: MailboxProjectionState,
     eventType: string,
     fileDeletions: string[] = [],
-    _rebaseHistory = false,
   ): boolean {
     return this.#write(commandId, state, eventType, fileDeletions, (db, statements, sequence) => {
       const attachments = mailboxAttachmentRows(state);

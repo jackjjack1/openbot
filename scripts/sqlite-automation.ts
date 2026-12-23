@@ -95,7 +95,7 @@ function flows(database: OpenBotDatabase, agentId: string, toAgentId: string, ro
   assert.equal(flow.positions(agentId)[0]?.x, 20);
   flow.removePosition(agentId, toAgentId);
   assert.equal(flow.run(runId)?.routineId, routineId);
-  assert(flow.endedRunsWithoutOwnerStep(first).some((run) => run.id === runId));
+  assert(flow.endedRunsWithoutOwnerStep(first, null).some((run) => run.id === runId));
   const step = flow.addStep({ runId, agentId, status: "running", input: "Review" });
   assert(step);
   flow.attachDelivery(step.id, "flow");
@@ -282,7 +282,7 @@ function workflowRuns(
   assert.equal(runs.startRun(input).created, false);
   assert.equal(runs.handoffSource(run.id), "github");
   assert(runs.openRuns().some((entry) => entry.id === run.id));
-  assert(!runs.unreadableOpenRunIds().has(run.id));
+  assert(!runs.readOpenRuns().unreadableIds.has(run.id));
   const runId = run.id;
   const request = {
     workflowId,

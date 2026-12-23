@@ -235,7 +235,13 @@ function RailPreview(props: {
           customAgentUsage={props.customAgentUsage}
           serverResources={
             props.serverLoad
-              ? { title: "Hetzner VPS", metrics: serverMetrics(props.serverLoad), onOpenChange: fn() }
+              ? {
+                  title: "Hetzner VPS",
+                  metrics: serverMetrics(props.serverLoad),
+                  hostedPlan: false,
+                  onOpenChange: fn(),
+                  onOpenStorage: fn(),
+                }
               : undefined
           }
           mediaCredits={props.mediaCredits}

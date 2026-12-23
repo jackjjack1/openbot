@@ -3,6 +3,9 @@ import { lazy } from "solid-js";
 export const ApprovalCard = lazy(() =>
   import("@openbot/ui/features/conversation/ConversationPrompts").then((module) => ({ default: module.ApprovalCard })),
 );
+export const CardPaymentCard = lazy(() =>
+  import("@openbot/ui/features/vault/CardPaymentCard").then((module) => ({ default: module.CardPaymentCard })),
+);
 export const NearPaymentCard = lazy(() =>
   import("@openbot/ui/features/vault/NearPaymentCard").then((module) => ({ default: module.NearPaymentCard })),
 );

@@ -5,7 +5,7 @@ import type {
   CustomProviderSummary,
   ProviderRuntimeSnapshot,
 } from "@openbot/contracts/ipc";
-import { type QueryKey, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { type ProviderAdmin, providerRows } from "@/features/servers/model/provider-admin";
@@ -120,6 +120,36 @@ export function useServerCustomProviders(serverId: string, admin: ProviderAdmin 
     [queryClient],
   );
   return { list, applyList };
+}
+
+export function useUnreadableCustomProviders(
+  serverId: string,
+  admin: ProviderAdmin,
+  onRemoveFailed: (cause: unknown) => void,
+) {
+  const queryScope = useQueryScope();
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.unreadableCustomProviders(queryScope, serverId);
+  const unreadable = admin.unreadableCustom;
+  const list = useQuery({
+    queryKey,
+    retry: false,
+    staleTime: 0,
+    queryFn: unreadable ? () => unreadable.list() : skipToken,
+  });
+  const removal = useMutation({
+    mutationFn: async (key: string) => {
+      if (!unreadable) return;
+      const remaining = await unreadable.remove(key);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, remaining);
+    },
+    onError: (cause) => {
+      onRemoveFailed(cause);
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+    },
+  });
+  return { providers: list.data ?? [], removal };
 }
 
 export function useServerProviderAccounts(serverId: string, admin: ProviderAdmin | null) {

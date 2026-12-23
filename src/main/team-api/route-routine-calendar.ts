@@ -7,8 +7,13 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import {
+  ROUTINE_CALENDAR_PAGE_ROUTE,
+  ROUTINE_CALENDAR_PAGES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
+import {
   encodeRoutineCalendarWire,
   ROUTINE_CALENDAR_CAPABILITY,
+  ROUTINE_CALENDAR_LIMITS,
   ROUTINE_CALENDAR_ROUTES,
   ROUTINE_CALENDAR_TOO_LARGE,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
@@ -20,9 +25,10 @@ import {
 } from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
-  buildRoutineCalendar,
   buildWorkflowCalendar,
+  calendarExpansion,
   type RoutineCalendarSource,
+  visitRoutineCalendar,
 } from "@openbot/team-client/routine-calendar";
 import { Effect } from "effect";
 import type { ChannelService } from "../../backend/channel-service";
@@ -33,11 +39,17 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 import { seesChannel } from "./route-channels";
+import { parseCalendarPage, routineCalendarPage } from "./routine-calendar-page";
 import { runWorkflowEffect, visibleWorkflowIds } from "./workflow-visibility";
 
 export type RoutineCalendarAgents = Pick<
   TeamApiAgents,
-  "listAgents" | "listRoutines" | "listRoutineRuns" | "listChannelRoutines" | "listChannelRoutineRuns"
+  | "routineCalendarRows"
+  | "listAgents"
+  | "listRoutines"
+  | "listRoutineRuns"
+  | "listChannelRoutines"
+  | "listChannelRoutineRuns"
 >;
 
 interface RoutineCalendarRequest {
@@ -54,10 +66,13 @@ export async function routeRoutineCalendar(
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
-  if (method !== "POST" || url.pathname !== ROUTINE_CALENDAR_ROUTES.calendar) return "unmatched";
-  if (!capabilities.has(ROUTINE_CALENDAR_CAPABILITY))
+  const paged = url.pathname === ROUTINE_CALENDAR_PAGE_ROUTE;
+  if (method !== "POST" || (!paged && url.pathname !== ROUTINE_CALENDAR_ROUTES.calendar)) return "unmatched";
+  if (!capabilities.has(paged ? ROUTINE_CALENDAR_PAGES_CAPABILITY : ROUTINE_CALENDAR_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.routineCalendarUnsupported"));
-  const input = calendarRequest(await readJson(request));
+  const body = await readJson(request);
+  const input = calendarRequest(body);
+  const pageInput = paged ? parseCalendarPage(body, input) : null;
   const channelHiddenAgentIds: ReadonlySet<string> = canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
   const visibleChannels =
     channels && capabilities.has(CHANNEL_CHATS_CAPABILITY)
@@ -84,21 +99,37 @@ export async function routeRoutineCalendar(
           : agents.listChannelRoutineRuns({ channelId: owner.channelId, routineId, limit }),
       ),
   };
-  const calendar = await runCauseEffect(
-    buildRoutineCalendar(
-      { from: input.from, to: input.to },
-      new Date(),
-      source,
-      input.upcomingRunLimit,
-      undefined,
-      input.pausedDayTimeZone,
-    ),
+  if (agents.routineCalendarRows) source.batch = agents.routineCalendarRows.bind(agents);
+  if (pageInput) {
+    const page = await runCauseEffect(routineCalendarPage(pageInput, source));
+    if (Buffer.byteLength(JSON.stringify(page)) > WEBRTC_FRAME_BODY_BUDGET)
+      throw new HttpError(413, sourceText("error.team.routineCalendarInvalid"));
+    return json(200, page);
+  }
+  const now = new Date();
+  const expand = calendarExpansion(input, now, input.upcomingRunLimit, input.pausedDayTimeZone);
+  const wire = encodeRoutineCalendarWire({ routines: [], runs: [] });
+  const envelope = Buffer.byteLength(JSON.stringify(wire));
+  let bytes = envelope;
+  let tooLarge = false;
+  await runCauseEffect(
+    visitRoutineCalendar(input, now, source, (row) => {
+      const part = encodeRoutineCalendarWire({ routines: [row.routine], runs: expand(row) });
+      bytes += Buffer.byteLength(JSON.stringify(part)) - envelope;
+      if (wire.routines.length) bytes++;
+      if (wire.scheduled.length && part.scheduled.length) bytes++;
+      if (wire.history.length && part.history.length) bytes++;
+      if (bytes > WEBRTC_FRAME_BODY_BUDGET || wire.routines.length >= ROUTINE_CALENDAR_LIMITS.routines) {
+        tooLarge = true;
+        return false;
+      }
+      wire.routines.push(row.routine);
+      wire.history.push(...part.history);
+      wire.scheduled.push(...part.scheduled);
+      return true;
+    }),
   );
-  const wire = encodeRoutineCalendarWire(calendar);
-  return json(
-    200,
-    Buffer.byteLength(JSON.stringify(wire)) <= WEBRTC_FRAME_BODY_BUDGET ? wire : ROUTINE_CALENDAR_TOO_LARGE,
-  );
+  return json(200, tooLarge ? ROUTINE_CALENDAR_TOO_LARGE : wire);
 }
 
 export async function routeRoutineCalendarWorkflows(

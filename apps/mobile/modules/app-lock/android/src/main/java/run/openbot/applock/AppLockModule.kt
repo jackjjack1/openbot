@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.core.app.OnUserLeaveHintProvider
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
@@ -36,7 +37,8 @@ class AppLockModule : Module() {
   private var watchPhoneLock = false
   private var awaySince: Long? = null
   private var phoneLocked = false
-  private val started = mutableSetOf<Int>()
+  private val started = mutableMapOf<Activity, Runnable>()
+  private var pendingLeave: Pair<Activity, Long>? = null
   private var callbacks: Application.ActivityLifecycleCallbacks? = null
   private var screenReceiver: BroadcastReceiver? = null
 
@@ -67,6 +69,7 @@ class AppLockModule : Module() {
       val application = appContext.reactContext?.applicationContext as? Application
       callbacks?.let { application?.unregisterActivityLifecycleCallbacks(it) }
       callbacks = null
+      started.keys.toList().forEach(::stopWatching)
       setScreenReceiver(false)
     }
   }
@@ -75,6 +78,7 @@ class AppLockModule : Module() {
     this.enabled = enabled
     this.watchPhoneLock = enabled && watchPhoneLock
     if (!enabled) {
+      pendingLeave = null
       awaySince = null
       phoneLocked = false
     }
@@ -83,33 +87,50 @@ class AppLockModule : Module() {
     appContext.currentActivity?.let { hideFromRecents(it) }
   }
 
+  private fun markAway() {
+    if (enabled && awaySince == null) awaySince = pendingLeave?.second ?: SystemClock.elapsedRealtime()
+    pendingLeave = null
+  }
+
+  private fun watch(activity: Activity) {
+    if (activity in started) return
+    val listener = Runnable {
+      if (enabled) pendingLeave = activity to SystemClock.elapsedRealtime()
+    }
+    started[activity] = listener
+    (activity as? OnUserLeaveHintProvider)?.addOnUserLeaveHintListener(listener)
+  }
+
+  private fun stopWatching(activity: Activity) {
+    if (pendingLeave?.first === activity) pendingLeave = null
+    val listener = started.remove(activity) ?: return
+    (activity as? OnUserLeaveHintProvider)?.removeOnUserLeaveHintListener(listener)
+  }
+
   private fun listen() {
     val application = appContext.reactContext?.applicationContext as? Application ?: return
-    // The app is in the foreground when JavaScript turns the lock on.
-    appContext.currentActivity?.let { started.add(System.identityHashCode(it)) }
+    appContext.currentActivity?.let(::watch)
     val next = object : Application.ActivityLifecycleCallbacks {
       override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = hideFromRecents(activity)
 
-      override fun onActivityStarted(activity: Activity) {
-        started.add(System.identityHashCode(activity))
-      }
+      override fun onActivityStarted(activity: Activity) = watch(activity)
 
-      override fun onActivityResumed(activity: Activity) = Unit
+      override fun onActivityResumed(activity: Activity) {
+        val leaving = pendingLeave ?: return
+        if (leaving.first === activity) pendingLeave = null else markAway()
+      }
 
       override fun onActivityPaused(activity: Activity) = Unit
 
       override fun onActivityStopped(activity: Activity) {
-        started.remove(System.identityHashCode(activity))
-        if (enabled && started.isEmpty() && !activity.isChangingConfigurations && awaySince == null) {
-          awaySince = SystemClock.elapsedRealtime()
-        }
+        val last = started.size == 1 && activity in started
+        if (!activity.isChangingConfigurations && (last || pendingLeave?.first === activity)) markAway()
+        stopWatching(activity)
       }
 
       override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
-      override fun onActivityDestroyed(activity: Activity) {
-        started.remove(System.identityHashCode(activity))
-      }
+      override fun onActivityDestroyed(activity: Activity) = stopWatching(activity)
     }
     application.registerActivityLifecycleCallbacks(next)
     callbacks = next

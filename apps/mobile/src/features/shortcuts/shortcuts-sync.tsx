@@ -6,7 +6,8 @@ import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
 import { shareAvatarName } from "@/features/share/model/share-extension";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { useText } from "@/shared/lib/text";
-import { loadShortcutAgent, useShortcutAgent } from "./model/shortcut-agent";
+import { assistant } from "./assistant-native";
+import { loadShortcutAgent, shortcutAccountKey, useShortcutAgent } from "./model/shortcut-agent";
 import {
   lockShortcutDirectory,
   readShortcutDirectory,
@@ -27,6 +28,10 @@ interface ShortcutsSyncProps {
 }
 
 export function ShortcutsSync(props: ShortcutsSyncProps): ReactNode {
+  const { apiUrl, userId } = props;
+  useEffect(() => {
+    if (shortcutsSupported || assistant) void loadShortcutAgent(apiUrl, userId);
+  }, [apiUrl, userId]);
   return shortcutsSupported ? (
     <>
       <ShortcutsDirectorySync {...props} />
@@ -48,11 +53,7 @@ function ShortcutsDirectorySync({
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
   const [saved] = useState(() => readShortcutDirectory(apiUrl, userId));
   const target = useShortcutAgent((state) => state.target);
-  const targetReady = useShortcutAgent((state) => state.account !== null);
-
-  useEffect(() => {
-    void loadShortcutAgent(apiUrl, userId);
-  }, [apiUrl, userId]);
+  const targetReady = useShortcutAgent((state) => state.account === shortcutAccountKey(apiUrl, userId));
 
   const text = useMemo(
     () => ({
@@ -84,7 +85,7 @@ function ShortcutsDirectorySync({
   );
 
   const directory = useMemo((): ShortcutDirectory | null => {
-    if (!serversReady || !targetReady) return null;
+    if (!targetReady || (!serversReady && agents.length === 0)) return null;
     const listed: ShortcutDirectoryAgent[] = [];
     let chosen: ShortcutDirectoryAgent | null = null;
     const isTarget = (agent: Pick<ShortcutDirectoryAgent, "serverId" | "id">) =>

@@ -67,7 +67,7 @@ interface FilePreviewPanelProps {
   maxWidth: () => number;
   onWidthChange: (width: number) => void;
   onOpenLink: (url: string) => void;
-  onOpenSharedFile: (path: string) => void;
+  onOpenSharedFile: (path: string, asWritten?: string, cutPath?: string) => void;
   onOpenWorkspaceFile?: ((path: string) => void) | undefined;
   onOpenWorkspaceFolder?: (path: string) => void;
   onBack?: (() => void) | undefined;
@@ -456,7 +456,6 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           <MarkdownFilePreview
             class="file-preview-markdown"
             renderedClass="message-markdown"
-            statusClass="file-preview-markdown-status"
             truncatedClass="file-preview-truncated"
             selectionQuoteId={props.selectionQuoteId}
             body={text().value}

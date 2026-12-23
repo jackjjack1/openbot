@@ -9,9 +9,10 @@ export function RoutinesGiveAnAgentASchedule() {
 
       <h2>A routine is one instruction on a clock</h2>
       <p>
-        A routine belongs to one agent. It holds the instruction and the times to run it, and nothing else. When it
-        fires, the agent does the work in its own workspace and its own thread, exactly as if you had typed the
-        instruction yourself.
+        A routine belongs to one agent. It holds the instruction and the times to run it. You can also give it an end
+        time, and the agent can add a check script that ends a run early when there is nothing new. When it fires, the
+        agent does the work in its own workspace and its own thread, exactly as if you had typed the instruction
+        yourself.
       </p>
       <p>
         That last part matters more than it sounds. The result lands in the thread you already read, next to the context
@@ -30,9 +31,10 @@ export function RoutinesGiveAnAgentASchedule() {
 
       <h2>They are not a scheduler</h2>
       <p>
-        A routine is an instruction for an agent, not a job runner for your machine. It has no retry policy and no
-        dependency graph, and it is the wrong tool for anything that must happen exactly once at exactly one time. Use
-        it for the reading and the noticing, and keep the deploy on the deploy system.
+        A routine is an instruction for an agent, not a job runner for your machine. It has no dependency graph. OpenBot
+        tries again when some providers do not start in time, but that is not a guarantee, so it is the wrong tool for
+        anything that must happen exactly once at exactly one time. Use it for the reading and the noticing, and keep
+        the deploy on the deploy system.
       </p>
     </>
   );

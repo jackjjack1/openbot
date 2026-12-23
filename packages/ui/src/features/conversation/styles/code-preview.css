@@ -109,7 +109,7 @@
   padding: var(--openbot-space-4);
 }
 
-.message-preview-diagram-scroll {
+.message-preview-scroll {
   max-height: 420px;
   background: var(--openbot-bg-sidebar);
 }
@@ -121,10 +121,22 @@
 
 .message-preview-frame {
   width: 100%;
-  height: min(var(--message-preview-height, 160px), 420px);
+  height: var(--message-preview-height, 160px);
   display: block;
   border: 0;
   background: var(--openbot-bg-sidebar);
+  --message-preview-text-size: calc(var(--openbot-text-lg) * var(--openbot-chat-text-scale, 1));
+  font-family: var(--openbot-font-sans);
+  font-size: var(--message-preview-text-size);
+  line-height: calc(
+    var(--openbot-leading-lg) *
+    var(--openbot-chat-text-scale, 1) *
+    var(--openbot-chat-line-spacing, 1)
+  );
+}
+
+.message-preview-frame[data-viewport-sized] {
+  height: min(var(--message-preview-height, 160px), 420px);
 }
 
 .message-preview-diagram {

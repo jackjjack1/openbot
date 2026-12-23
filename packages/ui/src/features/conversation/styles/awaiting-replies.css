@@ -28,6 +28,13 @@
   color: var(--openbot-text-muted);
 }
 
+.awaiting-replies .task-list-items:has(> .awaiting-replies-item:nth-child(7)) {
+  grid-auto-rows: max-content;
+  max-height: calc(7 * var(--stack-row-height, 29px) + var(--stack-row-gutter, 5px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .awaiting-replies-item {
   align-items: center;
 }

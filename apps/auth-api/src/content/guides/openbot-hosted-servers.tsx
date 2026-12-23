@@ -25,8 +25,9 @@ export function OpenBotHostedServers() {
         boat sandbox, as before.
       </p>
       <p>
-        The server provides a place for OpenBot to run; it doesn’t include AI model access. You connect a provider
-        separately, and your agents use the models available through that provider.
+        The server provides a place for OpenBot to run; the plan doesn’t include AI model access. You connect a provider
+        separately, and your agents use the models available through that provider. Agents can also make images and
+        videos with OpenBot credits, which are separate from the server plan.
       </p>
       <p>
         Prefer a Mac as your server? That’s an option too. We can run OpenBot on a dedicated Mac mini. Get in touch, and

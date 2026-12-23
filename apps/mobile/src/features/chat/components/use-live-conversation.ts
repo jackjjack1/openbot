@@ -99,6 +99,21 @@ export interface LiveChannel {
   leadAgentId: string | null;
 }
 
+function isProgressUpdate(
+  message: ConversationMessage,
+  turnId: string,
+  provider: AgentProviderRef | undefined,
+): boolean {
+  return (
+    message.turnId === turnId &&
+    message.author === "assistant" &&
+    message.itemType === "commentary" &&
+    message.status === "completed" &&
+    Boolean(message.text.trim()) &&
+    isProgressBubbleItemId(message.id, provider)
+  );
+}
+
 interface LiveConversationInput {
   enabled: boolean;
   online: boolean;
@@ -150,6 +165,7 @@ export interface LiveConversation extends LiveConversationState {
 
 export function useLiveConversation(input: LiveConversationInput): LiveConversation {
   const [state, setState] = useState(CLOSED);
+  const [replyHeld, setReplyHeld] = useState(false);
   const inputRef = useRef(input);
   inputRef.current = input;
   const presence = useSharedValue(0);
@@ -160,6 +176,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
       input: () => inputRef.current,
       dictation: () => dictationRef.current,
       setState,
+      setReplyHeld,
       presence,
       speechLevel,
     }),
@@ -195,7 +212,7 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
 
   const interruptions = useVoiceSettings((current) => current.interruptions);
   const voiceProcessing = isIOS || interruptions;
-  const converses = state.open && (!state.muted || state.phase === "speaking");
+  const converses = state.open && (!state.muted || state.phase === "speaking" || replyHeld);
   const onlyMyVoice = useVoiceSettings((current) => current.onlyMyVoice);
   const voiceProfile = useVoiceProfile((current) => current.embedding);
   const profileReady = useVoiceProfile((current) => current.ready);
@@ -287,12 +304,14 @@ function createController({
   input,
   dictation,
   setState,
+  setReplyHeld,
   presence,
   speechLevel,
 }: {
   input: () => LiveConversationInput;
   dictation: () => VoiceDictation | null;
   setState: (change: (current: LiveConversationState) => LiveConversationState) => void;
+  setReplyHeld: (held: boolean) => void;
   presence: SharedValue<number>;
   speechLevel: SharedValue<number>;
 }) {
@@ -303,6 +322,8 @@ function createController({
   let heard = "";
   let pending: PendingReply | null = null;
   let reading: ReplyReading | null = null;
+  let held = false;
+  let heardPart: string | null = null;
   let readIds: string[] = [];
   let speakerId: string | null = null;
   const readTexts = new Map<string, string>();
@@ -333,6 +354,10 @@ function createController({
     update({ muted: next });
   };
   const setCaption = (caption: string) => update({ caption });
+  const setHeld = (next: boolean) => {
+    held = next;
+    setReplyHeld(next);
+  };
 
   const turnEndSilence = () => useVoiceSettings.getState().turnPauseMs;
   const hearsVoice = () => conversationAudioSupported && dictation()?.capture === true;
@@ -371,9 +396,38 @@ function createController({
     dictation()?.cancel();
     if (!open || exiting || phase !== "speaking") return;
     supportLog.add("info", "app", "Voice conversation: no words after an interruption, the reply continues");
+    continuePlayback();
+  }
+
+  function continuePlayback(): void {
     speechNative?.resumePlayback?.();
     speakingPulse(speechLevel);
     watchForInterruption();
+  }
+
+  function holdReply(): void {
+    if (!conversationAudioSupported || !reading || heardPart === null) {
+      stopSpeaking();
+      return;
+    }
+    stopWatching();
+    cancelAnimation(speechLevel);
+    speechLevel.set(0);
+    speechNative?.pausePlayback?.();
+    setHeld(true);
+  }
+
+  function continueHeldReply(messages: readonly ConversationMessage[]): void {
+    const unchanged = messages.every((message) => message.text.startsWith(readTexts.get(message.id)?.trimEnd() ?? ""));
+    if (!unchanged) {
+      stopSpeaking();
+      return;
+    }
+    setHeld(false);
+    setPhase("speaking");
+    if (interruption) return;
+    setCaption(heardPart ?? "");
+    continuePlayback();
   }
 
   function acceptInterruption(text: string): void {
@@ -415,6 +469,8 @@ function createController({
     speechLevel.set(0);
     reading?.stop();
     reading = null;
+    heardPart = null;
+    if (held) setHeld(false);
     readIds = [];
     readTexts.clear();
   }
@@ -489,11 +545,14 @@ function createController({
   }
 
   function readAnswer(answer: ConversationMessage, complete: boolean, settled = false): void {
+    if (held) stopSpeaking();
     if (!reading) {
       const own = generation;
       reading = streamReply({
         onPart: (part) => {
           if (own !== generation) return;
+          heardPart = part;
+          if (held) return;
           if (phase !== "speaking") {
             if (pauseTimer) clearTimeout(pauseTimer);
             pauseTimer = null;
@@ -503,11 +562,20 @@ function createController({
           }
           if (!interruption) setCaption(part);
         },
+        onPartDone: () => {
+          if (own === generation && held) stopSpeaking();
+        },
         onDone: () => {
-          if (own === generation && open) listen();
+          if (own !== generation || !open) return;
+          if (held) stopSpeaking();
+          else listen();
         },
         onError: (failure, reason) => {
           if (own !== generation || !open) return;
+          if (held) {
+            stopSpeaking();
+            return;
+          }
           listen();
           update({ error: replyVoiceFailureText(failure, reason) });
         },
@@ -520,7 +588,7 @@ function createController({
   }
 
   function endWithoutAnswer(): void {
-    if (!reading) {
+    if (!reading || held) {
       listen();
       return;
     }
@@ -553,37 +621,29 @@ function createController({
     current.turnId ??= current.messageId ? liveReplyTurn(conversation.messages, deliveries, current.messageId) : null;
     const turnId = current.turnId;
     const active = turnId !== null && conversation.activeTurnId === turnId;
-    if (
-      readIds.some(
-        (id) =>
-          !readUpdates?.ids.has(id) &&
-          !conversation.messages.some(
-            (message) => message.id === id && message.turnId === turnId && isAgentAnswer(message),
-          ),
-      )
-    ) {
-      stopSpeaking();
+    const provider = input().provider;
+    const becameStep = readIds.some(
+      (id) =>
+        !readUpdates?.ids.has(id) &&
+        !conversation.messages.some(
+          (message) =>
+            message.id === id &&
+            message.turnId === turnId &&
+            (isAgentAnswer(message) || isProgressUpdate(message, turnId, provider)),
+        ),
+    );
+    if (held && !becameStep) continueHeldReply(conversation.messages);
+    else if (becameStep && !held) {
+      holdReply();
       if (phase === "speaking") {
         setPhase("thinking");
         setCaption("");
       }
     }
     const answer = turnId ? latestTurnAnswer(conversation.messages, turnId) : undefined;
-    const provider = input().provider;
     if (turnId && readUpdates?.turnId !== turnId) readUpdates = { turnId, ids: new Set() };
     for (const update of conversation.messages)
-      if (
-        turnId &&
-        readUpdates &&
-        update.turnId === turnId &&
-        update.author === "assistant" &&
-        update.itemType === "commentary" &&
-        update.status === "completed" &&
-        update.text.trim() &&
-        !readTexts.has(update.id) &&
-        !readUpdates.ids.has(update.id) &&
-        isProgressBubbleItemId(update.id, provider)
-      ) {
+      if (turnId && readUpdates && !readUpdates.ids.has(update.id) && isProgressUpdate(update, turnId, provider)) {
         readUpdates.ids.add(update.id);
         readAnswer(update, false, true);
       }
@@ -722,7 +782,7 @@ function createController({
     },
     interrupted(): void {
       if (!open || exiting || phase !== "speaking" || !watching || interruption) {
-        speechNative?.resumePlayback?.();
+        if (!held) speechNative?.resumePlayback?.();
         return;
       }
       watching = false;
@@ -764,6 +824,7 @@ function createController({
       if (!open || exiting) return;
       setMuted(!muted);
       void haptics.selection();
+      if (muted && held) stopSpeaking();
       if (phase === "speaking") {
         if (muted) {
           if (interruption) resumeReply();

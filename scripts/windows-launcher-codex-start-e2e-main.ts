@@ -12,6 +12,7 @@ import type { ProcessLaunch } from "../src/backend/process-launch";
 import { decodeRecordResponse } from "../src/backend/protocol";
 import { forkProcessLauncherHost, ProcessLauncher } from "../src/main/process-launcher";
 import type { ProcessLauncherRequest } from "../src/main/process-launcher-protocol";
+import { runRuntimeArchives } from "./windows-launcher-codex-start-e2e-archive";
 
 const reportPath = process.env.WINDOWS_LAUNCHER_CODEX_E2E_REPORT ?? "";
 const hostPath = process.env.WINDOWS_LAUNCHER_CODEX_E2E_HOST ?? "";
@@ -247,6 +248,7 @@ async function run() {
   const relayLauncher = await runRelay(fakeMcp, launcher.launch);
   const relayDirect = await runRelay(fakeMcp, undefined);
   launcher.dispose();
+  const archives = await runRuntimeArchives(workDir);
   writeFileSync(
     reportPath,
     JSON.stringify(
@@ -256,6 +258,7 @@ async function run() {
         hostRequests,
         codex: { warmup, launcher: codexLauncher, direct: codexDirect },
         relay: { launcher: relayLauncher, direct: relayDirect },
+        archives,
       },
       null,
       2,

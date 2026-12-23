@@ -1,6 +1,8 @@
-import type { VaultItemSummary, VaultTwoStepCodes } from "@openbot/contracts/ipc";
+import type { VaultCardPayment, VaultCardSummary, VaultItemSummary, VaultTwoStepCodes } from "@openbot/contracts/ipc";
 import { parseTwoStepKey, twoStepCode, twoStepRemainingMs } from "@openbot/contracts/two-step-code";
+import { CardPaymentCard } from "@openbot/ui/features/vault/CardPaymentCard";
 import { VaultPanel } from "@openbot/ui/features/vault/VaultPanel";
+import { For } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { MANY_AGENTS } from "./marketplace-story-support";
@@ -47,6 +49,8 @@ const ITEMS: VaultItemSummary[] = [
     expYear: 2029,
     billingContactId: "contact-office",
     fillSites: ["https://shop.example", "https://checkout.example.org"],
+    limit: { paymentCents: 5_000, dayCents: 10_000 },
+    spentTodayCents: 3_890,
   },
   {
     id: "card-travel",
@@ -111,7 +115,7 @@ const meta = {
   title: "Settings/VaultPanel",
   component: VaultPanel,
   args: {
-    state: { status: "ready", items: ITEMS, agentScope: true },
+    state: { status: "ready", items: ITEMS, agentScope: true, cardLimits: true },
     apiKeys: true,
     agents: MANY_AGENTS,
     onSave: fn(async () => undefined),
@@ -150,4 +154,64 @@ export const OlderJoinedServer: Story = {
     apiKeys: false,
     state: { status: "ready", items: ITEMS.filter((item) => item.kind !== "apiKey") },
   },
+};
+
+const CARD: VaultCardSummary = {
+  id: "card-company",
+  kind: "card",
+  label: "Company card",
+  nameOnCard: "Ada Lovelace",
+  brand: "visa",
+  last4: "4242",
+  expMonth: 8,
+  expYear: 2029,
+  billingContactId: null,
+  fillSites: [],
+};
+
+const PAYMENT: VaultCardPayment = {
+  requestId: "payment-1",
+  cardId: CARD.id,
+  amountCents: 3_890,
+  site: "https://www.staples.com",
+  frames: [],
+  item: "Printer paper, 5 packs",
+};
+
+function PaymentCards(props: { cards: readonly { payment: VaultCardPayment; card: VaultCardSummary }[] }) {
+  return (
+    <main style={{ display: "grid", gap: "12px", width: "100%", "max-width": "720px" }}>
+      <For each={props.cards}>
+        {(entry) => (
+          <CardPaymentCard
+            payment={entry.payment}
+            card={entry.card}
+            onSaveLimit={fn(async () => undefined)}
+            onApprove={fn(async () => true)}
+            onReject={fn(async () => true)}
+          />
+        )}
+      </For>
+    </main>
+  );
+}
+
+export const CardPayment: Story = { render: () => <PaymentCards cards={[{ payment: PAYMENT, card: CARD }]} /> };
+
+export const CardPaymentVariants: Story = {
+  render: () => (
+    <PaymentCards
+      cards={[
+        {
+          payment: { ...PAYMENT, amountCents: 12_000, item: "Office chair" },
+          card: { ...CARD, limit: { paymentCents: 5_000, dayCents: 10_000 }, spentTodayCents: 3_890 },
+        },
+        { payment: { ...PAYMENT, amountCents: null, item: "" }, card: CARD },
+        {
+          payment: { ...PAYMENT, frames: ["https://js.stripe.com"] },
+          card: { ...CARD, limit: { paymentCents: 5_000, dayCents: 10_000 } },
+        },
+      ]}
+    />
+  ),
 };

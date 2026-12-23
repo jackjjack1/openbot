@@ -44,14 +44,17 @@ export function redactMcpModelText(text: string, values: Iterable<string>): stri
 
 export interface ModelTextMask {
   mask(text: string): string;
-  holdBack: number;
+  readonly holdBack: number;
 }
 
 export function modelTextMask(values: readonly string[]): ModelTextMask {
   const maskWholeValues = wholeValueMask(values);
+  const longestValue = longestSpacedValue(values);
   return {
     mask: (text) => maskWholeValues(redactPostText(text)),
-    holdBack: Math.max(longestSpacedSecretLength(), longestSpacedValue(values)),
+    get holdBack() {
+      return Math.max(longestSpacedSecretLength(), longestValue);
+    },
   };
 }
 

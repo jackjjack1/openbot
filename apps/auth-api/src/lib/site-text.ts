@@ -60,6 +60,7 @@ export function siteText(t: AppTranslate) {
         es: currentLanguage("es"),
         fr: currentLanguage("fr"),
         he: currentLanguage("he"),
+        id: currentLanguage("id"),
         it: currentLanguage("it"),
         ja: currentLanguage("ja"),
         ko: currentLanguage("ko"),

@@ -3,6 +3,7 @@ import { logEntry, serveFakeAcpAgent } from "../acp-agent";
 const EXPIRED =
   "This API key has expired. Create a new API key in OpenCode Console and replace it in your client or secret store. Signing in again will not renew this key.";
 const PROVIDER_AUTH = process.env.FAKE_PROVIDER_AUTH === "1";
+const INVALID_REQUEST = process.env.FAKE_INVALID_REQUEST === "1";
 const MODEL = PROVIDER_AUTH ? "anthropic/claude-sonnet-5" : "opencode-go/glm-5.3";
 
 interface ProviderOptions {
@@ -11,6 +12,7 @@ interface ProviderOptions {
 const config: {
   provider?: Record<string, ProviderOptions | undefined>;
   experimental?: { image_generate?: boolean; video_generate?: boolean };
+  plugins?: string[];
 } = process.env.OPENCODE_CONFIG_CONTENT ? JSON.parse(process.env.OPENCODE_CONFIG_CONTENT) : {};
 const configKey = config.provider?.["opencode-go"]?.options?.apiKey ?? null;
 const key = configKey ?? process.env.FAKE_AUTH_KEY ?? process.env.OPENCODE_API_KEY ?? null;
@@ -29,6 +31,7 @@ logEntry({
   envKey: process.env.OPENCODE_API_KEY ?? null,
   imageTool: config.experimental?.image_generate ?? null,
   videoTool: config.experimental?.video_generate ?? null,
+  plugins: config.plugins ?? [],
 });
 
 let count = 0;
@@ -45,6 +48,14 @@ serveFakeAcpAgent({
   },
   "session/prompt": (request, peer) => {
     logEntry({ event: "prompt", sessionId: request.params.sessionId, key });
+    if (INVALID_REQUEST) {
+      peer.fail(request, {
+        code: -32603,
+        message: "Internal error: Invalid request parameters",
+        data: { service: "session", errorName: "provider.invalid-request" },
+      });
+      return;
+    }
     if (PROVIDER_AUTH || key === "expired-v2") {
       peer.fail(request, {
         code: -32000,

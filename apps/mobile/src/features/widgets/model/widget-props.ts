@@ -143,7 +143,7 @@ export interface WidgetPicture {
   corner: string;
 }
 
-export interface ServerRoutines {
+interface ServerRoutines {
   serverId: string;
   serverName: string;
   calendar: RoutineCalendar;

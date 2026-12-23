@@ -1,19 +1,13 @@
-import {
-  type ConversationMessage,
-  type ConversationSnapshot,
-  type DeleteConversationMessageInput,
-  isAgentAnswer,
-  withDashboardPageLinkTitles,
-} from "@openbot/contracts/ipc";
+import type { ConversationMessage, ConversationSnapshot, DeleteConversationMessageInput } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentStore } from "../agent-store";
 import type { AgentTasks } from "../agent-tasks/agent-tasks";
 import type { MailboxStore } from "../mailbox-store";
 import { type MessageDeleteAccess, MessageDeleteRefused } from "../message-delete";
 import { type StoredStateFailure, storedSync } from "../stored-state-effects";
+import { isPreviewMessage, messagePreview } from "./agent-previews";
 import type { ConversationRuntime } from "./conversation-runtime";
-import { requestPreview } from "./delivery-content";
-import { isNoUpdateAnswer } from "./routine-quiet-runs";
+import { agentNamesById } from "./delivery-content";
 
 export interface MessageDeletionOptions {
   store: AgentStore;
@@ -88,10 +82,8 @@ export class MessageDeletion {
   }, Effect.uninterruptible);
 
   #stagePreview(current: ConversationSnapshot, message: ConversationMessage): (() => void) | undefined {
-    const preview = (item: ConversationMessage) =>
-      item.author === "user"
-        ? requestPreview(item.text, item.attachments ?? [], this.#store.list())
-        : withDashboardPageLinkTitles(item.text);
+    const names = agentNamesById(this.#store.list());
+    const preview = (item: ConversationMessage) => messagePreview(item, names);
     const latest = current.messages.findLast(isPreviewMessage);
     const deletingLatest = latest?.id === message.id;
     const cached = deletingLatest
@@ -99,7 +91,7 @@ export class MessageDeletion {
       : latest;
     const next =
       cached ?? this.#store.database.findLastConversationMessage(current.agentId, current.threadId, isPreviewMessage);
-    return this.#store.stageDeletedPreview(
+    return this.#store.stagePreview(
       current.agentId,
       next ? preview(next) : "",
       deletingLatest || !next ? undefined : preview(message),
@@ -133,11 +125,6 @@ export class MessageDeletion {
     const delivery = this.#mailbox.getDelivery(message.id)?.delivery;
     return delivery !== undefined && isActiveStatus(delivery.status);
   }
-}
-
-function isPreviewMessage(message: ConversationMessage): boolean {
-  if (message.author === "user") return message.source !== "routine" && !message.itemType;
-  return message.status === "completed" && isAgentAnswer(message) && !isNoUpdateAnswer(message.text);
 }
 
 function isActiveStatus(status: string): boolean {

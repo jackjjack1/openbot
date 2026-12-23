@@ -1,0 +1,33 @@
+[Unit]
+Description=Move hosted servers to the machine of their new plan
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=pool-operator
+Group=pool-operator
+StateDirectory=openbot-pool-operator
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/openbot-pool-operator
+Environment=PATH=/opt/openbot-pool-operator/bin:/usr/bin:/bin
+Environment=CI=true
+Environment=WRANGLER_SEND_METRICS=false
+EnvironmentFile=/etc/openbot-pool-operator/environment
+ExecStart=/bin/bash /var/lib/openbot-pool-operator/checkout/scripts/pool-operator/run-moves.sh
+TimeoutStartSec=infinity
+CPUQuota=200%
+CPUWeight=20
+IOWeight=20
+MemoryMax=8G
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

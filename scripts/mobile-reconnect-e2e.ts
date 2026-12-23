@@ -270,10 +270,26 @@ async function runNetworkScenario(scenario: NetworkScenario) {
 async function networkScenarios() {
   const wifi = (address: string): NetworkStep => ({ type: "WIFI", address });
   const home = wifi("192.168.1.20");
+  const tailscale = { type: "VPN", address: "100.101.4.9" };
+  const tailscaleV6 = { type: "VPN", address: "fd7a:115c:a1e0::9" };
+  const vpn = { type: "VPN", address: "10.8.0.2" };
   const scenarios: NetworkScenario[] = [
     { name: "Wi-Fi to mobile data", steps: [home, { type: "CELLULAR", address: "0.0.0.0" }], expected: "moved" },
     { name: "iOS VPN turns on", steps: [home, { type: "UNKNOWN", address: "192.168.1.20" }], expected: "changed" },
-    { name: "Android VPN turns off", steps: [{ type: "VPN", address: "100.101.4.9" }, home], expected: "changed" },
+    { name: "Android VPN turns off", steps: [tailscale, home], expected: "changed" },
+    {
+      name: "Tailscale turns on while the app is away",
+      steps: [home, { ...tailscale, via: "return" }],
+      expected: "changed",
+    },
+    { name: "Tailscale switches from IPv6 to IPv4", steps: [tailscaleV6, tailscale], expected: "changed" },
+    { name: "A VPN replaces Tailscale", steps: [tailscale, vpn], expected: "changed" },
+    {
+      name: "Tailscale replaces a VPN after a lost address",
+      steps: [vpn, { type: "VPN", address: "::" }, tailscaleV6],
+      expected: "changed",
+    },
+    { name: "Wi-Fi changes while a VPN shuts down", steps: [vpn, home, wifi("10.0.0.31")], expected: "moved" },
     {
       name: "iOS VPN on, Wi-Fi to mobile data",
       steps: [
@@ -292,10 +308,7 @@ async function networkScenarios() {
     },
     {
       name: "Android VPN on, same tunnel address",
-      steps: [
-        { type: "VPN", address: "100.101.4.9" },
-        { type: "VPN", address: "100.101.4.9" },
-      ],
+      steps: [tailscale, tailscale],
       expected: null,
     },
     { name: "another Wi-Fi network", steps: [home, wifi("10.0.0.31")], expected: "moved" },

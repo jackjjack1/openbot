@@ -16,7 +16,7 @@ import { currentText } from "@openbot/ui/text";
 import { actionToast } from "../../../action-toast";
 import { EMPTY_DRAFT } from "../composer-draft";
 import { threadDraftKey } from "../conversation-keys";
-import { conversationRuntime } from "../conversation-runtime";
+import { conversationRuntime, discardDraft } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationThreads } from "../conversation-types";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "./composer-actions";
 import { currentConversationTarget } from "./composer-store";
@@ -91,7 +91,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
   function discard(attachments: readonly DraftAttachment[], serverId: string): void {
     for (const attachment of attachments)
       if (!deps.keepsAttachment?.(attachment.id))
-        void conversationRuntime(deps.props).agent.discardDraftAttachment(attachment.id, serverId);
+        discardDraft(conversationRuntime(deps.props).agent, attachment.id, serverId);
   }
 
   let refusedInTask = false;

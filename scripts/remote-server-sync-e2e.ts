@@ -872,7 +872,8 @@ try {
       await runCauseEffect(team.initialize());
       const agent = await runCauseEffect(
         agentStore.createAgent({
-          name: "Sync fixture",
+          name: "OpenBot",
+          setupGuide: true,
           description: "Synthetic agent for the remote sync check",
           avatarSeed: "remote-sync",
           avatarHue: null,
@@ -1033,6 +1034,13 @@ try {
       sameAsHttp: true,
       syncChangedEvents: events,
     };
+  });
+
+  await step("The desktop client keeps the delete protection of the setup agent", async () => {
+    const synced = await until(manager, () => manager.sync.agents.values(serverId));
+    const http = await runCauseEffect(manager.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries));
+    for (const list of [synced, http]) assert.equal(list.find((agent) => agent.id === agentId)?.setupGuide, true);
+    return { synced: synced.length, http: http.length };
   });
 
   await step("Synced agents and channels point their pictures at the joined server", async () => {

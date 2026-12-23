@@ -103,7 +103,6 @@ export interface UiFormTextField extends FieldInput {
   placeholder?: string;
 }
 export type UiFormField = UiFormDateField | UiFormOptionsField | UiFormTextField;
-export type UiFormFieldKind = UiFormField["kind"];
 export interface UiFormBlock extends Submission {
   type: "form";
   fields: UiFormField[];
@@ -178,6 +177,7 @@ export interface ConversationUiBlock {
   health?: UiBlockHealthRequest;
   location?: true;
   apiKey?: true;
+  adminActionIds?: string[];
 }
 
 const limits = UI_BLOCK_LIMITS;
@@ -357,9 +357,6 @@ function parseSpec(input: unknown): UiBlockSpec {
 export function normalizeUiBlockSpec(value: unknown): UiBlockSpec | null {
   return read(() => parseSpec(value));
 }
-export function isUiBlockSpec(input: unknown): input is UiBlockSpec {
-  return accepts(input, normalizeUiBlockSpec);
-}
 
 function menuFields(spec: UiConfirmBlock): UiConfirmSelectField[] {
   return spec.fields?.filter((field) => "select" in field) ?? [];
@@ -415,9 +412,6 @@ function parseResponse(spec: UiBlockSpec, input: unknown, stored: boolean): UiBl
 }
 export function validateUiBlockResponse(spec: UiBlockSpec, value: unknown): UiBlockResponse | null {
   return read(() => parseResponse(spec, value, false));
-}
-export function isUiBlockResponseFor(spec: UiBlockSpec, input: unknown): input is UiBlockResponse {
-  return accepts(input, (answer) => validateUiBlockResponse(spec, answer));
 }
 
 function restricted(spec: UiConfirmBlock, button: UiAction): boolean {
@@ -493,6 +487,11 @@ export function normalizeConversationUiBlock(value: unknown): ConversationUiBloc
       if (raw.location === true) result.location = true;
       const health = parseHealthRequest(raw.health);
       if (health) result.health = health;
+    }
+    if (spec.type === "confirm" && Array.isArray(raw.adminActionIds)) {
+      const listed: readonly unknown[] = raw.adminActionIds;
+      const adminActionIds = spec.actions.flatMap(({ id }) => (listed.includes(id) ? [id] : []));
+      if (adminActionIds.length > 0) result.adminActionIds = adminActionIds;
     }
     return result;
   });

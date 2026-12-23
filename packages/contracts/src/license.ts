@@ -9,6 +9,7 @@ import {
   type BillingSubscriptionStatus,
   isStripeCheckoutUrl,
 } from "./billing";
+import { type CancelFeedback, parseCancelFeedback } from "./cancel-feedback";
 import { parseConfiguredServer } from "./configured-server";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
@@ -24,8 +25,6 @@ export interface LicensePlan {
 export const LICENSE_PLANS: readonly LicensePlan[] = LICENSE_TIERS.flatMap((tier) =>
   BILLING_INTERVALS.flatMap((interval) => [false, true].map((bundle) => ({ tier, interval, bundle }))),
 );
-
-export const LICENSE_LOOKUP_KEY = "openbot_license_month";
 
 export function licenseLookupKey(plan: LicensePlan): string {
   const bundle = plan.bundle ? "bundle_" : "";
@@ -142,10 +141,6 @@ export const LICENSE_PLAN_PRICES: Readonly<Record<LicensePlanKey, Readonly<Recor
 
 export function licenseIncludedUsers(tier: LicenseTier) {
   return tier === "team" ? LICENSE_INCLUDED_USERS : 1;
-}
-
-export function licenseMaxUsers(tier: LicenseTier) {
-  return tier === "team" ? LICENSE_MAX_USERS : 1;
 }
 
 export const LICENSE_MONTHLY_CREDITS: Readonly<Record<LicenseTier, { base: number; extraUser: number }>> = {
@@ -288,6 +283,7 @@ export interface LicenseUsersRequest {
 
 export interface LicenseRenewalRequest {
   cancel: boolean;
+  feedback?: CancelFeedback;
 }
 
 export const LICENSE_UNAVAILABLE_STATE: LicenseState = {
@@ -420,7 +416,8 @@ export function parseLicenseUsersRequest(value: unknown): LicenseUsersRequest | 
 
 export function parseLicenseRenewalRequest(value: unknown): LicenseRenewalRequest | null {
   if (!isDynamicRecord(value) || !isBoolean(value.cancel)) return null;
-  return { cancel: value.cancel };
+  const feedback = value.cancel ? parseCancelFeedback(value.feedback) : null;
+  return { cancel: value.cancel, ...(feedback ? { feedback } : {}) };
 }
 
 export function parseLicenseOrder(value: unknown): LicenseOrder | null {

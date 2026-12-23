@@ -7,6 +7,7 @@ import {
   isWorkflowBuilderSession,
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
+  telegramChatIsDirect,
   WORKFLOW_MEDIA_CATALOG_MAX,
   type WorkflowFileMediaKind,
   type WorkflowFileSaveResult,
@@ -92,6 +93,7 @@ import {
   WORKFLOWS_SUNRA_CAPABILITY,
   WORKFLOWS_SUNRA_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-sunra-v1";
+import { WORKFLOWS_TELEGRAM_DIRECT_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-telegram-direct-v1";
 import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { base64ToBytes } from "@openbot/team-client/base64";
@@ -516,7 +518,11 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
       if (!chatsSupported()) return [];
       return (await connectionOptions())
         .filter((option) => option.platform === "telegram")
-        .map((option) => ({ connectionId: option.connectionId, name: option.connectionName }));
+        .map((option) => ({
+          connectionId: option.connectionId,
+          name: option.connectionName,
+          direct: telegramChatIsDirect(option.places),
+        }));
     },
     async slackWorkspaces() {
       if (!chatsSupported()) return [];
@@ -582,6 +588,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     mediaSizeSupported: () => has(WORKFLOWS_MEDIA_CAPABILITY) && has(WORKFLOWS_MEDIA_SIZE_CAPABILITY),
     agentFilesSupported: () => has(WORKFLOWS_AGENT_FILES_CAPABILITY),
     answersSupported: () => has(WORKFLOWS_ANSWERS_CAPABILITY),
+    telegramDirectSupported: () => has(WORKFLOWS_TELEGRAM_DIRECT_CAPABILITY),
     stepSettingsSupported: () => has(WORKFLOWS_STEP_SETTINGS_CAPABILITY),
     pauseSupported: () => has(WORKFLOWS_PAUSE_CAPABILITY),
     concurrencySupported: () => has(WORKFLOWS_CONCURRENCY_CAPABILITY),

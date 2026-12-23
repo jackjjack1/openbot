@@ -46,6 +46,8 @@ export interface ClaudeSessionMessage {
   parent_agent_id: string | null;
   timestamp?: string;
   task_run_id?: string;
+  error?: string;
+  is_api_error_message?: boolean;
 }
 
 interface ParsedRecord {
@@ -67,6 +69,8 @@ interface ParsedRecord {
   origin?: unknown;
   forkedFrom?: unknown;
   message?: unknown;
+  error?: unknown;
+  isApiErrorMessage?: unknown;
 }
 
 interface TranscriptRow {
@@ -172,6 +176,17 @@ export function isClaudeNoResponsePlaceholder(message: unknown): boolean {
   if (!isRecord(message) || message.model !== "<synthetic>" || !Array.isArray(message.content)) return false;
   const [block, ...rest] = message.content;
   return rest.length === 0 && isRecord(block) && block.type === "text" && block.text === CLAUDE_NO_RESPONSE_TEXT;
+}
+
+export function isClaudeErrorReply(error: unknown, apiErrorMessage: unknown = false): boolean {
+  if (error === "max_output_tokens") return false;
+  return (typeof error === "string" && error.length > 0) || apiErrorMessage === true;
+}
+
+export function isClaudeSkippedReply(message: ClaudeSessionMessage): boolean {
+  return (
+    isClaudeNoResponsePlaceholder(message.message) || isClaudeErrorReply(message.error, message.is_api_error_message)
+  );
 }
 
 export function claudeTaskTurnId(sessionId: string, taskId: string, runId: string): string {
@@ -363,27 +378,31 @@ export async function* readTranscriptLines(
 ): AsyncGenerator<{ line: string; byteLength: number; complete: boolean; offset: number }> {
   if (startOffset >= endOffset) return;
   const input = createReadStream(filePath, { encoding: "utf8", start: startOffset, end: endOffset - 1 });
-  let carry = "";
+  let carry: string[] = [];
+  let carryBytes = 0;
   let offset = startOffset;
   try {
     for await (const chunk of input) {
       if (signal.aborted) throw signal.reason;
-      carry += chunk;
-      if (Buffer.byteLength(carry) > MAX_TRANSCRIPT_RECORD_BYTES) {
+      const text = String(chunk);
+      carryBytes += Buffer.byteLength(text);
+      if (carryBytes > MAX_TRANSCRIPT_RECORD_BYTES) {
         throw new LineTooLongError("Claude");
       }
-      let newline = carry.indexOf("\n");
-      while (newline >= 0) {
-        const rawLine = carry.slice(0, newline);
+      let start = 0;
+      for (let newline = text.indexOf("\n"); newline >= 0; newline = text.indexOf("\n", start)) {
+        const rawLine = [...carry, text.slice(start, newline)].join("");
+        carry = [];
+        start = newline + 1;
         const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
         const byteLength = Buffer.byteLength(rawLine);
         yield { line, byteLength, complete: true, offset };
         offset += byteLength + 1;
-        carry = carry.slice(newline + 1);
-        newline = carry.indexOf("\n");
+        carryBytes -= byteLength + 1;
       }
+      if (start < text.length) carry.push(text.slice(start));
     }
-    if (carry.length > 0) yield { line: carry, byteLength: Buffer.byteLength(carry), complete: false, offset };
+    if (carry.length > 0) yield { line: carry.join(""), byteLength: carryBytes, complete: false, offset };
   } finally {
     input.destroy();
   }
@@ -614,7 +633,7 @@ async function findFinalAnswer(
     if (signal.aborted) throw signal.reason;
     const row = decodeTranscriptRow(raw);
     const message = await readMessage(file, row);
-    if (message?.type !== "assistant" || isClaudeNoResponsePlaceholder(message.message)) continue;
+    if (message?.type !== "assistant" || isClaudeSkippedReply(message)) continue;
     const text = messageText(message.message);
     const thinking = messageThinking(message.message);
     const endsStep = messageToolCalls(message.message).length > 0;
@@ -831,7 +850,7 @@ async function emitTurnFragments(
           break;
         continue;
       }
-      if (message.type !== "assistant" || isClaudeNoResponsePlaceholder(message.message)) continue;
+      if (message.type !== "assistant" || isClaudeSkippedReply(message)) continue;
       const apiMessageId = getString(message.message, "id");
       if (wakeWithoutRun && apiMessageId && message.session_id) {
         wakeWithoutRun = false;
@@ -948,6 +967,8 @@ async function readMessage(
     parent_agent_id: stringOrNull(parsed.parentAgentId ?? parsed.parent_agent_id),
     ...(parsed.timestamp ? { timestamp: String(parsed.timestamp) } : {}),
     ...(taskRunId ? { task_run_id: taskRunId } : {}),
+    ...(typeof parsed.error === "string" ? { error: parsed.error } : {}),
+    ...(parsed.isApiErrorMessage === true ? { is_api_error_message: true } : {}),
   };
 }
 
@@ -994,8 +1015,7 @@ function historyFragments(messages: readonly ClaudeSessionMessage[], includeItem
         });
       continue;
     }
-    if (current === "compacted" || message.type !== "assistant" || isClaudeNoResponsePlaceholder(message.message))
-      continue;
+    if (current === "compacted" || message.type !== "assistant" || isClaudeSkippedReply(message)) continue;
     const thinking = messageThinking(message.message);
     const endsStep = messageToolCalls(message.message).length > 0;
     if (!thinking && !text && !endsStep) continue;
@@ -1096,6 +1116,8 @@ function parseRecord(line: string): ParsedRecord | null {
       origin: value.origin,
       forkedFrom: value.forkedFrom,
       message: value.message,
+      error: value.error,
+      isApiErrorMessage: value.isApiErrorMessage,
     };
   } catch {
     return null;

@@ -113,6 +113,8 @@ function createRoutinesPerfProbe() {
     const totalRequests = requests;
     latencyMs = 0;
     const calendars = queryClient.getQueriesData<{
+      total?: number;
+      days?: { count: number }[];
       routines: unknown[];
       runs: unknown[];
       scheduled?: { times: number[] }[];
@@ -126,15 +128,19 @@ function createRoutinesPerfProbe() {
       completeMs: completeAt === null ? null : Math.round(completeAt.at - startedAt),
       shownRequests,
       requests: totalRequests,
-      weeks: calendars.length,
+      weeks: calendars.filter(([key]) => key.includes("week")).length,
+      representedRuns: calendars.reduce(
+        (sum, [, data]) => sum + (data?.days ?? []).reduce((count, day) => count + day.count, 0),
+        0,
+      ),
       runs: calendars.reduce(
         (sum, [, data]) =>
           sum +
-          (data?.runs.length ?? 0) +
+          (data?.runs?.length ?? 0) +
           (data?.scheduled ?? []).reduce((count, { times }) => count + times.length, 0),
         0,
       ),
-      routines: Math.max(0, ...calendars.map(([, data]) => data?.routines.length ?? 0)),
+      routines: Math.max(0, ...calendars.map(([, data]) => data?.total ?? data?.routines?.length ?? 0)),
       ...frames,
     };
   };

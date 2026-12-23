@@ -123,8 +123,8 @@ export class AgentMemoryStore extends MemoryStore {
     return memory && { ...memory, agentId };
   }
 
-  override createManual(agentId: string, text: string): AgentMemory {
-    return { ...super.createManual(agentId, text), agentId };
+  override createManual(agentId: string, text: string, site?: string): AgentMemory {
+    return { ...super.createManual(agentId, text, site), agentId };
   }
 
   override duplicate(sourceAgentId: string, targetAgentId: string): AgentMemory[] {

@@ -9,8 +9,9 @@ import { VAULT_ROUTES } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
+import { VAULT_V5_ROUTES } from "@openbot/contracts/team-protocol/vault-v5";
 import { runTeamEffect } from "@openbot/team-client";
-import { importHostVaultCsv } from "@openbot/team-client/team-admin-requests";
+import { type HostVaultVersion, importHostVaultCsv } from "@openbot/team-client/team-admin-requests";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
@@ -18,15 +19,28 @@ import { remoteVaultCalls, type VaultCalls } from "../vault/vault-port";
 import { chooseFiles } from "./web-channels-runtime";
 import type { WebWorkspace } from "./web-client-context";
 
+const ROUTES = {
+  1: VAULT_ROUTES,
+  2: VAULT_V2_ROUTES,
+  3: VAULT_V3_ROUTES,
+  4: VAULT_V4_ROUTES,
+  5: VAULT_V5_ROUTES,
+} as const;
+
+const CODE_ROUTES = {
+  3: VAULT_V3_ROUTES.codes,
+  4: VAULT_V4_ROUTES.codes,
+  5: VAULT_V5_ROUTES.codes,
+} as const;
+
 export function webVaultCalls(
   request: () => TeamApiRequest,
-  onHostEvent: WebWorkspace["onHostEvent"],
-  version: 1 | 2 | 3 | 4,
+  workspace: Pick<WebWorkspace, "onHostEvent" | "onHostResync">,
+  version: HostVaultVersion,
   importable = false,
 ): VaultCalls {
-  const routes =
-    version === 4 ? VAULT_V4_ROUTES : version === 3 ? VAULT_V3_ROUTES : version === 2 ? VAULT_V2_ROUTES : VAULT_ROUTES;
-  const state = (value: unknown) => decodeHostVaultState(value, version === 4);
+  const routes = ROUTES[version];
+  const state = (value: unknown) => decodeHostVaultState(value, version >= 4, version >= 5);
   const post = <T>(path: string, decode: (value: unknown) => T, body: Parameters<TeamApiRequest>[3] = {}) =>
     request()("POST", path, decode, body);
   const reveal: VaultCalls["reveal"] = (secret) => post(routes.reveal, decodeHostVaultSecret, { ...secret });
@@ -56,20 +70,30 @@ export function webVaultCalls(
         ]),
       reset: () => post(routes.reset, state),
       codes: async () =>
-        version >= 3
-          ? post(version === 4 ? VAULT_V4_ROUTES.codes : VAULT_V3_ROUTES.codes, decodeHostVaultCodes)
+        version === 3 || version === 4 || version === 5
+          ? post(CODE_ROUTES[version], decodeHostVaultCodes)
           : { codes: [] },
       ...(importable ? { importCsv } : {}),
     },
-    (read) =>
-      onHostEvent((event) => {
+    (read) => {
+      const stopEvents = workspace.onHostEvent((event) => {
         if (event.type === "vault-changed") read();
-      }),
+      });
+      const stopResync = workspace.onHostResync(read);
+      return () => {
+        stopEvents();
+        stopResync();
+      };
+    },
   );
 }
 
-function cardBody({ fillSites, ...card }: Extract<VaultSaveInput, { kind: "card" }>) {
-  return fillSites === undefined ? card : { ...card, fillSites };
+function cardBody({ fillSites, limit, ...card }: Extract<VaultSaveInput, { kind: "card" }>) {
+  return {
+    ...card,
+    ...(fillSites === undefined ? {} : { fillSites }),
+    ...(limit === undefined ? {} : { limit: limit && { ...limit } }),
+  };
 }
 
 function loginBody({ twoStepKey, ...login }: Extract<VaultSaveInput, { kind: "login" }>) {

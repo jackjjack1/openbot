@@ -25,6 +25,7 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
       description:
         "Set up a NEAR Intents wallet in OpenBot so your AI agents can pay with crypto. Approve payments in chat, choose which agents can pay, and set daily limits.",
       publishedAt: "2026-12-01",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
     },
     {
@@ -41,6 +42,7 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
       description:
         "Workspaces, conversations and attachments live in a SQLite database you own. Here is what that rules out, and the one thing it does not.",
       publishedAt: "2026-09-08",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
     },
     {
@@ -65,14 +67,16 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
       description:
         "A routine is one instruction and the times to run it. The agent does the work in its own thread, so the result lands where the context already is.",
       publishedAt: "2026-08-05",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
     },
     {
       slug: "every-agent-gets-a-workspace",
       title: "Every agent gets a workspace",
       description:
-        "One directory per agent, kept between runs, and one shared directory for handoffs. A workspace organizes an agent's work; it does not limit what the agent can touch.",
+        "One directory per agent, kept between runs, and one shared directory for handoffs. A workspace organizes an agent's work; by itself, it does not limit what the agent can touch.",
       publishedAt: "2026-07-24",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
     },
     {
@@ -90,6 +94,7 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
       description:
         "Secrets are stripped at every path out of the app: logs, diagnostics, crash reports and analytics. Here is why we redact at the exit, not at the call site.",
       publishedAt: "2026-06-30",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
     },
     {

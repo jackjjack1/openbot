@@ -48,6 +48,17 @@ const messageDetailSchema = z.object({
   attachments: z.array(z.object({ name: z.string() })),
 });
 
+const folderListSchema = z.object({
+  folders: z.array(z.object({ id: z.string(), path: z.string() })),
+  nextSkip: z.number().optional(),
+});
+
+const createdFolderSchema = z.object({ folderId: z.string(), parentFolderId: z.string(), created: z.boolean() });
+
+const messageListSchema = z.object({
+  messages: z.array(z.object({ id: z.string(), parentFolderId: z.string() })),
+});
+
 const protectedResourceSchema = z.object({
   resource: z.string(),
   authorization_servers: z.array(z.string()),
@@ -326,6 +337,183 @@ async function runMailMcpChecks() {
     const payload = toolCallResponseSchema.parse(await response.json());
     assert.equal(payload.result.isError, true);
     assert.ok(payload.result.content[0]?.text.includes("not a draft"));
+  });
+}
+
+interface FakeFolder {
+  id: string;
+  displayName: string;
+  parentFolderId: string;
+}
+
+function fakeMailbox(initial: FakeFolder[]) {
+  const folders = [...initial];
+  const message = { id: "msg-1", subject: "Invoice", parentFolderId: "id-inbox" };
+  const requests: string[] = [];
+  let active = 0;
+  let mostActive = 0;
+  const malformed = () =>
+    Response.json({ error: { code: "ErrorInvalidIdMalformed", message: "Id is malformed." } }, { status: 400 });
+  const folderIdOf = (value: string) =>
+    value === "inbox" ? "id-inbox" : (folders.find((folder) => folder.id === value)?.id ?? null);
+  const answer = (method: string, url: URL, body: unknown): Response => {
+    const path = decodeURIComponent(url.pathname.replace("/v1.0/me/", ""));
+    const collection = /^mailFolders(?:\/([^/]+)\/childFolders)?$/u.exec(path);
+    if (collection) {
+      const parent = collection[1] === undefined ? "root" : folderIdOf(collection[1]);
+      if (parent === null) return malformed();
+      if (method === "POST") {
+        const created = {
+          id: `id-new-${folders.length}`,
+          displayName: z.object({ displayName: z.string() }).parse(body).displayName,
+          parentFolderId: parent,
+        };
+        folders.push(created);
+        return Response.json(created, { status: 201 });
+      }
+      const children = folders.filter((folder) => folder.parentFolderId === parent);
+      const skip = Number(url.searchParams.get("$skip") ?? 0);
+      const end = skip + Number(url.searchParams.get("$top") ?? 10);
+      return Response.json({
+        value: children.slice(skip, end).map((folder) => ({
+          ...folder,
+          childFolderCount: folders.filter((child) => child.parentFolderId === folder.id).length,
+          totalItemCount: 0,
+          unreadItemCount: 0,
+        })),
+        ...(end < children.length ? { "@odata.nextLink": `https://other.example/next?$skip=${end}` } : {}),
+      });
+    }
+    if (path === "messages/msg-1/move") {
+      const target = folderIdOf(z.object({ destinationId: z.string() }).parse(body).destinationId);
+      if (target === null) return malformed();
+      message.parentFolderId = target;
+      return Response.json(message, { status: 201 });
+    }
+    const listing = /^mailFolders\/([^/]+)\/messages$/u.exec(path);
+    if (listing?.[1] !== undefined) {
+      const folder = folderIdOf(listing[1]);
+      if (folder === null) return malformed();
+      return Response.json({ value: message.parentFolderId === folder ? [message] : [] });
+    }
+    return path === "messages" ? Response.json({ value: [message] }) : new Response(null, { status: 404 });
+  };
+  const fakeFetch: FetchLike = async (input, init) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, "https://graph.microsoft.com");
+    requests.push(`${init?.method ?? "GET"} ${url.pathname}`);
+    active += 1;
+    mostActive = Math.max(mostActive, active);
+    await new Promise((resolve) => setImmediate(resolve));
+    active -= 1;
+    return answer(init?.method ?? "GET", url, typeof init?.body === "string" ? JSON.parse(init.body) : null);
+  };
+  const call = async (name: string, args: DynamicRecord) => {
+    const response = await Effect.runPromise(
+      handleMicrosoftGraphMcpRequest(
+        OUTLOOK_MAIL_MCP_URL,
+        { method: "POST", headers: makeHeaders("tok-1"), body: rpc("tools/call", { name, arguments: args }) },
+        { fetch: fakeFetch },
+      ),
+    );
+    const { result } = toolCallResponseSchema.parse(await response.json());
+    return { isError: result.isError === true, text: result.content[0]?.text ?? "" };
+  };
+  const read = async <T>(schema: z.ZodType<T>, name: string, args: DynamicRecord): Promise<T> => {
+    const { isError, text } = await call(name, args);
+    assert.equal(isError, false, text);
+    return schema.parse(JSON.parse(text));
+  };
+  return { call, read, requests, mostActive: () => mostActive };
+}
+
+const NESTED_FOLDERS: FakeFolder[] = [
+  { id: "id-inbox", displayName: "Inbox", parentFolderId: "root" },
+  { id: "id-companies", displayName: "Companies", parentFolderId: "root" },
+  { id: "id-cleanup", displayName: "CLEANUP", parentFolderId: "id-inbox" },
+  { id: "id-c", displayName: "C", parentFolderId: "id-companies" },
+  { id: "id-company", displayName: "CompanyName", parentFolderId: "id-c" },
+];
+
+async function runMailFolderChecks() {
+  await check("mail-mcp-lists-folders-at-every-level", async () => {
+    const mailbox = fakeMailbox(NESTED_FOLDERS);
+    const all = await mailbox.read(folderListSchema, "list_folders", { top: 100 });
+    assert.deepEqual(
+      all.folders.map((folder) => folder.path),
+      ["Inbox", "Companies", "Inbox/CLEANUP", "Companies/C", "Companies/C/CompanyName"],
+    );
+    assert.equal(all.nextSkip, undefined);
+    const inside = await mailbox.read(folderListSchema, "list_folders", { parentFolder: "id-companies" });
+    assert.deepEqual(
+      inside.folders.map((folder) => folder.path),
+      ["C", "C/CompanyName"],
+    );
+  });
+
+  await check("mail-mcp-files-email-in-existing-and-new-folders", async () => {
+    const mailbox = fakeMailbox(NESTED_FOLDERS);
+    const moveTo = (destinationFolder: string) =>
+      mailbox.read(z.object({ parentFolderId: z.string() }), "move_message", { messageId: "msg-1", destinationFolder });
+    assert.equal((await moveTo("id-cleanup")).parentFolderId, "id-cleanup");
+    const listed = await mailbox.read(messageListSchema, "list_messages", { folder: "id-cleanup" });
+    assert.deepEqual(listed.messages, [{ id: "msg-1", parentFolderId: "id-cleanup" }]);
+
+    const nested = await mailbox.read(createdFolderSchema, "create_folder", { name: "New", parentFolder: "id-c" });
+    assert.equal(nested.created, true);
+    assert.equal(nested.parentFolderId, "id-c");
+    assert.equal((await moveTo(nested.folderId)).parentFolderId, nested.folderId);
+    const searched = await mailbox.read(messageListSchema, "search_messages", { query: "invoice" });
+    assert.equal(searched.messages[0]?.parentFolderId, nested.folderId);
+
+    const topLevel = await mailbox.read(createdFolderSchema, "create_folder", { name: "New" });
+    assert.equal(topLevel.created, true);
+    assert.equal(topLevel.parentFolderId, "root");
+  });
+
+  await check("mail-mcp-reuses-folder-with-the-same-name", async () => {
+    const mailbox = fakeMailbox(NESTED_FOLDERS);
+    const existing = await mailbox.read(createdFolderSchema, "create_folder", {
+      name: " companyname ",
+      parentFolder: "id-c",
+    });
+    assert.deepEqual(existing, { folderId: "id-company", parentFolderId: "id-c", created: false });
+    assert.equal(
+      mailbox.requests.some((request) => request.startsWith("POST")),
+      false,
+    );
+  });
+
+  await check("mail-mcp-folder-name-as-id-says-what-to-use", async () => {
+    const mailbox = fakeMailbox(NESTED_FOLDERS);
+    const moved = await mailbox.call("move_message", { messageId: "msg-1", destinationFolder: "CLEANUP" });
+    assert.equal(moved.isError, true);
+    assert.match(moved.text, /not a name or a path/u);
+  });
+
+  await check("mail-mcp-reads-every-folder-of-a-large-mailbox", async () => {
+    const children = Array.from({ length: 230 }, (_, index) => ({
+      id: `id-company-${index}`,
+      displayName: `Company ${index}`,
+      parentFolderId: "id-companies",
+    }));
+    const grandchildren = children.slice(0, 20).map((folder, index) => ({
+      id: `id-year-${index}`,
+      displayName: "2026",
+      parentFolderId: folder.id,
+    }));
+    const mailbox = fakeMailbox([...NESTED_FOLDERS, ...children, ...grandchildren]);
+    const ids: string[] = [];
+    let skip: number | undefined = 0;
+    while (skip !== undefined) {
+      const page: z.infer<typeof folderListSchema> = await mailbox.read(folderListSchema, "list_folders", { skip });
+      assert.ok(page.folders.length <= 100);
+      ids.push(...page.folders.map((folder) => folder.id));
+      skip = page.nextSkip;
+    }
+    assert.equal(ids.length, NESTED_FOLDERS.length + 250);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.ok(mailbox.mostActive() <= 4);
   });
 }
 
@@ -698,8 +886,9 @@ async function runSignInChecks() {
               )
           : Effect.succeed(null),
       refresh: (url, rejected) => oauth.refreshAccessToken(url, rejected),
-      scopeRefused: () => Effect.void,
+      scopeRefused: () => Effect.succeed("sign-in"),
       signInEnded: (url) => !oauth.signedIn(url),
+      signInNeeded: (url) => oauth.needsSignIn(url),
     });
 
     try {
@@ -893,6 +1082,7 @@ async function runDraftSendChecks() {
 }
 
 await runMailMcpChecks();
+await runMailFolderChecks();
 await runCalendarMcpChecks();
 await runSignInChecks();
 await runDraftSendChecks();

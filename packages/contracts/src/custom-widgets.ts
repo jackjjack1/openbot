@@ -134,8 +134,6 @@ export type CustomWidgetAction =
   | { type: "refresh"; widgetId: string }
   | { type: "autoRefresh"; widgetId: string; on: boolean; everyMinutes?: CustomWidgetRefreshMinutes };
 
-export const EMPTY_CUSTOM_WIDGETS: CustomWidgetSnapshot = { revision: 0, widgets: [] };
-
 function invalid(label: string): never {
   throw new Error(`Invalid ${label}.`);
 }

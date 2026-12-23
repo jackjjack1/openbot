@@ -26,7 +26,11 @@ if (typeof window !== "undefined") {
   });
 }
 
-export function startupLoadingScene(): "pile" | "quiet" {
+export function startupLoadingScene(): "layers" | "quiet" {
+  return startupAnimation() ? "layers" : "quiet";
+}
+
+export function paneLoadingScene(): "pile" | "quiet" {
   return startupAnimation() ? "pile" : "quiet";
 }
 

@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.publicAddressUnavailable": "כתובת ה-HTTPS הציבורית אינה מוכנה. נסה שוב בעוד דקה.",
+  "error.mcp.linkOwner": "לא ניתן לקשר את השרתים. יש לבדוק ששניהם פורסמו באותו חשבון בעלים.",
+  "error.mcp.linkCheckFailed": "לא ניתן היה לאמת את חשבונות השרתים ב־OpenBot. יש לנסות שוב מאוחר יותר.",
   "error.mcp.redirectByName": "הכתובת הזו אינה נגישה לפי שם.",
   "error.mcp.redirectNotSignIn": "הכתובת הזו אינה חלק מהתחברות.",
   "error.mcp.redirectRefused": "ההתחברות נדחתה. יש לחזור אל OpenBot ולנסות שוב.",

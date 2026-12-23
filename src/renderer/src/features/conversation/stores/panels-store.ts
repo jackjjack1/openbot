@@ -14,7 +14,7 @@ import type { ImageCopies } from "@openbot/ui/features/conversation/ImageLightbo
 import type { MessageImageFile } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { isSidePanelPane } from "@openbot/ui/features/conversation/SidePanel";
 import { currentText } from "@openbot/ui/text";
-import { normalizeMessage } from "@openbot/user-errors/reference";
+import { errorReference, normalizeMessage } from "@openbot/user-errors/reference";
 import { createEffect, createMemo, createSignal, onCleanup, type Store, type StoreSetter, untrack } from "solid-js";
 import { actionToast } from "../../../action-toast";
 import { createScopeGuard } from "../../../scope-lifetime";
@@ -28,6 +28,8 @@ import type {
   ConversationProps,
   ConversationTarget,
   RightPanelMode,
+  RoutinePreset,
+  RoutineSelectionRequest,
   SidebarFilePreview,
   SidePanelPane,
 } from "../conversation-types";
@@ -42,11 +44,8 @@ export interface AgentSettingRowRequest extends AgentSettingReveal {
   agentId: string;
 }
 
-export interface RoutineSettingsRequest {
+export interface RoutineSettingsRequest extends RoutineSelectionRequest {
   agentId: string;
-  routineId: string | null;
-  routineName: string;
-  nonce: number;
 }
 
 export interface SidePanelFile {
@@ -419,14 +418,16 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     setActiveRightPanel("thread", agentId);
   }
 
-  function openRoutineSettings(routine: { routineId: string; name: string } | "new"): void {
+  function openRoutineSettings(routine: { routineId: string; name: string } | "new" | RoutinePreset): void {
     const agentId = deps.props.agent?.id;
     if (!agentId) return;
+    const existing = routine !== "new" && "routineId" in routine;
     routineSettingsRequestNonce += 1;
     setRoutineSettingsRequest({
       agentId,
-      routineId: routine === "new" ? null : routine.routineId,
-      routineName: routine === "new" ? "" : routine.name,
+      routineId: existing ? routine.routineId : null,
+      routineName: existing ? routine.name : "",
+      preset: !existing && routine !== "new" ? routine : undefined,
       nonce: routineSettingsRequestNonce,
     });
     setActiveRightPanel("settings", agentId);
@@ -597,7 +598,13 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     return { active, belongsToView, accepts };
   }
 
-  function openSharedFile(path: string, place: FileTabPlace = "tab", fallback?: () => void) {
+  function openSharedFile(
+    path: string,
+    place: FileTabPlace = "tab",
+    fallback?: () => void,
+    cutPath?: string,
+    copyWhenMissing?: AttachmentSummary,
+  ) {
     const ownerAgentId = conversationOwnerId(deps.props);
     if (!ownerAgentId) return;
     const threadId = openingThreadId;
@@ -614,15 +621,28 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
         },
         (error) => {
           if (!request.active()) return;
+          const copy = copyWhenMissing && sharedFileMayBeMissing(error) ? copyWhenMissing : undefined;
+          const next = fallback ?? (copy && (() => openAttachedCopy(copy, place)));
           const showError = () => {
             if (!request.active()) return;
-            if (fallback) {
-              if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, fallback);
+            if (next) {
+              if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, next);
             } else {
               showFileError(filePreviewError(error, path), target, threadId);
               fileTabReadFailed(place);
             }
           };
+          const joinsLaterPath = cutPath !== undefined && /[/\\]/u.test(path.slice(cutPath.length));
+          if (cutPath && (!fallback || joinsLaterPath) && sharedFileMayBeMissing(error)) {
+            const showWholePathError = () => {
+              const knownError = linkTargetMissing(error) ? error : undefined;
+              showFileError(filePreviewError(knownError, path), target, threadId);
+              fileTabReadFailed(place);
+            };
+            if (request.belongsToView())
+              openFileFromThread(threadId, () => openSharedFile(cutPath, place, next ?? showWholePathError));
+            return;
+          }
           if (serverId !== "local" || deps.props.runtime) {
             showError();
             return;
@@ -646,7 +666,9 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const threadId = openingThreadId;
     const copy = attachment && (() => openAttachedCopy(attachment, place));
     const after = fallback ?? copy;
-    const next = SHARED_FOLDER_PATH.test(path) ? () => openSharedFile(decodedPath(path), place, after) : after;
+    const next = SHARED_FOLDER_PATH.test(path)
+      ? () => openSharedFile(decodedPath(path), place, after, undefined, lookup.copyWhenMissing)
+      : after;
     const serverId = deps.props.server?.id ?? "local";
     const target = { agentId: ownerAgentId, serverId };
     const request = fileRequest(ownerAgentId);
@@ -672,20 +694,50 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
               if (request.belongsToView()) openFileFromThread(threadId, next);
               return;
             }
-            showFileError(
-              lookup.missingText && linkTargetMissing(error) ? lookup.missingText : filePreviewError(error, path),
-              target,
-              threadId,
+            const earlierCopy = lookup.copyWhenMissing;
+            if (earlierCopy && linkTargetMissing(error)) {
+              if (request.belongsToView()) openFileFromThread(threadId, () => openAttachedCopy(earlierCopy, place));
+              return;
+            }
+            const showError = () => {
+              showFileError(
+                lookup.missingText && linkTargetMissing(error) ? lookup.missingText : filePreviewError(error, path),
+                target,
+                threadId,
+              );
+              fileTabReadFailed(place);
+            };
+            if (place !== "tab" || lookup.exactPath || !linkTargetMissing(error)) {
+              showError();
+              return;
+            }
+            void agent.findWorkspacePath({ agentId, path }).then(
+              ({ path: found }) => {
+                if (!request.active()) return;
+                if (found === null) showError();
+                else if (request.belongsToView())
+                  openFileFromThread(threadId, () =>
+                    openWorkspaceFile(found, folder, agentId, place, undefined, undefined, { exactPath: true }),
+                  );
+              },
+              () => {
+                if (request.active()) showError();
+              },
             );
-            fileTabReadFailed(place);
           },
         ),
     );
   }
 
-  function openThreadFile(kind: "shared" | "workspace", agentId: string | undefined, path: string, asWritten?: string) {
+  function openThreadFile(
+    kind: "shared" | "workspace",
+    agentId: string | undefined,
+    path: string,
+    asWritten?: string,
+    cutPath?: string,
+  ) {
     const written = asWritten && agentId ? () => openWorkspaceFile(asWritten, undefined, agentId) : undefined;
-    if (kind === "shared") openSharedFile(path, "tab", written);
+    if (kind === "shared") openSharedFile(path, "tab", written, cutPath);
     else if (agentId) openWorkspaceFile(path, undefined, agentId, "tab", undefined, written);
   }
 
@@ -1058,9 +1110,14 @@ function linkTargetMissing(error: unknown): boolean {
   return matchingSourceKeys(normalizeMessage(error)).some((key) => MISSING_LINK_TARGET_KEYS.has(key));
 }
 
+function sharedFileMayBeMissing(error: unknown): boolean {
+  return linkTargetMissing(error) || /^(?:http|host)\/500(?:\/|$)/u.test(errorReference(error) ?? "");
+}
+
 interface WorkspaceLinkLookup {
   exactPath?: boolean;
   missingText?: string | undefined;
+  copyWhenMissing?: AttachmentSummary | undefined;
 }
 
 function rootedLink(link: string): boolean {

@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name} を {plan} に切り替え",
   "billing.planChange.keepTitle": "{name} を {plan} のままにする",
   "billing.planChange.moveNote":
-    "サーバーは、誰も使っていないときに大きいマシンへ移動します。数分間オフラインになります。",
+    "サーバーは、誰も使っていないときに大きいマシンへ移動します。通常5〜30分間オフラインになります。",
   "billing.planChange.keepsUntil": "{name} は{date}まで {plan} のままです。",
   "billing.planChange.keepDescription": "{date}の {plan} への切り替えはキャンセルされます。",
   "billing.planChange.restOfPeriod": "{plan}（この期間の残り）",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "料金を読み込めませんでした。もう一度お試しください。",
   "billing.planChange.moveTitle": "{name} を {plan} のマシンへ移動",
   "billing.planChange.moveChoice":
-    "今すぐ移動するか、誰も使っていないときに自動で移動します。移動中は数分間オフラインになります。",
+    "今すぐ移動するか、誰も使っていないときに自動で移動します。移動中は通常5〜30分間オフラインになります。",
   "billing.planChange.moveNow": "今すぐ移動",
   "billing.planChange.moveLater": "後で",
   "billing.planChange.movingDescription":
-    "サーバーは数分間オフラインになります。このウィンドウを閉じても移動は続きます。",
+    "サーバーは通常5〜30分間オフラインになります。このウィンドウを閉じても移動は続きます。",
   "billing.planChange.moveWaiting": "移動の開始を待っています",
   "billing.planChange.movedTitle": "{name} は {plan} のマシンで動作しています",
   "billing.planChange.movedDescription": "エージェント、チャット、ファイルは新しいマシンにあります。",
@@ -86,14 +86,10 @@ export const messages = {
   "billing.storage.failed": "ストレージを追加できませんでした。",
   "billing.lifecycle.cancelRenewal": "更新をキャンセル",
   "billing.lifecycle.cancelTitle": "{name} の更新をキャンセルしますか？",
-  "billing.lifecycle.cancelDescription":
-    "このサーバーは支払い済みの期間の終わりまで動作し、その後停止します。エージェント、会話、ファイルは残ります。他のサーバーには影響しません。",
   "billing.lifecycle.resumeDescription":
     "このサーバーの自動更新が再開されます。エージェント、会話、ファイルは残ります。",
   "billing.lifecycle.dataStays": "更新はオフです。プランが終了してもデータは残ります。",
   "billing.lifecycle.deleteServer": "サーバーを削除…",
-  "billing.lifecycle.planEndsLabel": "プランの終了",
-  "billing.lifecycle.plansDescription": "サーバーごとに個別に管理します。更新をキャンセルしてもデータは残ります。",
   "billing.lifecycle.actions": "{name} の操作",
   "billing.lifecycle.serverLabel": "サーバー",
   "billing.lifecycle.renewalLabel": "次回の更新",
@@ -115,8 +111,6 @@ export const messages = {
   "billing.lifecycle.deleteTitle": "{name} を削除しますか？",
   "billing.lifecycle.saving": "保存中…",
   "billing.lifecycle.failed": "変更を確認できませんでした。「お支払い」を再読み込みして、もう一度お試しください。",
-  "billing.lifecycle.label": "デザインプレビュー · 操作は模擬のみ",
-  "billing.lifecycle.reset": "プレビューをリセット",
   "billing.license.title": "ライセンス",
   "billing.license.description": "企業での業務向けです。サーバーは含まれません。",
   "billing.license.loadFailed": "ライセンスを読み込めませんでした。",
@@ -274,6 +268,13 @@ export const messages = {
   "billing.license.invite.title": "ライセンスにユーザーを追加しますか？",
   "billing.license.invite.description": "この招待でライセンスにユーザーが 1 人追加され、月額が {price} 増えます。",
   "billing.license.invite.confirm": "追加して招待",
+  "billing.license.invite.linkDescription":
+    "新しい人がこのリンクで参加するには、ライセンスにユーザーを 1 人追加してください。月額が {price} 増えます。",
+  "billing.license.invite.linkOneUser":
+    "ライセンスは 1 ユーザー分です。新しい人がこのリンクで参加するには、ライセンスを {users} ユーザーの Team に変更してください。月額が {price} 増えます。",
+  "billing.license.invite.linkNote":
+    "すでにあなたのサーバーを使っている人は、追加料金なしでリンクから参加できます。ライセンスが満員の間、新しい人はこのリンクで参加できません。",
+  "billing.license.invite.linkOnly": "リンクのみ作成",
   "billing.license.invite.oneUser":
     "ライセンスは 1 ユーザー分です。この招待でライセンスが {users} ユーザーの Team に変更され、月額が {price} 増えます。",
   "billing.license.invite.confirmTeam": "Team に変更して招待",
@@ -331,4 +332,24 @@ export const messages = {
   "billing.credits.explainer.next": "次へ",
   "billing.credits.explainer.gotIt": "OK",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "サーバーは{date}まで動作し、その後停止します。エージェント、会話、ファイルは残ります。",
+  "billing.cancelReason.title": "OpenBot チームに理由をお聞かせください",
+  "billing.cancelReason.optional": "（任意）",
+  "billing.cancelReason.price": "料金が高すぎる",
+  "billing.cancelReason.priceQuestion": "適切な価格はいくらですか？",
+  "billing.cancelReason.unused": "あまり使っていない",
+  "billing.cancelReason.unusedQuestion": "何に使う予定でしたか？",
+  "billing.cancelReason.missing": "必要な機能がない",
+  "billing.cancelReason.missingQuestion": "どの機能が必要ですか？",
+  "billing.cancelReason.quality": "遅い、または正しく動作しなかった",
+  "billing.cancelReason.qualityQuestion": "何が問題でしたか？",
+  "billing.cancelReason.complex": "使い方が難しすぎる",
+  "billing.cancelReason.complexQuestion": "どの部分が難しかったですか？",
+  "billing.cancelReason.switched": "別のツールに移行した",
+  "billing.cancelReason.switchedQuestion": "現在どのツールを使っていますか？",
+  "billing.cancelReason.other": "その他の理由",
+  "billing.cancelReason.otherQuestion": "理由は何ですか？",
+  "billing.cancelReason.thanks": "更新をキャンセルしました。ご回答ありがとうございます。",
+  "billing.cancelReason.cancelled": "更新をキャンセルしました。",
 } as const satisfies PartialTranslation<typeof source>;

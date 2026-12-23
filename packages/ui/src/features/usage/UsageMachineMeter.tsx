@@ -26,7 +26,6 @@ export function UsageMachineMeter(props: UsageMachineMeterProps) {
   const [open, setOpen] = createSignal(false);
   const percent = (metric: MachineMetric) => machineMetricPercent(props.metrics, metric);
   const percentText = useMetricPercentText();
-  const detail = useMachineMetricDetail();
   const known = () => HEADER_METRICS.some((metric) => percent(metric) !== null);
   return (
     <Show when={known()}>
@@ -71,22 +70,15 @@ export function UsageMachineMeter(props: UsageMachineMeterProps) {
               )}
             </For>
             <footer class="context-meter-footer">
-              <Button
-                variant="ghost"
-                type="button"
-                class="context-meter-action usage-machine-detail usage-machine-storage"
-                data-tone={metricTone(props.metrics, "disk")}
-                aria-label={t("usage.machine.openStorage", {
-                  percent: percentText(props.metrics, "disk"),
-                  detail: detail(props.metrics, "disk", props.hostedPlan),
-                })}
+              <MachineDiskButton
+                metrics={props.metrics}
+                tone={metricTone(props.metrics, "disk")}
+                hostedPlan={props.hostedPlan}
                 onClick={() => {
                   setOpen(false);
                   props.onOpenStorage();
                 }}
-              >
-                <MachineMetricDetail metrics={props.metrics} metric="disk" hostedPlan={props.hostedPlan} inButton />
-              </Button>
+              />
             </footer>
           </Popover.Content>
         </Popover.Portal>
@@ -107,6 +99,33 @@ function metricTone(metrics: MachineMetrics, metric: MachineMetric): MachineMetr
   return machineMetricTone(
     machineMetricPercent(metrics, metric),
     machineAlertLevel(DEFAULT_MACHINE_ALERT_SETTINGS, metric),
+  );
+}
+
+export function MachineDiskButton(props: {
+  metrics: MachineMetrics;
+  tone: MachineMetricTone;
+  hostedPlan?: boolean | undefined;
+  class?: string;
+  onClick: () => void;
+}) {
+  const { t } = useText();
+  const percentText = useMetricPercentText();
+  const detail = useMachineMetricDetail();
+  return (
+    <Button
+      variant="ghost"
+      type="button"
+      class={["context-meter-action usage-machine-detail usage-machine-storage", props.class]}
+      data-tone={props.tone}
+      aria-label={t("usage.machine.openStorage", {
+        percent: percentText(props.metrics, "disk"),
+        detail: detail(props.metrics, "disk", props.hostedPlan),
+      })}
+      onClick={() => props.onClick()}
+    >
+      <MachineMetricDetail metrics={props.metrics} metric="disk" hostedPlan={props.hostedPlan} inButton />
+    </Button>
   );
 }
 

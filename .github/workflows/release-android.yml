@@ -21,6 +21,10 @@ on:
         description: Upload to Google Play. Clear it to only build the signed AAB.
         type: boolean
         default: true
+      android_auto:
+        description: Include Android Auto. Google Play permits it only on the internal and closed testing tracks, so never promote such a build to production.
+        type: boolean
+        default: false
       wear:
         description: Also build the Wear OS app and upload it to the Wear OS track. Add the Wear OS form factor in Play Console first.
         type: boolean
@@ -142,11 +146,12 @@ jobs:
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROFILE: ${{ inputs.android_auto && 'production-android-auto' || 'production' }}
         run: |
           vmstat -S M 30 &
           trap 'kill $!' EXIT
           bunx eas-cli@24.1.2 build \
-            --platform android --profile production --local --non-interactive \
+            --platform android --profile "$EAS_PROFILE" --local --non-interactive \
             --output "$AAB_PATH"
 
       - name: Build production Wear OS on this runner
@@ -211,6 +216,7 @@ jobs:
           UPLOADED: ${{ inputs.upload }}
           PLAY_TRACK: ${{ inputs.track }}
           PLAY_RELEASE_STATUS: ${{ inputs.release_status }}
+          ANDROID_AUTO: ${{ inputs.android_auto }}
         run: |
           {
             if [[ "$UPLOADED" == "true" ]]; then
@@ -221,6 +227,9 @@ jobs:
               echo 'The AAB was not uploaded. Upload the artifact in Play Console.'
             fi
             echo "Commit: $GITHUB_SHA"
+            if [[ "$ANDROID_AUTO" == "true" ]]; then
+              echo 'This build has Android Auto. Google Play refuses it on the production track: keep it on internal or closed testing.'
+            fi
             echo "Artifact: android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             echo 'Manage testers and promote releases in Play Console. This workflow does not publish to production.'
             if [[ "$UPLOADED" == "true" ]]; then

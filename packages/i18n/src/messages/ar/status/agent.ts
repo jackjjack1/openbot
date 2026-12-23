@@ -5,14 +5,29 @@ export const messages = {
   "status.agent.followUpsFailedTitle": "إصلاح الفحوص في {pull}",
   "status.agent.followUpsFailedReason": "فشل فحص في GitHub على آخر عملية إيداع.",
   "status.agent.mcpToolApproval": "استخدام تطبيق {app}: {tool}",
+  "status.agent.mcpConsentAllowOnce": "السماح مرة واحدة",
+  "status.agent.mcpConsentAllowOnceDetail": "السماح بهذا الطلب من {name}.",
+  "status.agent.mcpConsentAllowAlways": "السماح دائمًا",
+  "status.agent.mcpConsentAllowAlwaysDetail": "تذكّر هذا الوصول لطلبات {name} القادمة.",
+  "status.agent.mcpConsentDecline": "عدم السماح",
+  "status.agent.mcpConsentDeclineDetail": "يبقى الوصول محظورًا.",
   "status.agent.claudeWriteOutside": "الكتابة إلى {path}، خارج مساحة عمل الوكيل والمجلد المشترك والمجلدات المؤقتة.",
   "status.agent.contextCleared": "تم مسح السياق. تبدأ دردشة جديدة هنا.",
   "status.agent.instructionsChanged": "حدّث تعليماته",
   "status.agent.modelSwitchedForLimit": "تم بلوغ حد الاستخدام. تم التبديل إلى {model}.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "تم بلوغ حد الاستخدام بعد بدء العمل، لذلك استمر العمل على {model}، أول نموذج متاح في ترتيب النماذج الاحتياطية.",
   "status.agent.modelReturnedAfterLimit": "انتهى حد الاستخدام. تمت العودة إلى {model}.",
   "status.agent.modelTriedAfterLimit":
     "تمت العودة إلى {model} لتجربته مرة أخرى. لم يُظهر المزوّد ما إذا كان حد الاستخدام قد انتهى.",
   "status.agent.routineSkippedRunOpen": "تشغيل متخطى: لم يكن التشغيل السابق قد انتهى",
+  "status.agent.routineSkippedRunQueued": "تشغيل متخطى: لا يزال التشغيل السابق ينتظر في قائمة الانتظار",
+  "status.agent.routineSkippedRunWaitsOtherWork": "تشغيل متخطى: ينتظر التشغيل السابق انتهاء عمل آخر للوكيل",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "تشغيل متخطى: ينتظر التشغيل السابق انتهاء حد الاستخدام",
+  "status.agent.routineSkippedRunWaitsSignIn": "تشغيل متخطى: ينتظر التشغيل السابق تسجيل الدخول إلى المزوّد",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "تشغيل متخطى: ينتظر التشغيل السابق سعة متاحة على الكمبيوتر الذي يشغّل OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider": "تشغيل متخطى: ينتظر التشغيل السابق بدء المزوّد",
   "status.agent.routineSkippedUsageLimit": "تشغيل متخطى: تم بلوغ حد الاستخدام",
   "status.agent.modelSwitchedForError": "خطأ في المزوّد. تم التبديل إلى {model}.",
   "status.agent.modelSwitchedForSpentBalance":
@@ -45,14 +60,23 @@ export const messages = {
   "status.agent.screenCaptureWindow": "التقاط النافذة {name} وإرسال الصورة إلى نموذج الوكيل.",
   "status.agent.screenCaptureRegion":
     "التقاط منطقة الشاشة عند {x}، {y}، بحجم {width} × {height} نقطة وإرسال الصورة إلى نموذج الوكيل.",
-  "status.agent.vaultCardFill":
-    "تعبئة البطاقة المحفوظة {card} في {site}. بعد موافقتك، يمكن للوكلاء تعبئة هذه البطاقة في هذا الموقع دون موافقة. أزل الموقع من إعدادات الخادم > الخزنة.",
+  "status.agent.vaultCardPayment":
+    "ادفع {amount} إلى {site} بالبطاقة المحفوظة {card}: {item}. بعد موافقتك، يمكن للوكلاء استخدام هذه البطاقة في هذا الموقع ضمن حدود البطاقة. أزل الموقع من إعدادات الخادم > الخزنة.",
+  "status.agent.vaultCardFillNoAmount":
+    "تعبئة البطاقة المحفوظة {card} في {site}. لا تعرض الصفحة أي مبلغ. بعد موافقتك، يمكن للوكلاء استخدام هذه البطاقة في هذا الموقع ضمن حدود البطاقة. أزل الموقع من إعدادات الخادم > الخزنة.",
+  "status.agent.vaultCardUsed": "تمت تعبئة البطاقة {card} في {site} مقابل {amount}: {item}",
+  "status.agent.solveSecurityCheck":
+    "السماح لهذا الوكيل بحل اختبارات الأمان (CAPTCHA) على {site}. بعد موافقتك، سيفعل ذلك أيضًا في المهام والمهام الدورية اللاحقة. لإيقاف ذلك، احذف الذاكرة الخاصة بـ {site} من إعدادات الوكيل. ارفض لحل هذا الاختبار بنفسك.",
   "status.agent.reportProblem": "سيصبح هذا مشكلة عامة على GitHub، مع إصدار التطبيق ونظامك. لا يظهر اسمك.",
   "status.agent.reportPhoneProblem":
     "سيصبح هذا مشكلة عامة على GitHub، مع إصدار التطبيق ونظامك، ومع إصدار تطبيق الهاتف ونظام هاتفك وسجل الدعم فيه. لا يظهر اسمك.",
   "status.agent.sendIdea": "يصبح هذا مشكلة عامة على GitHub. لا يظهر اسمك.",
   "status.agent.feedbackRecentErrors": "الأخطاء الأخيرة في المحادثة:",
   "status.agent.feedbackSameAs": "يُضاف إلى المشكلة #{issue}",
+  "status.agent.feedbackKnown": "أُرسل إلى فريق OpenBot: {title}\nسبق الإبلاغ عنه",
+  "status.agent.feedbackKnownIssue": "أُرسل إلى فريق OpenBot: {title}\nمتابَع بالفعل في المشكلة #{issue}",
+  "status.agent.feedbackDone": "أُرسل إلى فريق OpenBot: {title}\nتم",
+  "status.agent.feedbackDoneVersion": "أُرسل إلى فريق OpenBot: {title}\nتم في OpenBot {version}",
   "status.agent.feedbackSent": "أُرسل إلى فريق OpenBot: {title}",
   "status.agent.feedbackWithdrawn": "أُزيل من GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "إزالة البلاغ #{issue} من GitHub",
@@ -76,6 +100,8 @@ export const messages = {
   "status.agent.feedbackSending": "جارٍ إرسال ملاحظاتك إلى فريق OpenBot…",
   "status.agent.workflowDelete": "احذف سير العمل {title} مع عمليات تشغيله وإصداراته. تتوقف خطواته المفتوحة.",
   "status.agent.deleteAgents": "احذف {agents} مع محادثاتهم وملفاتهم. لا يمكنك التراجع عن ذلك.",
+  "status.agent.deleteAgentsWithProviderHistory":
+    "احذف {agents} مع محادثاتهم وملفاتهم وسجل المزوّد. يؤرشف Codex محادثاته فقط، وقد يبقى بعض سجل المزوّد. لا يمكنك التراجع عن ذلك.",
   "status.agent.vaultCardFillFrames": "حقول البطاقة موجودة في إطارات من {origins}.",
   "status.agent.linkCardFill":
     "تعبئة بطاقة Link لمرة واحدة {card} في {site}. وافقت على هذا الدفع في Link لصالح {merchant}.",
@@ -99,6 +125,13 @@ export const messages = {
   "status.agent.nearSummaryUnfreeze": "يمكن للوكلاء الدفع من هذه المحفظة مرة أخرى، ضمن قواعدك.",
   "status.agent.screenCaptureProgress": "جارٍ طلب التقاط الشاشة…",
   "status.agent.screenCaptureReviewing": "جارٍ مراجعة لقطة الشاشة…",
+  "status.agent.meetSearchNotConnected":
+    "تعذّر عليّ البحث في الويب. يحتاج البحث في الويب أثناء المكالمات إلى ChatGPT. اربطه أو شغّله في إعدادات الخادم ← المزوّدون.",
+  "status.agent.meetSearchUsageLimit":
+    "تعذّر عليّ البحث في الويب. بلغ حساب ChatGPT حد الاستخدام. اسألني مرة أخرى بعد إعادة ضبط الحد.",
+  "status.agent.meetSearchBusy": "تعذّر عليّ البحث في الويب. تعمل عمليات بحث كثيرة جدًا. اسألني مرة أخرى بعد دقيقة.",
+  "status.agent.meetSearchFailed":
+    "لم يكتمل البحث في الويب. اسألني مرة أخرى. إذا فشل مجددًا، فتحقّق من ChatGPT في إعدادات الخادم ← المزوّدون.",
   "status.agent.browserOpening": "جارٍ فتح صفحة ويب…",
   "status.agent.browserReading": "جارٍ قراءة صفحة الويب…",
   "status.agent.browserClicking": "جارٍ النقر على صفحة الويب…",
@@ -163,6 +196,7 @@ export const messages = {
   "status.agent.mcpToolCall": "تشغيل الأداة {tool} من خادم MCP {name}.",
   "status.agent.mcpSignInRequested": "يحتاج خادم MCP {name} إلى تسجيل الدخول. سجّل الدخول من المتجر، التطبيقات، {name}.",
   "status.agent.uiBlockClosedByMessage": "أُغلق برسالة جديدة",
+  "status.agent.emailClosedByMessage": "لم تُرسل الرسالة الإلكترونية. أُغلق برسالة جديدة.",
   "status.agent.vaultAdded": "تم الحفظ في الخزنة: {name}",
   "status.agent.vaultUpdated": "تم التغيير في الخزنة: {name}",
   "status.agent.vaultDeleted": "تم الحذف من الخزنة: {name}",
@@ -219,9 +253,14 @@ export const messages = {
   "status.agent.gmailSend.noSubject": "(بلا موضوع)",
   "status.agent.gmailSend.bodyCut": "الرسالة أطول. افتح المسودة في Gmail لقراءتها كاملة.",
   "status.agent.outlookSend.bodyCut": "الرسالة أطول. افتح المسودة في Outlook لقراءتها كاملة.",
+  "status.agent.gmailSend.redirectedLinks":
+    "غيّر Gmail الروابط أدناه إلى روابط إعادة توجيه من Google. سيتلقى المستلم روابط إعادة التوجيه. لإرسال الروابط الأصلية، لا ترسل هذه الرسالة، وصحّح المسودة في Gmail.",
   "status.agent.gmailSend.textVersion": "تطبيقات البريد التي تعرض النص العادي فقط تعرض هذه النسخة:",
   "status.agent.gmailSend.send": "إرسال الرسالة",
   "status.agent.gmailSend.cancel": "عدم الإرسال",
   "status.agent.gmailSend.sendAlways": "إرسال وعدم السؤال مرة أخرى",
   "status.agent.gmailSend.automaticTitle": "جارٍ إرسال هذه الرسالة",
+  "status.agent.questionLateSkipped": "تخطّيت هذا السؤال.",
+  "status.agent.channelAssignedTo": "تم الإسناد إلى {name}.",
+  "status.agent.channelContinuedWith": "يتابع {name} العمل الحالي.",
 } as const satisfies PartialTranslation<typeof source>;

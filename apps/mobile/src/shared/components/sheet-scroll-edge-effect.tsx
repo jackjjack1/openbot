@@ -11,11 +11,17 @@ interface SheetScrollEdgeEffectProps {
   style: StyleProp<ViewStyle>;
   edge?: "top" | "bottom";
   surface?: "canvas" | "sheet";
+  fadeStart?: number;
 }
 
-export function SheetScrollEdgeEffect({ style, edge = "top", surface = "canvas" }: SheetScrollEdgeEffectProps) {
+export function SheetScrollEdgeEffect({
+  style,
+  edge = "top",
+  surface = "canvas",
+  fadeStart = 0,
+}: SheetScrollEdgeEffectProps) {
   const maskWidth = useEdgeMaskWidth();
-  if (isIOS) return <ProgressiveSheetBlur style={style} edge={edge} surface={surface} />;
+  if (isIOS) return <ProgressiveSheetBlur style={style} edge={edge} surface={surface} fadeStart={fadeStart} />;
 
   return (
     <View pointerEvents="none" style={style}>

@@ -51,6 +51,8 @@ function McpAccess({ serverId }: { serverId: string }) {
   const busy = action.busy || snapshot.isFetching;
   const error = action.error ?? (snapshot.error && errorMessage(snapshot.error, t("error.mcp.managementFailed")));
   const linkStatus = (peer: MobileServer, linkState: ServerLinkState) => {
+    if (linkState === "ineligible") return t("error.mcp.linkOwner");
+    if (linkState === "unverified") return t("error.mcp.linkCheckFailed");
     if (linkState === "linked") return t("mobile.server.incomingMcp.linked");
     if (linkState === "partial")
       return t("mobile.server.incomingMcp.partial", { name: links.missingSide(peer)?.name ?? peer.name });

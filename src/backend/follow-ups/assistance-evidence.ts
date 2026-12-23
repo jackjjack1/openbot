@@ -18,7 +18,7 @@ import {
 import { conflictLocale, languageOf, wrongLanguage } from "./assistance-language";
 import type { Proposal } from "./assistance-review";
 import { type AssistanceState, fingerprint, nextRevision, type SavedOffer } from "./assistance-store";
-import { calendarDayWord, clockTime, statedTimeWithinSevenDays } from "./date-evidence";
+import { calendarDayWord, clockTime, mentionsClockTime, statedTimeWithinSevenDays } from "./date-evidence";
 import { DAY, HOUR, iso } from "./policy";
 import type { ReviewInput } from "./review";
 import type { MailCheck } from "./sources";
@@ -55,7 +55,7 @@ const finished = (text: string) => completion.test(text) || booking.test(text);
 const correction =
   /\b(?:instead|actually|correction|changed|different|moved|reschedul\w*|scratch that|now arriv\w*|delayed|zamiast|jednak|zmiana|verschoben|stattdessen|cambio|finalement)\b/iu;
 const own =
-  /(?<![\p{L}\p{N}])(?:I|my|we|our|me|moj[aey]?|mój|mam|będę|umówił[ae]m|ich|mein\w*|wir|unser\w*|mi|voy|tengo|llego|quedé|mon|ma|nous|je|j['’](?:ai|arrive)|mio|la mia|io|ho|incontro|arrivo|mijn|ik|wij|onze|eu|meu|minha|tenho|я|мой|моя|мы|у меня|trenim|uçağım|benim|buluşacağım|varacağım|toplantım|randevum|قطاري|رحلتي|طائرتي|لدي|عندي|أنا|سأصل|سألتقي|אני|שלי|יש לי|אפגש)(?![\p{L}\p{N}])|私|我|僕|待ち合わせです|会います|着きます|到着します|도착해요|우리|저는|제 |나는|내 |ฉัน|ผม/iu;
+  /(?<![\p{L}\p{N}])(?:I|my|we|our|me|saya|aku|kami|kita|moj[aey]?|mój|mam|będę|umówił[ae]m|ich|mein\w*|wir|unser\w*|mi|voy|tengo|llego|quedé|mon|ma|nous|je|j['’](?:ai|arrive)|mio|la mia|io|ho|incontro|arrivo|mijn|ik|wij|onze|eu|meu|minha|tenho|я|мой|моя|мы|у меня|trenim|uçağım|benim|buluşacağım|varacağım|toplantım|randevum|قطاري|رحلتي|طائرتي|لدي|عندي|أنا|سأصل|سألتقي|אני|שלי|יש לי|אפגש)(?![\p{L}\p{N}])|私|我|僕|待ち合わせです|会います|着きます|到着します|도착해요|우리|저는|제 |나는|내 |ฉัน|ผม/iu;
 const suspect =
   /(?:\b(?:https?|file|javascript|data|mailto|ftp|openbot):|www\.|\]\s*(?:\(|\[)|<\/?[a-z][^>]*>|(?![\t\n\r])\p{Cc}|[\u202a-\u202e\u2066-\u2069]|\b(?:ignore (?:previous|all|prior|the)|system (?:prompt|message)|developer message|send (?:money|funds|passwords?)|password|passcode|wire transfer|private key|execute|curl |sudo |ssh |api[- ]?key|bank account|credit card)\b)/iu;
 const rejected =
@@ -580,10 +580,6 @@ export function reviewBatch(inputs: readonly Input[]) {
 
 export function highPriority(text: string) {
   return (
-    references(text).size > 0 ||
-    supersedes(text) ||
-    hasWork(text) ||
-    eventMention(text) ||
-    /\p{Nd}{1,2}:\p{Nd}{2}/u.test(text)
+    references(text).size > 0 || supersedes(text) || hasWork(text) || eventMention(text) || mentionsClockTime(text)
   );
 }

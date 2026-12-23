@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   applyDashboardChange,
   type DashboardChange,
@@ -6,6 +7,7 @@ import {
   type DashboardPageView,
   type DashboardSnapshot,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { DashboardView } from "@openbot/ui/features/dashboard/DashboardView";
 import { activeDashboardPageId } from "@openbot/ui/features/dashboard/dashboard-pages";
 import { currentText } from "@openbot/ui/text";
@@ -23,7 +25,11 @@ import {
   MOCK_WEEKEND_UPDATE,
   mockCardRefresh,
 } from "../src/preview/mock-dashboard";
-import { mockDashboardPages, mockDashboardPagesInKorean } from "../src/preview/mock-dashboard-pages";
+import {
+  mockDashboardPages,
+  mockDashboardPagesInKorean,
+  mockDashboardPagesWithManyChoices,
+} from "../src/preview/mock-dashboard-pages";
 import { OpenBotPlayground } from "../src/preview/OpenBotPlayground";
 import { STORY_AGENTS } from "./fixtures";
 
@@ -99,7 +105,11 @@ function DashboardStory(props: { seed: DashboardSnapshot; pages?: DashboardPageV
           mainPageId={mainPageId()}
           page={page()}
           onSelectPage={setSelectedPageId}
-          onSendPageRequest={(target) => answer(target.id)}
+          onSendPageRequest={(target, text) =>
+            text.length > INPUT_LIMITS.messageText
+              ? Promise.reject(new Error(sourceText("error.agent.messageTooLong")))
+              : answer(target.id)
+          }
           onRemovePage={(pageId) => setPages((current) => current.filter((entry) => entry.id !== pageId))}
           onMakeMainPage={setMainPageId}
           onSetPageIcon={(pageId, icon) =>
@@ -185,6 +195,10 @@ export const HtmlPage: Story = {
 export const PageInKorean: Story = {
   name: "Page in Korean",
   render: () => <DashboardStory seed={EMPTY} pages={mockDashboardPagesInKorean()} />,
+};
+export const ManyChoices: Story = {
+  name: "Many choices",
+  render: () => <DashboardStory seed={EMPTY} pages={mockDashboardPagesWithManyChoices()} />,
 };
 export const Empty: Story = { render: () => <DashboardStory seed={EMPTY} /> };
 export const InTheApp: Story = { name: "In the app", render: () => <DashboardInApp /> };

@@ -246,8 +246,17 @@ function d1(database: DatabaseSync): D1Database {
     prepare(query) {
       return statement(database, query);
     },
-    batch() {
-      throw new Error("Unused batch");
+    async batch<T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
+      database.exec("BEGIN");
+      try {
+        const results: D1Result<T>[] = [];
+        for (const item of statements) results.push(await item.all<T>());
+        database.exec("COMMIT");
+        return results;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
     },
     exec() {
       throw new Error("Unused exec");

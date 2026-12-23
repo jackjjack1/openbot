@@ -21,12 +21,7 @@ export const Route = createFileRoute("/v1/auth/email/start")({
               yield* requestAuthService().startEmailSignIn(body.email, requestSourceIp(request), idempotencyKey),
             );
           }),
-          (error) => {
-            if (error instanceof SyntaxError) {
-              return apiError(400, "invalid_json", "The request body is invalid.");
-            }
-            return authErrorResponse(error);
-          },
+          authErrorResponse,
         ),
     },
   },

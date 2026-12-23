@@ -6,13 +6,27 @@ export const messages = {
   "status.agent.followUpsFailedTitle": "修復 {pull} 的檢查",
   "status.agent.followUpsFailedReason": "最新提交的 GitHub 檢查失敗。",
   "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
+  "status.agent.mcpConsentAllowOnce": "允許一次",
+  "status.agent.mcpConsentAllowOnceDetail": "允許 {name} 的這次請求。",
+  "status.agent.mcpConsentAllowAlways": "始終允許",
+  "status.agent.mcpConsentAllowAlwaysDetail": "為以後的 {name} 請求記住此存取權限。",
+  "status.agent.mcpConsentDecline": "不允許",
+  "status.agent.mcpConsentDeclineDetail": "繼續阻止訪問。",
   "status.agent.claudeWriteOutside": "寫入 {path}，它位於助手的工作區、共享資料夾和臨時資料夾之外。",
   "status.agent.contextCleared": "上下文已清除。新的聊天從這裡開始。",
   "status.agent.instructionsChanged": "更新了它的指令",
   "status.agent.modelSwitchedForLimit": "已達到用量上限。已切換到 {model}。",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "工作開始後已達到用量上限，因此已在備用模型先後順序中第一個可用的 {model} 上繼續工作。",
   "status.agent.modelReturnedAfterLimit": "用量上限已結束。已切換回 {model}。",
   "status.agent.modelTriedAfterLimit": "已切換回 {model} 以重試。供應商未顯示用量上限是否已結束。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
+  "status.agent.routineSkippedRunQueued": "已跳過：上一次執行仍在佇列中等待",
+  "status.agent.routineSkippedRunWaitsOtherWork": "已跳過：上一次執行在等待智慧體的其他工作完成",
+  "status.agent.routineSkippedRunWaitsUsageLimit": "已跳過：上一次執行在等待用量上限結束",
+  "status.agent.routineSkippedRunWaitsSignIn": "已跳過：上一次執行在等待登入供應商",
+  "status.agent.routineSkippedRunWaitsComputer": "已跳過：上一次執行在等待執行 OpenBot 的電腦空出資源",
+  "status.agent.routineSkippedRunWaitsProvider": "已跳過：上一次執行在等待供應商啟動",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
   "status.agent.modelSwitchedForError": "供應商出錯。已切換到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
@@ -43,14 +57,23 @@ export const messages = {
   "status.agent.screenCaptureWindow": "擷取視窗 {name}，並把圖片傳送給該助手的模型。",
   "status.agent.screenCaptureRegion":
     "擷取位於 {x}, {y}、大小為 {width} × {height} 點的螢幕區域，並把圖片傳送給該助手的模型。",
-  "status.agent.vaultCardFill":
-    "在 {site} 上填寫已儲存的銀行卡 {card}。你批准後，助手可以在此網站上填寫此卡而無需再次批准。可在「伺服器設定 > 保險庫」中移除該網站。",
+  "status.agent.vaultCardPayment":
+    "使用已儲存的銀行卡 {card} 向 {site} 支付 {amount}：{item}。你批准後，助手可以在此卡的限額內在此網站上使用此卡。可在「伺服器選項 > 保險庫設定」中移除該網站。",
+  "status.agent.vaultCardFillNoAmount":
+    "在 {site} 上填寫已儲存的銀行卡 {card}。頁面未顯示金額。你批准後，助手可以在此卡的限額內在此網站上使用此卡。可在「伺服器選項 > 保險庫設定」中移除該網站。",
+  "status.agent.vaultCardUsed": "已在 {site} 上填寫銀行卡 {card}，金額 {amount}：{item}",
+  "status.agent.solveSecurityCheck":
+    "允許此助手完成 {site} 的安全驗證（CAPTCHA）。批准後，它在以後的任務和自動化任務中也會這樣做。要停止，請在助手的設定中刪除 {site} 的記憶。如果想自己完成此驗證，請拒絕。",
   "status.agent.reportProblem": "這會成為一個公開的 GitHub issue，附帶應用版本和你的系統資訊。不會顯示你的名字。",
   "status.agent.reportPhoneProblem":
     "這會成為一個公開的 GitHub issue，附帶應用版本、你的系統資訊，以及手機的版本、系統資訊和支援日誌。不會顯示你的名字。",
   "status.agent.sendIdea": "這會成為一個公開的 GitHub issue。不會顯示你的名字。",
   "status.agent.feedbackRecentErrors": "聊天中的最近錯誤：",
   "status.agent.feedbackSameAs": "新增到 issue #{issue}",
+  "status.agent.feedbackKnown": "已傳送給 OpenBot 團隊：{title}\n已有人報告",
+  "status.agent.feedbackKnownIssue": "已傳送給 OpenBot 團隊：{title}\n已在 issue #{issue} 中跟蹤",
+  "status.agent.feedbackDone": "已傳送給 OpenBot 團隊：{title}\n已完成",
+  "status.agent.feedbackDoneVersion": "已傳送給 OpenBot 團隊：{title}\n已在 OpenBot {version} 中完成",
   "status.agent.feedbackSent": "已傳送給 OpenBot 團隊：{title}",
   "status.agent.feedbackWithdrawn": "已從 GitHub 刪除：{title}",
   "status.agent.feedbackWithdrawCommand": "從 GitHub 刪除報告 #{issue}",
@@ -74,6 +97,8 @@ export const messages = {
   "status.agent.feedbackSending": "正在將你的回饋傳送給 OpenBot 團隊…",
   "status.agent.workflowDelete": "刪除工作流 {title} 及其執行記錄和版本。其未完成的步驟會停止。",
   "status.agent.deleteAgents": "刪除 {agents} 及其聊天和檔案。此操作無法撤銷。",
+  "status.agent.deleteAgentsWithProviderHistory":
+    "刪除 {agents} 及其聊天、檔案和供應商的歷史記錄。Codex 只會歸檔其聊天，供應商的部分歷史記錄可能仍會保留。此操作無法撤銷。",
   "status.agent.vaultCardFillFrames": "卡片欄位位於來自 {origins} 的框架中。",
   "status.agent.nearSignatureReceived": "OpenBot 已收到簽名。你可以關閉此分頁。",
   "status.agent.nearSignatureUnknown": "OpenBot 沒有在等待此簽名。請在 OpenBot 中重新開始。",
@@ -92,6 +117,12 @@ export const messages = {
   "status.agent.nearSummaryUnfreeze": "助手可以再次按你的規則從此錢包付款。",
   "status.agent.screenCaptureProgress": "正在請求擷取螢幕…",
   "status.agent.screenCaptureReviewing": "正在檢視螢幕截圖…",
+  "status.agent.meetSearchNotConnected":
+    "我無法搜尋網頁。通話中的網頁搜尋需要 ChatGPT。請在「伺服器選項 > 供應商」中連線或開啟它。",
+  "status.agent.meetSearchUsageLimit": "我無法搜尋網頁。ChatGPT 帳戶已達到使用上限。請在上限重置後再讓我搜尋。",
+  "status.agent.meetSearchBusy": "我無法搜尋網頁。正在執行的搜尋過多。請一分鐘後再讓我搜尋。",
+  "status.agent.meetSearchFailed":
+    "網頁搜尋未完成。請再讓我搜尋一次。如果仍然失敗，請在「伺服器選項 > 供應商」中檢查 ChatGPT。",
   "status.agent.browserOpening": "正在開啟網頁…",
   "status.agent.browserReading": "正在讀取網頁…",
   "status.agent.browserClicking": "正在點選網頁…",
@@ -151,6 +182,7 @@ export const messages = {
   "status.agent.mcpToolCall": "執行 MCP 伺服器 {name} 的工具 {tool}。",
   "status.agent.mcpSignInRequested": "MCP 伺服器 {name} 需要登入。請在 市場、應用、{name} 中登入。",
   "status.agent.uiBlockClosedByMessage": "因新訊息而關閉",
+  "status.agent.emailClosedByMessage": "郵件未傳送。因新訊息而關閉。",
   "status.agent.vaultAdded": "已存入保險庫：{name}",
   "status.agent.vaultUpdated": "保險庫中已更改：{name}",
   "status.agent.vaultDeleted": "已從保險庫中移除：{name}",
@@ -206,9 +238,14 @@ export const messages = {
   "status.agent.gmailSend.noSubject": "(無主題)",
   "status.agent.gmailSend.bodyCut": "郵件更長。請在 Gmail 中開啟草稿閱讀全文。",
   "status.agent.outlookSend.bodyCut": "郵件更長。請在 Outlook 中開啟草稿閱讀全文。",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail 把下面的連結改成了 Google 重定向連結。收件人會收到重定向連結。要傳送原始連結，不要傳送這封郵件，並在 Gmail 中修改草稿。",
   "status.agent.gmailSend.textVersion": "只顯示純文字的郵件應用會顯示這個版本：",
   "status.agent.gmailSend.send": "傳送郵件",
   "status.agent.gmailSend.cancel": "不傳送",
   "status.agent.gmailSend.sendAlways": "傳送，不再詢問",
   "status.agent.gmailSend.automaticTitle": "正在傳送此郵件",
+  "status.agent.questionLateSkipped": "我跳過了這個問題。",
+  "status.agent.channelAssignedTo": "已分配給 {name}。",
+  "status.agent.channelContinuedWith": "{name} 繼續進行現有工作。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,5 +1,6 @@
 import { type AppTextKey, matchingSourceKeys } from "@openbot/i18n";
 import { currentText } from "@openbot/ui/text";
+import { isDigitallySilent } from "@openbot/ui/voice-recording";
 import { normalizeMessage } from "@openbot/user-errors/reference";
 import { currentDevicePlatform } from "../../send-shortcut-preference";
 
@@ -51,4 +52,10 @@ export function silentMicrophoneText(microphone: string): string {
     ? t("composer.voice.silentMicrophone", { microphone })
     : t("composer.voice.silentMicrophoneUnnamed");
   return `${silent} ${t(SILENT_MICROPHONE_HELP_TEXT[currentDevicePlatform()])}`;
+}
+
+export async function noSpeechText(recording: Blob, microphone: string): Promise<string> {
+  return (await isDigitallySilent(recording))
+    ? silentMicrophoneText(microphone)
+    : currentText().t("composer.voice.noSpeechDetected");
 }

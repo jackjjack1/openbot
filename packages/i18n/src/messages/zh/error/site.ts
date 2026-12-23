@@ -26,6 +26,13 @@ export const messages = {
   "error.site.fileType": "不允许使用此文件类型：{path}",
   "error.site.fileOutsideRoot": "网站文件必须位于源根目录内：{path}",
   "error.site.fileTooLarge": "有文件超过 1 MB 的上限：{path}",
+  "error.site.uploadReleased": "OpenBot 已释放网站名额。下次发布时将重新上传。{reason}",
+  "error.site.uploadUnconfirmed":
+    "请检查网站列表。如果找不到该网站，请勿重启 OpenBot，尝试在发起发布的设备上继续同一次发布。未完成的上传最多可占用一个名额 {minutes} 分钟。其他发布操作可能会更早使用该名额。{reason}",
+  "error.site.hiddenUploadLimit":
+    "有一个未完成的上传最多会占用一个名额 {minutes} 分钟，且不会显示在网站列表中。要完成上传，请再次发布相同的文件。{reason}",
+  "error.site.notListedHere":
+    "该服务器找不到该站点。它可能属于其他服务器或其他 OpenBot 账户，也可能已过期或被删除。请让发布该站点的服务器上的助手来处理，或用新地址发布新站点。",
   "error.site.serverLimit": {
     one: "该服务器已达到 {count} 个活跃站点的上限。要发布其他站点，请删除一个站点，或使用站点更多套餐的云服务器。",
     other: "该服务器已达到 {count} 个活跃站点的上限。要发布其他站点，请删除一个站点，或使用站点更多套餐的云服务器。",

@@ -382,6 +382,14 @@ Revoke rule: a removed member must lose the host in 130 s or less. A removal sen
 next list does not show the host. When the notice does not arrive, the copy is too old after 120 s
 and the next list reads D1.
 
+Empty list: the object accepts an empty list from a replica, the same as a list with servers. It
+reads the primary first when a `servers` or `profile` change came less than 5 minutes ago, and when
+the client has only the main bookmark. Thus the first server shows immediately. This writes no
+object row. Before 2026-12-23 the object read each empty list again from the host D1 primary: about
+111,000 reads in 24 hours, and none of them found a server. A list that the Worker reads without the
+object has no change time, so it still reads an empty list again from the primary. E2E:
+`bun run test:host-list-replica-reads`.
+
 Failures: when the call to the object fails (for example, the binding is not there), the route reads
 D1 as before. When the D1 read in the object fails, the route returns the same error and does not
 read D1 again, so an overload does not double the reads. A `RemoteControlPlaneError` keeps its
@@ -572,9 +580,10 @@ WebSocket message to a Durable Object at 1/20 of a request.
 
 Switch:
 
-- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs the `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
-- To turn it on, add `"HOST_LIVE_PUSH": "on"` to the production `vars` of
-  `apps/auth-api/wrangler.jsonc`. `HostState` reads the setting from the objects Worker, not from
+- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs the `HOST_STATE` binding too.
+- It is `on` in the production `vars` of
+  `apps/auth-api/wrangler.jsonc`. It is not set in preview or test: there the pushes use HTTP.
+- `HostState` reads the setting from the objects Worker, not from
   the route. The deploy script deploys the objects Worker first, and that deploy closes all
   sockets. The hosts connect again after 0.5 s to 2.5 s, also when the main Worker is still the old
   one, and get the hello from the new object. So all hosts get it in 0.5 s to 2.5 s.
@@ -618,9 +627,12 @@ Host client (`sendLiveActivityWithFallback` in `src/main/host-live-connection.ts
 Limits and checks in `HostState`:
 
 - At most 6 APNs requests at the same time for each host. At most 64 pushes wait; more get 503.
-- A push writes 0 rows. The object checks the credential hash before each push: from memory for
-  30 s after a good check, then from the fresh local copy of the host row, then from the D1
-  replica, then from the primary.
+- A push writes 0 rows. The object checks the credential hash before each push. While
+  `HOST_TRUTH_SOURCE` is `object`, `HOST_TRUTH_MODE` and `TICKET_TRUTH_MODE` are `read`, and the
+  object holds the current row of its host, it reads the hash from that row, with no D1 read and no
+  memory of an earlier check. In all other cases it reads
+  from memory for 30 s after a good check, then from the fresh local copy of the host row, then from
+  the D1 replica, then from the primary.
 - The rate limit key is `host:<id>`, the same key as HTTP, so both paths share one budget.
 
 Revoke:
@@ -628,22 +640,24 @@ Revoke:
 - `registerHost` (a new credential), `revokeHostCredential` and `deleteHost` call
   `HostState.closeHostSockets` after the change. It closes each host socket with another credential
   with code 4003 (`HOST_LIVE_CREDENTIAL_CLOSE_CODE`), with a 1 s limit and no retry.
-- When this call fails, the next push checks the credential again in at most 30 s plus the replica
-  lag. A push with a bad credential gets 401, and the object closes the sockets of that credential
+- When this call fails, an object that holds the current row of its host refuses the next push. In
+  all other cases the next push checks the credential again in at most 30 s plus the replica lag. A push with a bad credential gets 401, and the object closes the sockets of that credential
   with 4003. So a revoke takes effect in less than 60 s.
 - The call happens only while `HOST_LIVE_PUSH` is `on`. After a rollback, the object answers no
   socket push.
 
 Cost: a push is one WebSocket message (1/20 of a request) in place of one Worker request. The
-object stays awake while APNs answers, so it adds duration. A credential check reads D1 at most
-once each 30 s for each host. The objects Worker bundle is 1,004,853 bytes (limit 3,000,000).
+object stays awake while APNs answers, so it adds duration. A credential check reads D1
+only when the object does not hold the current row of its host, and then at most once each 30 s for
+each host. The objects Worker bundle is 1,004,853 bytes (limit 3,000,000).
 
 Follow-ups: the Android relay (`/v2/remote/hosts/<id>/notification`) still uses HTTP. It needs a
 session check and FCM in the object, so it is not in this change.
 
 `bun run test:host-live` checks: no hello and no APNs call while off; the hello while on; 204, 410,
 400 rejected, 503 and 400 invalid; at most 6 APNs requests at the same time; 0 rows written; 429;
-401 and the 4003 close after a credential change; `closeHostSockets` keeps the new credential and
+401 and the 4003 close after a credential change; with `HOST_TRUTH_SOURCE` `object`, a push from the
+row that the object holds and a 401 for the old credential at the next push; `closeHostSockets` keeps the new credential and
 closes the others; a revoke closes all. `bun run test:host-live-client` checks: HTTP with no hello;
 204 sent; 410 gone; 429 and 400 with no HTTP; 401 and 503 with HTTP; HTTP after a reply timeout;
 HTTP at once after a close.

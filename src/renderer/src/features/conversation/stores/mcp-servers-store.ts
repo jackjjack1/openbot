@@ -1,6 +1,6 @@
 import { type McpServerConfig, mcpSignInEvent } from "@openbot/contracts/ipc";
 import { createEffect, createMemo, createSignal } from "solid-js";
-import { serverCanManageMcp } from "../../servers/server-capabilities";
+import { remoteMcpSignIn, serverCanManageMcp } from "../../servers/server-capabilities";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ConversationProps } from "../conversation-types";
 
@@ -32,8 +32,14 @@ export function createMcpServersStore(deps: McpServersStoreDeps) {
   const signInCardMessages = createMemo(() =>
     [...new Set(signInCardList().map((card) => card.messageId))].sort().join(","),
   );
+  const signInRefreshKey = createMemo(() => {
+    const cards = signInCardMessages();
+    const server = deps.props.server;
+    const readable = server?.kind !== "remote" || (server.state === "online" && remoteMcpSignIn(server));
+    return cards && readable ? `${cards}\0${server?.id ?? ""}\0${server?.connectionSequence ?? 0}` : "";
+  });
   createEffect(
-    () => [signInCardMessages(), deps.props.refreshMcpSignIns] as const,
+    () => [signInRefreshKey(), deps.props.refreshMcpSignIns] as const,
     ([key, refresh]) => {
       if (key) refresh?.();
     },

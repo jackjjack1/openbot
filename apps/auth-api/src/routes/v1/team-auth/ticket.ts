@@ -22,12 +22,7 @@ export const Route = createFileRoute("/v1/team-auth/ticket")({
               yield* requestAuthService().issueTeamAuthTicket(token, body.serverId, requestSourceIp(request)),
             );
           }),
-          (error) => {
-            if (error instanceof SyntaxError) {
-              return apiError(400, "invalid_json", "The request body is invalid.");
-            }
-            return authErrorResponse(error);
-          },
+          authErrorResponse,
         ),
     },
   },

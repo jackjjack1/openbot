@@ -8,6 +8,7 @@ import {
 import { type AgentSessionSettingsSnapshot, type AgentSessionSettingValue, isAgentModel } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Exit, Option, Result } from "effect";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "./acp-agent-command";
 import { ACP_SESSION_PROCESS_START_TIMEOUT_MS, type AcpHistoryPersistence, withStartModels } from "./acp-client";
@@ -17,11 +18,13 @@ import {
   AgentProcessExitError,
   CUSTOM_ACP_CONTEXT_COMPACTION,
   type DiagnosticOrigin,
+  ProviderExitedBeforeStartError,
   ProviderStoppedError,
 } from "./agent-client";
 import { agentLaunchPath } from "./cli";
 import { causeHelpers } from "./effect-boundary";
 import { encodedModelId, providerModelValue } from "./encoded-model-id";
+import { isDeniedWriteLine, WORKSPACE_ONLY_HINT, withWorkspaceOnlyHint } from "./process-confinement";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -62,17 +65,6 @@ export type CustomAgentChildFactory = (
 
 const MODEL_LIST_TIMEOUT_MS = 5_000;
 
-const WRITE_DENIED = /\bEPERM\b|operation not permitted|attempt to write a readonly database/iu;
-export function isDeniedWriteLine(message: string): boolean {
-  return WRITE_DENIED.test(message);
-}
-
-const WORKSPACE_ONLY_HINT = sourceText("error.provider.customAgentWorkspaceOnly", { reason: "" });
-
-function withWorkspaceOnlyHint(message: string): string {
-  return sourceText("error.provider.customAgentWorkspaceOnly", { reason: message.trimEnd().replace(/\.$/u, "") });
-}
-
 interface ClientEvents {
   notification: [notification: AppServerNotification];
   request: [request: AppServerRequest];
@@ -105,6 +97,11 @@ function ownSessionId(threadId: string, agentId: string, folder: string): string
   return threadId.startsWith(tagged) ? threadId.slice(tagged.length) : threadId.slice(agentId.length + 1);
 }
 
+function recordedSessionId(threadId: string, agentId: string): string {
+  const rest = threadId.slice(agentId.length + 1);
+  return /^[0-9a-f]{12}:/.test(rest) ? rest.slice(13) : rest;
+}
+
 interface HeldSession {
   readonly child: AgentClient;
   readonly sessionId: string;
@@ -129,6 +126,8 @@ function requiredCwd(params: unknown): string {
   return cwd;
 }
 
+const logger = createOpenBotLogger("custom-acp-agents");
+
 export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements AgentClient {
   readonly contextCompaction = CUSTOM_ACP_CONTEXT_COMPACTION;
   readonly provider = "acp" as const;
@@ -148,6 +147,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly #lastModels = new Map<string, ModelEntry[]>();
   readonly #startReads = new Map<string, StartModelsRead>();
   readonly #lateModels = new Set<string>();
+  readonly #missingProgramsShown = new Set<string>();
   #running = false;
 
   constructor(
@@ -356,6 +356,24 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     const held = this.#sessions.get(externalThreadId);
     const remove = held?.child.deleteThread?.bind(held.child);
     if (held && remove) yield* remove(held.sessionId).pipe(toProviderClientOperationError);
+  });
+
+  readonly deleteSessionHistory = Effect.fn("CustomAcp.deleteSessionHistory")(function* (
+    this: CustomAcpAgentsClient,
+    externalThreadId: string,
+  ) {
+    const held = this.#sessions.get(externalThreadId);
+    if (held) {
+      const remove = held.child.deleteSessionHistory?.bind(held.child);
+      return remove ? yield* remove(held.sessionId).pipe(toProviderClientOperationError) : false;
+    }
+    const agentId = sessionAgent(externalThreadId);
+    if (!this.#running || !agentId) return false;
+    const child = yield* this.#child(agentId, null).pipe(toProviderClientOperationError);
+    const remove = child.deleteSessionHistory?.bind(child);
+    return remove
+      ? yield* remove(recordedSessionId(externalThreadId, agentId)).pipe(toProviderClientOperationError)
+      : false;
   });
 
   readonly readSessionSettings = Effect.fn("CustomAcp.readSessionSettings")(function* (
@@ -608,10 +626,15 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         });
       yield* customStep(() => assertAgentArgs(config.args));
       const executable = yield* this.#resolve(config.command).pipe(toProviderClientOperationError);
-      if (!executable)
-        return yield* new ProviderClientOperationError({
-          cause: new Error(sourceText("error.provider.customAgentNotFound", { command: config.command })),
+      if (!executable) {
+        logger.warn("A custom agent command was not found.", {
+          agentId: config.id,
+          command: this.#redact(config.command),
         });
+        return yield* new ProviderClientOperationError({
+          cause: new Error(sourceText("error.provider.customAgentProgramMissing", { agent: config.name })),
+        });
+      }
       yield* customStep(() => assertWindowsScriptArgs(executable, config.args));
       const launchPath = yield* agentLaunchPath().pipe(toProviderClientOperationError);
       const prefix = folder === null ? agentId : `${agentId}:${folderTag(folder)}`;
@@ -711,7 +734,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   }
 
   #deniedWrite(message: string): boolean {
-    return this.#confined && WRITE_DENIED.test(message) && !message.includes(WORKSPACE_ONLY_HINT);
+    return this.#confined && isDeniedWriteLine(message) && !message.includes(WORKSPACE_ONLY_HINT);
   }
 
   #explain(message: string): string {
@@ -721,9 +744,10 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   #publicError<E>(error: E): E | Error {
     const redacted = this.#redactError(error);
     if (!(redacted instanceof Error)) return redacted;
-    if (redacted instanceof AgentProcessExitError) {
-      return this.#deniedWrite(redacted.withDetail((text) => this.#redact(text)).message)
-        ? redacted.withMessage(withWorkspaceOnlyHint(redacted.message))
+    const exit = redacted instanceof ProviderExitedBeforeStartError ? redacted.exitError : redacted;
+    if (exit instanceof AgentProcessExitError) {
+      return this.#deniedWrite(exit.withDetail((text) => this.#redact(text)).message)
+        ? exit.withMessage(withWorkspaceOnlyHint(exit.message))
         : redacted;
     }
     return this.#deniedWrite(redacted.message)
@@ -838,6 +862,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
               ...(response.hearsAudio ? { hearsAudio: true } : {}),
             });
             this.#lastModels.set(config.id, models);
+            this.#missingProgramsShown.delete(missingProgramKey(config));
             return models;
           }),
         ),
@@ -845,11 +870,19 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   }
 
   #modelsNotListed(config: CustomAgentConfig, error: ProviderClientOperationError): ModelEntry[] {
-    this.emit("diagnostic", this.#redact(this.#modelsFailureText(config, error.cause)), {
-      duringStop: false,
-      shown: true,
-    });
+    const text = this.#modelsFailureText(config, error.cause);
+    if (this.#firstMissingProgramNotice(config, text)) {
+      this.emit("diagnostic", this.#redact(text), { duringStop: false, shown: true });
+    }
     return this.#lastModels.get(config.id) ?? [];
+  }
+
+  #firstMissingProgramNotice(config: CustomAgentConfig, text: string): boolean {
+    if (!matchingSourceKeys(text).includes("error.provider.customAgentProgramMissing")) return true;
+    const key = missingProgramKey(config);
+    if (this.#missingProgramsShown.has(key)) return false;
+    this.#missingProgramsShown.add(key);
+    return true;
   }
 
   #modelsFailureText(config: CustomAgentConfig, cause: unknown): string {
@@ -859,9 +892,18 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         : cause instanceof Error
           ? cause.message
           : String(cause);
-    if (matchingSourceKeys(reason).includes("error.provider.acpModelsTimedOut")) return reason;
+    const known = matchingSourceKeys(reason);
+    if (
+      known.includes("error.provider.acpModelsTimedOut") ||
+      known.includes("error.provider.customAgentProgramMissing")
+    )
+      return reason;
     return sourceText("error.provider.customAgentModelsNotListed", { agent: config.name, reason });
   }
+}
+
+function missingProgramKey(config: CustomAgentConfig): string {
+  return `${config.id}\0${config.command}`;
 }
 
 function routedModels(

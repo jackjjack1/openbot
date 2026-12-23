@@ -1,0 +1,70 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/error/billing";
+
+export const messages = {
+  "error.billing.lifecycleFailed": "Paket server gagal diubah. Segarkan Tagihan dan coba lagi.",
+  "error.billing.confirmMismatch": "Ketik nama server untuk menghapusnya.",
+  "error.billing.restartBusy": "Server belum dapat dimulai ulang. Coba lagi dalam satu menit.",
+  "error.billing.restartUnavailable": "Server ini tidak dapat dimulai ulang dari sini. Hubungi dukungan.",
+  "error.billing.planRequired": "Paket server ini telah berakhir. Perpanjang paket untuk memulai server.",
+  "error.billing.planSoldOut": "Paket ini habis terjual. Pilih paket lain.",
+  "error.billing.storageUnavailable": "Penyimpanan ini tidak tersedia untuk server ini.",
+  "error.billing.storagePaymentFailed": "Pembayaran penyimpanan gagal. Perbarui metode pembayaran dan coba lagi.",
+  "error.billing.planChangeUnavailable": "Perubahan paket ini tidak tersedia untuk server ini.",
+  "error.billing.planPaymentFailed": "Pembayaran paket baru gagal. Perbarui metode pembayaran dan coba lagi.",
+  "error.billing.planQuoteExpired": "Harga berubah. Periksa harga baru dan coba lagi.",
+  "error.billing.licenseExists": "Akun ini sudah memiliki lisensi. Ubah daftar pengguna lisensi tersebut.",
+  "error.billing.licenseCurrency": "Lisensi harus menggunakan mata uang yang sama dengan paket Anda lainnya.",
+  "error.billing.planCurrency": "Paket baru harus menggunakan mata uang yang sama dengan paket Anda lainnya.",
+  "error.billing.licenseUsersInUse":
+    "Jumlah pengguna lisensi tidak boleh kurang dari jumlah orang yang menggunakannya saat ini.",
+  "error.billing.licensePaymentFailed":
+    "Pembayaran untuk pengguna tambahan gagal. Perbarui metode pembayaran dan coba lagi.",
+  "error.billing.licenseUnavailable": "Lisensi sedang tidak tersedia.",
+  "error.billing.creditsUnavailable": "Kredit sedang tidak tersedia.",
+  "error.billing.creditsNotEnough": "Kredit tidak cukup untuk pemindahan ini.",
+  "error.billing.creditsServerOwner": "Hanya pemilik server yang dapat memindahkan kreditnya.",
+  "error.billing.creditsServerMember": "Anda hanya dapat membeli kredit untuk server tempat Anda menjadi anggota.",
+  "error.billing.creditsCurrency": "Kredit harus menggunakan mata uang yang sama dengan paket Anda lainnya.",
+  "error.billing.creditsSpendNotEnough": "Kredit tidak cukup untuk proses pembuatan ini.",
+  "error.billing.creditsSpendMember": "Anda hanya dapat menggunakan kredit server tempat Anda menjadi anggota.",
+  "error.billing.creditsJobConflict": "Proses pembuatan ini sudah menggunakan kredit lain.",
+  "error.billing.googleAppsHostRequired": "Hanya server OpenBot yang dapat membeli panggilan aplikasi Google.",
+  "error.billing.googleAppsRequestInvalid": "Permintaan panggilan aplikasi Google tidak valid.",
+  "error.billing.googleAppsMonthInvalid":
+    "Anda hanya dapat membeli panggilan aplikasi Google untuk bulan ini atau bulan lalu.",
+  "error.billing.googleAppsBlockReleased":
+    "Pembelian panggilan aplikasi Google ini dihentikan. Kirim ulang dengan ID permintaan baru.",
+  "error.billing.creditCodeInvalid": "Kode ini tidak valid. Periksa dan coba lagi.",
+  "error.billing.creditCodeRedeemed": "Anda sudah menukarkan kode ini.",
+  "error.billing.creditCodeExpired": "Kode ini kedaluwarsa.",
+  "error.billing.creditCodeUsed": "Kode ini sudah digunakan.",
+  "error.billing.creditCodeAttempts": "Terlalu banyak percobaan. Coba lagi dalam satu jam.",
+  "error.billing.creditCodeServerMember": "Anda hanya dapat menukarkan kode untuk server tempat Anda menjadi anggota.",
+  "error.billing.mediaUnavailable": "Pembuatan dengan kredit sedang tidak tersedia. Coba lagi nanti.",
+  "error.billing.mediaModelUnavailable": "Model ini tidak tersedia untuk pembuatan dengan kredit.",
+  "error.billing.mediaRequestInvalid": "Pengaturan pembuatan tidak sesuai dengan model ini.",
+  "error.billing.mediaRequestRefused": "Model menolak permintaan pembuatan ini. Tidak ada kredit yang digunakan.",
+  "error.billing.mediaContentRefused":
+    "Pemeriksaan keamanan model menolak prompt atau gambar. Model sering menolak orang nyata, karakter terkenal, merek, kekerasan, dan konten dewasa. Ubah prompt atau gambar dan coba lagi. Tidak ada kredit yang digunakan.",
+  "error.billing.mediaBusy": "Layanan pembuatan sedang sibuk. Coba lagi sebentar lagi.",
+  "error.billing.mediaJobNotFound": "Proses pembuatan ini tidak ditemukan.",
+  "error.billing.mediaResultUnavailable": "Hasil pembuatan ini sedang tidak tersedia. Coba lagi nanti.",
+  "error.billing.mediaResultInvalid": "Model mengirim file yang bukan gambar atau video. Coba model lain.",
+  "error.billing.mediaSignInRequired": "Masuk atau gunakan server untuk membuat konten dengan kredit.",
+  "error.billing.licenseOneUser": "Lisensi ini untuk 1 pengguna. Beralihlah ke Team untuk menambah pengguna.",
+  "error.billing.licensePlanChange":
+    "Lisensi ini tidak dapat dialihkan ke paket itu. Batalkan lisensi dan beli paket baru.",
+  "error.billing.noLicense": "Akun ini tidak memiliki lisensi.",
+  "error.billing.countryRequired":
+    "Masukkan negara penagihan sebelum membayar. Perbarui OpenBot untuk melakukannya, lalu coba lagi.",
+  "error.billing.detailsInvalid": "Periksa negara dan ID PPN. ID PPN harus berasal dari negara yang dipilih.",
+  "error.billing.vatIdInvalid":
+    "Sistem PPN Uni Eropa tidak mengenali ID PPN ini. Periksa nomornya atau lanjutkan tanpa ID PPN.",
+  "error.billing.vatUnavailable": "Pembayaran sedang tidak tersedia. Coba lagi nanti.",
+  "error.billing.invalidRequest": "Permintaan penagihan tidak valid.",
+  "error.billing.invalidResponse": "Respons penagihan tidak valid.",
+  "error.billing.notStripePage": "Halaman tagihan ini bukan halaman Stripe.",
+  "error.billing.customServerOfferMissing": "Server ini tidak memiliki paket yang perlu dibayar.",
+  "error.billing.checkoutUnavailable": "Pembayaran belum dapat dimulai. Coba lagi dalam satu menit.",
+} as const satisfies PartialTranslation<typeof source>;

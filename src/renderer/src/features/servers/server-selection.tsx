@@ -236,7 +236,20 @@ const ServerSelection = createSimpleContext({
       await saveSetup(provider);
     }
 
+    async function serverAnswers(serverId: string): Promise<boolean> {
+      const server = servers().find((candidate) => candidate.id === serverId);
+      const checkable = server?.state === "offline" || server?.state === "error";
+      if (!checkable || server.hosted || server.paymentRequired) return true;
+      return serversPort()
+        .servers.retryConnection(serverId)
+        .then(
+          () => true,
+          () => false,
+        );
+    }
+
     async function openServerDuringSetup(serverId: string, provider: AgentProviderId): Promise<boolean> {
+      if (!(await serverAnswers(serverId))) return false;
       const previousServerId = servers().find((server) => server.active)?.id ?? "local";
       if (!(await selectServer(serverId, false))) return false;
       try {

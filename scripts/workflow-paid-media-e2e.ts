@@ -67,6 +67,7 @@ interface FakeJob {
 const jobs = new Map<string, FakeJob>();
 const files: string[] = [];
 const flaky = { submit: 0, job: 0, output: 0 };
+let storeDefects = 0;
 let calls = { submit: 0, job: 0, output: 0 };
 
 const shaky = (kind: keyof typeof flaky) => {
@@ -171,6 +172,10 @@ async function open() {
                 resolveAttachment: () => Effect.succeed(null),
                 store: () =>
                   Effect.sync(() => {
+                    if (storeDefects > 0) {
+                      storeDefects -= 1;
+                      throw new Error("The file store has a defect.");
+                    }
                     files.push(`file-${files.length + 1}`);
                     return { id: `file-${files.length}` };
                   }),
@@ -360,6 +365,25 @@ try {
       afterFresh.run.status === "done" &&
       jobs.get(freshRetry.id)?.submits === 1,
     { step: stored(freshRetry.id).status, job: jobs.get(freshRetry.id) },
+  );
+
+  const broken = await startPoster(workflows, workflowId, "paid-defect");
+  storeDefects = 1;
+  finish(broken.stepId);
+  const afterDefect = await runEnded(workflows, broken.runId);
+  const defectRetry = await runCauseEffect(
+    workflows.retryStep({ stepId: broken.stepId, requestId: "paid-retry-defect" }),
+  );
+  await runEnded(workflows, broken.runId);
+  check(
+    "a defect after a paid generation fails the step, and a Retry gets the file with one charge",
+    afterDefect.run.status === "failed" &&
+      stored(broken.stepId).error === sourceText("error.workflow.interrupted") &&
+      stored(defectRetry.id).status === "done" &&
+      stored(defectRetry.id).output === files.at(-1) &&
+      !jobs.has(defectRetry.id) &&
+      jobs.get(broken.stepId)?.submits === 1,
+    { step: stored(broken.stepId), retry: stored(defectRetry.id), job: jobs.get(broken.stepId) },
   );
 
   const edited = await startPoster(workflows, workflowId, "paid-edited");

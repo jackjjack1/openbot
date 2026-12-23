@@ -200,7 +200,7 @@ export const messages = {
   "provider.geminiKey.label": "Gemini API 키",
   "provider.claudeKey.title": "Anthropic API 키",
   "provider.claudeKey.description":
-    "호스트에 Anthropic API 키를 저장하세요. Anthropic이 각 요청을 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트에서 사용하려면 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인하지 않은 경우 모든 에이전트가 키를 사용해요.",
+    "호스트에 Anthropic API 키를 저장하세요. Anthropic이 각 요청을 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트에서 사용하려면 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인한 적이 없거나 Claude 연결을 해제하면 모든 에이전트가 키를 사용해요. Claude 로그인이 만료되면 해당 계정의 에이전트는 다시 로그인할 때까지 멈춰요.",
   "provider.claudeKey.label": "Anthropic API 키",
   "provider.codexAccountKey.description":
     "Codex는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
@@ -220,6 +220,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "두 번째부터의 Cursor 계정은 API 키를 사용해요. Cursor 대시보드의 Integrations에서 키를 만들어 여기에 붙여넣으세요. 키는 호스트에 저장돼요.",
   "provider.cursorKey.label": "Cursor API 키",
+  "provider.openCodeAccountKey.title": "OpenCode Go 계정 추가",
+  "provider.openCodeAccountKey.description":
+    "첫 번째 이후의 각 OpenCode 계정은 OpenCode Go 키를 사용합니다. OpenCode 콘솔에서 키를 만들어 여기에 붙여 넣으세요. 키는 이 컴퓨터에 저장됩니다.",
+  "provider.openCodeAccountKey.descriptionHost":
+    "첫 번째 이후의 각 OpenCode 계정은 OpenCode Go 키를 사용합니다. OpenCode 콘솔에서 키를 만들어 여기에 붙여 넣으세요. 키는 호스트에 저장됩니다.",
   "provider.inceptionKey.title": "Inception API 키",
   "provider.inceptionKey.description":
     "Mercury 모델을 사용하려면 이 컴퓨터에 Inception API 키를 저장하세요. OpenBot은 다운로드한 Pi CLI에서 모델을 실행해요.",
@@ -345,7 +350,10 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "저장된 Gemini API 키가 Google 로그인 대신 사용돼요. Google 요금제와 그 모델을 사용하려면 키를 삭제하세요.",
   "provider.settings.claudeKeyInUse":
-    "Anthropic은 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인하지 않은 경우 모든 에이전트가 키를 사용해요.",
+    "Anthropic은 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인한 적이 없거나 Claude 연결을 해제하면 모든 에이전트가 키를 사용해요. Claude 로그인이 만료되면 해당 계정의 에이전트는 다시 로그인할 때까지 멈춰요.",
+  "provider.settings.claudeKeyAlternative":
+    "또는 Anthropic API 키를 사용하세요. Claude 요금제 없이도 작동하며, Anthropic이 각 요청을 키에 청구합니다.",
+  "provider.settings.claudePlanHint": "Claude 로그인에는 Claude Code가 포함된 Claude 요금제가 필요합니다.",
   "provider.settings.museKeyInUse": "Muse는 로그인이 아닌 이 키를 사용해요. 로그인을 사용하려면 키를 제거하세요.",
   "provider.settings.addKey": "키 추가",
   "provider.settings.changeKey": "키 변경",

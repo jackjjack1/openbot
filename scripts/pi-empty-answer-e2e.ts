@@ -38,6 +38,8 @@ await installFakeAgent(executable, "pi-empty-answer", { FAKE_LOG: logPath, FAKE_
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { HistoryTools } = await import("../src/backend/agent/history-tools");
+const { isNoUpdateToolCall } = await import("../src/backend/agent/routine-quiet-runs");
+const { piMcpServerName } = await import("../src/backend/pi-mcp-names");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -142,15 +144,25 @@ interface CaseResult {
   runs: number;
   errors: string[];
   lastAnswer: string | null;
+  steps: (string | undefined)[];
 }
 
 const report: {
   cases: Record<string, CaseResult>;
   failureNotices: { stored: string[]; history: string[]; afterRestart: string[] };
+  storedNoUpdateCalls: Record<string, boolean>;
+  guardrail: Record<string, { status: string; error: string | null }>;
   passed: boolean;
   failures: string[];
   error?: string;
-} = { cases: {}, failureNotices: { stored: [], history: [], afterRestart: [] }, passed: false, failures: [] };
+} = {
+  cases: {},
+  failureNotices: { stored: [], history: [], afterRestart: [] },
+  storedNoUpdateCalls: {},
+  guardrail: {},
+  passed: false,
+  failures: [],
+};
 
 const promptEntries = (): { text: string; sessionFile: string }[] =>
   existsSync(logPath)
@@ -201,9 +213,17 @@ try {
   const threadId = store.list().find((item) => item.id === agent.id)?.threadId;
   if (!threadId) throw new Error("The agent has no chat thread.");
 
+  const saveReaction = async (text: string) => {
+    const running = await waitFor(`the message "${text}" to run`, () =>
+      agents.listQueue(agent.id).deliveries.find((item) => item.text === text && item.status === "running"),
+    );
+    await runCauseEffect(mailbox.setReaction(agent.id, running.id, { kind: "agent", agentId: agent.id }, "👍"));
+    writeFileSync(join(root, "reaction-saved"), "");
+  };
   const runCase = async (text: string): Promise<CaseResult> => {
     const errorsBefore = errors.length;
     await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
+    if (text.startsWith("REACT-WITH")) await saveReaction(text);
     const delivery = await waitFor(`the message "${text}" to settle`, () => {
       const found = agents.listQueue(agent.id).deliveries.find((item) => item.text === text);
       return found && ["completed", "failed", "interrupted", "cancelled"].includes(found.status) && idle(agent.id)
@@ -212,6 +232,7 @@ try {
     });
     const shown = database.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages;
     const turnStart = shown.findLastIndex((message) => message.author === "user" && message.text === text);
+    const turnId = shown.slice(turnStart + 1).find((message) => message.turnId)?.turnId;
     const answer = shown
       .slice(turnStart + 1)
       .findLast(
@@ -225,6 +246,7 @@ try {
         .filter((error) => error.agentId === agent.id)
         .map((error) => error.message),
       lastAnswer: answer?.text ?? null,
+      steps: (turnId ? database.readTurnTrace(threadId, turnId)?.steps : undefined)?.map((step) => step.text) ?? [],
     };
     report.cases[text] = result;
     return result;
@@ -246,6 +268,33 @@ try {
   };
 
   expect("an answer", await runCase("PLAIN"), "completed", [], "Done.");
+  const piOpenBot = `mcp__${piMcpServerName("local", "openbot")}`;
+  const userServer = `mcp__${piMcpServerName("external", "chat")}`;
+  const reactionTool = "react_to_user_message";
+  expect("only a reaction", await runCase(`REACT-WITH ${piOpenBot}__${reactionTool}`), "completed", []);
+  expect("only a reaction through tool_call", await runCase(`REACT-WITH ${piOpenBot}__tool_call`), "completed", []);
+  expect(
+    "a note and then a reaction",
+    await runCase(`REACT-WITH ${piOpenBot}__${reactionTool} NOTE-FIRST`),
+    "completed",
+    [],
+    "Enjoy your day.",
+  );
+  expect("a tool of a user's server", await runCase(`REACT-WITH ${userServer}__${reactionTool}`), "completed", [
+    NO_ANSWER_AFTER_STEPS,
+  ]);
+  const memorySearch = await runCase(`ANSWER-AFTER ${piOpenBot}__search_memories`);
+  expect("an answer after a memory search", memorySearch, "completed", [], "Done.");
+  if (!memorySearch.steps.includes(sourceText("status.agent.memoriesSearching")))
+    report.failures.push(`a memory search: the steps are ${JSON.stringify(memorySearch.steps)}.`);
+  for (const [tool, recognized] of [
+    [`${piOpenBot}__routine_no_update`, true],
+    [`${userServer}__routine_no_update`, false],
+  ] as const) {
+    const stored = isNoUpdateToolCall({ id: "stored", type: "dynamicToolCall", tool });
+    report.storedNoUpdateCalls[tool] = stored;
+    if (stored !== recognized) report.failures.push(`a stored ${tool} call: recognized is ${stored}.`);
+  }
   expect("an empty turn", await runCase("EMPTY-TURN"), "failed", [NO_ANSWER]);
   expect("reasoning and no answer", await runCase("REASONING-ONLY"), "failed", [NO_ANSWER]);
   expect("a step and no answer", await runCase("STEP-THEN-EMPTY"), "completed", [NO_ANSWER_AFTER_STEPS]);
@@ -302,6 +351,62 @@ try {
         ? [entry.text]
         : [],
     );
+
+  const guarded = await runCauseEffect(
+    agents.createAgent({
+      name: "Guarded",
+      description: "Checks a request that the OpenRouter guardrail blocks.",
+      avatarSeed: "guarded",
+      avatarHue: null,
+      initialMessage: "First guarded message.",
+      provider: PROVIDER,
+      model: MODEL,
+    }),
+  );
+  await waitFor("the first guarded turn to end", () => idle(guarded.id));
+  const guardedCase = async (label: string, text: string, status: string, error: string | null, taskId?: string) => {
+    const receipt = await runCauseEffect(
+      agents.sendMessage({ agentId: guarded.id, text, ...(taskId ? { taskId } : {}) }),
+    );
+    const deliveryId = receipt.deliveries[0]?.id;
+    if (!deliveryId) throw new Error(`"${text}" has no delivery.`);
+    const delivery = await waitFor(`the message "${text}" to settle`, () => {
+      const found = mailbox.getDelivery(deliveryId)?.delivery;
+      return found && ["completed", "failed"].includes(found.status) && idle(guarded.id) ? found : null;
+    });
+    report.guardrail[label] = { status: delivery.status, error: delivery.error };
+    if (delivery.status !== status || delivery.error !== error)
+      report.failures.push(`${label}: ${JSON.stringify(report.guardrail[label])}, not ${status} with ${error}.`);
+  };
+  const blocked = sourceText("error.provider.openrouterGuardrailBlockedPatterns", { patterns: "role_tag_injection" });
+  await guardedCase(
+    "another refusal",
+    "OTHER-REFUSAL",
+    "failed",
+    sourceText("error.provider.modelServiceRefusedReason", { reason: "This model is not available in your region" }),
+  );
+  const side = await runCauseEffect(agents.startTask({ agentId: guarded.id, text: "First side message." }));
+  await waitFor("the side thread to answer", () =>
+    agents.readTask(guarded.id, side.id).messages.some((message) => message.text === "Done."),
+  );
+  await guardedCase("a block in a side thread", "GUARDRAIL-TRIGGER side", "failed", blocked, side.id);
+  await guardedCase("a later message in the blocked side thread", "side again", "failed", blocked, side.id);
+  await guardedCase("the main chat beside a blocked side thread", "main message", "completed", null);
+  const nextSide = await runCauseEffect(agents.startTask({ agentId: guarded.id, text: "Next side message." }));
+  await waitFor("the new side thread to answer", () =>
+    agents.readTask(guarded.id, nextSide.id).messages.some((message) => message.text === "Done."),
+  );
+  await guardedCase(
+    "a block with no pattern names",
+    "GUARDRAIL-TRIGGER NO-PATTERNS",
+    "failed",
+    sourceText("error.provider.openrouterGuardrailBlocked"),
+  );
+  await guardedCase("a later message in the blocked main chat", "main again", "failed", blocked);
+  await runCauseEffect(agents.clearAgentContext(guarded.id));
+  await guardedCase("the main chat after New chat", "main after new chat", "completed", null);
+  await guardedCase("the blocked side thread after New chat", "side after new chat", "failed", blocked, side.id);
+
   await runCauseEffect(agents.stop());
   database.close();
   const reopened = new OpenBotDatabase(userData);

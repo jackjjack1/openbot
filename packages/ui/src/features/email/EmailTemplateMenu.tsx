@@ -1,4 +1,5 @@
 import { type EmailDesignPicture, renderEmailDesign, renderSignatureCardEmail } from "@openbot/brand/email-designs";
+import { EMAIL_READER_INPUTS } from "@openbot/brand/email-html";
 import {
   EMAIL_TEMPLATE_DEFAULT_COLOR,
   EMAIL_TEMPLATE_DESIGNS,
@@ -24,7 +25,6 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { MenuMark } from "./EmailParts";
-import { EMAIL_READER_INPUTS } from "./email-html";
 import type { EmailChosenTemplate, EmailModel } from "./email-model";
 
 export const EMAIL_DESIGN_NAMES = {

@@ -76,6 +76,7 @@ export const messages = {
   "workflow.node.place.choose": "チャンネルを選択",
   "workflow.node.result.title": "結果",
   "workflow.node.result.copy": "結果をコピー",
+  "workflow.node.result.empty": "出力なし",
   "workflow.node.result.yes": "はい",
   "workflow.node.result.no": "いいえ",
   "workflow.node.result.list": "結果",
@@ -365,6 +366,9 @@ export const messages = {
   "workflow.telegram.event.mention": "OpenBot へのメンション",
   "workflow.telegram.text": "テキストを含む",
   "workflow.telegram.anyText": "すべてのテキスト",
+  "workflow.telegram.directChat": "個別チャット",
+  "workflow.telegram.directChatText": "このテキストを含むメッセージで開始",
+  "workflow.telegram.directChatNoText": "個別チャットで開始するにはテキストを追加",
   "workflow.telegram.on": "対象",
   "workflow.telegram.sameMessage": "同じメッセージ",
   "workflow.telegram.action": "アクション",
@@ -418,6 +422,8 @@ export const messages = {
   "workflow.github.alert.missing": "OpenBot は GitHub 上の {repository} を参照できません。",
   "workflow.github.alert.readOnly": "OpenBot は {repository} の Issue とプルリクエストを変更できません。",
   "workflow.github.alert.eventsOff": "GitHub はまだ {repository} のイベントを送信していません。",
+  "workflow.github.alert.notReceiving":
+    "OpenBot は現在 {repository} のイベントを受信していません。再接続するまで、新しいイベントで実行は始まりません。",
   "workflow.github.alert.noEvent":
     "トリガーが GitHub イベントではありません。リポジトリを選択し、番号は入力から取得してください。",
   "workflow.github.alert.pullRequestOnly":

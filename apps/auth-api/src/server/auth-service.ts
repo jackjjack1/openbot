@@ -1,4 +1,3 @@
-import { ACCOUNT_BOOKMARK_HEADER, isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { FirstTouch } from "@openbot/contracts/first-touch";
 import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
@@ -167,10 +166,7 @@ export function isStrictAccountWrite(method: string, pathname: string): boolean 
 }
 
 export function ownAccountReadsFor(request: Request): SessionReads {
-  return (request.method === "GET" || request.method === "HEAD") &&
-    isAccountBookmark(request.headers.get(ACCOUNT_BOOKMARK_HEADER))
-    ? "replica"
-    : "primary";
+  return request.method === "GET" || request.method === "HEAD" ? "fresh" : "primary";
 }
 
 export class AuthService {
@@ -1057,7 +1053,7 @@ export class AuthService {
       sessionToken: string,
     ): Effect.fn.Return<AuthUser | null, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      return yield* dependencies.repository.authenticateMobileSession(sessionToken, dependencies.now());
+      return yield* dependencies.repository.authenticateMobileSession(sessionToken, dependencies.now(), "fresh");
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);

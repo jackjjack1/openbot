@@ -268,6 +268,8 @@ export const messages = {
   "sidebar.delete.title": "حذف {name}؟",
   "sidebar.delete.agentDescription":
     "يزيل هذا الوكيل ومحادثته في OpenBot من التطبيق. تُحذف قائمة انتظاره وذكرياته ومهامه الدورية ومساحة العمل الخاصة به. لا يُحذف السجل الذي يخزّنه مزوّد CLI المتصل بشكل منفصل.",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "يزيل هذا الوكيل ومحادثته في OpenBot من التطبيق. تُحذف قائمة انتظاره وذكرياته ومهامه الدورية ومساحة العمل الخاصة به. يُحذف أيضًا سجل محادثاته الذي يحفظه مزوّد CLI المتصل. يؤرشف Codex محادثاته فقط، وقد يبقى بعض سجل المزوّد.",
   "sidebar.delete.channelDescription":
     "يوقف هذا القناة. يبقى سجلها في «القنوات المحذوفة» للمعاينة فقط. يمكنك استعادتها من هناك. يُحتفَظ بالوكلاء الأعضاء.",
   "sidebar.delete.sectionDescription":

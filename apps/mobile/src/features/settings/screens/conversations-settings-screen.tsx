@@ -7,15 +7,8 @@ import { fileLimitText, MOBILE_LARGE_FILE_BYTES } from "@/features/chat/model/la
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { SettingsPictureChoice } from "@/features/settings/components/settings-picture-choice";
-import { ComposerPicture, SwipePicture } from "@/features/settings/components/settings-pictures";
+import { ComposerPicture } from "@/features/settings/components/settings-pictures";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
-import {
-  type ChatSwipeAction,
-  saveChatPullPreference,
-  saveChatSwipePreference,
-  useChatPullPreference,
-  useChatSwipePreference,
-} from "@/features/settings/model/chat-swipe";
 import { saveLargeFilePreference, useLargeFilePreference } from "@/features/settings/model/large-files";
 import { useMotionPreferences } from "@/features/settings/model/motion";
 import { saveMotionPreference } from "@/features/settings/model/motion-storage";
@@ -24,10 +17,9 @@ import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import type { SaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
-import { END_X } from "@/shared/lib/text-direction";
-import { EyeOff } from "@/shared/ui/icons";
+import { EyeOff, Hand } from "@/shared/ui/icons";
 
-type ConversationSetting = "compactComposer" | "swipe" | "pull" | "largeFiles" | "photoQuality";
+type ConversationSetting = "compactComposer" | "largeFiles" | "photoQuality";
 
 type ConversationFailures = ReadonlyMap<ConversationSetting, unknown>;
 
@@ -57,16 +49,15 @@ export function ConversationsSettingsScreen() {
 
   const motion = useMotionPreferences();
   const reduced = useReducedMotion();
-  const chatSwipe = useChatSwipePreference();
-  const chatPull = useChatPullPreference();
   const largeFiles = useLargeFilePreference();
   const photoQuality = usePhotoQualityPreference();
-  const chatSwipeLabel =
-    END_X === 1 ? t("mobile.settings.conversations.swipeLeft") : t("mobile.settings.conversations.swipeRight");
 
   return (
     <SettingsContent>
       <SettingsSection>
+        <SettingsRow leading={<RowIcon icon={Hand} />} onPress={() => router.push("/settings/gestures")}>
+          <Typography.Paragraph>{t("mobile.settings.gestures.title")}</Typography.Paragraph>
+        </SettingsRow>
         <SettingsRow leading={<RowIcon icon={EyeOff} />} onPress={() => router.push("/settings/hidden-chats")}>
           <Typography.Paragraph>{t("mobile.settings.conversations.hiddenChats")}</Typography.Paragraph>
         </SettingsRow>
@@ -98,51 +89,6 @@ export function ConversationsSettingsScreen() {
           ]}
           onChange={(compact) => save("compactComposer", saveMotionPreference("composerResize", compact))}
         />
-      </SettingsSection>
-      <SettingsSection
-        title={chatSwipeLabel}
-        failure={failure("swipe")}
-        footer={t("mobile.settings.conversations.swipeFooter")}
-      >
-        <SettingsPictureChoice<ChatSwipeAction>
-          label={chatSwipeLabel}
-          value={chatSwipe.action}
-          disabled={!chatSwipe.ready}
-          options={[
-            {
-              value: "question",
-              label: t("mobile.settings.conversations.swipeQuestion"),
-              picture: (play) => <SwipePicture target="question" play={play} />,
-            },
-            {
-              value: "threads",
-              label: t("mobile.settings.conversations.swipeThreads"),
-              picture: (play) => <SwipePicture target="threads" play={play} />,
-            },
-            {
-              value: "browser",
-              label: t("mobile.settings.conversations.swipeBrowser"),
-              picture: (play) => <SwipePicture target="browser" play={play} />,
-            },
-            {
-              value: "off",
-              label: t("mobile.settings.conversations.swipeOff"),
-              picture: (play) => <SwipePicture target="off" play={play} />,
-            },
-          ]}
-          onChange={(next) => save("swipe", saveChatSwipePreference(next))}
-        />
-      </SettingsSection>
-      <SettingsSection failure={failure("pull")} footer={t("mobile.settings.conversations.pullInfoFooter")}>
-        <SettingsRow>
-          <SettingsSwitch
-            value={chatPull.enabled}
-            disabled={!chatPull.ready}
-            label={t("mobile.settings.conversations.pullInfo")}
-            dark={dark}
-            onValueChange={(enabled) => save("pull", saveChatPullPreference(enabled))}
-          />
-        </SettingsRow>
       </SettingsSection>
       <SettingsSection
         title={t("mobile.settings.conversations.media")}

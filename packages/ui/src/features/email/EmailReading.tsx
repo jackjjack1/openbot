@@ -1,3 +1,4 @@
+import { EMAIL_READER_INPUTS, emailTextSegments } from "@openbot/brand/email-html";
 import {
   canSendFromEmailAddress,
   EMAIL_LIMITS,
@@ -57,7 +58,6 @@ import {
 } from "./EmailParts";
 import type { EmailReplySuggester } from "./EmailSuggestions";
 import { EmailTemplatePreview } from "./EmailTemplateMenu";
-import { EMAIL_READER_INPUTS, emailTextSegments } from "./email-html";
 import {
   EMAIL_KEYS,
   type EmailDraftContent,

@@ -1,10 +1,10 @@
 {
-  "version": "1.4.17",
+  "version": "1.4.18",
   "highlights": [
-    "OpenBot is on CarPlay: talk to your agents by voice, hear new channel messages and start workflows from the car (iOS 26.4+).",
-    "New Home Screen and Lock Screen widgets show who needs you, your agents, the newest replies and the next routines, plus an \"Ask your agent\" widget.",
-    "The chat camera is new, with a zoom dial, document scanning and Camera Control on iPhone 16 and newer.",
-    "Agents can read and log your Apple Health data, and the Dashboard is now in the app.",
-    "Connect Gmail, Drive, Docs, Sheets, Slides and Calendar from the Marketplace, with no Google Cloud setup."
+    "Ask an agent to make a Home Screen widget for you, such as the weather, a goal or a daily count. It can update itself with no agent tokens.",
+    "Agents can check in before a deadline, find a schedule conflict and draft the next step. Choose Quiet, Normal or Active in Settings > Proactivity.",
+    "Read, search, write and archive your email in the app (experimental, for servers with Email on).",
+    "On Android, make OpenBot your default digital assistant and talk to your agent over any app.",
+    "Share text, links, pictures and files from other apps to a channel, not only to an agent."
   ]
 }

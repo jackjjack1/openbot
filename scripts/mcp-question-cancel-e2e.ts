@@ -24,6 +24,7 @@ interface Report {
   cardAfterCancel?: CardState;
   answer?: string;
   cardAfterAnswer?: CardState;
+  cardAfterSkip?: CardState;
   lateAnswers?: string[];
   cardAfterStop?: CardState;
 }
@@ -209,6 +210,20 @@ try {
     responses: { walk: { status: "answered", answers: ["Hold"] } },
   });
   assert.equal(report.lateAnswers?.length, 1, "The agent gets the answer as a late answer.");
+
+  turn = "turn-skip";
+  await askUntilClientGivesUp();
+  const skippedPrompt = registry.pendingPrompts()[0];
+  assert.ok(skippedPrompt?.detached, "The card to skip waits for a late answer.");
+  await runCauseEffect(registry.respondToPrompt({ requestId: skippedPrompt.requestId, answers: { walk: [] } }));
+  report.cardAfterSkip = card(turn);
+  assert.deepEqual(report.cardAfterSkip, { status: "answered", responses: { walk: { status: "skipped" } } });
+  assert.equal(registry.pendingPrompts().length, 0, "The skip closes the card.");
+  assert.deepEqual(
+    report.lateAnswers?.slice(1),
+    ["> Walk now?\n\nI skipped this question."],
+    "The agent gets one late answer that says the question was skipped.",
+  );
 
   turn = "turn-2";
   await askUntilClientGivesUp();

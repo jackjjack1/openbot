@@ -37,6 +37,18 @@ export const messages = {
   "error.import.zipInvalid": "הקובץ שנבחר אינו .zip תקין. אם Grok Bot עדיין שומר אותו, יש להמתין ולבחור אותו שוב.",
   "error.import.entryDamaged": "הקובץ פגום בייצוא.",
   "error.import.foldersSkipped": "{number} קבצים בתיקיות .git ו-node_modules לא נכללים. כלי יכול ליצור אותם מחדש.",
+  "error.import.fullPathsSkipped": {
+    one: "קובץ אחד לא נכלל כי השם שלו הוא נתיב מלא במחשב.",
+    two: "שני קבצים לא נכללים כי השמות שלהם הם נתיבים מלאים במחשב.",
+    other: "{count} קבצים לא נכללים כי השמות שלהם הם נתיבים מלאים במחשב.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: מיומנות אחת לא נכללת כי שם התיקייה שלה הוא נתיב מלא במחשב.",
+    two: "{name}: שתי מיומנויות לא נכללות כי שמות התיקיות שלהן הם נתיבים מלאים במחשב.",
+    other: "{name}: {count} מיומנויות לא נכללות כי שמות התיקיות שלהן הם נתיבים מלאים במחשב.",
+  },
+  "error.import.onlyFullPaths":
+    "כל שמות הקבצים בייצוא הם נתיבים מלאים במחשב, לכן אי אפשר לייבא דבר. צרו את הייצוא מחדש עם סוכן הייצוא של OpenBot.",
   "error.import.empty": "הייצוא ריק.",
   "error.import.remoteZipTooLarge": "כדי לייבא לשרת שהצטרפת אליו, הייצוא חייב להיות קובץ .zip קטן מ-100 MB.",
   "error.import.hostBusy": "השרת קורא ייצואים אחרים. יש לנסות שוב בעוד כמה דקות.",
@@ -93,6 +105,13 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: רק {limit} המיומנויות הראשונות מתוך {total} שלו נמצאות בקובץ, כי לסוכן יכולות להיות {limit} מיומנויות.",
   "error.import.transferFilesGone": "{number} קבצים נמחקו בזמן הייצוא, ולכן הם אינם בקובץ.",
+  "error.import.transferFileBusy":
+    "תוכנה אחרת משתמשת ב-״{item}״, ולכן הייצוא לא יכול לקרוא אותו. יש לסגור את התוכנה ולנסות שוב.",
+  "error.import.transferFileNoAccess": "ל-OpenBot אין הרשאה לקרוא את ״{item}״. יש לשנות את ההרשאות ולנסות שוב.",
+  "error.import.transferFilePathLong":
+    "הנתיב של ״{item}״ ארוך מדי, ולכן הייצוא לא יכול לקרוא אותו. יש להעביר או לשנות את השם כדי לקצר את הנתיב, ולנסות שוב.",
+  "error.import.transferFileUnreadable":
+    "הייצוא לא יכול לקרוא את ״{item}״. יש לסגור את התוכנות שמשתמשות בו או להעביר אותו מהתיקייה הזו, ולנסות שוב.",
   "error.import.transferProviderKey": "{name}: יש להזין שוב את מפתח ה-API שלו בהגדרות.",
   "error.import.transferAgentEnv": "{name}: יש להזין שוב את הערכים של {names} בהגדרות.",
   "error.import.transferMcpValues":
@@ -104,4 +123,5 @@ export const messages = {
   "error.import.transferSharedKept": "{number} קבצים בתיקייה Shared כבר נמצאים כאן, ולכן הם נשמרים כפי שהם.",
   "error.import.transferPartSkipped":
     "לא ניתן היה לייבא חלקים מהקובץ. החלקים האחרים נמצאים בשרת הזה, לכן אל תייבאו את הקובץ שוב.",
+  "error.import.transferStalled": "ההעלאה נעצרה כי השרת לא ענה. בדוק את החיבור ונסה שוב.",
 } as const satisfies PartialTranslation<typeof source>;

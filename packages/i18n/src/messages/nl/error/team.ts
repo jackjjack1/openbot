@@ -51,6 +51,10 @@ export const messages = {
   "error.team.agentNotFound": "Agent niet gevonden.",
   "error.team.routeNotFound": "Route niet gevonden.",
   "error.team.requestFailed": "Verzoek mislukt.",
+  "error.team.browserPageNotOpened":
+    "De browser op de server kon deze pagina niet openen. Controleer of het adres werkt op de server.",
+  "error.team.browserProfileProxyFailed":
+    "De pagina is niet geopend, omdat de proxy van dit browserprofiel niet antwoordt of de aanmelding heeft geweigerd. Een eigenaar of beheerder kan de proxy controleren.",
   "error.team.tooManySignInAttempts": "Te veel inlogpogingen. Probeer het later opnieuw.",
   "error.team.newAddressSignInLimit":
     "Dit e-mailadres heeft nog geen OpenBot-account en krijgt daarom maar een paar inlogcodes. Probeer het later opnieuw.",

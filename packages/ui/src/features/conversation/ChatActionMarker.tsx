@@ -35,7 +35,6 @@ import type {
   ChatActionMarkerStatus,
   RoutineRunCardControls,
   RoutineRunMarkerModel,
-  RoutineRunMarkerTransition,
 } from "../../data";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
@@ -45,7 +44,7 @@ import { routineCards } from "./chat-grouping";
 import { formatChatTimestamp } from "./chat-timestamp";
 import { FeedbackSentCard } from "./FeedbackSentCard";
 import { InstructionsChangeActions } from "./InstructionsChangeActions";
-import { RoutineRunCard } from "./RoutineRunCard";
+import { LegacyRoutineRunCard, RoutineRunCard } from "./RoutineRunCard";
 import { MAIN_THREAD_ID } from "./threads/thread-types";
 
 interface ChatActionMarkerProps {
@@ -128,10 +127,37 @@ function singleMarker(marker: ChatActionMarkerModel): SingleChatActionMarkerMode
     : marker;
 }
 
+function legacyRoutineRun(marker: ChatActionMarkerModel): RoutineRunMarkerModel | undefined {
+  return marker.kind === "routine-run" && !marker.card ? marker : undefined;
+}
+
+function LegacyRoutineRunMarker(props: ChatActionMarkerProps & { run: RoutineRunMarkerModel }) {
+  const toggle = () => {
+    const run = props.run;
+    const onToggle = props.onToggleRoutineRun;
+    return run.expanded !== undefined && onToggle ? () => onToggle(run) : undefined;
+  };
+  const routineShown = () => (props.hasRoutine ? props.hasRoutine(props.run) : props.routineAvailable !== false);
+  return (
+    <LegacyRoutineRunCard
+      run={props.run}
+      failure={props.routineRunFailure}
+      onToggleMessages={toggle()}
+      onOpenThread={props.openRoutineThread?.(props.run.routineId)}
+      onOpenRoutine={routineShown() ? props.onOpenRoutine : undefined}
+    />
+  );
+}
+
 export function ChatActionMarker(props: ChatActionMarkerProps) {
   const cards = createMemo(() => routineCards(props.marker));
+  const otherMarker = () => (
+    <Show when={legacyRoutineRun(props.marker)} fallback={<OtherChatActionMarker {...props} />}>
+      {(run) => <LegacyRoutineRunMarker {...props} run={run()} />}
+    </Show>
+  );
   return (
-    <Show when={cards()} fallback={<OtherChatActionMarker {...props} />}>
+    <Show when={cards()} fallback={otherMarker()}>
       {(runs) => (
         <RoutineRunCard
           runs={runs()}
@@ -221,6 +247,7 @@ function OtherChatActionMarker(props: ChatActionMarkerProps) {
                 number={sent().number}
                 url={sent().url}
                 withdrawn={sent().withdrawn}
+                outcome={sent().outcome}
                 onOpenLink={props.onOpenLink}
                 onWithdraw={
                   props.onWithdrawFeedback
@@ -594,24 +621,6 @@ function SingleChatActionMarker(
 ) {
   const { t, format, sourceText } = useText();
   const label = () => markerLabel(props.marker, t, sourceText);
-  const [historyExpanded, setHistoryExpanded] = createSignal(false);
-  const [historyMounted, setHistoryMounted] = createSignal(false);
-  const toggleHistory = (): void => {
-    const opening = !historyExpanded();
-    setHistoryExpanded(opening);
-    if (opening || prefersReducedMotion()) setHistoryMounted(opening);
-  };
-  const routineHistory = () => (props.marker.kind === "routine-run" ? props.marker.previousTransitions : undefined);
-  const historyId = () =>
-    props.marker.kind === "routine-run" ? `routine-run-history-${props.marker.runId}` : undefined;
-  const messagesRun = () =>
-    props.marker.kind === "routine-run" && props.marker.expanded !== undefined && props.onToggleRoutineRun
-      ? props.marker
-      : undefined;
-  const historyShown = () => {
-    const run = messagesRun();
-    return (run ? run.expanded === true : historyMounted()) && (routineHistory()?.length ?? 0) > 0;
-  };
   const textMessage = () =>
     props.marker.kind === "agent-message" &&
     props.marker.expanded !== undefined &&
@@ -622,12 +631,6 @@ function SingleChatActionMarker(
   const openTextMessage = () => {
     const marker = textMessage();
     return marker?.expanded === true ? marker : undefined;
-  };
-  const failureReason = () => {
-    const marker = props.marker;
-    if (marker.kind !== "routine-run" || marker.status !== "failed") return undefined;
-    const reason = props.routineRunFailure?.(marker.runId);
-    return reason ? sourceText(reason) : undefined;
   };
   return (
     <Marker
@@ -756,24 +759,6 @@ function SingleChatActionMarker(
               />
             )}
           </Show>
-          <Show when={messagesRun()}>
-            {(run) => (
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                class="chat-action-history-toggle"
-                type="button"
-                aria-expanded={run().expanded ? "true" : "false"}
-                aria-label={t(run().expanded ? "chat.marker.hideRunMessages" : "chat.marker.showRunMessages", {
-                  name: run().routineName,
-                })}
-                data-cuelume-tap={run().expanded ? "close" : "open"}
-                onClick={() => props.onToggleRoutineRun?.(run())}
-              >
-                <ChevronDown aria-hidden="true" />
-              </Button>
-            )}
-          </Show>
           <Show when={textMessage()}>
             {(marker) => (
               <AgentMessageTextToggle
@@ -783,48 +768,7 @@ function SingleChatActionMarker(
               />
             )}
           </Show>
-          <Show when={!messagesRun() && (routineHistory()?.length ?? 0) > 0}>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              class="chat-action-history-toggle"
-              type="button"
-              aria-expanded={historyExpanded() ? "true" : "false"}
-              aria-controls={historyId()}
-              aria-label={
-                props.marker.kind === "routine-run"
-                  ? historyExpanded()
-                    ? t("chat.marker.hideHistory", { name: props.marker.routineName })
-                    : t("chat.marker.showHistory", { name: props.marker.routineName })
-                  : historyExpanded()
-                    ? t("chat.marker.hideRoutineHistory")
-                    : t("chat.marker.showRoutineHistory")
-              }
-              data-cuelume-tap={historyExpanded() ? "close" : "open"}
-              onClick={toggleHistory}
-            >
-              <ChevronDown aria-hidden="true" />
-            </Button>
-          </Show>
         </MarkerContent>
-        <Show when={failureReason()}>
-          {(reason) => (
-            <p class="chat-action-marker-reason" title={reason()}>
-              {reason()}
-            </p>
-          )}
-        </Show>
-        <Show when={historyShown() && routineHistory()}>
-          {(transitions) => (
-            <RoutineRunHistory
-              id={historyId()}
-              transitions={transitions()}
-              animated={messagesRun() === undefined}
-              open={messagesRun() !== undefined || historyExpanded()}
-              onClosed={() => setHistoryMounted(historyExpanded())}
-            />
-          )}
-        </Show>
         <Show when={openTextMessage()?.messageId}>
           {(messageId) => <div class="chat-action-message-text">{props.agentMessageText?.(messageId())}</div>}
         </Show>
@@ -874,46 +818,6 @@ function counterpartName(marker: AgentMessageMarkerModel, agents: AgentProfile[]
   const recipients = marker.targetDeliveries;
   if (recipients.length !== 1) return t("chat.marker.agentCount", { count: recipients.length });
   return agentName(agents, recipients[0]?.agentId, t);
-}
-
-function RoutineRunHistory(props: {
-  id: string | undefined;
-  transitions: RoutineRunMarkerTransition[];
-  animated: boolean;
-  open: boolean;
-  onClosed: () => void;
-}) {
-  const { t, format } = useText();
-  return (
-    <div
-      class="chat-action-history-panel"
-      data-state={props.animated ? (props.open ? "open" : "closed") : undefined}
-      inert={!props.open}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && !props.open) props.onClosed();
-      }}
-    >
-      <div class="chat-action-history-clip">
-        <ol id={props.id} class="chat-action-history" aria-label={t("chat.marker.earlierStates")}>
-          <For each={props.transitions} keyed={false}>
-            {(transition, index) => {
-              const previous = () => props.transitions[index - 1];
-              const status = () => routineMarkerStatus(transition().status);
-              return (
-                <li class={`chat-action-history-entry chat-action-history-status-${status()}`}>
-                  <MarkerIcon class="chat-action-history-icon">
-                    <Dynamic component={routineHistoryIcon(transition().status)} aria-hidden="true" />
-                  </MarkerIcon>
-                  <span>{routineHistoryLabel(transition().status, previous()?.status, t)}</span>
-                  <time datetime={transition().timestamp}>{formatMarkerTime(transition().timestamp, t, format)}</time>
-                </li>
-              );
-            }}
-          </For>
-        </ol>
-      </div>
-    </div>
-  );
 }
 
 function HostedSiteTarget(props: {
@@ -1385,30 +1289,6 @@ function routineMarkerStatus(
   if (status === "running") return "in-progress";
   if (status === "succeeded") return "completed";
   return status;
-}
-
-function routineHistoryLabel(
-  status: RoutineRunMarkerTransition["status"],
-  previousStatus: RoutineRunMarkerTransition["status"] | undefined,
-  t: AppTranslate,
-) {
-  if (status === "queued") return t("chat.marker.history.invoked");
-  if (status === "running")
-    return previousStatus === "needs-attention" ? t("chat.marker.history.resumed") : t("chat.marker.history.started");
-  if (status === "needs-attention") return t("chat.marker.history.neededAttention");
-  if (status === "succeeded") return t("chat.marker.history.completed");
-  if (status === "failed") return t("chat.marker.history.failed");
-  if (status === "interrupted") return t("chat.marker.history.interrupted");
-  return t("chat.marker.history.cancelled");
-}
-
-function routineHistoryIcon(status: RoutineRunMarkerTransition["status"]) {
-  if (status === "queued") return Clock3;
-  if (status === "running") return Play;
-  if (status === "needs-attention") return TriangleAlert;
-  if (status === "succeeded") return CircleCheck;
-  if (status === "failed") return X;
-  return CirclePause;
 }
 
 function deliveryStatusLabel(status: QueueDeliveryStatus, t: AppTranslate): string {

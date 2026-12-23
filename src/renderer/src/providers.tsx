@@ -19,6 +19,7 @@ import {
 import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
+import { CUSTOM_PROVIDER_UNREADABLE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-unreadable-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import {
@@ -136,10 +137,13 @@ const Providers = createSimpleContext({
     const hostEditsCustomProviders = createMemo(() =>
       serverSupportsCapability(activeServer(), CUSTOM_PROVIDER_EDIT_CAPABILITY),
     );
+    const hostListsUnreadableProviders = createMemo(() =>
+      serverSupportsCapability(activeServer(), CUSTOM_PROVIDER_UNREADABLE_CAPABILITY),
+    );
     createEffect(
       () => {
         const serverId = providerAdminServerId();
-        return serverId ? `${serverId}:${hostEditsCustomProviders()}` : undefined;
+        return serverId ? `${serverId}:${hostEditsCustomProviders()}:${hostListsUnreadableProviders()}` : undefined;
       },
       (key) => {
         if (key) void hostCustomProviders.refreshCustomProviders().catch(() => undefined);

@@ -37,6 +37,7 @@ import {
 import { sameAgentApartFromMessage, sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
+import { composerKeyboardOffset } from "@/shared/lib/composer-metrics";
 import { haptics } from "@/shared/lib/haptics";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
@@ -119,7 +120,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
 
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const keyboardOffset = Math.max(insets.bottom, 10) - 10;
+  const keyboardOffset = composerKeyboardOffset(insets.bottom);
   const reducedTransparency = useReducedTransparency();
   const liquidGlassAvailable = isLiquidGlassAvailable() && !reducedTransparency;
   const [foreground, muted, fieldBackground, raised, action, actionForeground, background] = useThemeColor([

@@ -13,7 +13,7 @@ import { sortConversationMessages } from "@openbot/contracts/conversation-order"
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import { type CustomWidgetEventAction, customWidgetEvent } from "@openbot/contracts/custom-widgets";
-import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
+import { feedbackIssueUrl, feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentContextState,
   AgentExchangeSummary,
@@ -33,6 +33,7 @@ import type {
   RoutineConversationEventAction,
   RoutineRunStatus,
   SkillConversationEvent,
+  SkillSuggestionEvent,
   TurnRetryOffer,
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
@@ -66,9 +67,11 @@ import {
   settingLinkEvent,
   signInFailureProvider,
   skillConversationEvent,
+  skillSuggestionEvent,
 } from "@openbot/contracts/ipc";
 import { OUTLOOK_MCP_PLUGINS } from "@openbot/contracts/outlook-mcp";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
+import { readFeedbackCardText } from "@openbot/i18n/feedback-card";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { isNextStepContinuationNotice } from "@openbot/team-client/conversation-visibility";
@@ -137,6 +140,7 @@ export type ChatMessage =
   | { id: string; kind: "app-suggestion"; appId: string }
   | { id: string; kind: "proactivity-setting" }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
+  | { id: string; kind: "skill-suggestion"; suggestion: SkillSuggestionEvent; saved: boolean }
   | { id: string; kind: "custom-widget"; action: CustomWidgetEventAction; widgetId: string; name: string }
   | {
       id: string;
@@ -202,6 +206,7 @@ export type ChatMessage =
       failureReason?: string;
       failureLink?: string;
       failureRetry?: TurnRetryOffer;
+      failureOnReply?: true;
       createdAt?: string;
       reactions?: readonly ConversationReaction[] | undefined;
       progress?: true;
@@ -587,6 +592,42 @@ function projectRoutineMarker(
 const aliasedMessages = new WeakMap<ChatMessage, ChatMessage>();
 
 const projectedEvents = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedSkillSuggestions = new WeakMap<ConversationMessage, SkillSuggestionRow>();
+
+type SkillSuggestionRow = Extract<ChatMessage, { kind: "skill-suggestion" }>;
+
+function sameSkillName(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+function skillSuggestionSaved(later: readonly ConversationMessage[], suggestion: SkillSuggestionEvent): boolean {
+  let answers = 0;
+  for (const message of later) {
+    if (message.author === "user") answers += 1;
+    const event = skillConversationEvent(message);
+    if (!event) continue;
+    if (
+      suggestion.action === "create"
+        ? event.action === "created" && (answers === 1 || sameSkillName(event.skillName, suggestion.skillName))
+        : event.skillId === suggestion.skillId
+    )
+      return true;
+  }
+  return false;
+}
+
+function projectSkillSuggestion(sorted: readonly ConversationMessage[], index: number): ChatMessage | null {
+  const message = sorted[index];
+  if (message?.author !== "system") return null;
+  const suggestion = skillSuggestionEvent(message);
+  if (!suggestion) return null;
+  const saved = skillSuggestionSaved(sorted.slice(index + 1), suggestion);
+  const cached = projectedSkillSuggestions.get(message);
+  if (cached?.saved === saved) return cached;
+  const row: SkillSuggestionRow = { id: message.id, kind: "skill-suggestion", suggestion, saved };
+  projectedSkillSuggestions.set(message, row);
+  return row;
+}
 const groupedSkillInstalls = new WeakMap<ChatMessage, ChatMessage>();
 
 type SkillRow = Extract<ChatMessage, { kind: "skill" }>;
@@ -673,7 +714,14 @@ function noticeKind(message: ConversationMessage): NoticeKind | null {
     return { notice: "instructions-change" };
   if (feedbackRequest(message)) return { notice: "feedback-request" };
   const issue = feedbackSentIssue(message);
-  if (issue) return { notice: issue.withdrawn ? "feedback-withdrawn" : "feedback-sent", url: issue.url };
+  if (issue) {
+    const { outcome } = readFeedbackCardText(message.text);
+    const original = outcome?.kind === "known" ? outcome.original : null;
+    return {
+      notice: issue.withdrawn ? "feedback-withdrawn" : "feedback-sent",
+      url: original === null ? issue.url : feedbackIssueUrl(original),
+    };
+  }
   return null;
 }
 
@@ -816,7 +864,7 @@ export function projectChatMessages(
     })),
   );
   let meeting: MeetTranscript<ConversationMessage> | undefined;
-  for (const message of sorted) {
+  for (const [index, message] of sorted.entries()) {
     if (message.author === "system") {
       const next = appendMeetMessage(meeting, message, message.text);
       if (next) {
@@ -858,6 +906,11 @@ export function projectChatMessages(
         result.push(
           projectedMarker(projectedSuggestions, message, () => ({ id: message.id, kind: "app-suggestion", appId })),
         );
+      continue;
+    }
+    const skillSuggestion = projectSkillSuggestion(sorted, index);
+    if (skillSuggestion) {
+      result.push(skillSuggestion);
       continue;
     }
     const signIn = mcpSignInEvent(message);
@@ -1196,11 +1249,20 @@ export function withQuestionContext(rows: ChatMessage[], activeTurnId: string | 
   const thinking = rows.findLast((row) => row.kind === "thinking" && row.turnId === activeTurnId);
   if (thinking?.kind !== "thinking") return rows;
   const turnText = thinking.steps.filter((item) => item.text.trim() && isNarrationItemId(item.id, "codex"));
-  const since = questionContextStart(rows.slice(0, at), activeTurnId);
+  const earlier = rows.slice(0, at);
+  const since = questionContextStart(earlier, activeTurnId);
   const recent = turnText.filter((item) => !since || !item.createdAt || item.createdAt > since);
+  const answered = earlier.findLast(
+    (row) => row.kind === "question" && row.turnId === activeTurnId && Boolean(row.prompt.resolution),
+  );
+  const answeredAt = answered?.kind === "question" ? answered.createdAt : undefined;
+  const afterAnswer = answered
+    ? turnText.filter((item) => answeredAt && item.createdAt && item.createdAt > answeredAt)
+    : turnText;
+  const fallback = afterAnswer.slice(-1);
   const shown = new Set<string>();
   for (const item of turnText) if (item.progress) showsNarration(item.text, shown);
-  const context = (recent.length > 0 ? recent : turnText.slice(-1)).flatMap((step): ChatBubbleMessage[] =>
+  const context = (recent.length > 0 ? recent : fallback).flatMap((step): ChatBubbleMessage[] =>
     step.progress || !showsNarration(step.text, shown)
       ? []
       : [
@@ -1538,36 +1600,84 @@ export function withFailureReasons(
   deliveries: readonly QueueDelivery[],
   agentError?: { message: string; link?: string; retry?: TurnRetryOffer },
 ): ChatMessage[] {
-  const failures = new Map<string, { reason: string; turnId: string | null }>();
+  const failures = new Map<string, TurnFailureDetail>();
   for (const delivery of deliveries) {
     if (delivery.status === "failed" && delivery.error)
-      failures.set(delivery.id, { reason: delivery.error, turnId: delivery.turnId });
+      failures.set(delivery.id, turnFailureDetail(delivery.error, delivery.turnId, agentError));
   }
   if (failures.size === 0) return messages;
-  return messages.map((message) => {
-    if (message.kind !== "message" || message.author !== "user" || message.status !== "failed") return message;
+  const stoppedReplies = new Map<string, number>();
+  messages.forEach((message, index) => {
+    if (message.kind === "message" && message.author === "agent" && message.turnId && stoppedReplyFailed(message))
+      stoppedReplies.set(message.turnId, index);
+  });
+  const reasonOnReply = new Map<number, string>();
+  for (const failure of failures.values()) {
+    const replyIndex = failure.turnId ? stoppedReplies.get(failure.turnId) : undefined;
+    if (replyIndex !== undefined && !failure.link && !failure.retry && !reasonOnReply.has(replyIndex))
+      reasonOnReply.set(replyIndex, failure.reason);
+  }
+  return messages.map((message, index) => {
+    if (message.kind !== "message") return message;
+    const replyReason = reasonOnReply.get(index);
+    if (replyReason !== undefined) return failedBubble(message, { failureReason: replyReason });
+    if (message.author !== "user" || message.status !== "failed") return message;
     const failure = failures.get(message.id);
     if (!failure) return message;
-    const failureReason = failure.reason;
-    const failureLink = agentError?.message === failureReason ? agentError.link : undefined;
-    const failureRetry = failure.turnId && agentError?.retry?.turnId === failure.turnId ? agentError.retry : undefined;
-    let failed = failedBubbles.get(message);
-    if (
-      failed?.kind !== "message" ||
-      failed.failureReason !== failureReason ||
-      failed.failureLink !== failureLink ||
-      failed.failureRetry !== failureRetry
-    ) {
-      failed = {
-        ...message,
-        failureReason,
-        ...(failureLink ? { failureLink } : {}),
-        ...(failureRetry ? { failureRetry } : {}),
-      };
-      failedBubbles.set(message, failed);
-    }
-    return failed;
+    const replyIndex = failure.turnId ? stoppedReplies.get(failure.turnId) : undefined;
+    const onReply =
+      !failure.link && !failure.retry && replyIndex !== undefined && reasonOnReply.get(replyIndex) === failure.reason;
+    return failedBubble(message, {
+      ...(onReply ? { failureOnReply: true as const } : { failureReason: failure.reason }),
+      ...(failure.link ? { failureLink: failure.link } : {}),
+      ...(failure.retry ? { failureRetry: failure.retry } : {}),
+    });
   });
+}
+
+interface TurnFailureDetail {
+  reason: string;
+  turnId: string | null;
+  link: string | undefined;
+  retry: TurnRetryOffer | undefined;
+}
+
+function turnFailureDetail(
+  reason: string,
+  turnId: string | null,
+  agentError: { message: string; link?: string; retry?: TurnRetryOffer } | undefined,
+): TurnFailureDetail {
+  return {
+    reason,
+    turnId,
+    link: agentError?.message === reason ? agentError.link : undefined,
+    retry: turnId && agentError?.retry?.turnId === turnId ? agentError.retry : undefined,
+  };
+}
+
+export function stoppedReplyFailed(message: ChatBubbleMessage): boolean {
+  return message.status === "failed" && !message.imageGeneration && !message.videoGeneration;
+}
+
+function failedBubble(
+  message: Extract<ChatMessage, { kind: "message" }>,
+  failure: Pick<
+    Extract<ChatMessage, { kind: "message" }>,
+    "failureReason" | "failureLink" | "failureRetry" | "failureOnReply"
+  >,
+): ChatMessage {
+  const cached = failedBubbles.get(message);
+  if (
+    cached?.kind === "message" &&
+    cached.failureReason === failure.failureReason &&
+    cached.failureLink === failure.failureLink &&
+    cached.failureRetry === failure.failureRetry &&
+    cached.failureOnReply === failure.failureOnReply
+  )
+    return cached;
+  const failed: ChatMessage = { ...message, ...failure };
+  failedBubbles.set(message, failed);
+  return failed;
 }
 
 function visualReply(message: Parameters<typeof chatVisualReply>[0]): { visual?: { height?: number } } {

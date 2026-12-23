@@ -1,7 +1,7 @@
 import { AppLoadingScreen } from "@openbot/ui/features/account/AppLoadingScreen";
 import { UpdateRequiredScreen } from "@openbot/ui/features/updates/UpdateRequiredScreen";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createSignal, Loading, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Loading, Show, untrack } from "solid-js";
 import { appPort } from "./app-port";
 import { useAuth } from "./features/account/account-context";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
@@ -18,8 +18,11 @@ import { useUpdates } from "./features/updates/updates-context";
 import { WhatsNewOverlay } from "./features/updates/WhatsNewOverlay";
 import { QuitShortcutHint } from "./features/window/QuitShortcutHint";
 import { startsAfterRestart } from "./features/window/restarted-start";
+import { startupWindow } from "./features/window/startup-window";
+import { forgetSavedWindow } from "./features/window/startup-window-store";
 import { useI18n } from "./i18n-context";
-import { AccountLogin, FirstRunFlow, InitialSetup, LanguageStep } from "./lazy-views";
+import { AccountLogin, InitialSetup, LanguageStep, WorkspaceFirstRun } from "./lazy-views";
+import { nativeBrowserPageShown } from "./native-browser-page";
 import { usePlatform } from "./platform";
 import { reportWorkspaceReady } from "./renderer-timing";
 import { startupLoadingScene } from "./startup-animation-preference";
@@ -47,7 +50,16 @@ export function AppAccessGate() {
   const detection = useProviderDetection();
   const settings = useSettings();
   const { joinRemoteDuringSetup, openServerDuringSetup } = useServerSelection();
-  const { servers, activeServerId } = useServers();
+  const { servers, activeServerId, holdVersionNotices } = useServers();
+  const resume = createMemo(() => {
+    const target = setup.firstChat();
+    return target?.action === "resuming" &&
+      !setup.pendingInviteUrl().trim() &&
+      target.serverId === activeServerId() &&
+      target.accountId === auth.visibleSignedInAccount()?.id
+      ? target
+      : undefined;
+  });
   const accountServers = createMemo(() =>
     servers().filter((server) => server.kind === "remote" && server.thisComputer !== true),
   );
@@ -59,6 +71,12 @@ export function AppAccessGate() {
   const splashShownAtMount = !platform.landingPreview && !startsAfterRestart();
   if (!splashShownAtMount) startupSplashPlayed = true;
   const [splashShown, setSplashShown] = createSignal(splashShownAtMount);
+  createEffect(
+    () => splashShown() || nativeBrowserPageShown(),
+    (toastsCovered) => {
+      holdVersionNotices(toastsCovered);
+    },
+  );
   const splashExit = () => {
     if (platform.secondaryWindow) return undefined;
     if (startupSplashPlayed) return "fade";
@@ -80,6 +98,12 @@ export function AppAccessGate() {
       if (complete) languageStep.complete();
     },
   );
+  createEffect(
+    () => auth.centralAuth().status === "signed_out",
+    (signedOut) => {
+      if (signedOut) forgetSavedWindow();
+    },
+  );
   createEffect(started, (ready) => {
     if (ready) performance.mark("openbot:app-started");
   });
@@ -95,7 +119,7 @@ export function AppAccessGate() {
     },
   );
   createEffect(workspaceReady, (ready) => {
-    if (ready && !platform.secondaryWindow && !askedBeforeWorkspace()) reportWorkspaceReady();
+    if (ready && !platform.secondaryWindow && !untrack(askedBeforeWorkspace)) reportWorkspaceReady();
   });
 
   return (
@@ -143,7 +167,7 @@ export function AppAccessGate() {
         >
           {(account) => (
             <Show
-              when={setup.setupState()?.completed}
+              when={setup.setupState()?.completed && !resume()}
               fallback={
                 <Show
                   when={scope.connection.hasContent}
@@ -151,6 +175,7 @@ export function AppAccessGate() {
                     <WorkspaceShell
                       account={account}
                       behindSplash={splashMoving}
+                      splashShown={splashShown}
                       onStartupReady={() => setWorkspaceReady(true)}
                     />
                   }
@@ -160,13 +185,14 @@ export function AppAccessGate() {
                       when={setup.pendingInviteUrl().trim()}
                       fallback={
                         <Loading fallback={<LoadingScreen />}>
-                          <FirstRunFlow
+                          <WorkspaceFirstRun
                             {...setupProviders}
+                            accountId={account().id}
+                            initialName={account().name ?? ""}
+                            resume={resume()}
                             state={
                               setup.setupState() ?? { completed: false, preferredProvider: null, preferredModel: null }
                             }
-                            platform={platform.appInfo()?.platform ?? "darwin"}
-                            onSave={setup.saveSetup}
                             onAnalyticsChoice={(enabled, chosen) =>
                               settings.updateGeneralSettings(
                                 { ...settings.generalSettings(), productAnalytics: enabled },
@@ -194,6 +220,7 @@ export function AppAccessGate() {
                           onPreviewInvite={setup.previewInvite}
                           onJoinRemote={joinRemoteDuringSetup}
                           onLogout={auth.logoutCentralAccount}
+                          onRestartWhenIdle={updates.restartWhenIdle}
                         />
                       </Loading>
                     </Show>
@@ -204,6 +231,7 @@ export function AppAccessGate() {
               <WorkspaceShell
                 account={account}
                 behindSplash={splashMoving}
+                splashShown={splashShown}
                 onStartupReady={() => setWorkspaceReady(true)}
               />
             </Show>
@@ -247,7 +275,8 @@ export function AppAccessGate() {
         <AppLoadingScreen
           label={t("app.loading")}
           title={t("app.loading")}
-          scene={startupLoadingScene()}
+          scene={platform.secondaryWindow ? "quiet" : startupLoadingScene()}
+          appWindow={startupWindow()}
           ready={splashReady()}
           exit={splashExit()}
           onMountViews={() => setSplashOpen(true)}

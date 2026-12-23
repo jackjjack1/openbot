@@ -67,12 +67,12 @@ function phaseOf(result: { self: LinkSideResult; peer: LinkSideResult }) {
 }
 
 export function ServerOpenBotMcpLinkConfirmScreen() {
-  const { t } = useText();
+  const { t, errorMessage } = useText();
   const { serverId, peerId } = useLocalSearchParams<{ serverId: string; peerId: string }>();
   const available = useMcpAccessGate(serverId);
   const links = useServerLinks(serverId);
   const [phase, setPhase] = useState<LinkPhase>("idle");
-  const [sides, setSides] = useState<{ self: LinkSideResult; peer: LinkSideResult } | null>(null);
+  const [sides, setSides] = useState<Awaited<ReturnType<typeof links.change>> | null>(null);
   const self = links.self;
   const peer = links.peers.find((server) => server.id === peerId);
   if (!available) return <McpAccessUnavailable serverId={serverId} />;
@@ -119,6 +119,9 @@ export function ServerOpenBotMcpLinkConfirmScreen() {
       <Typography type="h4" className="text-center">
         {t("mobile.server.incomingMcp.pair", { first: self.name, second: peer.name })}
       </Typography>
+      {phase === "failed" ? (
+        <SettingsNote>{errorMessage(sides?.failure, t("mobile.server.incomingMcp.sideFailed"))}</SettingsNote>
+      ) : null}
       {phase === "idle" ? (
         <SettingsSection
           footer={links.asleep(peer) ? t("mobile.server.incomingMcp.linkAsleep", { name: peer.name }) : null}
@@ -162,7 +165,7 @@ function LinkSideRow({ server, result }: { server: MobileServer; result: LinkSid
         ? t("mobile.server.incomingMcp.linked")
         : result === "waiting"
           ? t("mobile.server.incomingMcp.sideWaiting")
-          : t("mobile.server.incomingMcp.sideFailed");
+          : t("common.statusMessages.failed");
   const mark =
     result === null ? (
       <Spinner size="sm" color={accent} />

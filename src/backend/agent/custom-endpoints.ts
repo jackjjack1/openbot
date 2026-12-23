@@ -135,6 +135,12 @@ export class CustomEndpoints {
     return keys;
   }
 
+  isEndpointModel(modelId: string, provider: AgentProvider): boolean {
+    if (!isCustomProviderHarness(provider)) return false;
+    const separator = modelId.indexOf("/");
+    return separator > 0 && this.#hooks.endpointHarness(modelId.slice(0, separator)) === provider;
+  }
+
   serves(modelId: string, provider: AgentProvider): boolean {
     return this.#releasedAt(modelId, provider) === null;
   }

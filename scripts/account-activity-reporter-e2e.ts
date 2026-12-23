@@ -8,6 +8,8 @@ const OUT = join(ROOT, ".openbot-build", "account-activity-reporter-e2e");
 const NOON_23RD = Date.parse("2026-11-23T11:00:00Z");
 const LATE_23RD = Date.parse("2026-11-23T22:58:00Z");
 const EARLY_24TH = Date.parse("2026-11-23T23:01:00Z");
+const MIDNIGHT_24TH = Date.parse("2026-11-23T23:00:00Z");
+const NOON_24TH = Date.parse("2026-11-24T11:00:00Z");
 const SEND_DEADLINE_MS = 5_000;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -15,7 +17,7 @@ function check(name: string, passed: boolean, detail?: unknown) {
   checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
 }
 
-function harness(start: number) {
+function harness(start: number, dayChangeSpreadMs = 0) {
   let now = start;
   let failNext = 0;
   const sent: string[][] = [];
@@ -28,7 +30,13 @@ function harness(start: number) {
       for (const wake of waiters.splice(0)) wake();
       return failed ? Effect.fail("unavailable") : Effect.succeed(null);
     });
-  const reporter = new AccountActivityReporter({ now: () => now, retryAfterMs: 10, send });
+  const reporter = new AccountActivityReporter({
+    now: () => now,
+    retryAfterMs: 10,
+    dayChangeSpreadMs,
+    random: () => 0.5,
+    send,
+  });
   return {
     reporter,
     send,
@@ -118,6 +126,41 @@ async function main() {
     "an account active on the new day is sent once for that day",
     JSON.stringify(midnight.sent) === JSON.stringify([["bob"], ["ada"]]),
     midnight.sent,
+  );
+
+  const spread = harness(LATE_23RD, 200);
+  spread.reporter.record("ada");
+  await spread.reporter.idle();
+  spread.setNow(MIDNIGHT_24TH);
+  const afterMidnight = spread.nextSend();
+  spread.reporter.record("ada");
+  spread.reporter.record("bob");
+  spread.reporter.record("ada");
+  await spread.reporter.idle();
+  const sentAtMidnight = spread.sent.length - 1;
+  const sentLater = await afterMidnight;
+  await spread.reporter.idle();
+  spread.reporter.record("ada");
+  spread.reporter.record("cy");
+  await spread.reporter.idle();
+  check(
+    "the first report after midnight waits, then goes once, and later reports of the day go at once",
+    sentAtMidnight === 0 &&
+      sentLater &&
+      JSON.stringify(spread.sent) === JSON.stringify([["ada"], ["ada", "bob"], ["cy"]]),
+    { sentAtMidnight, sent: spread.sent },
+  );
+
+  const woken = harness(LATE_23RD, SEND_DEADLINE_MS);
+  woken.reporter.record("ada");
+  await woken.reporter.idle();
+  woken.setNow(NOON_24TH);
+  woken.reporter.record("ada");
+  await woken.reporter.idle();
+  check(
+    "a first report later in the day goes at once",
+    JSON.stringify(woken.sent) === JSON.stringify([["ada"], ["ada"]]),
+    woken.sent,
   );
 
   const hostSent = harness(NOON_23RD);

@@ -331,6 +331,27 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       ),
   );
 
+  readonly hasSpeech = Effect.fn("VoiceTranscription.hasSpeech")(function* (
+    this: VoiceTranscriptionService,
+    pcm: Uint8Array,
+  ) {
+    const fiber = yield* this.#queue
+      .withPermit(
+        Effect.acquireUseRelease(
+          Effect.sync(() => {
+            this.#busy = true;
+          }),
+          () => this.#hasSpeech(pcm),
+          () =>
+            Effect.sync(() => {
+              this.#busy = false;
+            }),
+        ),
+      )
+      .pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
+    return yield* Fiber.join(fiber).pipe(Effect.onInterrupt(() => Fiber.interrupt(fiber)));
+  }).bind(this);
+
   readonly setApiKey = Effect.fn("VoiceTranscription.setApiKey")(function* (
     this: VoiceTranscriptionService,
     provider: DictationKeyProvider,
@@ -626,7 +647,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       Effect.map((answer) => !("speech" in answer) || answer.speech),
       Effect.tapError((error) =>
         Effect.sync(() =>
-          logger.warn("The speech check failed, so the recording is transcribed.", errorCategory(error.cause)),
+          logger.warn("The speech check failed, so the recording counts as speech.", errorCategory(error.cause)),
         ),
       ),
       Effect.orElseSucceed(() => true),

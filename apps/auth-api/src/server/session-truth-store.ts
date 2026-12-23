@@ -88,6 +88,7 @@ export type SessionTruthTicketRead =
       readonly callerHash: string;
       readonly callerUsedAt: number;
       readonly ownerId: string | null;
+      readonly validUntil: number;
     };
 
 export type SessionTruthCheck =
@@ -519,6 +520,7 @@ export class SessionTruthStore {
       callerHash: caller.token_hash,
       callerUsedAt: caller.used_at ?? caller.created_at,
       ownerId: owner?.id ?? null,
+      validUntil: owner === null ? caller.expires_at : Math.min(caller.expires_at, owner.expires_at),
     };
   }
 

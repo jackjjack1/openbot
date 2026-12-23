@@ -34,7 +34,7 @@ const owner = variant({
   channel: fields({ kind: oneOf("channel"), channelId: identifier }),
 });
 
-const routine = fields({
+export const calendarRoutine = fields({
   id: identifier,
   name: string(INPUT_LIMITS.routineName),
   owner,
@@ -68,7 +68,7 @@ const scheduled = fields({
 
 const calendar = fields(
   {
-    routines: list(routine, ROUTINE_CALENDAR_LIMITS.routines),
+    routines: list(calendarRoutine, ROUTINE_CALENDAR_LIMITS.routines),
     history: list(history, ROUTINE_CALENDAR_LIMITS.routines),
     scheduled: list(scheduled, ROUTINE_CALENDAR_LIMITS.routines),
   },

@@ -84,8 +84,9 @@ async function answerFromFastTeammate(mailbox: MailboxStore, agentId: string, re
 async function checkHeldWithoutLaterTurn(mailbox: MailboxStore): Promise<void> {
   const agentId = "agent-no-later-turn";
   const requestId = await askTwoTeammates(mailbox, agentId);
-  await answerFromFastTeammate(mailbox, agentId, requestId);
+  const answerId = await answerFromFastTeammate(mailbox, agentId, requestId);
   assert.equal(mailbox.nextQueued(agentId), null, "The answer waits while the other teammate works.");
+  assert.equal(mailbox.runningTurnEntry(answerId), "group-answer", "The wait has no reason for the sender.");
   report.checks.push("No later turn: the answer of one teammate waits while the other teammate works");
 }
 

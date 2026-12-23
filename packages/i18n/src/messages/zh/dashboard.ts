@@ -115,9 +115,10 @@ export const messages = {
   "dashboard.doc.sent": "已发送给 {agent}。页面尚未变化。",
   "dashboard.doc.prompt.ask": "关于仪表板页面“{title}”（页面 ID {id}）：{request}",
   "dashboard.doc.prompt.comments": "请按照这些评论修改仪表板页面“{title}”（页面 ID {id}）：\n\n{comments}",
-  "dashboard.doc.prompt.comment": "这一部分：\n\n{block}\n\n评论：{comment}",
-  "dashboard.doc.prompt.commentQuote": "这一部分：\n\n{block}\n\n关于这段文字：“{quote}”\n\n评论：{comment}",
-  "dashboard.doc.prompt.choice": "这一部分：\n\n{block}\n\n选择：{choice}（操作 {action}）",
+  "dashboard.doc.prompt.part": "这一部分：\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "评论：{comment}",
+  "dashboard.doc.prompt.commentQuote": "关于这段文字：“{quote}”\n\n评论：{comment}",
+  "dashboard.doc.prompt.choice": "选择：{choice}（操作 {action}）",
   "dashboard.doc.prompt.notes":
     "在仪表板页面“{title}”（页面 ID {id}）上，按照这些选择和评论完成工作。然后重写页面以显示结果：\n\n{notes}",
   "dashboard.doc.prompt.request": "关于整个页面：{request}",

@@ -231,7 +231,7 @@ function CustomProviderPresets({
   );
 }
 
-function showRemoveFailed(cause: unknown) {
+export function showCustomProviderRemoveFailed(cause: unknown) {
   const text = currentText();
   showFailureAlert(
     cause,
@@ -307,7 +307,7 @@ function CustomProviderForm({
   const action = useLeavingAction(
     (cause) => {
       if (removing.current) {
-        showRemoveFailed(cause);
+        showCustomProviderRemoveFailed(cause);
         return;
       }
       void haptics.notification("error");
@@ -478,7 +478,7 @@ function SavedCustomProvider({
   onList: (providers: CustomProviderSummary[]) => Promise<void>;
 }) {
   const { t } = useText();
-  const action = useLeavingAction(showRemoveFailed);
+  const action = useLeavingAction(showCustomProviderRemoveFailed);
   const value = (text: string) => (
     <Typography.Paragraph numberOfLines={1} className="shrink text-grouped-secondary">
       {text}

@@ -21,8 +21,8 @@ import { scheduleOnRN } from "react-native-worklets";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import { knownChannelIcon } from "@/features/channels/model/channel-icons";
-import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { updatePull } from "@/shared/lib/pull-haptics";
 import { useText } from "@/shared/lib/text";
 import type { ChatTarget } from "../model/chat-target";
 import type { ChatMotion } from "./use-chat-motion";
@@ -36,8 +36,6 @@ const ANDROID_HOLD_MS = 350;
 const ANDROID_MOVE = 2;
 const ANDROID_CANCEL = 12;
 const ANDROID_SETTLE = { duration: 350, dampingRatio: 1, reduceMotion: ReduceMotion.System };
-const PULL_STEPS = 12;
-const DISARM_AT = 0.8;
 const RESET = { duration: 200, reduceMotion: ReduceMotion.System };
 
 const RING_SIZE = 44;
@@ -48,12 +46,6 @@ const AVATAR_SIZE = 26;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const POP_UP = { duration: 110, reduceMotion: ReduceMotion.System };
 const POP_DOWN = { duration: 260, dampingRatio: 0.6, reduceMotion: ReduceMotion.System };
-
-function pullHaptic(step: number) {
-  if (step >= PULL_STEPS) void haptics.impact("heavy");
-  else if (step > 0) void haptics.selection();
-  else void haptics.impact("soft");
-}
 
 export function useChatEndPull({
   motion,
@@ -83,16 +75,7 @@ export function useChatEndPull({
   const update = useCallback(
     (moved: number) => {
       "worklet";
-      const next = Math.min(1, Math.max(0, (moved - PULL_DEAD_ZONE) / PULL_DISTANCE));
-      const previousStep = Math.floor(progress.get() * PULL_STEPS);
-      const step = Math.floor(next * PULL_STEPS);
-      const wasArmed = armed.get();
-      const nowArmed = next >= 1 || (wasArmed && next >= DISARM_AT);
-      progress.set(next);
-      armed.set(nowArmed);
-      if (nowArmed && !wasArmed) scheduleOnRN(pullHaptic, PULL_STEPS);
-      else if (wasArmed && !nowArmed) scheduleOnRN(pullHaptic, 0);
-      else if (step > previousStep && step < PULL_STEPS) scheduleOnRN(pullHaptic, step);
+      updatePull(progress, armed, (moved - PULL_DEAD_ZONE) / PULL_DISTANCE);
     },
     [progress, armed],
   );

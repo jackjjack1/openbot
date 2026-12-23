@@ -41,6 +41,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.folders.inShared": "{folder} is in the shared folder, so {agent} can already change it",
   "agentSettings.folders.inFolder": "{folder} is in {parent}, which is already added",
   "agentSettings.folders.protected": "You cannot add {folder}: it holds OpenBot data or the files of other agents",
+  "agentSettings.folders.wholeDrive": "{folder} is a whole drive. Add a folder in it",
   "agentSettings.folders.missing": "{folder} is not a folder on this computer",
   "agentSettings.folders.limit": {
     one: "You can add at most {count} folder",
@@ -82,7 +83,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.backupModels.intro":
     "When {model} reaches its usage limit before {name} starts to write, {name} asks you which model to use.",
   "agentSettings.backupModels.introAutomatic":
-    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
+    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} can also switch when {model} fails with a provider error.",
   "agentSettings.backupModels.ask": "Ask before switching",
   "agentSettings.backupModels.order": "Order",
   "agentSettings.backupModels.listLabel": "Backup models, in order",
@@ -193,11 +194,11 @@ export const messages = defineMessages("agentSettings", {
 
   "agentSettings.newChat.title": "New chat",
   "agentSettings.newChat.description":
-    "The agent starts fresh and can still look up this chat when it needs to. Its setup stays.",
+    "The agent starts fresh in the main chat and can still look up the old messages when it needs to. Side threads and its setup stay.",
   "agentSettings.newChat.button": "Start",
   "agentSettings.newChat.confirmTitle": "Start a new chat with {name}?",
   "agentSettings.newChat.confirmDescription":
-    "The agent starts fresh and can still look up this chat when it needs to. The messages stay visible above a divider. The instructions, model, tools, memories, workspace, and browser do not change.",
+    "The agent starts fresh in the main chat and can still look up the old messages when it needs to. The messages stay visible above a divider. Side threads, instructions, model, tools, memories, workspace, and browser do not change.",
   "agentSettings.newChat.confirm": "Start new chat",
   "agentSettings.newChat.failed": "Could not start a new chat.",
   "agentSettings.newChat.busy": "The agent is working. To start a new chat, wait until it finishes or stop it.",
@@ -252,7 +253,7 @@ export const messages = defineMessages("agentSettings", {
     "Let scripts on the host send messages, run routines, answer questions, and accept or decline approvals",
   "agentSettings.agentNewChat.title": "Agent starts new chats",
   "agentSettings.agentNewChat.description":
-    "Let the agent start a new chat when its chat gets long. It saves notes first.",
+    "Let the agent start a new chat when its chat gets long. It saves notes first. Other agents can also start one for it.",
   "agentSettings.quickAcknowledgement.title": "Show the plan before long tasks",
   "agentSettings.quickAcknowledgement.description": "Before a long task, the agent shows its plan.",
   "agentSettings.emailSendWithoutAsking.title": "Send email without asking",

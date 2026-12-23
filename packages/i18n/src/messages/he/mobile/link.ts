@@ -48,4 +48,24 @@ export const messages = {
   "mobile.link.template.error.loadFailed": "לא ניתן לקרוא את הסוכן המשותף. יש לנסות שוב.",
   "mobile.link.template.error.unsupported":
     "השרת הזה לא יכול להוסיף סוכנים משותפים. יש לעדכן את OpenBot במחשב שמריץ את השרת.",
+  "mobile.link.mcpInstall.signInTitle": "התחבר כדי להוסיף את שרת ה-MCP הזה",
+  "mobile.link.mcpInstall.signInDescription":
+    "סרוק את קוד ה-QR ב-OpenBot במחשב. אחר כך תוכל לבדוק את שרת ה-MCP לפני שתוסיף אותו.",
+  "mobile.link.mcpInstall.description": "קישור חיצוני מבקש להוסיף את שרת ה-MCP ‏{name} בכתובת {url}.",
+  "mobile.link.mcpInstall.notSaved":
+    "OpenBot לא שומר דבר עד שתבדוק את הפרטים ותקיש על הוספה בעמוד הבא. המשך רק אם אתה סומך על הקישור הזה.",
+  "mobile.link.mcpInstall.server.title": "הוספה לשרת",
+  "mobile.link.mcpInstall.server.footer": "מוצגים רק שרתים שבהם אתה יכול לנהל שרתי MCP.",
+  "mobile.link.mcpInstall.server.none":
+    "אינך יכול להוסיף שרתי MCP בשרתים שלך. בקש מבעלים או ממנהל, או עדכן את OpenBot בשרת.",
+  "mobile.link.mcpInstall.refused.title": "לא ניתן להוסיף את שרת ה-MCP הזה",
+  "mobile.link.mcpInstall.refused.config": "הקישור הזה פגום או בתבנית ש-OpenBot לא יכול לקרוא.",
+  "mobile.link.mcpInstall.refused.name": "בקישור הזה אין שם שרת תקין.",
+  "mobile.link.mcpInstall.refused.stdio":
+    "הקישור הזה מבקש להריץ פקודה. קישורים יכולים להוסיף רק שרתי MCP מרוחקים (HTTP). כדי להוסיף פקודה, הוסף את השרת ידנית בהגדרות השרת.",
+  "mobile.link.mcpInstall.refused.transport":
+    "הקישור הזה משתמש בתעבורת SSE. קישורים יכולים להוסיף רק שרתי MCP שמשתמשים ב-Streamable HTTP.",
+  "mobile.link.mcpInstall.refused.credentials":
+    "הקישור הזה מכיל כותרות או ערכי סביבה, למשל מפתחות. OpenBot לא לוקח אותם מקישור. הוסף את השרת ידנית.",
+  "mobile.link.mcpInstall.refused.url": "בקישור הזה אין כתובת שרת http או https תקינה.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -88,10 +88,6 @@ interface MissingBillingDetails {
   draft: BillingDetailsDraft;
 }
 
-export function serverPaymentRequired(server: ServerSummary | undefined | null): boolean {
-  return server?.kind === "remote" && server.paymentRequired === true;
-}
-
 export function createServerPaywall(input: {
   server: () => ServerSummary | undefined;
   subscribe?: ((request: CustomServerCheckoutRequest) => Promise<CustomServerCheckoutResult>) | undefined;

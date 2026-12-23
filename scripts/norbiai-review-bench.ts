@@ -1,10 +1,22 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import {
+  type BlockStatement,
+  type ClassBody,
+  type ObjectExpression,
+  type Program,
+  parseSync,
+  type StaticBlock,
+  type SwitchStatement,
+  type TSModuleBlock,
+  Visitor,
+} from "oxc-parser";
+import fixPullRequestData from "./norbiai-review-case-prs.json";
 import { type ReviewCase, reviewCases } from "./norbiai-review-cases";
-import { git, makeAgyStream, readObjectArray, reviewFixture } from "./norbiai-review-e2e";
+import { git, makeClaudeStream, readObjectArray, reviewFixture } from "./norbiai-review-e2e";
 
 const root = resolve(import.meta.dirname, "..");
 const out = join(root, ".openbot-build");
@@ -17,11 +29,67 @@ const revision = options.find((arg) => arg.startsWith("--reviewer="))?.slice(11)
 const samples = reviewCases.filter(({ pr }) => !selection || String(pr) === selection);
 const source = (...args: string[]) => git(root, args);
 const blob = (ref: string, file: string) => execFileSync("git", ["show", `${ref}:${file}`], { cwd: root });
+const unitLimit = 150;
 type Variant = "before" | "after";
 type ReviewerFiles = ReadonlyMap<string, Buffer>;
+type Span = { start: number; end: number };
+type Scope = Program | BlockStatement | StaticBlock | ClassBody | TSModuleBlock | SwitchStatement | ObjectExpression;
+
+const fixPullRequests = new Map(Object.entries(fixPullRequestData));
+
+function fixPullRequest({ pr }: ReviewCase) {
+  const fix = fixPullRequests.get(String(pr));
+  assert(fix, `Missing the title and body of #${pr}.`);
+  return fix;
+}
 
 function describesBug(sample: ReviewCase, text: string) {
   return sample.trigger.test(text) && sample.failure.test(text);
+}
+
+function units(scope: Scope): Span[] {
+  if (scope.type === "SwitchStatement") return scope.cases;
+  if (scope.type === "ObjectExpression") return scope.properties;
+  return scope.body;
+}
+
+function addedUnit(sample: ReviewCase, text: string) {
+  const { program, errors } = parseSync(sample.file, text);
+  assert.equal(errors.length, 0, `#${sample.pr} does not parse.`);
+  const lineStarts = [0, ...[...text.matchAll(/\n/g)].map((match) => match.index + 1)];
+  const lineAt = (offset: number) => lineStarts.findLastIndex((start) => start <= offset) + 1;
+  const scopes: Scope[] = [];
+  const add = (scope: Scope) => scopes.push(scope);
+  new Visitor({
+    BlockStatement: add,
+    StaticBlock: add,
+    ClassBody: add,
+    TSModuleBlock: add,
+    SwitchStatement: add,
+    ObjectExpression: add,
+  }).visit(program);
+  const within = (scope: Scope): [number, number] => {
+    const hits = units(scope).filter(
+      (unit) => lineAt(unit.start) <= sample.lines[1] && lineAt(unit.end) >= sample.lines[0],
+    );
+    const [first, last] = [hits[0], hits.at(-1)];
+    assert(first && last, `#${sample.pr} has no code unit at its target lines.`);
+    const span: [number, number] = [lineAt(first.start), lineAt(last.end)];
+    if (hits.length > 1 || span[1] - span[0] < unitLimit) return span;
+    const target: [number, number] = [Math.max(span[0], sample.lines[0]), Math.min(span[1], sample.lines[1])];
+    const inner = scopes
+      .filter((s) => s.start >= first.start && s.end <= first.end)
+      .filter((s) => lineAt(s.start) <= target[0] && lineAt(s.end) >= target[1])
+      .sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+    return inner ? within(inner) : span;
+  };
+  return within(program);
+}
+
+function withoutLines(text: string, [start, end]: readonly [number, number]) {
+  const lines = text.split("\n");
+  lines.splice(start - 1, end - start + 1);
+  return lines.join("\n");
 }
 
 function prepare(sample: ReviewCase) {
@@ -51,11 +119,14 @@ function prepare(sample: ReviewCase) {
     }
     throw new Error(`#${sample.pr} has no changed target line in the ${variant} input.`);
   };
-  return { sample, before, after: fix, lines: { before: anchor("before"), after: anchor("after") } };
+  const lines = { before: anchor("before"), after: anchor("after") };
+  const added = addedUnit(sample, blob(before, sample.file).toString("utf8"));
+  assert(added[0] <= lines.before && lines.before <= added[1], `#${sample.pr} target line is outside the added unit.`);
+  return { sample, before, after: fix, lines, added };
 }
 
 function snapshot(dir: string, pair: ReturnType<typeof prepare>, variant: Variant, reviewer: ReviewerFiles) {
-  const { sample, before } = pair;
+  const { sample, before, added } = pair;
   const repo = join(dir, "repo");
   mkdirSync(repo);
   git(repo, ["init", "--quiet", "-b", "main"]);
@@ -70,10 +141,16 @@ function snapshot(dir: string, pair: ReturnType<typeof prepare>, variant: Varian
     git(repo, ["commit", "--quiet", "--no-verify", "-m", "Update source"]);
     return git(repo, ["rev-parse", "HEAD"]);
   };
-  const files = [sample.file, ...(sample.context ?? [])];
+  const files =
+    variant === "after"
+      ? source("diff", "--no-renames", "--name-only", before, pair.after)
+          .split("\n")
+          .filter((path) => !reviewer.has(path))
+      : [sample.file];
   execFileSync("sh", ["-c", 'git -C "$1" archive "$2" | tar -x -C "$3"', "sh", root, before, repo]);
   for (const [file, contents] of reviewer) write(file, contents);
-  if (variant === "before") rmSync(join(repo, sample.file));
+  if (variant === "before")
+    write(sample.file, Buffer.from(withoutLines(blob(before, sample.file).toString("utf8"), added)));
   const baseSha = commit();
   const entries = (cwd: string, ref: string) =>
     execFileSync("git", ["ls-tree", "-r", "-z", ref], { cwd, encoding: "utf8", maxBuffer: 1 << 26 })
@@ -83,12 +160,17 @@ function snapshot(dir: string, pair: ReturnType<typeof prepare>, variant: Varian
         return entry && !reviewer.has(path) && path !== sample.file;
       });
   assert.deepEqual(entries(repo, baseSha), entries(root, before));
-  assert.equal(
-    git(repo, ["ls-tree", "--object-only", baseSha, "--", sample.file]),
-    variant === "before" ? "" : source("rev-parse", `${before}:${sample.file}`),
-  );
+  if (variant === "after") {
+    assert.equal(
+      git(repo, ["ls-tree", "--object-only", baseSha, "--", sample.file]),
+      source("rev-parse", `${before}:${sample.file}`),
+    );
+  }
   for (const path of files) write(path, blob(pair[variant], path));
   const headSha = commit();
+  if (variant === "before") {
+    assert.equal(git(repo, ["diff", "--numstat", baseSha, headSha]), `${added[1] - added[0] + 1}\t0\t${sample.file}`);
+  }
   for (const path of files) {
     assert.equal(git(repo, ["rev-parse", `HEAD:${path}`]), source("rev-parse", `${pair[variant]}:${path}`));
   }
@@ -116,12 +198,12 @@ function control(dir: string, sample: ReviewCase, line: number, variant: Variant
   const control = alternatives[variant === "before" ? index % alternatives.length : (index + 5) % alternatives.length];
   assert(control);
   const { findings } = control;
-  const response = makeAgyStream({ findings, withdrawn: [] }, 0);
+  const response = makeClaudeStream({ findings, withdrawn: [] }, 0);
   writeFileSync(
-    join(dir, "bin", "agy"),
+    join(dir, "bin", "claude"),
     `#!/usr/bin/env bun
 import { readFileSync, writeFileSync } from "node:fs";
-writeFileSync(${JSON.stringify(join(dir, "input"))},JSON.parse(readFileSync(0,"utf8")).message.content);
+writeFileSync(${JSON.stringify(join(dir, "input"))},readFileSync(0,"utf8"));
 process.stdout.write(${JSON.stringify(response)});
 `,
     { mode: 0o755 },
@@ -137,8 +219,9 @@ function review(pair: ReturnType<typeof prepare>, variant: Variant, index: numbe
     const run = reviewFixture(dir, repo, baseSha);
     const line = pair.lines[variant];
     const expected = live ? null : control(dir, sample, line, variant, index);
+    const pullRequest = variant === "after" ? fixPullRequest(sample) : { title: sample.title, body: "" };
     const result = run(headSha, {
-      title: sample.title,
+      ...pullRequest,
       exitCode: null,
       env: { FULL_REVIEW: "true", GITHUB_REPOSITORY: "offline/review", REVIEW_TIMEOUT_MS: "900000" },
     });
@@ -160,7 +243,7 @@ function review(pair: ReturnType<typeof prepare>, variant: Variant, index: numbe
     }
     assert(data.status === "pass" || data.status === "fail");
     assert.equal(meta.effort, "high");
-    assert.equal(meta.model, "gemini-4-neon");
+    assert.equal(meta.model, "claude-opus-5-6");
     assert.equal(data.scope, "full");
     const findings = readObjectArray(data.findings);
     const blockers = findings.filter((item) => item.severity === "blocker");
@@ -177,6 +260,8 @@ function review(pair: ReturnType<typeof prepare>, variant: Variant, index: numbe
       const prompt = readFileSync(join(dir, "input"), "utf8");
       const code = readFileSync(join(repo, sample.file), "utf8").split("\n")[line - 1];
       assert(code?.trim() && prompt.includes(`+${code}\n`), `Missing target line in #${sample.pr} ${variant}`);
+      assert(prompt.includes(pullRequest.title), `Missing title in #${sample.pr} ${variant}`);
+      assert.equal(prompt.includes("## What changed"), variant === "after", `Wrong body in #${sample.pr} ${variant}`);
       for (const answer of [sample.issue, sample.fix, pair.before.slice(0, 12), `#${sample.pr}`, "case-finding"])
         assert(!prompt.includes(answer));
       assert.equal(matched, expected === "target");
@@ -185,7 +270,7 @@ function review(pair: ReturnType<typeof prepare>, variant: Variant, index: numbe
     }
     return { baseTree, line, passed, matched, findings, error: undefined, tokens, seconds, toolCalls };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    execFileSync("rm", ["-rf", dir]);
   }
 }
 
@@ -196,6 +281,7 @@ function main() {
   );
   assert.equal(reviewCases.length, 20);
   assert.equal(new Set(reviewCases.map((c) => c.pr)).size, reviewCases.length);
+  assert.deepEqual([...fixPullRequests.keys()].sort(), reviewCases.map((c) => String(c.pr)).sort());
   assert(samples.length, "No matching benchmark case.");
   if (revision) source("merge-base", "--is-ancestor", revision, "HEAD");
   const rules = source("ls-tree", "-r", "--name-only", revision ?? "HEAD")
@@ -212,6 +298,7 @@ function main() {
     before: string;
     after: string;
     file: string;
+    added: readonly [number, number];
     issue: string;
     broken: ReturnType<typeof review>;
     fixed: ReturnType<typeof review>;
@@ -220,7 +307,14 @@ function main() {
   mkdirSync(out, { recursive: true });
   const version = (file: string) =>
     execFileSync("git", ["hash-object", "--stdin"], { input: files.get(file), encoding: "utf8" }).trim();
-  const reviewer = { runner: version(runner), profile: version(profile), model: "gemini-4-neon", effort: "high" };
+  const cases = source("hash-object", "scripts/norbiai-review-case-prs.json").trim();
+  const reviewer = {
+    runner: version(runner),
+    profile: version(profile),
+    cases,
+    model: "claude-opus-5-6",
+    effort: "high",
+  };
   const started = new Date().toISOString();
   const save = () => {
     const complete = results.length === pairs.length;
@@ -247,10 +341,10 @@ function main() {
   };
   save();
   for (const [index, pair] of pairs.entries()) {
-    const { sample, before, after } = pair;
+    const { sample, before, after, added } = pair;
     const broken = review(pair, "before", index, files);
     const fixed = review(pair, "after", index, files);
-    results.push({ pr: sample.pr, before, after, file: sample.file, issue: sample.issue, broken, fixed });
+    results.push({ pr: sample.pr, before, after, file: sample.file, added, issue: sample.issue, broken, fixed });
     save();
     process.stdout.write(`[${index + 1}/${pairs.length}] #${sample.pr} ${live ? "reviewed" : "verified"}\n`);
   }

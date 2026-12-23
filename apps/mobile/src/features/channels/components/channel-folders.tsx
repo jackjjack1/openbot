@@ -4,6 +4,7 @@ import {
   CHANNEL_FOLDER_LIMIT,
   type ChannelFolderChange,
   type ChannelFolderList,
+  isWholeDrivePath,
 } from "@openbot/contracts/ipc";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -194,7 +195,10 @@ function folderRefusal(change: ChannelFolderChange): string | null {
   if (change.outcome !== "refused") return null;
   const folder = agentFolderName(change.path);
   if (change.refusal === "limit") return text.t("mobile.agent.folders.limit", { count: CHANNEL_FOLDER_LIMIT });
-  if (change.refusal === "protected") return text.t("mobile.agent.folders.protected", { folder });
+  if (change.refusal === "protected")
+    return isWholeDrivePath(change.path)
+      ? text.t("mobile.agent.folders.wholeDrive", { folder })
+      : text.t("mobile.agent.folders.protected", { folder });
   return text.t("mobile.agent.folders.missing", { folder });
 }
 

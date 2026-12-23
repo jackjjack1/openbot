@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Запросы и ответы проходят через OpenBot. OpenBot их не хранит.",
   "server.connection.planEnded": "Тариф для {name} закончился",
   "server.connection.wakeFailed": "Не удалось запустить {name}",
   "server.connection.startTimeout": "{name} не запустился вовремя",
@@ -537,9 +538,11 @@ export const messages = {
     "Удалить этот сервер из сервиса аккаунтов для всех участников. Используйте, когда его компьютер больше недоступен.",
   "server.settings.removeConfirmTitle": "Удалить {name}?",
   "server.settings.removeConfirmDescription":
-    "Сервер будет удалён из сервиса аккаунтов для всех участников, удалённый доступ прекратится. Файлы и чаты на его компьютере останутся. Чтобы снова использовать сервер, зарегистрируйте его с того компьютера.",
+    "Сервер будет удалён из вашего аккаунта на всех ваших устройствах и для всех участников, удалённый доступ прекратится. Файлы и чаты на его компьютере останутся. Чтобы снова использовать сервер, включите «Сделать этот сервер публичным» в разделе Параметры сервера > Участники в приложении OpenBot на том компьютере. Если на том компьютере нет окна OpenBot, запустите на нём openbot mobile-connect. Другим участникам понадобится новое приглашение.",
   "server.settings.removing": "Удаление…",
   "server.settings.removedTitle": "{name} удалён",
+  "server.settings.removedDescription":
+    "Чтобы снова использовать сервер, включите «Сделать этот сервер публичным» в разделе Параметры сервера > Участники в приложении OpenBot на его компьютере. Если на том компьютере нет окна OpenBot, запустите на нём openbot mobile-connect.",
   "server.settings.leaveTitle": "Выйти с сервера",
   "server.settings.leaveDescription":
     "Убрать этот сервер из вашего списка. Сам сервер и его остальные участники остаются.",

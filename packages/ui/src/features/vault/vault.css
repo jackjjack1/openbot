@@ -95,6 +95,13 @@
   align-items: start;
 }
 
+.vault-limit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: var(--openbot-space-3) var(--openbot-space-4);
+  align-items: start;
+}
+
 .vault-wide {
   grid-column: 1 / -1;
 }

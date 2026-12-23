@@ -196,15 +196,20 @@ export async function syncWatchServerPictures(
   return written.some(Boolean);
 }
 
-export function resetWatchServerPictures(): void {
+export function resetWatchPictures(): void {
   foundPictures.clear();
   syncedAgentPictures = null;
   wantedServerPictures = new Set();
   failedServerPictures.clear();
-  try {
-    const folder = Platform.OS === "android" ? androidWatchFolder() : appGroupDirectory(WATCH_SERVER_PICTURE_FOLDER);
-    if (folder?.exists) folder.delete();
-  } catch (error) {
-    supportLog.add("warn", "app", `Watch server pictures not removed: ${supportLogValue(error)}`);
+  const folders =
+    Platform.OS === "android"
+      ? [androidWatchFolder()]
+      : [WATCH_PICTURE_FOLDER, WATCH_SERVER_PICTURE_FOLDER].map(appGroupDirectory);
+  for (const folder of folders) {
+    try {
+      if (folder?.exists) folder.delete();
+    } catch (error) {
+      supportLog.add("warn", "app", `Watch pictures not removed: ${supportLogValue(error)}`);
+    }
   }
 }

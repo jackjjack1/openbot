@@ -640,10 +640,20 @@ try {
   report.turns.toolCalledWithoutList = calledTurn;
   assert.equal(calledTurn.status, "completed", "A turn that ran an OpenBot tool completes.");
   assert.equal(calledTurn.error, null, "A turn that ran an OpenBot tool has no error.");
-  const calledLog = await readJsonl<{ method: string; listed: number | null; called?: boolean | null }>(called.log);
+  const calledLog = await readJsonl<{
+    method: string;
+    listed: number | null;
+    called?: boolean | null;
+    callContentType?: string | null;
+  }>(called.log);
   assert.ok(
     calledLog.some((entry) => entry.method === "session/prompt" && entry.called === true),
     "The fake ran an OpenBot tool over the bridge with no tool list.",
+  );
+  assert.match(
+    calledLog.find((entry) => entry.called === true)?.callContentType ?? "",
+    /^application\/json\b/iu,
+    "A tool call that asks for progress gets a JSON reply.",
   );
   assert.ok(
     calledLog.every((entry) => (entry.listed ?? 0) === 0),

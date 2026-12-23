@@ -1,8 +1,9 @@
 import type { HostTimezoneSettings, OpenBotDesktopApi } from "@openbot/contracts/ipc";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle, SearchSelect } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { Show } from "solid-js";
 import { ServerSettingPendingControl } from "./ServerSettingPendingControl";
+import { defineServerSettingStore, type RunServerSettingAction } from "./server-setting-store";
 
 export type HostTimezoneCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getTimezone" | "setTimezone">;
 
@@ -34,46 +35,24 @@ function zoneNames(locale: string, zone: string): string {
 
 const AUTOMATIC = "automatic";
 
-const lastSettings = new Map<string, HostTimezoneSettings>();
+const createSetting = defineServerSettingStore<HostTimezoneSettings>();
 
 export function ServerTimezoneSetting(
   props: ServerTimezoneOptions & {
     serverId: string;
     disabled: boolean;
     menuMount: HTMLElement | undefined;
-    run: (key: string, action: () => Promise<void>) => Promise<boolean>;
+    run: RunServerSettingAction;
   },
 ) {
-  const { t, errorMessage, locale } = useText();
+  const { t, locale } = useText();
   const calls = (): HostTimezoneCalls => props.calls ?? window.openbot.hostAdmin;
-  const [settings, setSettings] = createSignal<HostTimezoneSettings | null>(null);
-  const [loadError, setLoadError] = createSignal<string | null>(null);
-  let generation = 0;
-
-  createEffect(
-    () => props.serverId,
-    (serverId) => {
-      const current = ++generation;
-      setSettings(lastSettings.get(serverId) ?? null);
-      setLoadError(null);
-      untrack(calls)
-        .getTimezone(serverId)
-        .then(
-          (next) => {
-            if (current !== generation) return;
-            lastSettings.set(serverId, next);
-            setSettings(next);
-          },
-          (error: unknown) => {
-            if (current === generation) {
-              lastSettings.delete(serverId);
-              setSettings(null);
-              setLoadError(errorMessage(error, t("server.settings.timezoneLoadFailed")));
-            }
-          },
-        );
-    },
-  );
+  const { settings, loadError, save } = createSetting({
+    serverId: () => props.serverId,
+    read: (serverId) => calls().getTimezone(serverId),
+    loadFailed: () => t("server.settings.timezoneLoadFailed"),
+    run: (key, action) => props.run(key, action),
+  });
 
   const zones = () => {
     const chosen = settings()?.timezone;
@@ -90,13 +69,7 @@ export function ServerTimezoneSetting(
   function choose(zone: string | null): void {
     const current = settings();
     if (zone === null || !current || zone === (current.timezone ?? AUTOMATIC)) return;
-    const serverId = props.serverId;
-    const request = ++generation;
-    void props.run("timezone", async () => {
-      const next = await calls().setTimezone(zone === AUTOMATIC ? null : zone, serverId);
-      lastSettings.set(serverId, next);
-      if (request === generation) setSettings(next);
-    });
+    save("timezone", (serverId) => calls().setTimezone(zone === AUTOMATIC ? null : zone, serverId));
   }
 
   return (

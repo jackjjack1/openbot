@@ -3,6 +3,7 @@
 import {
   decodeAgentImportResult,
   decodeInstanceTransferResult,
+  decodeInstanceTransferUploadProgress,
   decodeRemoteInstanceTransferResult,
 } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
@@ -75,4 +76,33 @@ describe("instance transfer result decoding", () => {
       decodeRemoteInstanceTransferResult({ ...TRANSFER_RESULT, agents: [], signIn: ["claude", "Not An Id"] }),
     ).toThrow("Invalid transfer result.");
   });
+});
+
+describe("instance transfer progress decoding", () => {
+  it("keeps upload progress without a copy step", () => {
+    expect(decodeInstanceTransferUploadProgress({ serverId: "server-1", sent: 1, total: 2 })).toEqual({
+      serverId: "server-1",
+      sent: 1,
+      total: 2,
+    });
+  });
+
+  it("keeps the step and the source server of a copy", () => {
+    const progress = {
+      serverId: "server-1",
+      sent: 0,
+      total: 0,
+      copy: { fromServerId: "server-2", step: "preparing" },
+    };
+    expect(decodeInstanceTransferUploadProgress(progress)).toEqual(progress);
+  });
+
+  it.each([{ fromServerId: "server-2", step: "other" }, { step: "preparing" }, "preparing"])(
+    "rejects a copy that this build does not know: %j",
+    (copy) => {
+      expect(() => decodeInstanceTransferUploadProgress({ serverId: "server-1", sent: 0, total: 0, copy })).toThrow(
+        "Invalid transfer upload progress.",
+      );
+    },
+  );
 });

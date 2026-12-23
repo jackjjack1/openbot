@@ -15,6 +15,14 @@ const setup = (sessionId: string | undefined) => ({
   models: { availableModels: [{ modelId: MODEL, name: "Big Pickle" }], currentModelId: MODEL },
 });
 const failing = new Set<string>();
+const UNMARKED = {
+  "Unmarked summary.": { before: FULL_TOKENS, summary: "## Goal\n- Unmarked summary text", used: FULL_TOKENS },
+  "Unmarked refusal.": { before: FULL_TOKENS, summary: "", used: 0 },
+  "Unmarked cut.": { before: FULL_TOKENS, summary: "## Goal\n- Unmarked summary text", used: 0 },
+  "Unmarked uncounted.": { before: 0, summary: "## Goal\n- Unmarked summary text", used: 0 },
+};
+type UnmarkedCompaction = (typeof UNMARKED)[keyof typeof UNMARKED];
+const unmarked = new Map<string, UnmarkedCompaction>();
 let sessions = 0;
 let compactions = 0;
 
@@ -40,6 +48,13 @@ serveFakeAcpAgent({
       compactions += 1;
       const failed = failing.has(sessionId);
       logEntry({ event: "compact", sessionId, blocks: blocks.length, text: first, failed });
+      const old = unmarked.get(sessionId);
+      if (old) {
+        if (old.summary) peer.say(sessionId, old.summary);
+        peer.update(sessionId, { sessionUpdate: "usage_update", used: old.used, size: WINDOW_TOKENS });
+        peer.reply(request, { stopReason: "end_turn" });
+        return;
+      }
       peer.update(sessionId, {
         sessionUpdate: "session_info_update",
         _meta: {
@@ -58,9 +73,14 @@ serveFakeAcpAgent({
     }
     const text = blocks.map((block) => block.text ?? "").join(" ");
     if (text.includes("Fail first.")) failing.add(sessionId);
+    for (const [name, compaction] of Object.entries(UNMARKED))
+      if (text.includes(name)) unmarked.set(sessionId, compaction);
     logEntry({ event: "prompt", sessionId, text: text.slice(-120) });
     peer.say(sessionId, "Done.");
-    peer.update(sessionId, { sessionUpdate: "usage_update", used: FULL_TOKENS, size: WINDOW_TOKENS });
+    const used = text.includes("After the summary.")
+      ? COMPACTED_TOKENS
+      : (unmarked.get(sessionId)?.before ?? FULL_TOKENS);
+    peer.update(sessionId, { sessionUpdate: "usage_update", used, size: WINDOW_TOKENS });
     peer.reply(request, { stopReason: "end_turn" });
   },
 });

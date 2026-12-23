@@ -224,6 +224,8 @@ export const messages = {
   "sidebar.delete.title": "Usunąć {name}?",
   "sidebar.delete.agentDescription":
     "To usunie agenta i jego rozmowę OpenBot z aplikacji. Jego kolejka, wspomnienia, rutyny i obszar roboczy zostaną usunięte. Historia przechowywana osobno przez połączonego dostawcę CLI nie zostanie usunięta.",
+  "sidebar.delete.agentDescriptionWithProviderHistory":
+    "To usunie agenta i jego rozmowę OpenBot z aplikacji. Jego kolejka, wspomnienia, rutyny i obszar roboczy zostaną usunięte. Historia jego czatów przechowywana przez połączonego dostawcę CLI też zostanie usunięta. Codex tylko archiwizuje swoje czaty, a część historii dostawcy może zostać.",
   "sidebar.delete.channelDescription":
     "To zatrzyma kanał. Jego historia zostanie w sekcji „Usunięte kanały” tylko do podglądu. Można go stamtąd przywrócić. Agenci należący do kanału zostaną zachowani.",
   "sidebar.delete.sectionDescription":

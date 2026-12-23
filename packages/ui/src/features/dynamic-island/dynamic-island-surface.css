@@ -552,6 +552,11 @@
   gap: var(--openbot-space-3);
 }
 
+.dynamic-island-message-first-panel .ui-dynamic-island-identity-description {
+  white-space: pre-line;
+  -webkit-line-clamp: 5;
+}
+
 .dynamic-island-message-first-unread {
   color: var(--openbot-text-muted);
   font-size: var(--openbot-text-sm);

@@ -42,6 +42,7 @@ export const messages = defineMessages("conversation", {
   "conversation.direct.send": "Send direct message",
   "conversation.header.settings": "View agent settings",
   "conversation.header.mainChat": "Open main chat",
+  "conversation.newChat.mainChatStarted": "New chat started in the main chat. This side thread did not change.",
   "conversation.header.resumeRemote": "Resume remote control",
   "conversation.header.openRemote": "Open remote control",
   "conversation.header.publish": "Publish agent",
@@ -50,6 +51,10 @@ export const messages = defineMessages("conversation", {
   "conversation.header.modelsUnavailable": "Models are available after an agent CLI connects.",
   "conversation.header.modelNextTurn": "After this turn",
   "conversation.header.modelNextTurnDetail": "{running} finishes this turn. {next} starts with the next one.",
+  "conversation.header.modelAfterThreads": "After side threads",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} starts when the side threads finish. Until then, new messages wait.",
+  "conversation.header.modelKeepRunning": "Keep {running}",
   "conversation.sidePanel.label": "Side panel",
   "conversation.sidePanel.open": "Open side panel",
   "conversation.sidePanel.close": "Close side panel",

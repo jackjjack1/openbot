@@ -1,4 +1,4 @@
-import type { BrowserTab } from "@openbot/contracts/ipc";
+import type { BrowserTab, BrowserTabLabel } from "@openbot/contracts/ipc";
 
 export interface BrowserHistoryEntry {
   url: string;
@@ -102,6 +102,21 @@ function tabRow(tab: BrowserTab): BrowserSuggestion {
     url: tab.url,
     tabId: tab.id,
   };
+}
+
+export function browserTabsInProfile(
+  tabs: readonly BrowserTab[],
+  activeTab: BrowserTab | undefined,
+  profileForTab: ((tab: BrowserTab) => BrowserTabLabel | undefined) | undefined,
+): readonly BrowserTab[] {
+  if (!profileForTab) return tabs;
+  if (!activeTab) return [];
+  const activeProfile = profileForTab(activeTab);
+  return tabs.filter((tab) => {
+    const profile = profileForTab(tab);
+    if (profile?.name !== activeProfile?.name) return false;
+    return profile?.name !== null || tab.ownerAgentId === activeTab.ownerAgentId;
+  });
 }
 
 const MAX_ROWS = 8;

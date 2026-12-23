@@ -2,6 +2,7 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import type { CustomProviderChanges } from "../custom-provider-changes";
 import {
   parseDeleteCustomProvider,
+  parseRemoveUnreadableCustomProvider,
   parseSaveCustomProvider,
   parseUpdateCustomProvider,
 } from "./custom-provider-inputs";
@@ -14,6 +15,10 @@ export function customProviderIpcHandlers(changes: CustomProviderChanges): Pick<
       save: payloadHandler(parseSaveCustomProvider, (input) => runCauseEffect(changes.save(input))),
       delete: payloadHandler(parseDeleteCustomProvider, ({ id }) => runCauseEffect(changes.remove(id))),
       update: payloadHandler(parseUpdateCustomProvider, (input) => runCauseEffect(changes.update(input))),
+      listUnreadable: handler(() => changes.listUnreadable()),
+      removeUnreadable: payloadHandler(parseRemoveUnreadableCustomProvider, ({ key }) =>
+        runCauseEffect(changes.removeUnreadable(key)),
+      ),
     },
   };
 }

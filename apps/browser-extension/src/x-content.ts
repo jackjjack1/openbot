@@ -201,6 +201,13 @@ function reset(button: HTMLElement) {
 
 const clip = (text: string, limit: number) => (text.length > limit ? `${text.slice(0, limit - 1)}…` : text);
 const webAddress = (value: string) => /^https?:\/\//u.test(value);
+const xPictureAddress = (value: string) => /^https:\/\/pbs\.twimg\.com\//u.test(value);
+
+function mediaAddress(element: Element): string {
+  if (element instanceof HTMLImageElement) return element.src;
+  if (element instanceof HTMLVideoElement && xPictureAddress(element.poster)) return element.poster;
+  return "";
+}
 
 function readPost(element: Element): XPost {
   const author = query(element, "postAuthor");
@@ -220,7 +227,7 @@ function readPost(element: Element): XPost {
     text: clip(text instanceof HTMLElement ? text.innerText : "", X_PAYLOAD_LIMITS.text),
     article: clip(article instanceof HTMLElement ? article.innerText : "", X_PAYLOAD_LIMITS.text),
     media: queryAll(element, "media")
-      .map((image) => (image instanceof HTMLImageElement ? image.src : ""))
+      .map(mediaAddress)
       .filter((source) => source.length <= X_PAYLOAD_LIMITS.url && webAddress(source))
       .slice(0, X_PAYLOAD_LIMITS.media),
   };

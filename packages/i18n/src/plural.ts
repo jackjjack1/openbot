@@ -43,6 +43,7 @@ const BUILT_IN_RULES: Readonly<Record<string, PluralRule>> = {
     if (absolute === 1 || (absolute > 0 && absolute < 1)) return "one";
     return absolute === 2 ? "two" : "other";
   },
+  id: invariant,
   it: romancePlural,
   ja: invariant,
   ko: invariant,

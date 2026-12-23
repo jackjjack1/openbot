@@ -113,9 +113,10 @@ export const messages = {
   "dashboard.doc.sent": "ส่งถึง {agent} แล้ว หน้ายังไม่เปลี่ยน",
   "dashboard.doc.prompt.ask": "เกี่ยวกับหน้าแดชบอร์ด “{title}” (ID หน้า {id}): {request}",
   "dashboard.doc.prompt.comments": "เปลี่ยนหน้าแดชบอร์ด “{title}” (ID หน้า {id}) ตามความคิดเห็นเหล่านี้:\n\n{comments}",
-  "dashboard.doc.prompt.comment": "ในส่วนนี้:\n\n{block}\n\nความคิดเห็น: {comment}",
-  "dashboard.doc.prompt.commentQuote": "ในส่วนนี้:\n\n{block}\n\nเกี่ยวกับข้อความนี้: “{quote}”\n\nความคิดเห็น: {comment}",
-  "dashboard.doc.prompt.choice": "ในส่วนนี้:\n\n{block}\n\nตัวเลือก: {choice} (การดำเนินการ {action})",
+  "dashboard.doc.prompt.part": "ในส่วนนี้:\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "ความคิดเห็น: {comment}",
+  "dashboard.doc.prompt.commentQuote": "เกี่ยวกับข้อความนี้: “{quote}”\n\nความคิดเห็น: {comment}",
+  "dashboard.doc.prompt.choice": "ตัวเลือก: {choice} (การดำเนินการ {action})",
   "dashboard.doc.prompt.notes":
     "ในหน้าแดชบอร์ด “{title}” (ID หน้า {id}) ให้ทำตามตัวเลือกและความคิดเห็นเหล่านี้ จากนั้นเขียนหน้าใหม่เพื่อแสดงผลลัพธ์:\n\n{notes}",
   "dashboard.doc.prompt.request": "เกี่ยวกับทั้งหน้า: {request}",
