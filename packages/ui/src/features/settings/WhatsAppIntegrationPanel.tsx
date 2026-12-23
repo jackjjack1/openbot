@@ -315,35 +315,22 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                       note={note(connection())}
                       busy={props.busy}
                       canReconnect={!needsNewLink(connection())}
+                      offersReconnect={reconnects.offers(connection())}
                       action={
-                        <>
-                          <Show when={reconnects.offers(connection())}>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={props.busy}
-                              aria-label={rowLabel(t("connector.whatsapp.reconnect"), numberName(connection()))}
-                              onClick={() => reconnects.reconnect(connection())}
-                            >
-                              {t("connector.whatsapp.reconnect")}
-                            </Button>
-                          </Show>
-                          <Show when={needsNewLink(connection())}>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={props.busy}
-                              aria-label={rowLabel(t("connector.whatsapp.linkAgain"), numberName(connection()))}
-                              onClick={() => openDialog("number")}
-                            >
-                              {t("connector.whatsapp.linkAgain")}
-                            </Button>
-                          </Show>
-                        </>
+                        <Show when={needsNewLink(connection())}>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={props.busy}
+                            aria-label={rowLabel(t("connector.whatsapp.linkAgain"), numberName(connection()))}
+                            onClick={() => openDialog("number")}
+                          >
+                            {t("connector.whatsapp.linkAgain")}
+                          </Button>
+                        </Show>
                       }
-                      onReconnect={() => props.onReconnect(connection().workspaceId)}
+                      onReconnect={() => reconnects.reconnect(connection())}
                       onSetEnabled={(enabled) => props.onSetEnabled(connection().workspaceId, enabled)}
                       onDisconnect={() => setDisconnecting(connection())}
                     />
