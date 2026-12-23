@@ -3360,7 +3360,8 @@ export class TurnLifecycle {
             isRefusedGeminiToken(source.provider, message) ||
             this.#mayHoldError(agentId, errorTurnId, context.causeCode))
         ) {
-          this.#failoverTurns.set(errorTurnId, { message: shownMessage, context, ...(link ? { link } : {}) });
+          const heldMessage = workspaceCredits === null ? shownMessage : message;
+          this.#failoverTurns.set(errorTurnId, { message: heldMessage, context, ...(link ? { link } : {}) });
           return;
         }
         if (

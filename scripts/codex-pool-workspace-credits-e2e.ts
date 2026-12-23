@@ -33,11 +33,16 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const MARK = "CREDITS-OUT";
 const CREDITS_TEXT = "Your workspace is out of credits. Add credits to continue.";
 const SHOWN_CREDITS_TEXT = sourceText("error.provider.codexWorkspaceNoCredit");
+const MEMBER_CREDITS_TEXT =
+  "Your workspace is out of credits. Ask your workspace owner to refill in order to continue.";
+const SHOWN_MEMBER_CREDITS_TEXT = sourceText("error.provider.codexWorkspaceMemberNoCredit");
 const BACKED_MODEL = "gpt-6-sol";
+const MEMBER_MODEL = "gpt-6-terra";
 const BACKUP_MODEL = "gpt-6-astra";
 const CATALOG = [
   { model: "gpt-6-luna", displayName: "GPT-6 Luna" },
   { model: BACKED_MODEL, displayName: "GPT-6 Sol" },
+  { model: MEMBER_MODEL, displayName: "GPT-6 Terra" },
   { model: BACKUP_MODEL, displayName: "GPT-6 Astra" },
 ];
 
@@ -90,7 +95,9 @@ const answer = (message) => {
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       return setTimeout(() => {
         if (empty) {
-          const error = { message: ${JSON.stringify(CREDITS_TEXT)}, codexErrorInfo: "usageLimitExceeded" };
+          const error = params.model === ${JSON.stringify(MEMBER_MODEL)}
+            ? { message: ${JSON.stringify(MEMBER_CREDITS_TEXT)} }
+            : { message: ${JSON.stringify(CREDITS_TEXT)}, codexErrorInfo: "usageLimitExceeded" };
           write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
           return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error } } });
         }
@@ -289,13 +296,9 @@ try {
     aloneResult,
   );
 
+  const backupModels = { automatic: true, order: [{ provider: "codex" as const, model: BACKUP_MODEL }] };
   const backed = await create("Backed", BACKED_MODEL);
-  await runCauseEffect(
-    agents.updateAgent({
-      agentId: backed,
-      backupModels: { automatic: true, order: [{ provider: "codex", model: BACKUP_MODEL }] },
-    }),
-  );
+  await runCauseEffect(agents.updateAgent({ agentId: backed, backupModels }));
   const backedResult = await runEmptyWorkspaceTurn("Backup model", backed);
   pass(
     "The switch to the backup model names the ChatGPT workspace in place of the raw provider text",
@@ -303,6 +306,17 @@ try {
       backedResult.switchErrors.length > 0 &&
       backedResult.switchErrors.every((text) => text === SHOWN_CREDITS_TEXT),
     backedResult,
+  );
+
+  const member = await create("Member", MEMBER_MODEL);
+  await runCauseEffect(agents.updateAgent({ agentId: member, backupModels }));
+  const memberResult = await runEmptyWorkspaceTurn("Member with a backup model", member);
+  pass(
+    "The switch to the backup model tells a workspace member to ask the workspace owner",
+    memberResult.status === "completed" &&
+      memberResult.switchErrors.length > 0 &&
+      memberResult.switchErrors.every((text) => text === SHOWN_MEMBER_CREDITS_TEXT),
+    memberResult,
   );
 
   await runCauseEffect(accounts.setPool("codex", { leftOut: [] }));
