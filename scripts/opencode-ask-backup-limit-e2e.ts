@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
-import { idleAgentBrowser as browser, installFakeAgent, waitForProvider } from "./provider-fakes/host";
+import {
+  idleAgentBrowser as browser,
+  installFakeAgent,
+  readJsonl,
+  waitForProvider,
+  writeProviderReport,
+} from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-ask-backup-limit-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-ask-limit-"));
@@ -164,19 +170,8 @@ interface CaseReport {
 
 const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
 
-function prompts(): { model: string; spent: boolean }[] {
-  let text = "";
-  try {
-    text = readFileSync(logPath, "utf8");
-  } catch {
-    return [];
-  }
-  return text
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
-    .filter((entry) => entry.event === "prompt");
-}
+const prompts = async () =>
+  (await readJsonl<{ event: string; model: string }>(logPath)).filter((entry) => entry.event === "prompt");
 
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
@@ -223,7 +218,7 @@ try {
       }),
     );
     const since = events.length;
-    const before = prompts().length;
+    const before = (await prompts()).length;
     const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "LIMIT-NOW" }));
     const deliveryId = receipt.deliveries[0]?.id;
     assert.ok(deliveryId, `${entry.name}: the message has a delivery`);
@@ -240,9 +235,7 @@ try {
       outcome,
       deliveryStatus: status(),
       model: store.list().find((candidate) => candidate.id === agent.id)?.model,
-      promptedModels: prompts()
-        .slice(before)
-        .map((prompt) => prompt.model),
+      promptedModels: (await prompts()).slice(before).map((prompt) => prompt.model),
       errors: errorsFor(agent.id, since),
       passed: false,
     };
@@ -269,7 +262,7 @@ try {
         return value === "completed" || value === "failed" ? value : null;
       });
       assert.equal(result.sentToBackup, "completed", `${entry.name}: "Send to" runs the held message`);
-      assert.equal(prompts().at(-1)?.model, BACKUP, `${entry.name}: the held message ran on the backup`);
+      assert.equal((await prompts()).at(-1)?.model, BACKUP, `${entry.name}: the held message ran on the backup`);
       assert.equal(held(agent.id), false, `${entry.name}: the card closes after "Send to"`);
     }
     result.passed = true;
@@ -279,8 +272,7 @@ try {
   report.error = error instanceof Error ? error.message : String(error);
   process.exitCode = 1;
 } finally {
-  mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  await writeProviderReport(OUT, report);
   await runCauseEffect(agents.stop()).catch(() => {});
   await rm(root, { recursive: true, force: true });
 }
