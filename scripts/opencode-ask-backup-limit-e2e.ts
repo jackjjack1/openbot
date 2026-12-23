@@ -4,9 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { installFakeAgent } from "./provider-fakes/host";
+import { idleAgentBrowser as browser, installFakeAgent, waitForProvider } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-ask-backup-limit-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-ask-limit-"));
@@ -152,28 +150,6 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
 interface CaseReport {
   name: string;
   expected: Expected;
@@ -187,16 +163,6 @@ interface CaseReport {
 }
 
 const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
-}
 
 function prompts(): { model: string; spent: boolean }[] {
   let text = "";
@@ -249,7 +215,7 @@ try {
         initialMessage: "Hello.",
       }),
     );
-    await waitFor(`${entry.name}: the first turn`, () => idle(agent.id));
+    await waitForProvider(`${entry.name}: the first turn`, () => idle(agent.id));
     await runCauseEffect(
       agents.updateAgent({
         agentId: agent.id,
@@ -262,7 +228,7 @@ try {
     const deliveryId = receipt.deliveries[0]?.id;
     assert.ok(deliveryId, `${entry.name}: the message has a delivery`);
     const status = () => mailbox.getDelivery(deliveryId)?.delivery.status;
-    const outcome = await waitFor(`${entry.name}: the limit outcome`, (): Expected | null => {
+    const outcome = await waitForProvider(`${entry.name}: the limit outcome`, (): Expected | null => {
       if (status() === "completed") return "backup";
       if (status() === "failed") return "error";
       if (status() === "queued" && held(agent.id)) return "held";
@@ -298,7 +264,7 @@ try {
           leaveUsageLimit: true,
         }),
       );
-      result.sentToBackup = await waitFor(`${entry.name}: the held message on the backup`, () => {
+      result.sentToBackup = await waitForProvider(`${entry.name}: the held message on the backup`, () => {
         const value = status();
         return value === "completed" || value === "failed" ? value : null;
       });
