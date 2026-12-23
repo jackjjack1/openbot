@@ -48,7 +48,7 @@ import { listManagedSkillsForChat, MANAGED_SKILL_SLUGS } from "./managed-skill-s
 import { listFolderSkills, listHomeFolderSkills } from "./skill-folder-discovery";
 import {
   FINDER_METADATA_FILE,
-  inspectArchive,
+  inspectSkillFile,
   inspectSkillMarkdown,
   isRuntimeCacheFile,
   isRuntimeCacheFolder,
@@ -460,10 +460,10 @@ export class SkillMarketplaceService {
       if (sha256(bundle) !== detail.bundleSha256)
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.bundleMismatch")) });
       const readable = isLocalSkillId(detail.id) ? yield* skillSync(() => withQuotedFrontmatter(bundle)) : bundle;
-      const archive = yield* skillSync(() => inspectArchive(readable));
-      if (!isSkillSlugOfName(detail.slug, archive.name))
+      const { files, names, executable } = yield* skillSync(() => readSkillArchive(readable));
+      const { name } = yield* skillSync(() => inspectSkillFile(files["SKILL.md"], names));
+      if (!isSkillSlugOfName(detail.slug, name))
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.metadataMismatch")) });
-      const { files, executable } = yield* skillSync(() => readSkillArchive(readable));
       const children = packChildren(detail.slug, files);
       const folders = skillFolders(detail.slug, files, children);
       const hashes = fileHashes(files);

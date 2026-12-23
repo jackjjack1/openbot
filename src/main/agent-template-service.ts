@@ -38,7 +38,7 @@ import type { CentralAuthOperationError } from "./central-auth-effects";
 import type { LocalSkillLibrary } from "./local-skill-library";
 import { MANAGED_SKILL_SLUGS } from "./managed-skill-service";
 import type { SkillMarketplaceFailure } from "./skill-marketplace-service";
-import { inspectSkillMarkdown, normalizedFiles } from "./skill-package";
+import { inspectSkillMarkdown, readSkillArchive } from "./skill-package";
 
 function snapshotProblemText(problem: AgentTemplateSnapshotProblem): string {
   switch (problem.kind) {
@@ -244,9 +244,9 @@ export class AgentTemplateService {
         const { slug } = yield* templateSync(() => inspectSkillMarkdown(skill.markdown));
         const current = localSkills.find((candidate) => candidate.slug === slug);
         if (!current) continue;
-        const text = new TextDecoder().decode(
-          normalizedFiles(yield* library.bundle(current.id, current.version).pipe(toAgentTemplateFailure))["SKILL.md"],
-        );
+        const bundle = yield* library.bundle(current.id, current.version).pipe(toAgentTemplateFailure);
+        const { files } = yield* templateSync(() => readSkillArchive(bundle, (name) => name === "SKILL.md"));
+        const text = new TextDecoder().decode(files["SKILL.md"]);
         existingSkills.set(slug, { id: current.id, revision: current.version, sameText: text === skill.markdown });
       }
       let avatar: AvatarImageInput | null = null;

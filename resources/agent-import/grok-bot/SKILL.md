@@ -149,7 +149,7 @@ Field rules:
 | `title` | Optional. 120 characters or fewer. |
 | `description` | Required. The agent's instructions, 2,000 characters or fewer. If they are longer, write the full text to `agents/<key>/files/INSTRUCTIONS.md`, set `files`, and put a summary here that tells the agent to read `imported/INSTRUCTIONS.md`. |
 | `avatar` | Path or `null`. |
-| `skills` | Up to 32 folder paths. Each folder has `SKILL.md` at its root, which starts with YAML frontmatter that has `name` (80 characters or fewer) and `description`. Each skill folder is 10 MB and 200 files or fewer. |
+| `skills` | Up to 32 folder paths. Each folder has `SKILL.md` at its root, which starts with YAML frontmatter that has `name` (80 characters or fewer) and `description`. Each skill folder is 50 MB and 1,000 files or fewer. |
 | `routines` | Up to 64. `name` is 80 characters or fewer. `instruction` is the prompt that runs. `timezone` is an IANA name, such as `America/New_York`. |
 | `memories` | Up to 64 strings, 500 characters or fewer each. |
 | `files` | Folder path or `null`. OpenBot copies it to `imported/` in the agent's workspace. |

@@ -858,10 +858,16 @@ export class InstanceTransferService {
         const shared: NonNullable<TransferManifestFile["sharedSkills"]> = [];
         let size = 0;
         for (const skill of skills.slice(0, TRANSFER_SHARED_SKILLS)) {
-          const files = normalizedFiles(yield* port.bundle(skill.id, skill.version));
+          const unpacked = yield* Effect.result(
+            port.bundle(skill.id, skill.version).pipe(
+              Effect.mapError(archiveFailure),
+              Effect.flatMap((bundle) => archiveSync(() => normalizedFiles(bundle))),
+            ),
+          );
+          const files = Result.isSuccess(unpacked) ? unpacked.success : {};
           const names = Object.keys(files).sort();
           const path = `${LIBRARY_FOLDER}/${skill.slug}`;
-          if (names.some((name) => isUnsafeArchivePath(`${path}/${name}`))) {
+          if (names.length === 0 || names.some((name) => isUnsafeArchivePath(`${path}/${name}`))) {
             warnings.push(sourceText("error.import.transferSharedSkillsSkipped"));
             continue;
           }

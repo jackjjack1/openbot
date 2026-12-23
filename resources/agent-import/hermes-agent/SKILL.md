@@ -126,7 +126,7 @@ Field rules:
 | `title` | Optional. 120 characters or fewer. |
 | `description` | Required. 2,000 characters or fewer. |
 | `avatar` | `null`. Hermes profiles have no avatar. |
-| `skills` | Up to 32 folder paths. Each folder has `SKILL.md` at its root, which starts with YAML frontmatter that has `name` (80 characters or fewer) and `description`. Each skill folder is 10 MB and 200 files or fewer. |
+| `skills` | Up to 32 folder paths. Each folder has `SKILL.md` at its root, which starts with YAML frontmatter that has `name` (80 characters or fewer) and `description`. Each skill folder is 50 MB and 1,000 files or fewer. |
 | `routines` | Up to 64. `name` is 80 characters or fewer: the job's `name`, or the first words of its prompt. `instruction` is the job's `prompt`. `timezone` is the computer's IANA time zone, such as `Europe/Warsaw`. |
 | `memories` | Up to 64 strings, 500 characters or fewer each. |
 | `files` | `agents/<key>/files` or `null`. OpenBot copies it to `imported/` in the agent's workspace. |

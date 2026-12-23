@@ -979,6 +979,14 @@ try {
   for (let index = 1; index < largeSkillFiles; index += 1)
     largeSkill[`photos/${index}.bin`] = new Uint8Array(randomBytes(50 * 1024));
   await runCauseEffect(source.library.createFromBundle(fflate.zipSync(largeSkill)));
+  const brokenBundle = fflate.zipSync({
+    ...fflate.unzipSync(skillBundle("Broken kit", "Use the script.")),
+    "scripts/run.txt": fflate.strToU8("run ".repeat(200)),
+  });
+  const brokenKit = await runCauseEffect(source.library.createFromBundle(brokenBundle));
+  const scriptName = "scripts/run.txt";
+  brokenBundle[Buffer.from(brokenBundle).indexOf(scriptName) + scriptName.length] = 0xff;
+  await writeFile(join(source.library.root, brokenKit.id, String(brokenKit.version), "bundle.zip"), brokenBundle);
 
   const logoPath = join(root, "server-logo.png");
   const logoBytes = Buffer.from(
@@ -1224,6 +1232,12 @@ try {
     "a shared skill that no agent has moves",
     targetSkills.some((skill) => skill.slug === "style-guide"),
     JSON.stringify(targetSkills.map((skill) => skill.slug)),
+  );
+  pass(
+    "a damaged shared skill gives a warning and does not stop the export",
+    exported.warnings.some((warning) => /shared skill/iu.test(warning)) &&
+      !targetSkills.some((skill) => skill.slug === "broken-kit"),
+    JSON.stringify(exported.warnings),
   );
   const photoDesk = targetSkills.find((skill) => skill.slug === "photo-desk");
   const movedPhotos = photoDesk

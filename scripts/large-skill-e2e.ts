@@ -179,6 +179,14 @@ try {
     assert.throws(() => inspectArchive(zipSync(zeros)), { message: TOO_LARGE });
   });
 
+  await scenario("a ZIP with a damaged file is not saved", async () => {
+    const bundle = zipSync({ ...skillFiles("damaged", 1, 1), "scripts/run.txt": text("run ".repeat(200)) });
+    const name = "scripts/run.txt";
+    bundle[Buffer.from(bundle).indexOf(name) + name.length] = 0xff;
+    assert.ok(Exit.isFailure(await Effect.runPromiseExit(library.createFromBundle(bundle))));
+    assert.equal((await Effect.runPromise(library.list())).length, 1);
+  });
+
   await scenario("a GitHub skill with 216 files and 20 MB is previewed and installed", async () => {
     const files = skillFiles("github-large", 216, 20 * MEGABYTE);
     addToRepository("skills/github-large", files);

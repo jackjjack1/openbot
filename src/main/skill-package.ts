@@ -92,7 +92,7 @@ export function inspectSkillMarkdown(markdown: string): SkillPackageInfo {
 }
 
 export function inspectArchive(bytes: Uint8Array): SkillPackageInfo {
-  const { files, names } = readSkillArchive(bytes, (name) => name === "SKILL.md");
+  const { files, names } = readSkillArchive(bytes);
   return inspectSkillFile(files["SKILL.md"], names);
 }
 
