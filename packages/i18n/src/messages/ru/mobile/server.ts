@@ -402,12 +402,12 @@ export const messages = {
   "mobile.server.threads.stop": "Остановить ветку",
   "mobile.server.threads.close": "Архивировать",
   "mobile.server.threads.reopen": "Восстановить",
-  "mobile.server.threads.closedNote": "Эта ветка в архиве. Восстановите её, чтобы отправить сообщение.",
   "mobile.server.threads.queued": "Сообщения, ожидающие в этой ветке",
   "mobile.server.threads.failedTitle": "Ветка завершилась с ошибкой",
   "mobile.server.threads.failedBody": "Провайдер не указал причину. Отправьте сообщение, чтобы повторить попытку.",
   "mobile.server.threads.messagePlaceholder": "Сообщение в ветку",
   "mobile.server.threads.continuePlaceholder": "Продолжить ветку",
+  "mobile.server.threads.restorePlaceholder": "Отправьте сообщение, чтобы восстановить ветку",
   "mobile.server.threads.notFound": "Этой ветки больше нет на сервере.",
   "mobile.server.threads.error.start": "Не удалось начать ветку.",
   "mobile.server.threads.error.send": "Не удалось отправить сообщение в ветку.",
@@ -1307,6 +1307,8 @@ export const messages = {
     "Уже идёт другая привязка. Дождитесь её завершения и повторите попытку.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot не может связаться с WhatsApp. Проверьте подключение к интернету.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp не принял подключение от OpenBot. Подождите несколько минут и повторите попытку.",
   "mobile.server.connectors.whatsapp.tryAgain": "Повторить",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Этот новый агент отвечает на сообщения для OpenBot на {number} и на каждом номере, который вы привяжете позже.",
@@ -1472,6 +1474,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Добавить аккаунт по коду",
   "mobile.server.providers.addAccountWithKey": "Добавить аккаунт по API-ключу",
   "mobile.server.providers.accountFailedTitle": "Не удалось изменить аккаунт",
+  "mobile.server.providers.accountSignInAgain": "Войти снова",
   "mobile.server.providers.accountSignInWithCode": "Войти по коду",
   "mobile.server.providers.accountsKeyHint":
     "Каждый агент использует один аккаунт. Выберите его в настройках агента. Новому аккаунту нужен API-ключ этого аккаунта.",
@@ -2308,6 +2311,10 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "Обнови карточку панели «{title}» (ID {id}) актуальными данными.",
   "mobile.server.dashboard.changeFailed": "Изменение панели не сохранено.",
   "mobile.server.dashboard.tryAgain": "Попробуйте ещё раз.",
+  "mobile.server.dashboard.dataTable": "Таблица с данными",
+  "mobile.server.dashboard.pageStatic":
+    "Показано без скриптов и внешнего контента, потому что внешний контент на этом сервере выключен.",
+  "mobile.server.dashboard.quote": "Цитировать",
   "mobile.server.providers.updateAllFailedTitle": "Некоторые обновления не запустились",
   "mobile.server.route.googleApps": "Приложения Google",
   "mobile.server.googleApps.unsupported":

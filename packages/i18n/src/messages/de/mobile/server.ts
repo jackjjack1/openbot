@@ -354,14 +354,13 @@ export const messages = {
   "mobile.server.threads.stop": "Thread stoppen",
   "mobile.server.threads.close": "Archivieren",
   "mobile.server.threads.reopen": "Wiederherstellen",
-  "mobile.server.threads.closedNote":
-    "Dieser Thread ist archiviert. Stelle ihn wieder her, um eine Nachricht zu senden.",
   "mobile.server.threads.queued": "Nachrichten, die in diesem Thread warten",
   "mobile.server.threads.failedTitle": "Der Thread ist fehlgeschlagen",
   "mobile.server.threads.failedBody":
     "Der Anbieter hat keinen Grund genannt. Sende eine Nachricht, um es erneut zu versuchen.",
   "mobile.server.threads.messagePlaceholder": "Nachricht an den Thread",
   "mobile.server.threads.continuePlaceholder": "Thread fortsetzen",
+  "mobile.server.threads.restorePlaceholder": "Zum Wiederherstellen Nachricht senden",
   "mobile.server.threads.notFound": "Dieser Thread ist nicht mehr auf dem Server.",
   "mobile.server.threads.error.start": "Der Thread konnte nicht gestartet werden.",
   "mobile.server.threads.error.send": "Die Nachricht konnte nicht an den Thread gesendet werden.",
@@ -1229,6 +1228,8 @@ export const messages = {
     "Eine andere Verknüpfung läuft. Warte, bis sie endet, und versuche es dann erneut.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot kann WhatsApp nicht erreichen. Prüfe die Internetverbindung.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp hat die Verbindung von OpenBot nicht angenommen. Warte ein paar Minuten und versuche es dann erneut.",
   "mobile.server.connectors.whatsapp.tryAgain": "Wiederholen",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Dieser neue Agent beantwortet die Nachrichten für OpenBot unter {number} und unter jeder Nummer, die du später verknüpfst.",
@@ -1394,6 +1395,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Konto mit Code hinzufügen",
   "mobile.server.providers.addAccountWithKey": "Konto mit API-Schlüssel hinzufügen",
   "mobile.server.providers.accountFailedTitle": "Das Konto konnte nicht geändert werden",
+  "mobile.server.providers.accountSignInAgain": "Erneut anmelden",
   "mobile.server.providers.accountSignInWithCode": "Mit Code anmelden",
   "mobile.server.providers.accountsKeyHint":
     "Jeder Agent nutzt ein Konto. Wähle es in den Einstellungen des Agenten. Ein neues Konto braucht einen API-Schlüssel dieses Kontos.",
@@ -2142,6 +2144,10 @@ export const messages = {
     "Aktualisiere die Dashboard-Karte „{title}“ (ID {id}) mit aktuellen Daten.",
   "mobile.server.dashboard.changeFailed": "Die Änderung am Dashboard wurde nicht gespeichert.",
   "mobile.server.dashboard.tryAgain": "Versuche es erneut.",
+  "mobile.server.dashboard.dataTable": "Datentabelle",
+  "mobile.server.dashboard.pageStatic":
+    "Ohne Skripte und externe Inhalte angezeigt, weil externe Inhalte auf diesem Server aus sind.",
+  "mobile.server.dashboard.quote": "Zitieren",
   "mobile.server.providers.updateAllFailedTitle": "Einige Updates wurden nicht gestartet",
   "mobile.server.route.googleApps": "Google-Apps",
   "mobile.server.googleApps.unsupported":

@@ -1,4 +1,4 @@
-import type { AgentEvent, TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import { type AgentEvent, type CodexLiveModel, isCodexLiveModel, type TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   askGeminiLiveVoice,
@@ -13,23 +13,26 @@ import { createSignal } from "solid-js";
 import type { CodexLivePort } from "../conversation/stores/codex-live-conversation-store";
 import type { GeminiLivePort } from "../conversation/stores/gemini-live-conversation-store";
 
-function storedFlag(storageKey: string) {
-  let unsavedPreference: boolean | undefined;
+function storedPreference<Value extends string | boolean>(
+  storageKey: string,
+  decode: (stored: string | null) => Value,
+) {
+  let unsavedPreference: { readonly value: Value } | undefined;
 
-  function read(): boolean {
-    if (unsavedPreference !== undefined) return unsavedPreference;
+  function read(): Value {
+    if (unsavedPreference !== undefined) return unsavedPreference.value;
     try {
-      return window.localStorage.getItem(storageKey) === "true";
+      return decode(window.localStorage.getItem(storageKey));
     } catch {
-      return false;
+      return decode(null);
     }
   }
 
-  const [value, setValue] = createSignal(read());
+  const [preference, setPreference] = createSignal<{ readonly value: Value }>({ value: read() });
 
   function readStorageIntoSignal(event: StorageEvent): void {
     if (event.key !== null && event.key !== storageKey) return;
-    setValue(read());
+    setPreference({ value: read() });
   }
 
   if (typeof window !== "undefined") {
@@ -39,21 +42,34 @@ function storedFlag(storageKey: string) {
     });
   }
 
-  function set(enabled: boolean): void {
+  function set(value: Value): void {
     try {
-      window.localStorage.setItem(storageKey, String(enabled));
+      window.localStorage.setItem(storageKey, String(value));
       unsavedPreference = undefined;
     } catch {
-      unsavedPreference = enabled;
+      unsavedPreference = { value };
     }
-    setValue(enabled);
+    setPreference({ value });
   }
 
-  return { value, set };
+  return { value: () => preference().value, set };
 }
 
-const codexLive = storedFlag("openbot:web-live-voice");
-const geminiLive = storedFlag("openbot:web-gemini-live-voice");
+const isStoredTrue = (stored: string | null) => stored === "true";
+const codexLive = storedPreference("openbot:web-live-voice", isStoredTrue);
+const geminiLive = storedPreference("openbot:web-gemini-live-voice", isStoredTrue);
+const codexLiveModel = storedPreference<CodexLiveModel | "automatic">("openbot:web-live-voice-model", (stored) =>
+  isCodexLiveModel(stored) ? stored : "automatic",
+);
+
+export function webLiveModel(): CodexLiveModel | null {
+  const model = codexLiveModel.value();
+  return isCodexLiveModel(model) ? model : null;
+}
+
+export function setWebLiveModel(model: CodexLiveModel | null): void {
+  codexLiveModel.set(model ?? "automatic");
+}
 
 export function useWebLiveVoice(): () => boolean {
   return codexLive.value;
@@ -76,14 +92,17 @@ export function setWebGeminiLive(enabled: boolean): void {
 export function webLiveVoicePort(
   request: () => TeamApiRequest,
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void,
+  liveModel: () => CodexLiveModel | null,
 ): CodexLivePort {
   return {
-    startLive: (input) =>
-      runTeamEffect(
-        startLiveVoice(request(), { agentId: input.agentId, sdp: input.sdp }).pipe(
+    startLive: (input) => {
+      const model = liveModel();
+      return runTeamEffect(
+        startLiveVoice(request(), { agentId: input.agentId, sdp: input.sdp, ...(model ? { model } : {}) }).pipe(
           Effect.mapError((error) => error.cause),
         ),
-      ),
+      );
+    },
     stopLive: (input) =>
       runTeamEffect(stopLiveVoice(request(), input.sessionId).pipe(Effect.mapError((error) => error.cause))),
     onLiveEvent: (listener) =>

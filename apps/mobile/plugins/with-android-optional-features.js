@@ -1,6 +1,14 @@
 const { withAndroidManifest } = require("expo/config-plugins");
 
-const OPTIONAL_FEATURES = ["android.hardware.screen.portrait", "android.hardware.wifi"];
+const OPTIONAL_FEATURES = [
+  "android.hardware.bluetooth",
+  "android.hardware.camera",
+  "android.hardware.camera.autofocus",
+  "android.hardware.location",
+  "android.hardware.microphone",
+  "android.hardware.screen.portrait",
+  "android.hardware.wifi",
+];
 
 /** @param {import('expo/config-plugins').AndroidManifest} manifest */
 function markFeaturesOptional(manifest) {

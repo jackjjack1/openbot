@@ -21,6 +21,8 @@ export const messages = {
     "{provider} heeft de verbinding verloren, dus OpenBot heeft het proces beëindigd.",
   "error.provider.acpModelLimited":
     "{provider} kan dit model nu niet uitvoeren. Probeer het zo opnieuw, of kies een ander model.",
+  "error.provider.acpStopUnfinished":
+    "{provider} heeft een gestopte beurt niet afgerond, dus OpenBot heeft het proces beëindigd.",
   "error.provider.acpSettingsTimedOut": "{provider} reageerde niet op tijd. Probeer het zo opnieuw.",
   "error.provider.acpPlanUsedUp":
     "{provider} meldt dat je abonnement op is. Kies een ander model of upgrade je {provider}-abonnement.",
@@ -236,6 +238,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "Codex op deze computer gebruikt een andere modelaanbieder, en die aanbieder gebruikt geen ChatGPT-aanmelding of OpenAI-API-sleutel. ChatGPT-agents kunnen die aanbieder nu gebruiken. Zet de modelaanbieder van Codex terug op OpenAI om je ChatGPT-account te gebruiken.",
   "error.provider.signInExpired": "Je inlog bij {provider} is verlopen. Log opnieuw in om door te gaan.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude kan zijn aanmelding niet vernieuwen omdat zijn map {path} niet beschikbaar is. Sluit de schijf met deze map aan, of geef de koppeling een andere naam zodat Claude een nieuwe map kan maken. Probeer het daarna opnieuw.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude kan zijn aanmelding niet vernieuwen omdat het niet in zijn map {path} kan schrijven. Geef je gebruikersaccount schrijftoegang tot deze map en stuur je bericht daarna opnieuw.",
   "error.provider.cliActivateFailed": "OpenBot kon de beheerde CLI niet activeren.",
   "error.provider.noMainlandChinaSignIn": "{provider} heeft geen aanmelding voor het Chinese vasteland.",
   "error.provider.cliNewVersionNotStarted": "De nieuwe versie is niet gestart.",
@@ -364,6 +370,8 @@ export const messages = {
     "{provider} voerde enkele stappen uit en beëindigde de beurt daarna zonder antwoord. Vraag de agent wat hij deed voordat je hetzelfde verzoek opnieuw stuurt.",
   "error.provider.stepsWithoutAnswer":
     "{provider} voerde enkele stappen uit, maar gaf geen antwoord. Vraag de agent wat hij deed voordat je het opnieuw probeert.",
+  "error.provider.routineNoReport":
+    "{provider} voerde enkele stappen uit, maar stuurde geen rapport. Open de run om te zien wat de agent deed voordat je de routine opnieuw start.",
   "error.provider.acpRefusedNoReason": "{provider} stopte zonder antwoord. Stuur het bericht opnieuw.",
   "error.provider.channelNoAnswer":
     "{provider} beëindigde de beurt zonder antwoord. Klik in het kanaal op Doorgaan om de taak opnieuw uit te voeren, of op Opnieuw toewijzen om hem aan een ander lid te geven.",
@@ -580,6 +588,8 @@ export const messages = {
     "OpenCode heeft het verzoek geweigerd zonder de oorzaak te geven. Dit kan gebeuren in een lange chat of na een modelwijziging. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Blijft de fout, kies dan een ander model of een lager niveau.",
   "error.provider.opencodeInputRefused":
     "Het model heeft de inhoud van deze chat geweigerd zonder de oorzaak te geven. Een bestand in de chat, zoals een pdf of een afbeelding, kan de oorzaak zijn. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Stuur je bericht opnieuw zonder het bestand, of kies een ander model.",
+  "error.provider.opencodeImageRequestCancelled":
+    "De modelprovider heeft het verzoek met je afbeelding gestopt zonder de oorzaak te geven. OpenBot zet deze chat voort zonder de afbeelding. Stuur je bericht opnieuw zonder de afbeelding, of kies een model dat afbeeldingen kan lezen.",
   "error.provider.opencodeCompactionFailed":
     "Het model kon deze lange chat niet samenvatten om ruimte te maken in het contextvenster. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Probeer het opnieuw. Blijft de fout, kies dan een sterker model.",
   "error.provider.museMcpStartupFault":
@@ -707,6 +717,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "Dit {provider}-account is al verbonden.",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google heeft een {provider}-account gebruikt dat al verbonden is. Google gebruikt het account waarmee je in je webbrowser bent ingelogd. Kies Account toevoegen met code om een ander account toe te voegen, en kies daarna het account op de Google-pagina.",
+  "error.provider.accountNeedsSignIn":
+    "Dit {provider}-account staat al in de lijst ({account}), maar je moet er opnieuw mee inloggen. Kies Opnieuw inloggen bij dit account in Serverinstellingen → Aanbieders.",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google heeft een {provider}-account gebruikt dat al in de lijst staat ({account}), maar waarmee je opnieuw moet inloggen. Kies Opnieuw inloggen bij dit account. Kies Account toevoegen met code om een ander account toe te voegen, en kies daarna het account op de Google-pagina.",
   "error.provider.accountDefault": "Het eerste {provider}-account kan niet worden verwijderd.",
   "error.provider.accountUsesKey":
     "Dit {provider}-account gebruikt de opgeslagen API-sleutel en heeft geen inlog. Wijzig de sleutel in Serverinstellingen → Aanbieders.",

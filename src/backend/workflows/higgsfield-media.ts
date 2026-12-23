@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
+  type McpServerConfig,
   WORKFLOW_MEDIA_MODE_OPTION,
   type WorkflowMediaCreditBalance,
   type WorkflowMediaInput,
@@ -96,6 +97,10 @@ const callTool = (client: Client, name: string, args: McpToolArguments) =>
         : Effect.succeed(answer),
     ),
   );
+
+export function isHiggsfieldServer({ transport, url }: Pick<McpServerConfig, "transport" | "url">): boolean {
+  return transport === "http" && URL.canParse(url) && new URL(url).hostname === HIGGSFIELD_MCP_HOST;
+}
 
 function isHiggsfieldMedia(value: string): boolean {
   if (!isHttps(value)) return false;

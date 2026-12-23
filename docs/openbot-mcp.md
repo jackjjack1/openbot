@@ -100,6 +100,8 @@ When one account owns two or more servers, the owner or an admin of those server
   saves a link. The panel shows which saved links fail the check. You can always turn them off.
 - A sleeping hosted server links when it is online again. Open the panel again to finish the link.
 - Turn off the switch to unlink. Calls stop at once on each server that is online.
+- When a tool call fails, the error says if the call did not run or if its answer did not arrive. In the
+  second case, check the result before you repeat the call, and use the same `requestId`.
 
 ## Use the local command instead
 

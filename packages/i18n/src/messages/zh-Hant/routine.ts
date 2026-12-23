@@ -121,6 +121,7 @@ export const messages = {
     other: "已跳過超過 {count} 次：未在計劃時間執行",
   },
   "routine.history.ranLate": "晚於計劃，{time} 才執行",
+  "routine.history.nothingNew": "沒有新內容",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "無法載入 Webhook 請求。",
   "routine.card.running": { other: "正在執行 {count} 個自動化任務" },

@@ -126,6 +126,7 @@ export const messages = {
     other: "Mais de {count} puladas: não executadas no horário agendado",
   },
   "routine.history.ranLate": "Executada com atraso às {time}",
+  "routine.history.nothingNew": "Nada de novo",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Não foi possível carregar as requisições do webhook.",
   "routine.card.running": { one: "Executando {count} rotina", other: "Executando {count} rotinas" },

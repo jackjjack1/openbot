@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "답변을 보냈어요",
   "prompt.question.skipped": "건너뜀",
   "prompt.question.privateAnswer": "비공개 답변",
+  "prompt.question.copyUnsent": "보내지 않은 답변 복사",
   "prompt.question.next": "다음",
   "prompt.question.cancel": "질문 취소",
   "prompt.question.privatePlaceholder": "비공개 답변을 입력하세요",

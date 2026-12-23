@@ -31,6 +31,7 @@ import { browserRefusesPasskeys } from "../browser-tools";
 import type { HomeSkill } from "../home-skills";
 import { PASSWORD_MANAGER_BRAND_NAMES } from "../password-vault";
 import { COMPUTER_USE_GUIDE_URI, piComputerUseGuideStep } from "../pi-mcp-names";
+import { MACOS_UNRESOLVED_WINDOW_RULE } from "./client-computer-tools";
 import {
   OPENBOT_GROUP_CHAT_RULE,
   OPENBOT_HONESTY_AND_COMPLETION_RULE,
@@ -77,9 +78,6 @@ const ROUTINE_NO_TAKEOVER_RULE = "In a routine run, report a required sign-in in
 const BACKGROUND_REFUSAL_RULE =
   " After background_unavailable, read the window again. If the action did not happen, do only that action again with delivery_mode foreground: turning on Computer Use allows this. Do not say that an app is unavailable before this.";
 
-const MACOS_UNRESOLVED_WINDOW_RULE =
-  " When a read has degraded_reason ax_window_unresolved, or a pixel action is refused with reason window_never_read, the driver kept no screenshot frame for that window: call get_window_state on it again with include_accessibility_tree false and include_screenshot true, and take x,y from that screenshot.";
-
 const MACOS_IPHONE_MIRRORING_RULE =
   " iPhone Mirroring ignores clicks and scrolls sent to its window, in both delivery modes, and still answers unverifiable. To tap or scroll on the mirrored iPhone, use scope desktop, which reaches only the main display: when the mirror window is on another display, move it to the main display with set_window_frame, or ask the user in one plain sentence to drag it there. Before each click or scroll, call bring_to_front with the mirror's pid and window_id, because desktop input goes to the window in front. Then take x,y from get_desktop_state, use click or scroll with scope desktop and no pid or window_id, and read the window again.";
 
@@ -95,7 +93,7 @@ function browserTakeoverExample(platform: NodeJS.Platform) {
 
 function inputRefusalRules(platform: NodeJS.Platform, onWayland: boolean, foregroundInput: boolean): string {
   if (platform === "darwin")
-    return MACOS_UNRESOLVED_WINDOW_RULE + MACOS_IPHONE_MIRRORING_RULE + BACKGROUND_REFUSAL_RULE;
+    return ` ${MACOS_UNRESOLVED_WINDOW_RULE}${MACOS_IPHONE_MIRRORING_RULE}${BACKGROUND_REFUSAL_RULE}`;
   if (foregroundInput) return X11_FOREGROUND_RULE;
   return onWayland ? BACKGROUND_REFUSAL_RULE + WAYLAND_FOREGROUND_REFUSAL_RULE : BACKGROUND_REFUSAL_RULE;
 }
@@ -175,6 +173,7 @@ export interface DeveloperInstructionOptions {
   computerUseForegroundInput?: boolean;
   httpMcpServers?: boolean;
   mcpApps?: boolean;
+  higgsfieldApp?: boolean;
   deferredMcpServers?: readonly string[];
   mcpToolsByToolCall?: boolean;
   catalogAsMcpTools?: boolean;
@@ -189,6 +188,9 @@ export interface DeveloperInstructionOptions {
   memoryReview?: boolean;
   skillRevision?: boolean;
 }
+
+const HIGGSFIELD_PROJECT_RULE =
+  "Higgsfield: list_projects also returns contest projects (surface contests). For them, get_project and get_project_brief answer Project not found: this is not missing access and needs no sign-in or browser. Work through the project's root folder, whose id is the project id: read it with get_folder, attach files with attach_project_assets (a video is video_input; media_input answers Cinema resource not found), and confirm them with list_project_assets. To generate for any project that the user names, send its folder id as params.folder_id, not project_id. If the folder is refused, do not generate without it: that spends credits on a file outside the project. Stop and tell the user. After you generate, confirm with list_project_assets that the file is in the project.";
 
 export type InstructionsFileText = Pick<PromptInstructionsFile, "fileName" | "text" | "truncated">;
 
@@ -437,7 +439,7 @@ export function steerNote(sender: "user" | "teammate"): string {
 
 export const BASH_STEER_NOTE = [
   STEER_NOTE_START,
-  "Answer the next message now and apply it to the work in progress. If Bash moved to the background, the same command is still running. Do not start it again or poll its output file. If only that command remains, end your turn after you reply. Its completion notice will wake you. Then read its output and finish the work.",
+  'Answer the next message now and apply it to the work in progress. If Bash moved to the background, OpenBot did it to deliver this message. Claude Code writes "manually backgrounded by user" for each move that OpenBot makes, so that text is wrong here: the user did nothing. If the user asks why, say that OpenBot moved it so that you could answer. The same command is still running. Do not start it again or poll its output file. If only that command remains, end your turn after you reply. Its completion notice will wake you. Then read its output and finish the work.',
   "</openbot_steer>",
 ].join("\n");
 
@@ -499,7 +501,7 @@ export const REPEATED_REQUEST_NOTE = [
 
 const OPENBOT_STOP_START = "<openbot_stop>";
 
-export type OpenBotStop = "stalled" | "toolLoop" | "compaction" | "capacity" | "quiet" | "agent";
+export type OpenBotStop = "stalled" | "toolLoop" | "repetition" | "compaction" | "capacity" | "quiet" | "agent";
 
 export interface StopNote {
   readonly text: string;
@@ -508,6 +510,7 @@ export interface StopNote {
 const OPENBOT_STOP_REASONS: Record<OpenBotStop, string> = {
   stalled: "your provider sent nothing for a long time",
   toolLoop: "you repeated the same step many times",
+  repetition: "you wrote the same text again and again",
   compaction: "the compaction of your context did not end",
   capacity: "your model was at capacity, so OpenBot moved the work to another model",
   quiet: "you had called the no-update tool and sent nothing more",
@@ -574,6 +577,7 @@ export function developerInstructionParts(
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;
   const platform = options.platform ?? process.platform;
   const longJobsInSandbox = agent.provider === "codex" && workspaceAccessEnforced(agent) && platform === "linux";
+  const longJobsThroughWmi = platform === "win32" && !workspaceAccessEnforced(agent);
   const agentContextInTurns = options.agentContextInTurns === true;
   const agentContext: string[] = [];
   const agentState = (lines: readonly string[]): readonly string[] => {
@@ -654,6 +658,7 @@ export function developerInstructionParts(
             'OpenBot does not show the views of MCP tools. When a tool result says that a diagram, chart, or other view is displayed, rendered, or shown, that is not true here: the user sees nothing. Then do not write that it is shown or that the diagram "shows" something. You must put the result itself in your answer, and draw a diagram or chart as a fenced mermaid block, or as a fenced html block when mermaid cannot show it. A link that the tool returned can come in addition, not instead.',
           ]
         : []),
+      ...(options.higgsfieldApp ? [HIGGSFIELD_PROJECT_RULE] : []),
       ...(options.deferredMcpServers?.length
         ? [
             agent.provider === "opencode"
@@ -670,10 +675,10 @@ export function developerInstructionParts(
         : []),
     ]),
     agent.provider === "codex"
-      ? `In exec, if a long job returns a session_id, await tools.write_stdin({session_id,yield_time_ms:2e9}) in the same cell. Without exec pair N commands with openbot.wait_for_command({new_commands:N}) via openbot.tool_call. Never repeat input or commands. Across turns, ${longJobsInSandbox ? CODEX_SANDBOX_LONG_JOB : longJobStart(platform)}.`
+      ? `In exec, if a long job returns a session_id, await tools.write_stdin({session_id,yield_time_ms:2e9}) in the same cell. Without exec pair N commands with openbot.wait_for_command({new_commands:N}) via openbot.tool_call. Never repeat input or commands. Across turns, ${longJobsInSandbox ? CODEX_SANDBOX_LONG_JOB : longJobStart(platform, longJobsThroughWmi)}.`
       : agent.provider === "antigravity"
-        ? `For jobs up to ~15 minutes use run_command with WaitMsBeforeAsync 1000 and IsDaemon false. A background command reports its result automatically. Do not poll it. To outlive a turn, ${longJobStart(platform)}.`
-        : `Check jobs up to ~15 minutes in this turn at growing intervals. ${longJobStart(platform)}.`,
+        ? `For jobs up to ~15 minutes use run_command with WaitMsBeforeAsync 1000 and IsDaemon false. A background command reports its result automatically. Do not poll it. To outlive a turn, ${longJobStart(platform, longJobsThroughWmi)}.`
+        : `Check jobs up to ~15 minutes in this turn at growing intervals. ${longJobStart(platform, longJobsThroughWmi)}.`,
     "Long waits: openbot.await_event, say what you await and end your turn. Schedule only in OpenBot (user timezone), never via providers, /schedule, /loop, cron or cloud agents. Report failures without switching. Reminders/repeats: openbot.create_routine. External events: openbot.create_webhook_routine. If unsure or handoffs repeat, offer one briefly. Runs lack older chat. Apply corrections via openbot.update_routine and say so.",
     "OpenBot has no timer or alarm, and routines, waits and background jobs are not one. If asked for one no connected tool can start, in one message say that and ask if a chat reminder is OK. Start none before a yes. Plain reminders need no OK.",
     ...(agent.provider === "claude"
@@ -752,7 +757,7 @@ export function developerInstructionParts(
           : "The user turned Computer Use off for you. Do not control desktop applications outside the embedded browser or use a desktop-control plugin. Delegate such work to a teammate with Computer Use on (openbot.read_agent shows it); when none has it, say that the user can turn it on in your settings.",
     ...agentState([
       ...(agentAutomationAllowed(agent, agentDefaults)
-        ? [automationInstructions(agent.id, automationRoot, platform, longJobsInSandbox)]
+        ? [automationInstructions(agent.id, automationRoot, platform, longJobsInSandbox, longJobsThroughWmi)]
         : []),
       ...(agentQuickAcknowledgementEnabled(agent, agentDefaults)
         ? [
@@ -817,7 +822,9 @@ function memoryInstructions(
   ];
 }
 
-function longJobStart(platform: NodeJS.Platform) {
+function longJobStart(platform: NodeJS.Platform, longJobsThroughWmi: boolean) {
+  if (longJobsThroughWmi)
+    return `detach your own long job from your process tree and job, because Start-Process and background jobs stop with your session: put it in a .ps1 file as & { ... } *> '<log path>', saved as UTF-8 with a BOM: [IO.File]::WriteAllText('<.ps1 path>', $text, [Text.UTF8Encoding]::new($true)). It does not get your session's environment, so first set in the file what it needs, such as $env:PATH, $env:CODEX_HOME or $env:CLAUDE_CONFIG_DIR, but never a secret. Then run Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "<.ps1 path>"'; CurrentDirectory='<folder>'}; when its ReturnValue is not 0, tell the user that the job cannot continue after your turn`;
   if (platform === "win32") return "run your own long job detached (nohup) to outlive the call";
   if (platform === "darwin")
     return "detach your own long job: perl -MPOSIX -e 'fork and wait,exit;setsid;fork and exit;exec @ARGV' nohup ... >log 2>&1 </dev/null";
@@ -832,6 +839,7 @@ function automationInstructions(
   root: string,
   platform: NodeJS.Platform,
   longJobsInSandbox: boolean,
+  longJobsThroughWmi: boolean,
 ): string {
   const command = automationRunCommand({
     root,
@@ -841,7 +849,10 @@ function automationInstructions(
     waitId: "<waitId>",
     platform,
   });
-  return `The user lets local scripts wake you through one of your routines. Use this instead of polling when a command must run after your turn ends, such as a long build, a download, or a worker CLI. Create a paused routine (active false) with openbot.create_routine whose instruction says what to do with the result, or reuse one that list_routines shows. Start the long command${longJobsInSandbox ? "" : " in its own process group"}, as for any long job, so that it continues after your turn, and run this command after it in the same ${longJobsInSandbox ? "command" : "detached process"}, also when the long command fails (join them with ";", not "&&"), with a short payload such as the exit status and the log path: ${command} Before you end your turn, open a wait with openbot.await_event and put its waitId in the command, so that the run continues the user's request; leave out waitId when no request waits for the result. Then end your turn. OpenBot runs the routine and adds the payload to its task. The command reads a secret token from a file: never print, copy, or send the token, and do not use this for work that ends within your turn.`;
+  const start = longJobsThroughWmi
+    ? "Put the long command in a .ps1 file and start that file detached, as for any long job, so that it continues after your turn, and put this command after it in the same file"
+    : `Start the long command${longJobsInSandbox ? "" : " in its own process group"}, as for any long job, so that it continues after your turn, and run this command after it in the same ${longJobsInSandbox ? "command" : "detached process"}`;
+  return `The user lets local scripts wake you through one of your routines. Use this instead of polling when a command must run after your turn ends, such as a long build, a download, or a worker CLI. Create a paused routine (active false) with openbot.create_routine whose instruction says what to do with the result, or reuse one that list_routines shows. ${start}, also when the long command fails (join them with ";", not "&&"), with a short payload such as the exit status and the log path: ${command} Before you end your turn, open a wait with openbot.await_event and put its waitId in the command, so that the run continues the user's request; leave out waitId when no request waits for the result. Then end your turn. OpenBot runs the routine and adds the payload to its task. The command reads a secret token from a file: never print, copy, or send the token, and do not use this for work that ends within your turn.`;
 }
 
 const MAX_HOME_SKILLS_IN_INSTRUCTIONS = 100;

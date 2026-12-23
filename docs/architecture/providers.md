@@ -109,9 +109,9 @@ tool call comes before the new text, `claude-client.ts` closes the ended reply a
 `<turn>:narration:reply:narration:<n>`, and the Natural and Classic styles show it. The id keeps the start that the
 history import reads and the end that released clients show. When only text follows, both texts stay one reply with an
 empty line between them, so chat apps, teammates, workflows and routines get the full text, and the history import
-finds that reply by the same separator. A follow-up that is only `NO_REPLY` is left out of that reply, because this
-token on the last line would keep a chat app from posting the answer. An ended reply that is only a silent marker
-(`NO_REPLY`, `[SILENT]` or `[[no-update]]`) stays in the steps, with the id `<turn>:narration:<n>:silent`. A blocking
+finds that reply by the same separator. A follow-up that is only a silent marker (`NO_REPLY`, `[SILENT]` or
+`[[no-update]]`) is left out of that reply, because this marker on the last line would keep a chat app from posting
+the answer. An ended reply that is only a silent marker stays in the steps, with the id `<turn>:narration:<n>:silent`. A blocking
 Stop hook (`Stop hook feedback:`) still makes a normal progress message, because Claude writes the reply again.
 
 "Use my Claude Code setup" (`settingSources` in `claude-client.ts`) is off by default, also after an
@@ -191,7 +191,12 @@ on the Codex sign-in of this computer, and returns a short answer with source UR
 requests, about 13,500 input tokens on GPT-6 Luna. The side thread turns off the permissions,
 environment, collaboration and skill texts (about 2,060 tokens in each request), and all toolless
 threads set `agents.enabled = false`: the model catalog turns on the multi-agent tools for each GPT-6
-model, and only this key turns them off (about 1,560 tokens). `bun run bench:codex-web-search` (writes
+model, and only this key turns them off (about 1,560 tokens). The other side requests with no tools, such
+as the finish check and the memory review, also turn off the permissions, collaboration, skill and plan
+texts, and keep the environment text for its date (`TEXT_PROMPT_CONFIG`). On Claude, a side request that makes one
+text call also sets `DISABLE_PROMPT_CACHING` (`promptCache: false`), because nothing reads its cache and a
+cache write costs 1.25 to 2 times the input price. Meetings, web searches and structured answers keep the
+cache. `bun run test:claude-side-request-cache` checks it. `bun run bench:codex-web-search` (writes
 `.openbot-build/codex-web-search-bench/report.json`) compares both on a Codex agent, in a chat of seven
 turns with three searches: `openbot.web_search` used 7% fewer input tokens but 8% more uncached tokens,
 because the first request of each side thread misses the prompt cache, and each search turn took 9.5 to
@@ -354,11 +359,20 @@ Two deferred tools recover omitted text without model calls for search or summar
   `matchedTools` gives up to three matching steps, completed steps first. Message offsets still
   refer to the chat text. Search reads the trace on the message and does not open provider files.
   Each excerpt is at most 400 characters. Its serialized tool result is at most 8,000 characters.
+  A query can also match a progress note: text that the agent wrote to the user inside a turn, before
+  its answer. The entry has a `progress` hint. Thinking, a streaming or empty note, and the notes of
+  the turn that runs now stay out (`AgentHistoryQueries`, with the ID rules of
+  `conversation-narration.ts`). One call scans 200 messages and at most 1,000 progress notes between
+  them; `nextCursor` continues after either limit.
 - `history_read` returns recent messages, a named message, or a page before a returned cursor or
   a returned `messageId` of the same conversation.
   A read of one visual reply by its `messageId` gives the page title and then the text of the page
   (`visual-page-text.ts`); a page with no text outside its scripts gives its source. In a list, a
   visual reply has only its title and a `page` hint.
+  A list leaves out progress notes, so a turn with many notes does not hide the user's messages. A
+  read by `messageId` opens one. `includeWorkSteps` gives the notes of the turn as `note:` lines, in
+  order with the tool steps. A saved capture can have cut or dropped a note; the full text then comes
+  from the database, and a dropped note goes first.
   It returns ten messages by default and twenty maximum, within a 16,000-character serialized result.
   `nextOffset` continues a large message. With `includeWorkSteps`, `nextWorkStepsOffset` can be passed
   as `workStepsOffset` to continue a large or heavily escaped capture. Captures contain selected work
@@ -419,7 +433,12 @@ the provider's light model (`lightModel`, Haiku 5.5 for Claude), or the provider
 (`defaultProviderModel`) when no light model is listed, when that model is listed and its standard
 input price in `usage-pricing.ts` is lower than the price of the agent's model, with that model's
 default reasoning effort. Otherwise, also when a price is not known, it uses the agent's own model
-and reasoning effort. Benchmark v2 measured the review quality on `claude-haiku-5-5`. The review
+and reasoning effort. Benchmark v2 measured the review quality on `claude-haiku-5-5`. For a Gemini
+agent, the review and the finish check use `checkModel` instead: Gemini 4 Hydrogen when it is listed and
+costs less than that choice. The tests of 2026-12-23 covered only these two calls on Hydrogen
+(`scripts/finish-check-bench.ts --provider=antigravity`, 73 cases), so thread titles, routine report
+checks, the skill writer, channel summaries and Proactivity keep the choice above. Proactivity also
+stops until the user confirms again when its model changes. The review
 does not reuse the main chat's prompt cache: its prompt and tools are not the chat's, so its input
 is billed at the full rate. It reads the agent's profile, its memories, and the conversation since the last review and after
 the latest context reset, with the side-question transcript budget. The prompt holds every
@@ -1535,7 +1554,24 @@ The CLI ignores `GEMINI_HOME`. It takes its folders as flags: `--gemini-dir` as 
 and `--app-data-dir` relative to the Gemini home (`antigravityArgv`). A relative `--gemini-dir` logs
 `Failed to resolve GeminiDir ... must be an absolute path ... falling back to default`, and on
 Windows no relative path reaches another drive. OpenBot passes the account's `GEMINI_HOME` (default `~/.gemini`) and
-`antigravity-acp`, the folder that 1.4 used. On macOS the CLI keeps the Google token in one Keychain
+an app data folder (`src/backend/antigravity-app-data.ts`). An added account has its own `GEMINI_HOME` and
+uses `antigravity-acp`, the folder that 1.4 used. The default account uses `openbot-acp` in `~/.gemini`. Other
+tools that start `agy acp --app-data-dir antigravity-acp` use the Keychain in the shared folder, and the CLI
+moves tokens between the Keychain and the token file of that folder, so OpenBot's default account was signed
+out again and again (#23434). The first time a process resolves the Gemini CLI, which each start, sign-in and
+status check does before it starts the CLI, `prepareOwnAntigravityAppData` copies
+`~/.gemini/antigravity-acp` to `openbot-acp.copying-<pid>` without `log` and `crashes`, and only files, folders
+and links (Node `cp` refuses a socket or a pipe, so one would make each start fail the copy again), with a clone
+where the file system has one. When the shared folder is itself a link, it copies the folder that the link
+points to. Then it renames the copy to `openbot-acp`. The sessions and the sign-in come along, so chats resume
+and the user stays signed in. Each process has its own staging folder, so two OpenBot processes on one home
+do not mix their copies; a rename that finds `openbot-acp` already there uses it, and a staging folder of a
+stopped process is removed. A failed copy is removed and logged, and that process keeps the shared folder
+until it ends, so its start command, sandbox and usage reader use one folder; the next process tries again.
+The copy uses `fs.promises.cp`, so the main process stays responsive; callers that come during the copy wait
+for the same copy, and the start command, sandbox and email reader only read the folder that it chose. The shared folder is not changed. With no shared folder, OpenBot makes an empty
+`openbot-acp`. CLI 1.5.24 reads its token file and writes its sessions in `openbot-acp` (checked on Linux).
+`scripts/antigravity-own-folder-e2e.ts` covers the copy, a new install, an added account and a failed copy. On macOS the CLI keeps the Google token in one Keychain
 item (`gemini`/`antigravity`) that every account would share. With `WSL_DISTRO_NAME` set it keeps the
 token in the file `antigravity-oauth-token` in the app data folder, so every Antigravity process gets
 `WSL_DISTRO_NAME=OpenBot` (`ANTIGRAVITY_ENV`). The CLI gives the variable to its tools and MCP
@@ -2495,6 +2531,10 @@ Two holds move an agent:
   After an `empty_answer` the note
   reads `status.agent.modelSwitchedForNoAnswer`. The return is marked `cause: "provider-error"`, so the notes read
   `model-switch:provider-error` and `model-switch:provider-error-ended`.
+- A rate limit while each backup is held waits on a usage-limit hold with the `backupWait` mark. The
+  switch away from it has the same two notes and shows the provider's error in the toast. Its return is
+  marked `cause: "backup-wait"`: the agent goes back with the same proof as after a usage limit, because
+  the provider can also use a rate limit error for a spent quota.
 
 An agent on a lower backup also goes back up the order (#36171). When its own model is still held, its
 current backup works, a message waits and no turn runs, `#higherBackupMove` moves it to the first higher
@@ -2555,9 +2595,9 @@ the try only when no other member is ready. A try that works ends the hold throu
 the agent goes on down the backup order. A spent balance, a refused sign-in, a model that the
 provider does not offer, a missing license and a usage reading of a full window get no try.
 
-A turn that wrote text or ran a tool continues on the backup after a usage limit or a
-`CONTINUE_CAUSES` error (`turn-lifecycle.ts`). After another provider error, it fails with its error, as
-with no backup.
+A turn that wrote text or ran a tool continues on the backup after a usage limit, a
+`CONTINUE_CAUSES` error (`turn-lifecycle.ts`) or OpenCode's `output-limit` error (`continuesAfterWork`,
+#22756). After another provider error, it fails with its error, as with no backup.
 
 The `model-switch-error` event has the optional field `returnsInMinutes` for the switch toast.
 `UsageLimitGate.fixedReturnMinutes` gives it only for a new hold of the fixed 10 minutes, when the

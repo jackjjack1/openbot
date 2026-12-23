@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "Cevaplar iletildi",
   "prompt.question.skipped": "Geçildi",
   "prompt.question.privateAnswer": "Özel yanıt",
+  "prompt.question.copyUnsent": "Gönderilmeyen yanıtı kopyala",
   "prompt.question.next": "İleri",
   "prompt.question.cancel": "Sorulardan vazgeç",
   "prompt.question.privatePlaceholder": "Özel bir yanıt girin",

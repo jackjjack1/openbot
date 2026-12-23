@@ -243,13 +243,12 @@ try {
     assert.ok(connection, "The Telegram connection is missing.");
 
     await step("a files-only post where no file is sent names the reason of each file", async () => {
-      const names = ["empty.mp4", "big.mp4", "missing.mp4", "refused.mp4", "offline.mp4", "expired.mp4", "lost.mp4"];
+      const names = ["empty.mp4", "missing.mp4", "refused.mp4", "offline.mp4", "expired.mp4", "lost.mp4"];
       const sent = await post(threads, connection, names);
       assert.equal(sent.success, false, JSON.stringify(sent.result));
       const error = String(sent.result.error);
       const expected: [string, string][] = [
         ["empty.mp4", "The file is empty."],
-        ["big.mp4", "It is larger than 20 MB, the limit for one file on this connection."],
         ["missing.mp4", "OpenBot could not read the file."],
         ["refused.mp4", "The platform refused it: telegram_400."],
         ["offline.mp4", "OpenBot on this computer is not connected to the OpenBot service now."],
@@ -291,14 +290,29 @@ try {
     });
 
     await step("a post with text keeps the text and gives the reason of each skipped file", async () => {
-      const sent = await post(threads, connection, ["sent.mp4", "big.mp4", "lost.mp4"], "The video of today");
+      const sent = await post(threads, connection, ["sent.mp4", "empty.mp4", "lost.mp4"], "The video of today");
       assert.ok(sent.success, JSON.stringify(sent.result));
       assert.equal(sent.texts.length, 1, "The text was not posted once.");
-      assert.deepEqual(sent.result.skippedFiles, ["big.mp4", "lost.mp4"]);
+      assert.deepEqual(sent.result.skippedFiles, ["empty.mp4", "lost.mp4"]);
       const reasons = record(sent.result.skippedReasons);
-      assert.equal(reasons["big.mp4"], "It is larger than 20 MB, the limit for one file on this connection.");
+      assert.equal(reasons["empty.mp4"], "The file is empty.");
       assert.match(String(reasons["lost.mp4"]), /do not post it again only because of this/u);
       return sent.result;
+    });
+
+    await step("a file over the limit refuses the post before the text or another file is sent", async () => {
+      const results = [];
+      for (const text of [undefined, "The video of today"]) {
+        const sent = await post(threads, connection, ["sent.mp4", "big.mp4"], text);
+        assert.equal(sent.success, false, JSON.stringify(sent.result));
+        assert.match(
+          String(sent.result.error),
+          /^Nothing was posted\. big\.mp4: It is larger than 20 MB, the limit for one file on this connection\./u,
+        );
+        assert.deepEqual([...sent.tickets, ...sent.texts], [], "A part of the post was sent.");
+        results.push(sent.result);
+      }
+      return results;
     });
 
     await step("a post where every file is sent has no skipped files", async () => {

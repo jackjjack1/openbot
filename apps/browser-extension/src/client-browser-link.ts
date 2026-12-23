@@ -68,7 +68,11 @@ export function createClientBrowserLink(options: {
       stopHeartbeat();
       return;
     }
-    const body = { sharing: presence.sharing, tabs: presence.tabs.map((tab) => ({ ...tab })) };
+    const body = {
+      sharing: presence.sharing,
+      tabs: presence.tabs.map((tab) => ({ ...tab })),
+      ...(presence.commands ? { commands: [...presence.commands] } : {}),
+    };
     const text = JSON.stringify(body);
     const since = Date.now() - lastPostedAt;
     if (text === lastPosted && since < REPEAT_PRESENCE_MS) {

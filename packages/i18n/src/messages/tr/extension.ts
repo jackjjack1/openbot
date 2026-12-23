@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "Tarayıcı sekmelerini paylaş",
   "extension.browser.shareTabsDescription":
     "Ajanların açık sekme başlıklarını ve sorgu parametreleri olmadan sayfa adreslerini görmesine ve sekme kullanmadan önce sormasına izin verir.",
+  "extension.browser.action.select": "{detail} içinde bir seçenek seç",
   "extension.signIn.withApp": "OpenBot uygulamalarıma gönder",
   "extension.signIn.appDescription":
     "Bilgisayarınızdaki ve telefonunuzdaki OpenBot'a bir oturum açma isteği göndeririz.",

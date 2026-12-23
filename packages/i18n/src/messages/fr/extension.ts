@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "Partager les onglets du navigateur",
   "extension.browser.shareTabsDescription":
     "Permettez aux agents de voir les titres et adresses de vos onglets ouverts sans paramètres de requête, et de demander avant d’utiliser un onglet.",
+  "extension.browser.action.select": "Choisir une option dans {detail}",
   "extension.signIn.withApp": "Envoyer à mes apps OpenBot",
   "extension.signIn.appDescription":
     "Nous envoyons une demande de connexion à OpenBot sur votre ordinateur et votre téléphone.",

@@ -31,6 +31,7 @@ import { ArrowLeft, Ellipsis, Trash2 as Trash } from "@/shared/ui/icons";
 import type { ChatTarget } from "../model/chat-target";
 
 const TITLE_PILL_MAX_WIDTH = 200;
+const EDGE_BELOW_STATUS_BAR = 82;
 
 interface ChatHeaderProps {
   target: ChatTarget;
@@ -38,6 +39,7 @@ interface ChatHeaderProps {
   foreground: ViewStyle["backgroundColor"];
   liquidGlassAvailable: boolean;
   topInset: number;
+  chatBackground?: string;
   onBack: () => void;
   needsAction?: boolean;
   channelBrowser?: { agentId: string; agentIds: readonly string[]; tabId?: string } | null;
@@ -55,6 +57,7 @@ export const ChatHeader = memo(function ChatHeader({
   foreground,
   liquidGlassAvailable,
   topInset,
+  chatBackground,
   onBack,
   needsAction = false,
   channelBrowser = null,
@@ -371,6 +374,7 @@ export const ChatHeader = memo(function ChatHeader({
       moreButton(BAR_BUTTON_SIZE)
     );
 
+  const edgeHeight = topInset + EDGE_BELOW_STATUS_BAR;
   if (isIOS) {
     return (
       <>
@@ -421,7 +425,7 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </Stack.Toolbar>
         <SheetScrollEdgeEffect
-          style={{ height: topInset + 82, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
+          style={{ height: edgeHeight, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
         />
         {verticalBar ? (
           <View
@@ -438,6 +442,7 @@ export const ChatHeader = memo(function ChatHeader({
     );
   }
 
+  const barTopOffset = topInset + (splitShown ? NATIVE_BAR_BUTTON_TOP : 8);
   return (
     <>
       <View
@@ -446,7 +451,7 @@ export const ChatHeader = memo(function ChatHeader({
         accessibilityElementsHidden={accessibilityHidden}
         importantForAccessibility={accessibilityHidden ? "no-hide-descendants" : "auto"}
         style={{
-          top: topInset + (splitShown ? NATIVE_BAR_BUTTON_TOP : 8),
+          top: barTopOffset,
           minHeight: BAR_BUTTON_SIZE,
           paddingLeft: insets.left + 16,
           paddingRight: insets.right + 16,
@@ -473,7 +478,13 @@ export const ChatHeader = memo(function ChatHeader({
         {deleteButton ?? trailingButtons}
       </View>
       <SheetScrollEdgeEffect
-        style={{ height: topInset + 82, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
+        style={{ height: edgeHeight, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
+        androidBarCover={{
+          color: chatBackground,
+          height: edgeHeight,
+          statusBarHeight: topInset,
+          barBottom: barTopOffset + BAR_BUTTON_SIZE,
+        }}
       />
     </>
   );

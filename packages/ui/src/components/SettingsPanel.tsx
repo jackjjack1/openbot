@@ -9,10 +9,19 @@ import { PanelResizer } from "./PanelResizer";
 export const SETTINGS_PANEL_DEFAULT = 360;
 export const SETTINGS_PANEL_MAX = 1600;
 const CONVERSATION_PANEL_MIN = 360;
+const COVERED_CHAT_STRIP = 48;
+
+function maxWidthInHost(hostWidth: number): number {
+  const chatWidth = sidePanelCoversChat(hostWidth) ? COVERED_CHAT_STRIP : CONVERSATION_PANEL_MIN;
+  return Math.min(SETTINGS_PANEL_MAX, Math.max(SETTINGS_PANEL_DEFAULT, hostWidth - chatWidth));
+}
 
 export function settingsPanelMaxWidth(host: HTMLElement | undefined): number {
-  const available = (host?.clientWidth || window.innerWidth) - CONVERSATION_PANEL_MIN;
-  return Math.min(SETTINGS_PANEL_MAX, Math.max(SETTINGS_PANEL_DEFAULT, available));
+  return maxWidthInHost(host?.clientWidth || window.innerWidth);
+}
+
+export function sidePanelWidthIsFixed(hostWidth: number): boolean {
+  return hostWidth > 0 && maxWidthInHost(hostWidth) === SETTINGS_PANEL_DEFAULT;
 }
 
 export function sidePanelCoversChat(hostWidth: number): boolean {

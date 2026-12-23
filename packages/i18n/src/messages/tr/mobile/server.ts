@@ -353,12 +353,12 @@ export const messages = {
   "mobile.server.threads.stop": "Diziyi durdur",
   "mobile.server.threads.close": "Arşivle",
   "mobile.server.threads.reopen": "Geri yükle",
-  "mobile.server.threads.closedNote": "Bu dizi arşivlendi. Mesaj göndermek için geri yükleyin.",
   "mobile.server.threads.queued": "Bu dizide bekleyen mesajlar",
   "mobile.server.threads.failedTitle": "Dizi başarısız oldu",
   "mobile.server.threads.failedBody": "Sağlayıcı bir neden belirtmedi. Yeniden denemek için mesaj gönder.",
   "mobile.server.threads.messagePlaceholder": "Diziye mesaj",
   "mobile.server.threads.continuePlaceholder": "Diziye devam et",
+  "mobile.server.threads.restorePlaceholder": "Diziyi geri yüklemek için mesaj gönder",
   "mobile.server.threads.notFound": "Bu dizi artık sunucuda değil.",
   "mobile.server.threads.error.start": "Dizi başlatılamadı.",
   "mobile.server.threads.error.send": "Mesaj diziye gönderilemedi.",
@@ -1188,6 +1188,8 @@ export const messages = {
     "Başka bir bağlama işlemi sürüyor. Bitmesini bekleyin, sonra tekrar deneyin.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot WhatsApp'a ulaşamıyor. İnternet bağlantısını kontrol edin.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp, OpenBot bağlantısını kabul etmedi. Birkaç dakika bekleyin, sonra tekrar deneyin.",
   "mobile.server.connectors.whatsapp.tryAgain": "Tekrar dene",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Bu yeni ajan, {number} üzerinde ve daha sonra bağladığınız her numarada OpenBot'a gelen mesajları yanıtlar.",
@@ -1346,6 +1348,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Kodla hesap ekle",
   "mobile.server.providers.addAccountWithKey": "API anahtarıyla hesap ekle",
   "mobile.server.providers.accountFailedTitle": "Hesap değiştirilemedi",
+  "mobile.server.providers.accountSignInAgain": "Tekrar oturum aç",
   "mobile.server.providers.accountSignInWithCode": "Kodla oturum aç",
   "mobile.server.providers.accountsKeyHint":
     "Her ajan bir hesap kullanır. Hesabı ajanın ayarlarından seçin. Yeni bir hesap için o hesabın API anahtarı gerekir.",
@@ -2073,6 +2076,10 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "“{title}” pano kartını (kimlik {id}) güncel verilerle güncelle.",
   "mobile.server.dashboard.changeFailed": "Pano değişikliği kaydedilmedi.",
   "mobile.server.dashboard.tryAgain": "Tekrar deneyin.",
+  "mobile.server.dashboard.dataTable": "Verilerin tablosu",
+  "mobile.server.dashboard.pageStatic":
+    "Bu sunucuda uzak içerik kapalı olduğu için betikler ve uzak içerik olmadan gösteriliyor.",
+  "mobile.server.dashboard.quote": "Alıntıla",
   "mobile.server.providers.updateAllFailedTitle": "Bazı güncellemeler başlamadı",
   "mobile.server.route.googleApps": "Google uygulamaları",
   "mobile.server.googleApps.unsupported":

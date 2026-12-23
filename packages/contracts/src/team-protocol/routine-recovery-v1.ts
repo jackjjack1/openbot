@@ -68,6 +68,7 @@ const run = fields(
   {
     source: oneOf("test", "script", "webhook"),
     missed: fields({ count: missedCount, until: nullable(timestamp) }),
+    quiet: boolean,
     deliveryId: nullable(identifier),
     requestMessageId: nullable(identifier),
   },

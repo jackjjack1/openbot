@@ -634,6 +634,10 @@ export const messages = {
   "mobile.settings.voice.gptLive.automatic": "Automática",
   "mobile.settings.voice.gptLive.choiceFooter":
     "A OpenAI fala com esta voz na sua próxima conversa por voz. Com Automática, a OpenAI escolhe a voz. Um agente com voz própria em Conversa por voz usa essa voz.",
+  "mobile.settings.voice.gptLive.model": "Modelo",
+  "mobile.settings.voice.gptLive.modelAutomatic": "Automático",
+  "mobile.settings.voice.gptLive.modelFooter":
+    "Vale para sua próxima conversa por voz. Automático mantém o modelo padrão. Um servidor com uma versão mais antiga do OpenBot também usa o modelo padrão.",
   "mobile.settings.voice.gptLive.serversTitle": "Servidores",
   "mobile.settings.voice.gptLive.serversFooter":
     "Toque num servidor que precisa de login para conectar o Codex a uma conta do ChatGPT. Só um proprietário ou administrador vê o login de um servidor.",
@@ -761,20 +765,31 @@ export const messages = {
   "mobile.settings.shortcuts.unavailable": "Agente indisponível",
   "mobile.settings.shortcuts.search": "Buscar agentes",
   "mobile.settings.shortcuts.noMatches": "Nenhum agente corresponde a esta busca.",
-  "mobile.settings.shortcuts.talk.title": "Talk to Agent",
+  "mobile.settings.shortcuts.talk.title": "Falar com o agente",
   "mobile.settings.shortcuts.talk.detail": "Inicia uma conversa por voz com {name}",
   "mobile.settings.shortcuts.talk.detailAny": "Inicia uma conversa por voz",
-  "mobile.settings.shortcuts.message.title": "Send Message",
+  "mobile.settings.shortcuts.message.title": "Enviar mensagem",
   "mobile.settings.shortcuts.message.detail": "Envia para {name} sem abrir o app",
   "mobile.settings.shortcuts.message.detailAny": "Envia uma mensagem sem abrir o app",
-  "mobile.settings.shortcuts.open.title": "Open Agent",
+  "mobile.settings.shortcuts.open.title": "Abrir agente",
   "mobile.settings.shortcuts.open.detail": "Abre o chat com {name}",
   "mobile.settings.shortcuts.open.detailAny": "Abre o chat",
-  "mobile.settings.shortcuts.list.title": "List Agents",
+  "mobile.settings.shortcuts.list.title": "Ver agentes",
   "mobile.settings.shortcuts.list.detail": "Todos os agentes, com botões de voz e mensagem",
+  "mobile.settings.shortcuts.talk.description":
+    "Inicia uma conversa por voz com o agente que você escolheu no OpenBot em Ajustes > Atalhos.",
+  "mobile.settings.shortcuts.message.description":
+    "Envia uma mensagem ao agente que você escolheu no OpenBot em Ajustes > Atalhos. O app não abre.",
+  "mobile.settings.shortcuts.open.description":
+    "Abre o chat do agente que você escolheu no OpenBot em Ajustes > Atalhos.",
+  "mobile.settings.shortcuts.list.description":
+    "Mostra seus agentes do OpenBot. Toque em um agente para abrir o chat dele. O botão de mensagem envia uma mensagem sem abrir o app.",
+  "mobile.settings.shortcuts.message.parameter": "Mensagem",
+  "mobile.settings.shortcuts.message.question": "O que a mensagem deve dizer?",
+  "mobile.settings.shortcuts.message.summary": "Enviar {message} ao meu agente",
   "mobile.settings.shortcuts.useWith": "Usar com",
   "mobile.settings.shortcuts.actionButton.title": "Botão de Ação",
-  "mobile.settings.shortcuts.actionButton.detail": "Ajustes > Botão de Ação > Atalho > OpenBot > Talk to Agent",
+  "mobile.settings.shortcuts.actionButton.detail": "Ajustes > Botão de Ação > Atalho > OpenBot > {shortcut}",
   "mobile.settings.shortcuts.siri.title": "Siri",
   "mobile.settings.shortcuts.siri.detail": "“Siri, talk to my agent in OpenBot”",
   "mobile.settings.shortcuts.app.title": "App Atalhos",

@@ -368,12 +368,12 @@ export const messages = {
   "mobile.server.threads.stop": "עצירת השרשור",
   "mobile.server.threads.close": "העברה לארכיון",
   "mobile.server.threads.reopen": "שחזור",
-  "mobile.server.threads.closedNote": "השרשור הזה בארכיון. יש לשחזר אותו כדי לשלוח הודעה.",
   "mobile.server.threads.queued": "הודעות שממתינות בשרשור הזה",
   "mobile.server.threads.failedTitle": "השרשור נכשל",
   "mobile.server.threads.failedBody": "הספק לא מסר סיבה. אפשר לשלוח הודעה כדי לנסות שוב.",
   "mobile.server.threads.messagePlaceholder": "הודעה לשרשור",
   "mobile.server.threads.continuePlaceholder": "המשך השרשור",
+  "mobile.server.threads.restorePlaceholder": "יש לשלוח הודעה כדי לשחזר את השרשור",
   "mobile.server.threads.notFound": "השרשור הזה כבר לא נמצא בשרת.",
   "mobile.server.threads.error.start": "לא ניתן להתחיל את השרשור.",
   "mobile.server.threads.error.send": "לא ניתן לשלוח את ההודעה לשרשור.",
@@ -1346,6 +1346,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedBusy": "קישור אחר מתבצע. יש להמתין לסיומו ולנסות שוב.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot לא מצליח להגיע ל-WhatsApp. יש לבדוק את חיבור האינטרנט.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp לא קיבל את החיבור מ-OpenBot. יש להמתין כמה דקות ולנסות שוב.",
   "mobile.server.connectors.whatsapp.tryAgain": "ניסיון חוזר",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "הסוכן החדש הזה עונה על ההודעות ל-OpenBot ב-{number} ובכל מספר שיקושר בהמשך.",
@@ -2407,6 +2409,9 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "עדכן את כרטיס לוח המחוונים „{title}” (מזהה {id}) בנתונים עדכניים.",
   "mobile.server.dashboard.changeFailed": "השינוי בלוח המחוונים לא נשמר.",
   "mobile.server.dashboard.tryAgain": "נסו שוב.",
+  "mobile.server.dashboard.dataTable": "טבלת נתונים",
+  "mobile.server.dashboard.pageStatic": "מוצג בלי סקריפטים ובלי תוכן מרוחק כי תוכן מרוחק כבוי בשרת הזה.",
+  "mobile.server.dashboard.quote": "ציטוט",
   "mobile.server.providers.updateAllFailedTitle": "חלק מהעדכונים לא התחילו",
   "mobile.server.route.googleApps": "אפליקציות Google",
   "mobile.server.googleApps.unsupported":

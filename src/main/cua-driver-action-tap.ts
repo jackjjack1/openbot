@@ -446,6 +446,8 @@ function compactedImageData(item: unknown, compact: CompactScreenshot): string |
   return compact(Buffer.from(data, "base64"))?.toString("base64") ?? null;
 }
 
+export type ToolCallWait = () => Effect.Effect<void> | null;
+
 export interface ActionTapAddresses {
   upstream: string;
   tap: string;
@@ -769,6 +771,7 @@ export class CuaDriverActionTap {
   #onAccessibilityRefused: (() => void) | null = null;
   #onInputAnswered: ((outcome: CuaInputOutcome) => void) | null = null;
   readonly #toolCallListeners = new Set<() => void>();
+  #waitBeforeToolCall: ToolCallWait | null = null;
   readonly #compact: CompactScreenshot | null;
   readonly #foregroundInput: boolean;
   readonly #screenLocked: () => boolean;
@@ -809,6 +812,10 @@ export class CuaDriverActionTap {
   onToolCall(listener: () => void): () => void {
     this.#toolCallListeners.add(listener);
     return () => this.#toolCallListeners.delete(listener);
+  }
+
+  waitBeforeToolCall(wait: ToolCallWait): void {
+    this.#waitBeforeToolCall = wait;
   }
 
   onSessionsChanged(listener: (sessions: readonly ComputerUseAgentSession[]) => void): () => void {
@@ -1098,6 +1105,8 @@ export class CuaDriverActionTap {
     let skipTypingLock = false;
     let launchHeld = false;
     let checkedLaunch: CheckedLaunch | null = null;
+    let callHeld = false;
+    let callWaited = false;
     let begunConnectionId: string | null = null;
     const stopTypingWait = () => {
       if (typingWait) clearTimeout(typingWait);
@@ -1208,8 +1217,13 @@ export class CuaDriverActionTap {
       launchHeld = false;
       drain();
     };
+    const resumeAfterWait = () => {
+      callHeld = false;
+      callWaited = true;
+      drain();
+    };
     const drain = () => {
-      while (waitingToType === null && !launchHeld) {
+      while (waitingToType === null && !launchHeld && !callHeld) {
         const piece = queue[0];
         if (!piece) return;
         if (piece.kind === "chunk") daemon.write(piece.text);
@@ -1227,9 +1241,16 @@ export class CuaDriverActionTap {
             return;
           }
           const launchLine = isStopped(agent) ? null : (checkedLaunch?.line ?? null);
-          checkedLaunch = null;
           const at = this.#now();
           const request = readRequest(piece.text, at, (windowId) => this.#screenshotWidth(windowId));
+          const waits = request.tool !== null && !isStopped(agent) && !callWaited;
+          const wait = waits ? (this.#waitBeforeToolCall?.() ?? null) : null;
+          if (wait) {
+            callHeld = true;
+            void Effect.runPromise(wait).then(resumeAfterWait, resumeAfterWait);
+            return;
+          }
+          checkedLaunch = null;
           const locks = request.typesText && !isStopped(agent) && !skipTypingLock;
           if (locks && !this.#startTyping(agent, resumeTyping)) {
             waitingToType = resumeTyping;
@@ -1238,6 +1259,7 @@ export class CuaDriverActionTap {
             return;
           }
           skipTypingLock = false;
+          callWaited = false;
           launchHeld = launchLine !== null;
           const settle = launchHeld ? resumeAfterLaunch : locks ? this.#typingSettler() : undefined;
           send(piece.text, at, request, settle, launchLine);

@@ -130,6 +130,7 @@ export const messages = {
   "extension.browser.action.screenshot": "Ambil tangkapan layar halaman",
   "extension.browser.action.click": "Klik {detail}",
   "extension.browser.action.type": "Ketik di {detail}",
+  "extension.browser.action.select": "Pilih opsi di {detail}",
   "extension.browser.action.press": "Tekan {detail}",
   "extension.browser.action.scroll": "Gulir halaman",
   "extension.browser.action.waitFor": "Tunggu halaman",

@@ -53,11 +53,13 @@ export function InlineAction({
   label,
   onPress,
   disabled,
+  danger,
   accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  danger?: boolean;
   accessibilityLabel?: string;
 }) {
   return (
@@ -69,7 +71,7 @@ export function InlineAction({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
     >
-      <Button.Label className="font-sans font-semibold">{label}</Button.Label>
+      <Button.Label className={`font-sans font-semibold ${danger ? "text-danger-text" : ""}`}>{label}</Button.Label>
     </Button>
   );
 }

@@ -17,7 +17,7 @@ import { SettingsSwitch } from "@/features/settings/components/settings-controls
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
-import { useText } from "@/shared/lib/text";
+import { systemNamesText, useText } from "@/shared/lib/text";
 import {
   ArrowRightLeft,
   AudioWaveform,
@@ -305,34 +305,35 @@ function SwitchBadge({ saving }: { saving: boolean }) {
 
 function ShortcutList() {
   const { t } = useText();
+  const names = systemNamesText();
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const failed = useShortcutAgent((state) => state.failed);
   const { agent } = useChosenAgent();
   const name = agent?.name;
   const rows = [
     {
-      title: t("mobile.settings.shortcuts.talk.title"),
+      title: names.t("mobile.settings.shortcuts.talk.title"),
       detail: name
         ? t("mobile.settings.shortcuts.talk.detail", { name })
         : t("mobile.settings.shortcuts.talk.detailAny"),
       Icon: AudioWaveform,
     },
     {
-      title: t("mobile.settings.shortcuts.message.title"),
+      title: names.t("mobile.settings.shortcuts.message.title"),
       detail: name
         ? t("mobile.settings.shortcuts.message.detail", { name })
         : t("mobile.settings.shortcuts.message.detailAny"),
       Icon: Send,
     },
     {
-      title: t("mobile.settings.shortcuts.open.title"),
+      title: names.t("mobile.settings.shortcuts.open.title"),
       detail: name
         ? t("mobile.settings.shortcuts.open.detail", { name })
         : t("mobile.settings.shortcuts.open.detailAny"),
       Icon: MessageSquareText,
     },
     {
-      title: t("mobile.settings.shortcuts.list.title"),
+      title: names.t("mobile.settings.shortcuts.list.title"),
       detail: t("mobile.settings.shortcuts.list.detail"),
       Icon: List,
     },
@@ -364,7 +365,9 @@ function ShortcutPlaces() {
       </SettingsRow>
       <SettingsRow
         leading={<Smartphone size={ICON_SIZE} color={muted} />}
-        supportingText={t("mobile.settings.shortcuts.actionButton.detail")}
+        supportingText={t("mobile.settings.shortcuts.actionButton.detail", {
+          shortcut: systemNamesText().t("mobile.settings.shortcuts.talk.title"),
+        })}
       >
         <Typography.Paragraph>{t("mobile.settings.shortcuts.actionButton.title")}</Typography.Paragraph>
       </SettingsRow>

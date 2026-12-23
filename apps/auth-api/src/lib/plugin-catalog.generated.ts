@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "59c6a507427f5a7b22fc220939183cf48c9bcc466125c7ca3a38b7883e3eafbc",
+  catalogSha256: "14caeb72f4f609dc848c2801fcdc93fdfcc5b04aa73e3440ad291e68b356a09c",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -343,6 +343,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.2.1",
       featured: false,
       detailSha256: "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff",
+    },
+    {
+      slug: "plugent",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e2ef252c126913d8022fbff2584a9a8dc65f1d0d1ebeb8096f349f5c870df9bc",
     },
     {
       slug: "clickup",
@@ -3775,6 +3781,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://composio.dev",
     privacyPolicyUrl: "https://composio.dev/privacy-policy",
     termsUrl: "https://composio.dev/terms-of-service",
+    skills: [],
+  },
+  plugent: {
+    slug: "plugent",
+    name: "Plugent",
+    tagline: "Analytics, ads, shops and Polish e-invoices",
+    description:
+      "Plugent connects your agents to Google Analytics, Search Console, Google Ads, WooCommerce, Allegro, Shopify, BaseLinker, KSeF and other business apps through one MCP server. Sign in with your Plugent account and connect each app there. Tools that change data are off until you turn them on in Plugent. Plugent keeps the access keys of the apps that you connect, and the data that your agents request passes through its servers.",
+    category: "automation",
+    creatorName: "Plugent",
+    iconUrl: "https://plugent.eu/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-traffic", text: "Compare our website traffic by channel for this week and last week." },
+      { id: "prompt-orders", text: "List the shop orders that are paid but not shipped." },
+      { id: "prompt-invoices", text: "Summarize last month's purchase invoices from KSeF by seller." },
+    ],
+    apps: [
+      {
+        id: "app-plugent-mcp",
+        name: "Plugent",
+        description: "The business apps that you connect in your Plugent account.",
+        iconUrl: "https://plugent.eu/icon-512.png",
+        server: {
+          name: "plugent",
+          transport: "http",
+          url: "https://app.plugent.eu/mcp",
+          auth: [{ id: "plugent-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://plugent.eu/en",
+    privacyPolicyUrl: "https://plugent.eu/en/privacy",
+    termsUrl: "https://plugent.eu/en/terms",
     skills: [],
   },
   clickup: {

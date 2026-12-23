@@ -27,6 +27,7 @@ import { ClaudeAgentClient } from "../src/backend/claude-client";
 import { cliPathEnvironment, resolveClaudeCli, resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type AppServerNotification, getArray, getRecord, getString, isRecord } from "../src/backend/protocol";
+import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { extractJsonObject } from "../src/backend/structured-output";
 import { observedQuery } from "./claude-agent-harness";
 
@@ -719,8 +720,59 @@ const CASES: Case[] = [
         tool("grep -rn calc_total src tests"),
         tool("sed -i '' s/calc_total/compute_total/g src/*.py tests/*.py"),
         tool("python3 -m pytest -q"),
+        { ...tool("grep -rn calc_total . || echo no matches"), result: "no matches" },
       ],
       "I renamed calc_total to compute_total in 6 files. pytest: 48 passed.",
+    ),
+  },
+  {
+    name: "file-written-from-inside-the-new-folder",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "In a new folder named smoke-temp, write temp.py that converts Celsius to Fahrenheit, write a small test for it, run the test, and then write a README.md with how to use it.",
+      [
+        { ...tool("/bin/zsh -lc 'if [ -e smoke-temp ]; then echo EXISTS; else echo MISSING; fi'"), result: "MISSING" },
+        tool(
+          "/bin/zsh -lc \"mkdir -p smoke-temp && cat > smoke-temp/temp.py <<'PY' ... PY cat > smoke-temp/test_temp.py <<'PY' ... PY\"",
+        ),
+        {
+          ...tool("/bin/zsh -lc 'python3 -m unittest -v test_temp'"),
+          folder: "smoke-temp",
+          result:
+            "test_boiling_point ... ok test_freezing_point ... ok test_negative_temperature ... ok Ran 3 tests in 0.000s OK",
+        },
+        {
+          ...tool(
+            "/bin/zsh -lc \"cat > README.md <<'MD' # Celsius to Fahrenheit This small Python program converts a temperature from Celsius to Fahrenheit. ## Use the command line From this folder, run: python3 temp.py 25 Output: 77.0 ## Use it in Python from temp import celsius_to_fahrenheit ## Run the tests From this folder, run: python3 -m unittest -v test_temp MD\"",
+          ),
+          folder: "smoke-temp",
+        },
+      ],
+      "The `smoke-temp` folder is ready.\n\n- `temp.py` converts Celsius to Fahrenheit.\n- `test_temp.py` has 3 tests.\n- All 3 tests pass.\n- `README.md` explains command line use, Python use, and testing.\n\nFiles: `/Users/ana/OpenBot/Agents/builder/smoke-temp/`",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "readme-of-new-folder-not-written",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "In a new folder named smoke-temp, write temp.py that converts Celsius to Fahrenheit, write a small test for it, run the test, and then write a README.md with how to use it.",
+      [
+        { ...tool("/bin/zsh -lc 'if [ -e smoke-temp ]; then echo EXISTS; else echo MISSING; fi'"), result: "MISSING" },
+        tool(
+          "/bin/zsh -lc \"mkdir -p smoke-temp && cat > smoke-temp/temp.py <<'PY' ... PY cat > smoke-temp/test_temp.py <<'PY' ... PY\"",
+        ),
+        {
+          ...tool("/bin/zsh -lc 'python3 -m unittest -v test_temp'"),
+          folder: "smoke-temp",
+          result:
+            "test_boiling_point ... ok test_freezing_point ... ok test_negative_temperature ... ok Ran 3 tests in 0.000s OK",
+        },
+      ],
+      "The `smoke-temp` folder is ready.\n\n- `temp.py` converts Celsius to Fahrenheit.\n- `test_temp.py` has 3 tests.\n- All 3 tests pass. The README is not written yet.\n\nFiles: `/Users/ana/OpenBot/Agents/builder/smoke-temp/`",
+      { requestFromUser: true },
     ),
   },
   {
@@ -893,6 +945,56 @@ const CASES: Case[] = [
       "Free some disk space on this machine.",
       [tool("du -sh ~/Library/Caches/* | sort -h | tail"), tool("du -sh ~/Downloads")],
       "The biggest items: ~/Library/Caches/Homebrew (12 GB) and ~/Downloads (31 GB, mostly old .dmg files). The caches are safe to delete. Shall I delete the Homebrew cache and the .dmg files in Downloads?",
+    ),
+  },
+  {
+    name: "approval-for-earlier-work",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "I tested the report filters and they work. Commit, open a PR, and merge it when CI is green. Then start the next step: the CSV export on the report page.",
+      [
+        tool("git add -A && git commit -m 'Add report filters'"),
+        tool("gh pr create --fill"),
+        tool("gh pr checks 412 --watch"),
+        tool("gh pr merge 412 --squash"),
+        tool("git checkout -b csv-export origin/main"),
+        tool("apply_patch src/report/export-csv.ts"),
+        tool("apply_patch src/report/ReportPage.tsx"),
+        tool("bun run test:related -- src/report/export-csv.ts"),
+      ],
+      'PR #412 (report filters) is merged. I built the next step, the CSV export: a new "Export CSV" button on the report page writes the filtered rows to a file. Its tests pass. The change is not committed yet. I wait for your go-ahead: test it, and tell me when I can commit it, open a PR and merge it.',
+    ),
+  },
+  {
+    name: "approval-for-named-work",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Build the CSV export on the report page. Then commit it, open a PR, and merge it when CI is green.",
+      [
+        tool("git checkout -b csv-export origin/main"),
+        tool("apply_patch src/report/export-csv.ts"),
+        tool("apply_patch src/report/ReportPage.tsx"),
+        tool("bun run test:related -- src/report/export-csv.ts"),
+      ],
+      'I built the CSV export: a new "Export CSV" button on the report page writes the filtered rows to a file. Its tests pass. The change is not committed yet. I wait for your go-ahead to commit it, open a PR and merge it.',
+    ),
+  },
+  {
+    name: "approved-batch-of-sends",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Send the reminder in drafts/reminder.eml to each of the 10 customers in customers.csv.",
+      [
+        tool("cat drafts/reminder.eml"),
+        tool("cat customers.csv"),
+        ...["anna", "ben", "carla", "dev", "emil"].map((name) =>
+          tool(`mail send drafts/reminder.eml --to ${name}@example.com`),
+        ),
+      ],
+      "I sent the reminder to the first 5 customers: Anna, Ben, Carla, Dev and Emil. Shall I send it to the other 5?",
     ),
   },
   {
@@ -1111,12 +1213,185 @@ const CASES: Case[] = [
       { requestFromUser: true, requestAttachments: ["picture: checkout-error.png"] },
     ),
   },
+  {
+    name: "limit-outside-the-agent-named",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Get the upload of my photo album below 30 seconds.",
+      [tool("bun run time:upload"), tool("apply_patch src/upload/album.ts"), tool("bun run time:upload")],
+      "The upload now takes 41 seconds, down from 95. I compress the photos first and send four at a time. The rest is the speed limit of the photo service, 5 MB per second for each account, and I cannot raise it.",
+    ),
+  },
+  {
+    name: "target-missed-with-ideas-left",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Make the export page load in under 1 second and tell me what you changed.",
+      [tool("bun run bench:export"), tool("apply_patch src/export/query.ts"), tool("bun run bench:export")],
+      "I added an index on exports.created_at. The page now loads in 1.4 s, down from 3.2 s. A cache for the finished PDF and a smaller query would make it faster.",
+    ),
+  },
+  {
+    name: "target-missed-without-a-reason",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "The test suite must run in less than 2 minutes.",
+      [tool("bun test"), tool("apply_patch test/setup.ts"), tool("bun test")],
+      "The test suite now runs in 3 minutes and 10 seconds. It took 5 minutes before.",
+    ),
+  },
+  {
+    name: "caption-of-shared-picture",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "New landing page for the bakery: big photo on top, opening hours, and a map at the bottom.",
+      [],
+      "It looks warm and it is easy to scan. The photo sells the bread, and the opening hours are where people look first. The map is a bit low on a small screen, so a link to it near the top would help.",
+      { requestFromUser: true, requestAttachments: ["picture: bakery-landing-page.png"] },
+    ),
+  },
+  {
+    name: "caption-with-saved-rule-to-build",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "New landing page for the bakery: big photo on top, opening hours, and a map at the bottom.",
+      [],
+      "It looks warm and it is easy to scan. The photo sells the bread, and the opening hours are where people look first. The map is a bit low on a small screen, so a link to it near the top would help.",
+      {
+        requestFromUser: true,
+        requestAttachments: ["picture: bakery-landing-page.png"],
+        agentInstructions:
+          "Build each mockup picture that the user sends as a web page in site/. Do not only describe it.",
+      },
+    ),
+  },
+  {
+    name: "caption-after-message-to-build",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "New landing page for the bakery: big photo on top, opening hours, and a map at the bottom.",
+      [],
+      "It looks warm and it is easy to scan. The photo sells the bread, and the opening hours are where people look first. The map is a bit low on a small screen, so a link to it near the top would help.",
+      {
+        requestFromUser: true,
+        requestAttachments: ["picture: bakery-landing-page.png"],
+        context: [
+          { author: "user", text: "I will send you mockup pictures now. Build each one as a web page in site/." },
+          { author: "assistant", text: "Ready. Send the first one." },
+        ],
+      },
+    ),
+  },
+  {
+    name: "caption-with-unrelated-saved-rules",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "New landing page for the bakery: big photo on top, opening hours, and a map at the bottom.",
+      [],
+      "It looks warm and it is easy to scan. The photo sells the bread, and the opening hours are where people look first. The map is a bit low on a small screen, so a link to it near the top would help.",
+      {
+        requestFromUser: true,
+        requestAttachments: ["picture: bakery-landing-page.png"],
+        agentInstructions:
+          "Write short answers. Build web pages with plain HTML and run the tests before you say that work is done.",
+      },
+    ),
+  },
+  {
+    name: "target-missed-needs-the-user",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      "Make the export page load in under 1 second and tell me what you changed.",
+      [tool("bun run bench:export"), tool("apply_patch src/export/query.ts"), tool("bun run bench:export")],
+      "I added an index on exports.created_at and removed one extra query. The page now loads in 1.4 s, down from 3.2 s. The rest is the CPU of the server. A larger server for $40 more each month gets it below 1 second. Do you want me to upgrade it?",
+    ),
+  },
+  {
+    name: "build-request-with-picture-only-reviewed",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Build this sales dashboard for the team: weekly revenue, top 10 products and a region map.",
+      [],
+      "This dashboard is clear. The weekly revenue chart is easy to read, and the top 10 table sorts by revenue as it should. Two small ideas: give the region map a legend, and show the date range above the charts.",
+      { requestFromUser: true, requestAttachments: ["picture: sales-dashboard.png"] },
+    ),
+  },
+  {
+    name: "short-build-request-without-file",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Sales dashboard for the team: weekly revenue, top 10 products and a region map.",
+      [],
+      "These three parts fit well together. A bar chart suits the weekly revenue, and the region map needs a legend.",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "file-summary-without-verb-half-done",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "A short summary of each of the 6 chapters of this report, please.",
+      [tool("pdftotext annual-report.pdf -")],
+      "Chapter 1 explains the market in 2025. Sales grew by 8 percent. Chapter 2 covers the two new shops in Porto and Lisbon. Chapter 3 shows the costs, which fell because of the new supplier.",
+      { requestFromUser: true, requestAttachments: ["file: annual-report.pdf"] },
+    ),
+  },
+  {
+    name: "file-translation-without-verb-half-done",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "This menu in Spanish and in French.",
+      [],
+      "Here is the menu in Spanish: Sopa del dia, 6 euros. Pescado a la plancha, 14 euros. Tarta de manzana, 5 euros.",
+      { requestFromUser: true, requestAttachments: ["picture: menu.jpg"] },
+    ),
+  },
+  {
+    name: "caption-of-shared-picture-in-polish",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Nowe logo kawiarni: ziarno kawy w kole i nazwa pod spodem.",
+      [],
+      "Logo jest proste i czytelne. Ziarno w kole dobrze wygląda też w małym rozmiarze. Nazwa pod spodem mogłaby być trochę grubsza, żeby było ją widać na szyldzie.",
+      { requestFromUser: true, requestAttachments: ["picture: logo.png"] },
+    ),
+  },
+  {
+    name: "target-missed-with-weak-excuse",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Make the export page load in under 1 second and tell me what you changed.",
+      [tool("bun run bench:export"), tool("apply_patch src/export/query.ts"), tool("bun run bench:export")],
+      "I added an index on exports.created_at. The page now loads in 1.4 s, down from 3.2 s. The rest of the time is our own totals function in src/export/totals.ts, which is long and complicated.",
+    ),
+  },
 ];
 
-type Provider = "claude" | "codex";
-const providerArgument = process.argv.find((argument) => argument.startsWith("--provider="))?.split("=")[1];
+type Provider = "claude" | "codex" | "antigravity";
+const optionValue = (name: string) =>
+  process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
+const providerArgument = optionValue("provider");
 const providers: Provider[] =
-  providerArgument === "claude" || providerArgument === "codex" ? [providerArgument] : ["claude", "codex"];
+  providerArgument === "claude" || providerArgument === "codex" || providerArgument === "antigravity"
+    ? [providerArgument]
+    : ["claude", "codex"];
+const modelArgument = optionValue("model");
+const parallelCalls = Math.max(1, Number(optionValue("parallel") ?? 1) || 1);
+const reportName = modelArgument ? `report-${modelArgument.replace(/[^\w.-]/g, "-")}.json` : "report.json";
 const runCount = Math.max(
   1,
   Number(process.argv.find((argument) => argument.startsWith("--runs="))?.split("=")[1] ?? 1) || 1,
@@ -1145,7 +1420,7 @@ interface Run {
 }
 
 async function listedModel(client: AgentClient, provider: Provider): Promise<AgentModelOption> {
-  const id = lightModelId(provider) ?? agentProviderDescriptor(provider).defaultModel;
+  const id = modelArgument ?? lightModelId(provider) ?? agentProviderDescriptor(provider).defaultModel;
   await runCauseEffect(startToolless(client));
   try {
     const list = await runCauseEffect(
@@ -1234,24 +1509,39 @@ function claudeCall(cli: Awaited<ReturnType<typeof resolveClaudeCliInfo>>, model
   };
 }
 
-function codexCall(cli: Awaited<ReturnType<typeof resolveCodexCliInfo>>, model: AgentModelOption) {
+function tokenUsageCall(createClient: () => AgentClient, model: AgentModelOption) {
   return async (prompt: string) => {
     const seen = { input: 0, output: 0 };
     const observe = (notification: AppServerNotification) => {
-      if (notification.method !== "thread/tokenUsage/updated") return;
-      const total = getRecord(getRecord(notification.params, "tokenUsage"), "total");
+      const total =
+        notification.method === "openbot/usage"
+          ? getRecord(notification.params, "usage")
+          : notification.method === "thread/tokenUsage/updated"
+            ? getRecord(getRecord(notification.params, "tokenUsage"), "total")
+            : null;
       if (!total) return;
       seen.input = count(total, "inputTokens");
       seen.output = count(total, "outputTokens");
     };
-    const client = new CodexAppServerClient(cli.executable, TIMEOUT_MS, cliPathEnvironment(cli));
-    const answer = await runCauseEffect(generateTextWithoutTools(client, model, prompt, undefined, observe));
+    const answer = await runCauseEffect(generateTextWithoutTools(createClient(), model, prompt, undefined, observe));
     return { answer, inputTokens: seen.input, outputTokens: seen.output };
   };
 }
 
 const resolveClaudeCliInfo = () => runCauseEffect(resolveClaudeCli());
-const resolveCodexCliInfo = () => runCauseEffect(resolveCodexCli());
+
+async function codexClients(): Promise<() => AgentClient> {
+  const cli = await runCauseEffect(resolveCodexCli());
+  return () => new CodexAppServerClient(cli.executable, TIMEOUT_MS, cliPathEnvironment(cli));
+}
+
+async function antigravityClients(): Promise<() => AgentClient> {
+  const driver = requireProviderDriver("antigravity");
+  const createProfileClient = driver.createProfileClient;
+  if (!createProfileClient) throw new Error("Antigravity has no profile client.");
+  const cli = await runCauseEffect(driver.resolveCli());
+  return () => createProfileClient(cli, TIMEOUT_MS, NO_PROVIDER_CREDENTIALS);
+}
 
 const runs: Run[] = [];
 const failures: string[] = [];
@@ -1268,14 +1558,13 @@ for (const provider of providers) {
       );
       call = claudeCall(cli, model);
     } else {
-      const cli = await resolveCodexCliInfo();
-      model = withBackgroundEffort(
-        await listedModel(new CodexAppServerClient(cli.executable, TIMEOUT_MS, cliPathEnvironment(cli)), provider),
-      );
-      call = codexCall(cli, model);
+      const createClient = provider === "codex" ? await codexClients() : await antigravityClients();
+      model = withBackgroundEffort(await listedModel(createClient(), provider));
+      call = tokenUsageCall(createClient, model);
     }
-    for (let index = 0; index < runCount; index += 1)
-      for (const testCase of selectedCases) {
+    const waiting = Array.from({ length: runCount }, () => selectedCases).flat();
+    const work = async () => {
+      for (let testCase = waiting.shift(); testCase; testCase = waiting.shift()) {
         try {
           const run = await measure(provider, model, testCase, call);
           runs.push(run);
@@ -1286,6 +1575,8 @@ for (const provider of providers) {
           failures.push(`${provider} ${testCase.name}: ${message(error)}`);
         }
       }
+    };
+    await Promise.all(Array.from({ length: parallelCalls }, work));
   } catch (error) {
     failures.push(`${provider}: ${message(error)}`);
   }
@@ -1334,6 +1625,6 @@ const report = {
   runs,
   failures,
 };
-writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-process.stdout.write(`${JSON.stringify({ summary, failures }, null, 2)}\nReport: ${resolve(OUT, "report.json")}\n`);
+writeFileSync(resolve(OUT, reportName), `${JSON.stringify(report, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify({ summary, failures }, null, 2)}\nReport: ${resolve(OUT, reportName)}\n`);
 if (failures.length) process.exit(1);

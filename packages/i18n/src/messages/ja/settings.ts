@@ -986,6 +986,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "自動",
   "settings.voice.live.accountDescription":
     "ライブ音声が使う ChatGPT アカウントです。プランに音声が含まれるアカウントを選んでください。",
+  "settings.voice.live.model": "モデル",
+  "settings.voice.live.modelAutomatic": "自動",
+  "settings.voice.live.modelDescription":
+    "次の音声会話から適用されます。「自動」では標準モデルのままです。古いバージョンの OpenBot のサーバーも標準モデルを使います。",
   "settings.voice.recognition.title": "音声認識",
   "settings.voice.recognition.changeLabel": "音声認識モデルを変更",
   "settings.voice.replyVoice.title": "返信の声",

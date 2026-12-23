@@ -132,6 +132,7 @@ export const messages = defineMessages("extension", {
   "extension.browser.action.screenshot": "Take a screenshot of the page",
   "extension.browser.action.click": "Click {detail}",
   "extension.browser.action.type": "Type into {detail}",
+  "extension.browser.action.select": "Choose an option in {detail}",
   "extension.browser.action.press": "Press {detail}",
   "extension.browser.action.scroll": "Scroll the page",
   "extension.browser.action.waitFor": "Wait for the page",

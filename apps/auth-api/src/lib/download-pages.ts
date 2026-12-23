@@ -104,6 +104,9 @@ const ANDROID_APK = {
       {
         text: "Open the downloaded file. Android asks you to let the browser install apps: allow it, then select Install.",
       },
+      {
+        text: "Some Huawei phones refuse the APK and say that the package does not contain any certificates. On such a phone, open openbot.run/app in the browser, choose Continue in browser and sign in with your OpenBot account.",
+      },
       { text: "Open OpenBot and connect it to your computer with the QR code, as the steps above show." },
     ],
   },
@@ -111,11 +114,12 @@ const ANDROID_APK = {
     "The APK is the build that Google Play has, with the same signature.",
     "With the APK, the app tells you when a new version is ready. Download the APK from this page again and install it over the app. You keep your sign-in.",
     "Notifications come through Google's push service. A phone with no Google Play services gets none.",
+    "In the browser of an Android phone, OpenBot sends no notifications.",
   ],
   question: {
     question: "Can I install OpenBot for Android without Google Play?",
     answer:
-      "Yes. Download the APK from this page and open it on your phone. It is the build that Google Play has, and it is free.",
+      "Yes. Download the APK from this page and open it on your phone. It is the build that Google Play has, and it is free. Some Huawei phones refuse the APK. On such a phone, use OpenBot in the browser at openbot.run/app.",
   },
 } satisfies {
   installer: DownloadInstaller;

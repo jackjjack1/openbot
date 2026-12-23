@@ -703,6 +703,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
               return;
             }
             this.#running = false;
+            for (const session of this.#sessions.values()) session.child.handOverCutAnswers?.();
             this.emit("exit", error);
           }),
         ),

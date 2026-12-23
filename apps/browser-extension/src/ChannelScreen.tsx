@@ -157,6 +157,7 @@ function ChannelView(props: {
                       <div class="ch-bubble ch-agent message-markdown">
                         <MarkdownMessageText
                           body={entry().message.text}
+                          agentText={entry().author.kind === "agent"}
                           streaming={entry().message.status === "streaming"}
                           agents={agents()}
                           attachments={entry().message.attachments}

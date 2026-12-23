@@ -54,10 +54,10 @@ export interface CustomWidgetPropsInput {
   now: number;
   text: MobileText;
   dir: string;
-  design?: (serverId: string, widget: CustomWidget, chosen: boolean) => CustomWidgetDesignProps | null;
+  design?: (serverId: string, widget: CustomWidget) => CustomWidgetDesignProps | null;
 }
 
-const NEWEST_CUSTOM_WIDGET = "newest";
+export const NEWEST_CUSTOM_WIDGET = "newest";
 
 export function customWidgetKey(serverId: string, widgetId: string): string {
   return `${serverId}/${widgetId}`;
@@ -75,7 +75,6 @@ function card(
   widget: CustomWidget,
   servers: number,
   input: CustomWidgetPropsInput,
-  chosen: boolean,
 ): CustomWidgetCard {
   const at = Date.parse(widget.updatedAt);
   return {
@@ -89,7 +88,7 @@ function card(
     updated: input.text.t("mobile.widget.updated", { time: time(at, input.text, input.now) }),
     url: widgetChatUrl(server.serverId, widget.agentId, widget.threadId),
     refreshUrl: widget.refresh ? widgetRefreshUrl(server.serverId, widget.id) : "",
-    design: widget.body.layout === "design" && input.design ? input.design(server.serverId, widget, chosen) : null,
+    design: widget.body.layout === "design" && input.design ? input.design(server.serverId, widget) : null,
   };
 }
 
@@ -113,15 +112,7 @@ export function buildCustomWidgetProps(input: CustomWidgetPropsInput): CustomWid
   const newestKey = newest ? customWidgetKey(newest.server.serverId, newest.widget.id) : "";
   const keys = new Set(entries.map((entry) => customWidgetKey(entry.server.serverId, entry.widget.id)));
   const chosen = keys.has(input.androidChoice) ? input.androidChoice : newestKey;
-  const widgets = entries.map((entry) =>
-    card(
-      entry.server,
-      entry.widget,
-      servers.length,
-      input,
-      customWidgetKey(entry.server.serverId, entry.widget.id) === chosen,
-    ),
-  );
+  const widgets = entries.map((entry) => card(entry.server, entry.widget, servers.length, input));
   return {
     kind: "customWidget",
     status: input.status,

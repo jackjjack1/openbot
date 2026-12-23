@@ -6,6 +6,14 @@ export const messages = {
   "error.mcp.linkOwner":
     "Deze servers kunnen niet worden gekoppeld. Controleer of beide onder hetzelfde eigenaarsaccount zijn gepubliceerd.",
   "error.mcp.linkCheckFailed": "OpenBot kon de serveraccounts niet controleren. Probeer het later opnieuw.",
+  "error.mcp.linkCallNotSent":
+    "De aanroep is niet uitgevoerd, omdat deze server geen verbinding kon maken met de gekoppelde server. Je kunt het veilig opnieuw proberen. Als dit blijft gebeuren, controleer dan of de andere server online is en nog gekoppeld is bij ‘Server links’.",
+  "error.mcp.linkCallUnconfirmed":
+    "Het antwoord van de gekoppelde server is niet aangekomen. De actie kan voltooid zijn. Controleer eerst het resultaat. Als de actie niet is uitgevoerd, herhaal dan de aanroep met dezelfde requestId.",
+  "error.mcp.linkCallUnlinked":
+    "De aanroep is niet uitgevoerd, omdat de andere server niet meer met deze server is gekoppeld. Een persoon kan de koppeling weer inschakelen bij ‘Server links’.",
+  "error.mcp.linkDataTooLarge":
+    "Het verzoek of het antwoord is te groot voor een serverkoppeling. Verstuur of lees minder gegevens per aanroep. Als de aanroep iets wijzigt, controleer dan eerst het resultaat.",
   "error.mcp.redirectByName": "Dit adres is niet bereikbaar via een naam.",
   "error.mcp.redirectNotSignIn": "Dit adres hoort niet bij een inlog.",
   "error.mcp.redirectRefused": "Het inloggen is geweigerd. Ga terug naar OpenBot en probeer het opnieuw.",

@@ -26,6 +26,8 @@ export const CLIENT_BROWSER_LIMITS = {
   key: 128,
   scroll: 100_000,
   waitMs: 30_000,
+  selectValues: 100,
+  selectValue: 1_000,
   coordinate: 100_000,
   resultText: 64_000,
   image: 800_000,
@@ -34,7 +36,14 @@ export const CLIENT_BROWSER_LIMITS = {
 
 export type ClientTab = { id: string; url: string; title: string; active: boolean };
 
-export type ClientBrowserPresence = { sharing: boolean; tabs: ClientTab[] };
+export const CLIENT_BROWSER_ADDED_COMMANDS = ["select"] as const;
+export type ClientBrowserAddedCommand = (typeof CLIENT_BROWSER_ADDED_COMMANDS)[number];
+
+export type ClientBrowserPresence = {
+  sharing: boolean;
+  tabs: ClientTab[];
+  commands?: ClientBrowserAddedCommand[];
+};
 
 export type ClientBrowserTarget = { ref: string } | { css: string } | { text: string } | { x: number; y: number };
 
@@ -46,6 +55,7 @@ export type ClientBrowserCommand =
   | { kind: "screenshot"; tabId: string }
   | { kind: "click"; tabId: string; target: ClientBrowserTarget }
   | { kind: "type"; tabId: string; target: ClientBrowserTarget; text: string; submit: boolean }
+  | { kind: "select"; tabId: string; target: ClientBrowserTarget; values: string[] }
   | { kind: "press"; tabId: string; key: string }
   | { kind: "scroll"; tabId: string; deltaX: number; deltaY: number }
   | { kind: "wait_for"; tabId: string; text: string }
@@ -114,10 +124,21 @@ function target(value: unknown): ClientBrowserTarget {
   return invalid();
 }
 
+function addedCommands(value: unknown): Pick<ClientBrowserPresence, "commands"> {
+  if (value === undefined) return {};
+  if (!Array.isArray(value)) return invalid();
+  return { commands: CLIENT_BROWSER_ADDED_COMMANDS.filter((command) => value.includes(command)) };
+}
+
+function selectValues(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.length || value.length > CLIENT_BROWSER_LIMITS.selectValues) return invalid();
+  return value.map((entry) => text(entry, CLIENT_BROWSER_LIMITS.selectValue));
+}
+
 export function decodeClientBrowserPresence(value: unknown): ClientBrowserPresence {
   if (!isDynamicRecord(value) || !isBoolean(value.sharing) || !Array.isArray(value.tabs)) return invalid();
   if (value.tabs.length > CLIENT_BROWSER_LIMITS.tabs) return invalid();
-  return { sharing: value.sharing, tabs: value.tabs.map(clientTab) };
+  return { sharing: value.sharing, tabs: value.tabs.map(clientTab), ...addedCommands(value.commands) };
 }
 
 export function decodeClientBrowserResult(value: unknown): ClientBrowserResult {
@@ -164,6 +185,8 @@ export function decodeClientBrowserCommand(value: unknown): ClientBrowserCommand
         text: text(value.text, CLIENT_BROWSER_LIMITS.typeText),
         submit: value.submit,
       };
+    case "select":
+      return { kind: "select", tabId: id, target: target(value.target), values: selectValues(value.values) };
     case "press":
       return { kind: "press", tabId: id, key: text(value.key, CLIENT_BROWSER_LIMITS.key, 1) };
     case "scroll":

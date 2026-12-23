@@ -176,8 +176,17 @@ visibility and access rules, the 404 and 400 answers, the passive list and read 
 removal with the agent are the same as for cards. The `dashboard-pages-changed` event carries no data.
 The instance transfer does not carry the pages. An agent names a page in a reply with a Markdown link
 `[Title](dashboard:<pageId>)` (the tool results give it as `chatLink`). The chat shows it as a chip that
-opens the page; it is not a chat tag, so the protocol adapters do not change it, and an older client or
-the phone shows only the title.
+opens the page; it is not a chat tag, so the protocol adapters do not change it, and an older client
+shows only the title.
+
+The phone app shows the same pages (`apps/mobile/src/features/dashboard/`). Tabs under the title select
+the cards or a page, and the phone remembers the last view of each server in its secure store.
+`packages/contracts/src/dashboard-page-document.ts` divides a Markdown page into parts and groups the
+notes of a request, for the desktop and the phone. The phone draws the parts with native views. It
+shows an HTML page in a WebView (`features/chat/model/html-page-document.ts`), and page messages only
+fill the request field. On the phone, a comment applies to a full part, not to selected text, and the
+card size does not change the layout. Run `bun run test:mobile-dashboard-pages` to check the parts,
+the request text and the HTML page bridge.
 
 The `publish` action makes a page public as a hosted site (`src/main/dashboard-page-publisher.ts`). Only
 an owner or admin can publish, and only when the host is signed in to OpenBot; otherwise the route
@@ -530,6 +539,12 @@ in Settings. The mobile app uses it in the voice conversation of an agent chat
 when the host advertises it, the user turned on GPT live voice in Settings → Voice, and the app binary
 has WebRTC (`react-native-webrtc`); otherwise the phone's own voice conversation runs. The phone sends
 a voice name only when the contract lists it.
+
+`live-voice-model-v1` adds an optional `model` to `POST /v1/live-voice/start`. The host accepts each
+name that starts with `gpt-live-` and sends it to `thread/realtime/start`, so a new model needs no
+new capability. Without `model`, Codex uses its own default model. Each client saves the choice on
+the device (Settings → Voice → Live voice → Model). It leaves out `model` when the user chose
+Automatic or the host does not advertise the capability.
 
 ### Gemini live voice
 
@@ -1618,6 +1633,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
 | `sidebar-folder-pins-v1` | Read and save `folderItems` with the pins: the member's own list of agents and channels that stay first in their folder. Protocol 10 only | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent through the host's Codex sign-in. The `live-voice` event goes to the member who started it. Protocol 9 and later | Each member who can chat with the agent |
+| `live-voice-model-v1` | Choose the OpenAI model of a Codex live voice conversation at its start. Protocol 10 and later | Each member who can chat with the agent |
 | `voice-agent-prepare-v1` | Load an idle Codex chat for a voice conversation. Protocol 10 and later | Each member who can chat with the agent |
 | `gemini-live-voice-v1` | Read if the host has a Gemini API key; start, ask and stop Gemini 4 Live voice with an agent; the `gemini-live-voice` event goes to the member who started it. Owner or admin set or remove the key. Protocol 10 only | none: each member who can chat with the agent; the key: owner or admin |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
@@ -2770,6 +2786,13 @@ Limits:
   Computer Use, voice and the local browser dock, work only as far as the Team API carries them.
 - While the desktop app is signed out or closed, only this computer can connect: members reach the
   server only while the desktop app runs and is signed in.
+- The desktop app's own server runs only while its owner account is signed in on this computer. A
+  sign-in with another account stops it, and that account sees it as a joined server. For a server in
+  the team file of another account (`TeamStore.isInactiveHost`), `RemoteServerManager` shows
+  `error.remote.ownerSignedOutHere` in the connection issue and in the Retry error, not
+  `error.remote.hostOffline`, and the connection notice offers Switch account (#28691). Only
+  `signal/host_unavailable` gets this text: each other failure keeps its own cause.
+  `bun run test:remote-connect-timeout-text` checks both.
 - The child has no account session, so an owner that ends a device's session from the child's Server
   settings does not end it on the account service. The account has the name of the child's last start,
   and no logo of the child.

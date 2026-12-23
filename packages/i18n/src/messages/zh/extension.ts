@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "共享浏览器标签页",
   "extension.browser.shareTabsDescription":
     "允许助手查看已打开标签页的标题及不含查询参数的页面地址，并在使用标签页前先征得同意。",
+  "extension.browser.action.select": "在 {detail} 中选择选项",
   "extension.signIn.withApp": "发送到我的 OpenBot 应用",
   "extension.signIn.appDescription": "我们会向你电脑和手机上的 OpenBot 发送登录请求。",
   "extension.signIn.email": "邮箱",

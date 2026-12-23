@@ -17,6 +17,7 @@ export const messages = {
   "extension.browser.shareTabs": "共享瀏覽器分頁",
   "extension.browser.shareTabsDescription":
     "允許助手檢視已開啟分頁的標題及不含查詢引數的頁面地址，並在使用分頁前先徵得同意。",
+  "extension.browser.action.select": "在 {detail} 中選擇選項",
   "extension.signIn.withApp": "傳送到我的 OpenBot 應用",
   "extension.signIn.appDescription": "我們會向你電腦和手機上的 OpenBot 傳送登入請求。",
   "extension.signIn.email": "電子郵件",

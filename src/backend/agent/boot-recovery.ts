@@ -222,6 +222,10 @@ export class BootRecovery {
     return this.#orphanedDeliveryIds.has(deliveryId);
   }
 
+  waitsAfterProviderExit(deliveryId: string): boolean {
+    return this.#orphanedDeliveryIds.has(deliveryId) && this.#lostToProviderExit.has(deliveryId);
+  }
+
   awaitsRecovery(deliveryId: string): boolean {
     return this.#orphanedDeliveryIds.has(deliveryId) || this.#recoveringDeliveryIds.has(deliveryId);
   }
@@ -242,6 +246,21 @@ export class BootRecovery {
 
   #inOwnChatOf(delivery: UnresolvedDelivery, agentId: string): boolean {
     return delivery.recipientAgentId === agentId && this.#mailbox.laneIdForDelivery(delivery.id) === null;
+  }
+
+  #goneProviderOf(delivery: UnresolvedDelivery): AgentProvider | null {
+    const agent = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
+    if (
+      !agent ||
+      delivery.sender.kind !== "user" ||
+      !this.#lostToProviderExit.has(delivery.id) ||
+      !this.#inOwnChatOf(delivery, agent.id) ||
+      this.#providers.runsOnOwnProcess(agent.id) ||
+      this.#providers.ownProcessGone(agent)
+    )
+      return null;
+    const provider = providerForAgent(agent);
+    return this.#providers.clientFor(provider) === null ? provider : null;
   }
 
   #personMessageInOwnChat(
@@ -291,7 +310,7 @@ export class BootRecovery {
 
   readonly reconcileUnresolvedDeliveries = Effect.fn("BootRecovery.reconcileUnresolvedDeliveries")(function* (
     this: BootRecovery,
-    ownChatAgentId?: string,
+    { ownChatAgentId, lostProvider }: { ownChatAgentId?: string; lostProvider?: AgentProvider } = {},
   ) {
     const unresolved = yield* recoveryStep(() => this.#mailbox.unresolvedDeliveries());
     const unresolvedIds = new Set(unresolved.map(({ delivery }) => delivery.id));
@@ -311,6 +330,9 @@ export class BootRecovery {
     }
     for (const { delivery } of unresolved) {
       if (ownChatAgentId !== undefined && !this.#inOwnChatOf(delivery, ownChatAgentId)) continue;
+      const goneProvider = this.#goneProviderOf(delivery);
+      if (lostProvider !== undefined && goneProvider !== lostProvider) continue;
+      if (goneProvider !== null && this.#providers.restartPending(goneProvider)) continue;
       if (this.#lostToProviderExit.has(delivery.id) && this.#hooks.startInProgress(delivery.id)) {
         this.#leftToStart.add(delivery.id);
         continue;
@@ -318,7 +340,7 @@ export class BootRecovery {
       if (!this.#orphanedDeliveryIds.delete(delivery.id)) continue;
       this.#recoveringDeliveryIds.add(delivery.id);
       const batchIds = delivery.turnId ? null : (unconfirmedStarts.get(laneOf(delivery)) ?? null);
-      yield* this.#reconcileOrphanedDelivery(delivery, batchIds).pipe(
+      yield* this.#reconcileOrphanedDelivery(delivery, batchIds, goneProvider === null).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.failCause(cause)
@@ -336,6 +358,7 @@ export class BootRecovery {
     this: BootRecovery,
     delivery: UnresolvedDelivery,
     batchIds: ReadonlySet<string> | null,
+    mayContinue: boolean,
   ) {
     const interrupted = {
       terminal: "interrupted" as const,
@@ -450,6 +473,7 @@ export class BootRecovery {
     });
     const continuation = yield* recoveryStep(() => {
       if (
+        !mayContinue ||
         !cut ||
         !ownChat?.turnId ||
         !this.#hooks.continuesAfterProviderExit?.(ownChat.agent.id, ownChat.turnId, deliveryIds)

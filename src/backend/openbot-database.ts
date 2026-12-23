@@ -301,6 +301,10 @@ export class OpenBotDatabase {
     return this.#agentHistory.turnTrace(threadId, turnId);
   }
 
+  readTurnProgressNotes(threadId: string, turnId: string) {
+    return this.#agentHistory.turnProgressNotes(threadId, turnId);
+  }
+
   findLastConversationMessage(
     agentId: string,
     threadId: string | null,

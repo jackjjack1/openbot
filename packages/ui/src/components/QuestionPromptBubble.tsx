@@ -4,7 +4,7 @@ import {
   type AgentPromptResolution,
   MCP_ELICITATION_DECISION_QUESTION_ID,
 } from "@openbot/contracts/ipc";
-import { Bubble, BubbleContent, Button, Kbd, Questionnaire, Spinner, X } from "@openbot/ui";
+import { Bubble, BubbleContent, Button, CopyButton, Kbd, Questionnaire, Spinner, toast, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
@@ -601,6 +601,12 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     }));
   }
 
+  function unsentAnswer(question: AgentPromptQuestion): string {
+    const closed = props.resolution;
+    if (!closed || closed.status === "answered" || question.isSecret) return "";
+    return props.drafts?.[question.id]?.trim() ?? "";
+  }
+
   const statusTitle = () => {
     const closed = resolution();
     if (closed?.status === "cancelled")
@@ -625,6 +631,28 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
           </For>
         </ul>
       </Show>
+    );
+  }
+
+  function ClosedAnswer(answerProps: { question: AgentPromptQuestion }) {
+    return (
+      <>
+        <ClosedOptions question={answerProps.question} />
+        <Show when={unsentAnswer(answerProps.question)}>
+          {(text) => (
+            <div class="question-prompt-answer question-prompt-answer-unsent">
+              <span>{text()}</span>
+              <CopyButton
+                iconOnly
+                value={text()}
+                label={t("prompt.question.copyUnsent")}
+                title={t("prompt.question.copyUnsent")}
+                onCopyError={() => toast.error(t("app.clipboard.copyFailed"))}
+              />
+            </div>
+          )}
+        </Show>
+      </>
     );
   }
 
@@ -661,7 +689,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                     <QuestionText question={question.question} />
                   </h2>
                 </Show>
-                <Show when={resolution()?.status === "answered"} fallback={<ClosedOptions question={question} />}>
+                <Show when={resolution()?.status === "answered"} fallback={<ClosedAnswer question={question} />}>
                   <Show
                     when={summaryRows(question)}
                     fallback={
