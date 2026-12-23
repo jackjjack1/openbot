@@ -95,6 +95,7 @@ export const messages = defineMessages("chat", {
   "chat.subagents.progress": "{finished} of {total}",
   "chat.subagents.progressLabel": "Subagents finished",
   "chat.subagents.done": { one: "{count} done", other: "{count} done" },
+  "chat.subagents.stopped": { one: "{count} stopped", other: "{count} stopped" },
   "chat.subagents.failed": { one: "{count} failed", other: "{count} failed" },
   "chat.subagents.state.running": "Working",
   "chat.subagents.state.completed": "Done",

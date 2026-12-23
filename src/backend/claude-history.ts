@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, open, readdir, stat } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Effect } from "effect";
 import { isTurnContextBlock } from "./agent/developer-instructions";
@@ -166,6 +166,25 @@ export function claudeTranscriptParent(
 export function claudeTranscriptFile(threadId: string, cwd: string | undefined, options: ClaudeHistoryOptions = {}) {
   return Effect.tryPromise({
     try: () => findTranscript(threadId, cwd, options.configDirectory, options.projectDirectoryName),
+    catch: providerFailure,
+  });
+}
+
+export function claudeSubagentLaunch(
+  threadId: string,
+  cwd: string | undefined,
+  taskId: string,
+  options: ClaudeHistoryOptions = {},
+) {
+  return Effect.tryPromise({
+    try: async (): Promise<string | null> => {
+      if (!/^[\w-]+$/u.test(taskId)) return null;
+      const transcript = await findTranscript(threadId, cwd, options.configDirectory, options.projectDirectoryName);
+      if (!transcript) return null;
+      const file = join(dirname(transcript), threadId, "subagents", `agent-${taskId}.meta.json`);
+      if (!(await exists(file))) return null;
+      return getString(JSON.parse(await readFile(file, "utf8")), "toolUseId");
+    },
     catch: providerFailure,
   });
 }

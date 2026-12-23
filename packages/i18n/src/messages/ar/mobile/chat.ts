@@ -106,6 +106,14 @@ export const messages = {
     many: "اكتمل {count}",
     other: "اكتمل {count}",
   },
+  "mobile.chat.subagents.stopped": {
+    zero: "لم يتوقف شيء",
+    one: "توقف واحد",
+    two: "توقف اثنان",
+    few: "توقف {count}",
+    many: "توقف {count}",
+    other: "توقف {count}",
+  },
   "mobile.chat.subagents.failed": {
     zero: "لم يفشل شيء",
     one: "فشل واحد",

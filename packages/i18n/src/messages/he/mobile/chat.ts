@@ -77,6 +77,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { one: "תת-סוכן אחד רץ", two: "שני תתי-סוכנים רצו", other: "{count} תתי-סוכנים רצו" },
   "mobile.chat.subagents.progress": "{finished} מתוך {total}",
   "mobile.chat.subagents.done": { one: "אחד הסתיים", two: "שניים הסתיימו", other: "{count} הסתיימו" },
+  "mobile.chat.subagents.stopped": { one: "אחד נעצר", two: "שניים נעצרו", other: "{count} נעצרו" },
   "mobile.chat.subagents.failed": { one: "אחד נכשל", two: "שניים נכשלו", other: "{count} נכשלו" },
   "mobile.chat.subagents.state.running": "עובד",
   "mobile.chat.subagents.state.completed": "הסתיים",

@@ -63,6 +63,7 @@ export const messages = {
   "chat.subagents.progress": "{total}개 중 {finished}개",
   "chat.subagents.progressLabel": "완료된 하위 에이전트",
   "chat.subagents.done": { other: "{count}개 완료" },
+  "chat.subagents.stopped": { other: "{count}개 중지됨" },
   "chat.subagents.failed": { other: "{count}개 실패" },
   "chat.subagents.state.running": "작업 중",
   "chat.subagents.state.completed": "완료",

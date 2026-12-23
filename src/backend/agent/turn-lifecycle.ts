@@ -160,6 +160,7 @@ import {
   foldCodexChildItem,
   foldCodexSubagentActivity,
   foldCodexSubagentItem,
+  mergeResumedSubagents,
   SUBAGENTS_UPDATED_METHOD,
   stopRunningSubagents,
   subagentsFromNotification,
@@ -2758,10 +2759,16 @@ export class TurnLifecycle {
       }
       case SUBAGENTS_UPDATED_METHOD: {
         if (!threadId || !agentId) return;
-        const turnId = getString(params, "turnId");
-        const subagents = subagentsFromNotification(params);
-        if (!turnId || !subagents) return;
-        this.#applySubagents(agentId, threadId, turnId, subagents);
+        const updated = subagentsFromNotification(params);
+        if (!updated) return;
+        const ownTurnId = getString(params, "turnId");
+        const change = ownTurnId
+          ? { turnId: ownTurnId, subagents: updated }
+          : this.#resumedSubagents(agentId, threadId, updated);
+        if (!change) return;
+        const { turnId, subagents } = change;
+        const resumed = isRecord(params) && Array.isArray(params.resumed) ? params.resumed.filter(isString) : [];
+        this.#applySubagents(agentId, threadId, turnId, subagents, new Set(resumed));
         if (this.#subagentTurns.get(agentId)?.has(turnId)) this.#subagentThreads.set(turnId, threadId);
         return;
       }
@@ -5598,7 +5605,32 @@ export class TurnLifecycle {
     }
   }
 
-  #applySubagents(agentId: string, threadId: string, turnId: string, subagents: ConversationSubagent[]): void {
+  #resumedSubagents(
+    agentId: string,
+    threadId: string,
+    resumed: readonly ConversationSubagent[],
+  ): { turnId: string; subagents: ConversationSubagent[] } | null {
+    const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
+    const ids = new Set(resumed.map(({ id }) => id));
+    const shows = (message: ConversationMessage) => message.subagents?.some(({ id }) => ids.has(id)) === true;
+    const message =
+      snapshot.messages.find(shows) ??
+      (snapshot.threadId
+        ? this.#store.database
+            .readConversationMessagesOfItemType(agentId, snapshot.threadId, CONVERSATION_SUBAGENTS_ITEM_TYPE)
+            .find(shows)
+        : undefined);
+    if (!message?.turnId || !message.subagents) return null;
+    return { turnId: message.turnId, subagents: mergeResumedSubagents(message.subagents, resumed) };
+  }
+
+  #applySubagents(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    subagents: ConversationSubagent[],
+    resumed: ReadonlySet<string> = new Set(),
+  ): void {
     const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
     const id = `${turnId}:subagents`;
     let message = snapshot.messages.find((candidate) => candidate.id === id);
@@ -5627,6 +5659,7 @@ export class TurnLifecycle {
       for (const subagent of subagents)
         if (
           subagent.background &&
+          !resumed.has(subagent.id) &&
           subagent.status !== "running" &&
           previous?.find((candidate) => candidate.id === subagent.id)?.status === "running"
         )

@@ -80,6 +80,7 @@ export const messages = {
   "chat.subagents.done": {
     other: "完成 {count} 個",
   },
+  "chat.subagents.stopped": { other: "已停下 {count} 個" },
   "chat.subagents.failed": {
     other: "失敗 {count} 個",
   },

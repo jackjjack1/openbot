@@ -2171,6 +2171,14 @@ message at its next step and gets the task result later. For Bash, a separate `<
 asks Claude to wait for the completion notice after it replies. This helps prevent a second run
 when the command has no output yet. Slash commands get no such block.
 
+A Claude agent can resume an ended subagent with `SendMessage`. Claude Code keeps its `task_id`, but the new
+run has a new `run_id`, and its messages name the `SendMessage` call in `tool_use_id`. So
+`subagent-updates.ts` finds the subagent by `task_id`. Only a `task_started` of another run sets the row
+back to running, and an end notice of an earlier run is ignored. After a new Claude process starts,
+`claudeSubagentLaunch` reads the launch call from the subagent's `.meta.json` file beside the transcript.
+`TurnLifecycle` then adds the new run to the stored row. If the file is missing, the row stays as it was.
+`bun run test:claude-subagent-resume` checks this.
+
 Claude Code runs a typed command only when the last text block of the message starts with `/`. For
 `/compact`, a skill or a command file, `deliveryPromptInput` therefore puts the sender line and the
 other notes in their own block before the command (`separatesCommand`), and `userMessagesToStartWith`

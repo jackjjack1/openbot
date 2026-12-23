@@ -99,6 +99,12 @@ export const messages = {
     many: "{count} gotowych",
     other: "{count} gotowego",
   },
+  "mobile.chat.subagents.stopped": {
+    one: "{count} zatrzymany",
+    few: "{count} zatrzymane",
+    many: "{count} zatrzymanych",
+    other: "{count} zatrzymanego",
+  },
   "mobile.chat.subagents.failed": {
     one: "{count} nieudany",
     few: "{count} nieudane",

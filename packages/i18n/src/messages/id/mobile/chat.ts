@@ -101,6 +101,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { other: "Telah menjalankan {count} subagen" },
   "mobile.chat.subagents.progress": "{finished} dari {total}",
   "mobile.chat.subagents.done": { other: "{count} selesai" },
+  "mobile.chat.subagents.stopped": { other: "{count} dihentikan" },
   "mobile.chat.subagents.failed": { other: "{count} gagal" },
   "mobile.chat.subagents.state.running": "Sedang bekerja",
   "mobile.chat.subagents.state.completed": "Selesai",

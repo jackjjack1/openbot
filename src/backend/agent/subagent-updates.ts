@@ -56,7 +56,7 @@ export function pushSubagentStep(subagent: ConversationSubagent, step: Conversat
 
 export function pushSubagentReport(subagent: ConversationSubagent, text: string): void {
   const last = subagent.steps.at(-1);
-  if (last?.kind === "text" && last.id !== `${subagent.id}:result` && last.text === text.trim()) return;
+  if (last?.kind === "text" && !last.id.startsWith(`${subagent.id}:result`) && last.text === text.trim()) return;
   pushSubagentStep(subagent, { id: `${subagent.id}:result`, kind: "text", text });
 }
 
@@ -76,6 +76,7 @@ export function endSubagent(
 interface SubagentTurn {
   subagents: ConversationSubagent[];
   ended: boolean;
+  detached?: true;
 }
 
 export interface SubagentState {
@@ -83,10 +84,21 @@ export interface SubagentState {
   turnOf: Map<string, string>;
   aliases: Map<string, string>;
   streams: Map<string, Map<string, string>>;
+  launches: Map<string, string>;
+  runs: Map<string, string>;
+  resumed: Set<string>;
 }
 
 export function newSubagentState(): SubagentState {
-  return { turns: new Map(), turnOf: new Map(), aliases: new Map(), streams: new Map() };
+  return {
+    turns: new Map(),
+    turnOf: new Map(),
+    aliases: new Map(),
+    streams: new Map(),
+    launches: new Map(),
+    runs: new Map(),
+    resumed: new Set(),
+  };
 }
 
 const CLAUDE_SUBAGENT_TOOLS = new Set(["Agent", "Task"]);
@@ -94,21 +106,25 @@ const CLAUDE_SUBAGENT_TOOLS = new Set(["Agent", "Task"]);
 export interface SubagentChange {
   turnId: string;
   subagents: ConversationSubagent[];
+  resumed: string[];
+  detached: boolean;
 }
 
 export function subagentChange(state: SubagentState, turnId: string | undefined): SubagentChange | null {
   const turn = turnId ? state.turns.get(turnId) : undefined;
   if (!turnId || !turn) return null;
   const subagents = clampConversationSubagents(turn.subagents) ?? [];
+  const resumed = subagents.flatMap(({ id }) => (state.resumed.has(id) ? [id] : []));
   if (turn.ended && turn.subagents.every((subagent) => subagent.status !== "running")) {
     state.turns.delete(turnId);
     for (const subagent of turn.subagents) {
       state.turnOf.delete(subagent.id);
       state.streams.delete(subagent.id);
+      state.resumed.delete(subagent.id);
     }
     for (const [alias, id] of state.aliases) if (!state.turnOf.has(id)) state.aliases.delete(alias);
   }
-  return { turnId, subagents };
+  return { turnId, subagents, resumed, detached: turn.detached === true };
 }
 
 export function subagentFor(state: SubagentState, id: unknown): ConversationSubagent | undefined {
@@ -219,17 +235,92 @@ function claudeResultText(result: unknown): string {
     .join("\n");
 }
 
+export function claudeTaskSubagentId(state: SubagentState, message: DynamicRecord): string | undefined {
+  const launch = isString(message.task_id) ? state.launches.get(message.task_id) : undefined;
+  return launch ?? (isString(message.tool_use_id) ? message.tool_use_id : undefined);
+}
+
+export function endsEarlierRun(state: SubagentState, message: DynamicRecord): boolean {
+  if (message.subtype !== "task_notification" || !isString(message.run_id)) return false;
+  const run = state.runs.get(claudeTaskSubagentId(state, message) ?? "");
+  return run !== undefined && run !== message.run_id;
+}
+
+function earlierRunSteps({ id, startedAt, steps }: ConversationSubagent): ConversationSubagentStep[] {
+  return steps.map((step) => (step.id === `${id}:result` ? { ...step, id: `${id}:result:${startedAt}` } : step));
+}
+
+function resumeClaudeSubagent(
+  state: SubagentState,
+  id: string,
+  message: DynamicRecord,
+  now: string,
+): SubagentChange | null {
+  const subagent = subagentFor(state, id);
+  if (subagent?.status === "running") return null;
+  state.resumed.add(id);
+  const running = { status: "running" as const, startedAt: now, endedAt: null, error: null, background: true as const };
+  if (subagent) {
+    Object.assign(subagent, running, { steps: earlierRunSteps(subagent) });
+    return subagentChange(state, state.turnOf.get(id));
+  }
+  state.turns.set(id, { subagents: [], ended: true, detached: true });
+  return startSubagent(state, id, {
+    id,
+    title: isString(message.description) ? message.description : "",
+    agentType: null,
+    prompt: null,
+    steps: [],
+    ...running,
+  });
+}
+
+export function mergeResumedSubagents(
+  stored: readonly ConversationSubagent[],
+  resumed: readonly ConversationSubagent[],
+): ConversationSubagent[] {
+  return stored.map((subagent) => {
+    const run = resumed.find(({ id }) => id === subagent.id);
+    if (!run) return subagent;
+    const { status, startedAt, endedAt, error } = run;
+    const runStepIds = new Set(run.steps.map(({ id }) => id));
+    const earlier = subagent.status === "running" ? subagent.steps : earlierRunSteps(subagent);
+    const steps = [...earlier.filter(({ id }) => !runStepIds.has(id)), ...run.steps];
+    return {
+      ...subagent,
+      status,
+      startedAt,
+      endedAt,
+      error,
+      background: true,
+      steps: steps.slice(-CONVERSATION_SUBAGENT_STEP_LIMIT),
+    };
+  });
+}
+
 export function foldClaudeTaskMessage(state: SubagentState, message: unknown, now: string): SubagentChange | null {
   if (!isRecord(message) || message.type !== "system") return null;
+  const launched = isString(message.task_id) && state.launches.has(message.task_id);
   if (
     message.subtype === "task_started" &&
     isString(message.task_id) &&
     isString(message.tool_use_id) &&
+    !launched &&
     state.turnOf.has(message.tool_use_id)
   )
-    state.aliases.set(message.task_id, message.tool_use_id);
-  const toolUseId = message.tool_use_id ?? (isString(message.task_id) ? state.aliases.get(message.task_id) : undefined);
-  const subagent = subagentFor(state, toolUseId);
+    state.launches.set(message.task_id, message.tool_use_id);
+  const id = claudeTaskSubagentId(state, message);
+  if (id === undefined) return null;
+  const run = isString(message.run_id) ? message.run_id : undefined;
+  const sameRun = run !== undefined && run === state.runs.get(id);
+  if (message.subtype === "task_started" && (launched || state.turnOf.has(id))) {
+    if (run !== undefined) state.runs.set(id, run);
+    if (launched && !sameRun) {
+      const change = resumeClaudeSubagent(state, id, message, now);
+      if (change) return change;
+    }
+  }
+  const subagent = subagentFor(state, id);
   if (!subagent) return null;
   const turnId = state.turnOf.get(subagent.id);
   if (message.subtype === "task_started" || message.subtype === "task_updated") {
@@ -239,7 +330,7 @@ export function foldClaudeTaskMessage(state: SubagentState, message: unknown, no
     subagent.background = true;
     return subagentChange(state, turnId);
   }
-  if (message.subtype !== "task_notification") return null;
+  if (message.subtype !== "task_notification" || endsEarlierRun(state, message)) return null;
   const summary = isString(message.summary) ? message.summary : "";
   if (message.status === "completed") {
     pushSubagentReport(subagent, summary);

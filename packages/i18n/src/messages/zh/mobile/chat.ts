@@ -70,6 +70,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { other: "已运行 {count} 个子助手" },
   "mobile.chat.subagents.progress": "{finished} / {total}",
   "mobile.chat.subagents.done": { other: "{count} 个已完成" },
+  "mobile.chat.subagents.stopped": { other: "已停下 {count} 个" },
   "mobile.chat.subagents.failed": { other: "{count} 个失败" },
   "mobile.chat.subagents.state.running": "处理中",
   "mobile.chat.subagents.state.completed": "已完成",

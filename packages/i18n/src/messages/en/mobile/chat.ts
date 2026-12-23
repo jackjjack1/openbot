@@ -100,6 +100,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.subagents.ran": { one: "Ran {count} subagent", other: "Ran {count} subagents" },
   "mobile.chat.subagents.progress": "{finished} of {total}",
   "mobile.chat.subagents.done": { one: "{count} done", other: "{count} done" },
+  "mobile.chat.subagents.stopped": { one: "{count} stopped", other: "{count} stopped" },
   "mobile.chat.subagents.failed": { one: "{count} failed", other: "{count} failed" },
   "mobile.chat.subagents.state.running": "Working",
   "mobile.chat.subagents.state.completed": "Done",

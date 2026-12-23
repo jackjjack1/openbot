@@ -74,6 +74,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { one: "Se ejecutó {count} subagente", other: "Se ejecutaron {count} subagentes" },
   "mobile.chat.subagents.progress": "{finished} de {total}",
   "mobile.chat.subagents.done": { one: "{count} terminado", other: "{count} terminados" },
+  "mobile.chat.subagents.stopped": { one: "{count} detenido", other: "{count} detenidos" },
   "mobile.chat.subagents.failed": { one: "{count} fallido", other: "{count} fallidos" },
   "mobile.chat.subagents.state.running": "Trabajando",
   "mobile.chat.subagents.state.completed": "Listo",

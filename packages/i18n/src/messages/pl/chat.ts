@@ -108,6 +108,12 @@ export const messages = {
     many: "{count} gotowych",
     other: "{count} gotowego",
   },
+  "chat.subagents.stopped": {
+    one: "{count} zatrzymany",
+    few: "{count} zatrzymane",
+    many: "{count} zatrzymanych",
+    other: "{count} zatrzymanego",
+  },
   "chat.subagents.failed": {
     one: "{count} nieudany",
     few: "{count} nieudane",

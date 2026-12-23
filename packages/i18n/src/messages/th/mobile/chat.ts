@@ -71,6 +71,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { other: "เรียกใช้เอเจนต์ย่อย {count} ตัวแล้ว" },
   "mobile.chat.subagents.progress": "{finished} จาก {total}",
   "mobile.chat.subagents.done": { other: "เสร็จแล้ว {count}" },
+  "mobile.chat.subagents.stopped": { other: "หยุดแล้ว {count}" },
   "mobile.chat.subagents.failed": { other: "ล้มเหลว {count}" },
   "mobile.chat.subagents.state.running": "กำลังทำงาน",
   "mobile.chat.subagents.state.completed": "เสร็จแล้ว",

@@ -63,6 +63,7 @@ export const messages = {
   "chat.subagents.progress": "{finished} จาก {total}",
   "chat.subagents.progressLabel": "เอเจนต์ย่อยที่เสร็จแล้ว",
   "chat.subagents.done": { other: "เสร็จ {count}" },
+  "chat.subagents.stopped": { other: "หยุดแล้ว {count}" },
   "chat.subagents.failed": { other: "ล้มเหลว {count}" },
   "chat.subagents.state.running": "กำลังทำงาน",
   "chat.subagents.state.completed": "เสร็จแล้ว",

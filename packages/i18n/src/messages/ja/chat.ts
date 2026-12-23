@@ -63,6 +63,7 @@ export const messages = {
   "chat.subagents.progress": "{finished} / {total}",
   "chat.subagents.progressLabel": "完了したサブエージェント",
   "chat.subagents.done": { other: "{count} 件完了" },
+  "chat.subagents.stopped": { other: "{count} 件停止" },
   "chat.subagents.failed": { other: "{count} 件失敗" },
   "chat.subagents.state.running": "作業中",
   "chat.subagents.state.completed": "完了",

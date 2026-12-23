@@ -73,6 +73,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { one: "{count} alt ajan çalıştı", other: "{count} alt ajan çalıştı" },
   "mobile.chat.subagents.progress": "{finished}/{total}",
   "mobile.chat.subagents.done": { one: "{count} bitti", other: "{count} bitti" },
+  "mobile.chat.subagents.stopped": { one: "{count} durduruldu", other: "{count} durduruldu" },
   "mobile.chat.subagents.failed": { one: "{count} başarısız", other: "{count} başarısız" },
   "mobile.chat.subagents.state.running": "Çalışıyor",
   "mobile.chat.subagents.state.completed": "Bitti",

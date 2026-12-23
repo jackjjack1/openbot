@@ -94,6 +94,7 @@ export const messages = {
   "chat.subagents.progress": "{finished} dari {total}",
   "chat.subagents.progressLabel": "Subagen selesai",
   "chat.subagents.done": { other: "{count} selesai" },
+  "chat.subagents.stopped": { other: "{count} dihentikan" },
   "chat.subagents.failed": { other: "{count} gagal" },
   "chat.subagents.state.running": "Sedang bekerja",
   "chat.subagents.state.completed": "Selesai",

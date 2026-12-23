@@ -66,6 +66,7 @@ export const messages = {
   "chat.subagents.progress": "{finished}/{total}",
   "chat.subagents.progressLabel": "Biten alt ajanlar",
   "chat.subagents.done": { one: "{count} bitti", other: "{count} bitti" },
+  "chat.subagents.stopped": { one: "{count} durduruldu", other: "{count} durduruldu" },
   "chat.subagents.failed": { one: "{count} başarısız", other: "{count} başarısız" },
   "chat.subagents.state.running": "Çalışıyor",
   "chat.subagents.state.completed": "Bitti",

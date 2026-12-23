@@ -67,6 +67,7 @@ export const messages = {
   "chat.subagents.progress": "{finished} מתוך {total}",
   "chat.subagents.progressLabel": "תתי-סוכנים שסיימו",
   "chat.subagents.done": { one: "אחד הסתיים", two: "שניים הסתיימו", other: "{count} הסתיימו" },
+  "chat.subagents.stopped": { one: "אחד נעצר", two: "שניים נעצרו", other: "{count} נעצרו" },
   "chat.subagents.failed": { one: "אחד נכשל", two: "שניים נכשלו", other: "{count} נכשלו" },
   "chat.subagents.state.running": "עובד",
   "chat.subagents.state.completed": "הסתיים",

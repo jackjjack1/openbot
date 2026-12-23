@@ -66,6 +66,7 @@ export const messages = {
   "chat.subagents.progress": "{finished} von {total}",
   "chat.subagents.progressLabel": "Fertige Subagenten",
   "chat.subagents.done": { one: "{count} fertig", other: "{count} fertig" },
+  "chat.subagents.stopped": { one: "{count} gestoppt", other: "{count} gestoppt" },
   "chat.subagents.failed": { one: "{count} fehlgeschlagen", other: "{count} fehlgeschlagen" },
   "chat.subagents.state.running": "Arbeitet",
   "chat.subagents.state.completed": "Fertig",

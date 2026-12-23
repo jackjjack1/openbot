@@ -72,6 +72,7 @@ export const messages = {
   "mobile.chat.subagents.ran": { other: "하위 에이전트 {count}개 실행함" },
   "mobile.chat.subagents.progress": "{total}개 중 {finished}개",
   "mobile.chat.subagents.done": { other: "{count}개 완료" },
+  "mobile.chat.subagents.stopped": { other: "{count}개 중지됨" },
   "mobile.chat.subagents.failed": { other: "{count}개 실패" },
   "mobile.chat.subagents.state.running": "작업 중",
   "mobile.chat.subagents.state.completed": "완료",
