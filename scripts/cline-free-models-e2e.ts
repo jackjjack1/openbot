@@ -60,6 +60,7 @@ interface Report {
     status: string;
     model: string;
     prompts: string[];
+    modelAfterCliDropsIt: string;
   };
 }
 
@@ -117,7 +118,7 @@ async function waitFor(label: string, done: () => boolean): Promise<void> {
 async function savedAgentOnRetiredModel(): Promise<NonNullable<Report["saved"]>> {
   const PAID = "anthropic/claude-sonnet-5.5";
   const PASS = "cline-pass/glm-5.3";
-  const UNUSED = "nvidia/nemotron-3.5-lightning:free";
+  const RETIRED_SIBLING = "liquid/lfm-2.5-1.7b:free";
   const home = join(root, "home");
   const userData = join(root, "user-data");
   const executable = join(root, "service", "bin", "cline");
@@ -125,11 +126,13 @@ async function savedAgentOnRetiredModel(): Promise<NonNullable<Report["saved"]>>
   mkdirSync(home, { recursive: true });
   process.env.HOME = home;
   process.env.OPENBOT_CLINE_PATH = executable;
-  await installFakeAgent(executable, "cline-plan-limit", {
-    FAKE_LOG: turnLog,
-    FAKE_MODELS: [UNUSED, RETIRED, PAID].join(","),
-    FAKE_SPENT_MODELS: "none",
-  });
+  const installCline = (models: readonly string[]) =>
+    installFakeAgent(executable, "cline-plan-limit", {
+      FAKE_LOG: turnLog,
+      FAKE_MODELS: models.join(","),
+      FAKE_SPENT_MODELS: "none",
+    });
+  await installCline([RETIRED_SIBLING, RETIRED, PAID]);
   const { AgentService } = await import("../src/backend/agent-service");
   const { AgentStore } = await import("../src/backend/agent-store");
   const { listModelsPayload } = await import("../src/backend/agent/model-tools");
@@ -172,6 +175,7 @@ async function savedAgentOnRetiredModel(): Promise<NonNullable<Report["saved"]>>
   catalog = () => Response.json({ data: [{ id: PAID }] });
   const after = open();
   await runCauseEffect(after.initialize());
+  let saved: Omit<NonNullable<Report["saved"]>, "modelAfterCliDropsIt">;
   try {
     let agents = after.listAgents();
     const visibility = new ModelVisibility({
@@ -192,7 +196,7 @@ async function savedAgentOnRetiredModel(): Promise<NonNullable<Report["saved"]>>
     const receipt = await runCauseEffect(after.sendMessage({ agentId: agent.id, text: "Again." }));
     const id = receipt.deliveries[0]?.id;
     await waitFor("the turn after the restart", () => ended(id) !== null);
-    const saved = {
+    saved = {
       menuWithoutAgent,
       settings,
       menu,
@@ -216,11 +220,23 @@ async function savedAgentOnRetiredModel(): Promise<NonNullable<Report["saved"]>>
       },
       "No menu offers a retired free model, and an agent that uses one does not move to a paid model.",
     );
-    return saved;
   } finally {
     await runCauseEffect(after.stop());
-    store.database.close();
   }
+
+  await installCline([RETIRED_SIBLING, PAID]);
+  for (let start = 0; start < 2; start += 1) {
+    const later = open();
+    await runCauseEffect(later.initialize());
+    await runCauseEffect(later.stop());
+  }
+  const modelAfterCliDropsIt = store.list().find((candidate) => candidate.id === agent.id)?.model ?? "";
+  store.database.close();
+  assert.ok(
+    [PAID, PASS].includes(modelAfterCliDropsIt),
+    `An agent whose model left the CLI does not move to a retired model, but it is on ${modelAfterCliDropsIt}.`,
+  );
+  return { ...saved, modelAfterCliDropsIt };
 }
 
 try {

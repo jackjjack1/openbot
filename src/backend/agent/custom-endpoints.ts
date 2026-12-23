@@ -605,9 +605,9 @@ export class CustomEndpoints {
       .list()
       .filter((agent) => (!agentIds || agentIds.has(agent.id)) && this.#missingModel(agent, provider, models));
     for (const agent of candidates) {
-      const offered = models.filter((model) => this.#offered(provider, agent, model));
+      const offered = models.filter((model) => model.listing !== "kept" && this.#offered(provider, agent, model));
       const providerFallback = offered.find((model) => model.id === defaultProviderModel(provider)) ?? offered[0];
-      const listed = this.#agentModels(provider, agent, models) ?? offered;
+      const listed = this.#agentModels(provider, agent, models)?.filter((model) => model.listing !== "kept") ?? offered;
       const variant = provider === "acp" ? null : effortVariant(listed, agent.model);
       const family = provider === "acp" || variant ? null : newestOfFamily(listed, agent.model);
       const nearest =
