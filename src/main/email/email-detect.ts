@@ -9,6 +9,7 @@ import {
   FASTMAIL,
   GMAIL,
   ICLOUD,
+  IONOS_HOST_SUFFIXES,
   OUTLOOK,
   PRIVATE_EMAIL,
   presetForDomain,
@@ -30,6 +31,7 @@ const MX_PRESETS: readonly (readonly [string, EmailPreset])[] = [
   ["zoho.eu", ZOHO_EU],
   ["icloud.com", ICLOUD],
   ["yahoodns.net", YAHOO],
+  ...IONOS_HOST_SUFFIXES,
 ];
 
 function googleAccountUrl(page: string, address: string): string {

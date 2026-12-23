@@ -55,4 +55,5 @@ export const EMAIL_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   outlook: "Outlook",
   proton: "Proton",
   privateemail: "Private Email",
+  ionos: "IONOS",
 };

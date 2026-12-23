@@ -1,8 +1,8 @@
 # Email
 
 The Email page is a generic IMAP and SMTP client. It works with each standard mail server: Private
-Email, Gmail, iCloud, Yahoo and Fastmail with an app password, Zoho, GMX, Proton Mail Bridge and the
-mail server of a company domain. The mail stays on the mail server. OpenBot keeps only the account
+Email, Gmail, iCloud, Yahoo and Fastmail with an app password, Zoho, GMX, IONOS, Proton Mail Bridge and
+the mail server of a company domain. The mail stays on the mail server. OpenBot keeps only the account
 settings, the tags and the sender rules.
 
 ## Parts
@@ -123,6 +123,10 @@ OpenBot selects the first available settings in this order.
    preferred MX host if it differs from the email domain.
 5. SRV records (RFC 6186 and RFC 8314).
 6. If no settings are available, the connect form opens the server fields.
+
+IONOS has a preset for each country (`IONOS_HOST_SUFFIXES`), because Mozilla ISPDB has no entry for
+its MX hosts. The MX hosts `*.ionos.<country>` and the older `*.1and1.<country>` both use
+`imap.ionos.<country>` and `smtp.ionos.<country>`: `smtp.1and1.co.uk` and `smtp.1and1.fr` do not exist.
 
 Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes only `imap` and
 `smtp` servers with SSL or STARTTLS.
