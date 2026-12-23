@@ -134,6 +134,7 @@ export const messages = defineMessages("provider", {
   "provider.picker.download": "{name} download",
   "provider.picker.search": "Search models",
   "provider.picker.noMatches": "No models match your search.",
+  "provider.picker.freeOnly": "Free only",
   "provider.picker.openrouterNoMatches":
     "No models match your search. Your privacy, provider and guardrail settings on openrouter.ai can hide models from this list.",
   "provider.picker.workspaceOnlyUnavailable":
@@ -248,6 +249,30 @@ export const messages = defineMessages("provider", {
   "provider.openrouterKey.descriptionHost":
     "Save an OpenRouter API key on the host to use the models that OpenRouter serves. OpenBot runs them in the Pi CLI that it downloads.",
   "provider.openrouterKey.label": "OpenRouter API key",
+  "provider.groqKey.title": "Groq API key",
+  "provider.groqKey.description":
+    "Save a Groq API key on this computer to use the Groq models. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.groqKey.descriptionHost":
+    "Save a Groq API key on the host to use the Groq models. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.groqKey.label": "Groq API key",
+  "provider.nvidiaKey.title": "NVIDIA API key",
+  "provider.nvidiaKey.description":
+    "Save an NVIDIA API key on this computer to use the NVIDIA NIM models. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.nvidiaKey.descriptionHost":
+    "Save an NVIDIA API key on the host to use the NVIDIA NIM models. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.nvidiaKey.label": "NVIDIA API key",
+  "provider.huggingfaceKey.title": "Hugging Face token",
+  "provider.huggingfaceKey.description":
+    "Save a Hugging Face token on this computer to use the models that Hugging Face serves. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.huggingfaceKey.descriptionHost":
+    "Save a Hugging Face token on the host to use the models that Hugging Face serves. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.huggingfaceKey.label": "Hugging Face token",
+  "provider.aihubmixKey.title": "AIHubMix API key",
+  "provider.aihubmixKey.description":
+    "Save an AIHubMix API key on this computer to use the free Xiaomi MiMo V2.6 Pro and Flash models. Each model allows 5 requests per minute, 100 requests per day, and 1 million tokens per day. OpenBot uses only these free models for AIHubMix and runs them in the Pi CLI that it downloads.",
+  "provider.aihubmixKey.descriptionHost":
+    "Save an AIHubMix API key on the host to use the free Xiaomi MiMo V2.6 Pro and Flash models. Each model allows 5 requests per minute, 100 requests per day, and 1 million tokens per day. OpenBot uses only these free models for AIHubMix and runs them in the Pi CLI that it downloads.",
+  "provider.aihubmixKey.label": "AIHubMix API key",
 
   "provider.openCodeKey.title": "Sign in to OpenCode Go",
   "provider.openCodeKey.description": "Free models need no account. A key unlocks the paid Go models.",

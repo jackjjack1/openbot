@@ -808,6 +808,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.openrouterCreditLimit":
     "OpenRouter refused this request. In OpenRouter, check the API key limit under Keys and the balance under Credits. You can also try a less expensive model.",
   "error.provider.openrouterSignIn": "Add an OpenRouter API key to continue.",
+  "error.provider.groqSignIn": "Add a Groq API key to continue.",
+  "error.provider.nvidiaSignIn": "Add an NVIDIA API key to continue.",
+  "error.provider.huggingfaceSignIn": "Add a Hugging Face token to continue.",
+  "error.provider.aihubmixSignIn": "Add an AIHubMix API key to continue.",
   "error.provider.terminalLoginFailed":
     "The sign-in terminal could not open. Open the provider CLI on this host and sign in there, then refresh providers.",
   "error.provider.nativeArchiveInvalid": "The provider download does not contain a valid installation.",

@@ -219,6 +219,45 @@ export default function (pi) {${readKey("openrouter")}
 }
 `,
   },
+  groq: {
+    source: `${KEY_FILE_READER}\nexport default function (pi) {${readKey("groq")}
+  pi.registerProvider("groq", { apiKey, headers: { Authorization: "Bearer " + literal } });
+}
+`,
+  },
+  nvidia: {
+    source: `${KEY_FILE_READER}\nexport default function (pi) {${readKey("nvidia")}
+  pi.registerProvider("nvidia", { apiKey, headers: { Authorization: "Bearer " + literal } });
+}
+`,
+  },
+  huggingface: {
+    source: `${KEY_FILE_READER}\nexport default function (pi) {${readKey("huggingface")}
+  pi.registerProvider("huggingface", { apiKey, headers: { Authorization: "Bearer " + literal } });
+}
+`,
+  },
+  aihubmix: {
+    source: `${KEY_FILE_READER}
+export default function (pi) {${readKey("aihubmix")}
+  const levels = { off: "instant", minimal: null, low: "low", medium: "medium", high: "high", xhigh: null, max: null };
+  const model = (id, name) => ({
+    id, name, reasoning: true, input: ["text", "image"], contextWindow: 1048576, maxTokens: 131072,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, thinkingLevelMap: levels,
+  });
+  pi.registerProvider("aihubmix", {
+    baseUrl: "https://aihubmix.com/v1",
+    api: "openai-completions",
+    apiKey,
+    headers: { Authorization: "Bearer " + literal },
+    models: [
+      model("xiaomi-mimo-v2.6-pro-free", "Xiaomi MiMo V2.6 Pro (free)"),
+      model("xiaomi-mimo-v2.6-flash-free", "Xiaomi MiMo V2.6 Flash (free)"),
+    ],
+  });
+}
+`,
+  },
 } as const satisfies Record<KeyOnlyProviderId, { source: string }>;
 
 export const createPiKeyExtension = Effect.fn("PiKeyProviders.createExtension")(function* (

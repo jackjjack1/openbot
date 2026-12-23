@@ -75,6 +75,34 @@ const KEY_TEXT = {
     descriptionHost: "provider.openrouterKey.descriptionHost",
     label: "provider.openrouterKey.label",
   },
+  groq: {
+    name: "Groq",
+    title: "provider.groqKey.title",
+    description: "provider.groqKey.description",
+    descriptionHost: "provider.groqKey.descriptionHost",
+    label: "provider.groqKey.label",
+  },
+  nvidia: {
+    name: "NVIDIA NIM",
+    title: "provider.nvidiaKey.title",
+    description: "provider.nvidiaKey.description",
+    descriptionHost: "provider.nvidiaKey.descriptionHost",
+    label: "provider.nvidiaKey.label",
+  },
+  huggingface: {
+    name: "Hugging Face",
+    title: "provider.huggingfaceKey.title",
+    description: "provider.huggingfaceKey.description",
+    descriptionHost: "provider.huggingfaceKey.descriptionHost",
+    label: "provider.huggingfaceKey.label",
+  },
+  aihubmix: {
+    name: "AIHubMix",
+    title: "provider.aihubmixKey.title",
+    description: "provider.aihubmixKey.description",
+    descriptionHost: "provider.aihubmixKey.descriptionHost",
+    label: "provider.aihubmixKey.label",
+  },
 } as const satisfies Record<string, KeyDialogText>;
 
 export interface KeyDialogText {

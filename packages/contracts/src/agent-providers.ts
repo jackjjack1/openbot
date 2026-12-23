@@ -18,6 +18,10 @@ export const AGENT_PROVIDERS = [
   "inception",
   "deepseek",
   "openrouter",
+  "groq",
+  "nvidia",
+  "huggingface",
+  "aihubmix",
   "hermes",
   "acp",
   "kimi",
@@ -456,10 +460,102 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     onboardingDescription: "Many models with an OpenRouter API key",
     signInMessage: "Add an OpenRouter API key to continue.",
     installGuideLink: null,
-    defaultModel: "anthropic/claude-sonnet-5.5",
+    defaultModel: "xiaomi/mimo-v2.6-pro:free",
     legacyModelPrefix: null,
     authKind: "openrouter",
     pickerOrder: 15,
+    localCodeSignIn: null,
+    signInPageEnd: "callback",
+    skillFolders: [".agents/skills"],
+    homeSkills: "native",
+    workspaceInstructionFiles: ["AGENTS.md", "CLAUDE.md"],
+    workspaceEnforcement: "confined-process",
+    steer: "native",
+    concurrentTurns: true,
+    reportsUsage: false,
+    approvalsInFullAccess: true,
+    foldersInFullAccess: false,
+  },
+  groq: {
+    id: "groq",
+    displayName: "Groq",
+    cliName: "Pi CLI",
+    onboardingDescription: "Groq models with a Groq API key",
+    signInMessage: "Add a Groq API key to continue.",
+    installGuideLink: null,
+    defaultModel: "",
+    legacyModelPrefix: null,
+    authKind: "groq",
+    pickerOrder: 16,
+    localCodeSignIn: null,
+    signInPageEnd: "callback",
+    skillFolders: [".agents/skills"],
+    homeSkills: "native",
+    workspaceInstructionFiles: ["AGENTS.md", "CLAUDE.md"],
+    workspaceEnforcement: "confined-process",
+    steer: "native",
+    concurrentTurns: true,
+    reportsUsage: false,
+    approvalsInFullAccess: true,
+    foldersInFullAccess: false,
+  },
+  nvidia: {
+    id: "nvidia",
+    displayName: "NVIDIA NIM",
+    cliName: "Pi CLI",
+    onboardingDescription: "NVIDIA NIM models with an NVIDIA API key",
+    signInMessage: "Add an NVIDIA API key to continue.",
+    installGuideLink: null,
+    defaultModel: "",
+    legacyModelPrefix: null,
+    authKind: "nvidia",
+    pickerOrder: 17,
+    localCodeSignIn: null,
+    signInPageEnd: "callback",
+    skillFolders: [".agents/skills"],
+    homeSkills: "native",
+    workspaceInstructionFiles: ["AGENTS.md", "CLAUDE.md"],
+    workspaceEnforcement: "confined-process",
+    steer: "native",
+    concurrentTurns: true,
+    reportsUsage: false,
+    approvalsInFullAccess: true,
+    foldersInFullAccess: false,
+  },
+  huggingface: {
+    id: "huggingface",
+    displayName: "Hugging Face",
+    cliName: "Pi CLI",
+    onboardingDescription: "Hugging Face models with a Hugging Face token",
+    signInMessage: "Add a Hugging Face token to continue.",
+    installGuideLink: null,
+    defaultModel: "",
+    legacyModelPrefix: null,
+    authKind: "huggingface",
+    pickerOrder: 18,
+    localCodeSignIn: null,
+    signInPageEnd: "callback",
+    skillFolders: [".agents/skills"],
+    homeSkills: "native",
+    workspaceInstructionFiles: ["AGENTS.md", "CLAUDE.md"],
+    workspaceEnforcement: "confined-process",
+    steer: "native",
+    concurrentTurns: true,
+    reportsUsage: false,
+    approvalsInFullAccess: true,
+    foldersInFullAccess: false,
+  },
+  aihubmix: {
+    id: "aihubmix",
+    displayName: "AIHubMix",
+    cliName: "Pi CLI",
+    onboardingDescription: "Free Xiaomi MiMo V2.6 Pro and Flash models: 5 requests/min, 100/day, 1M tokens/day each",
+    signInMessage: "Add an AIHubMix API key to continue.",
+    installGuideLink: null,
+    defaultModel: "xiaomi-mimo-v2.6-pro-free",
+    legacyModelPrefix: null,
+    authKind: "aihubmix",
+    pickerOrder: 19,
     localCodeSignIn: null,
     signInPageEnd: "callback",
     skillFolders: [".agents/skills"],
@@ -614,6 +710,10 @@ export const LOCAL_ONLY_PROVIDERS = [
   "inception",
   "deepseek",
   "openrouter",
+  "groq",
+  "nvidia",
+  "huggingface",
+  "aihubmix",
   "hermes",
   "acp",
 ] as const satisfies readonly AgentProviderId[];
@@ -628,7 +728,15 @@ export function poolsProviderAccounts(provider: AgentProviderRef): boolean {
   return !isOneOf(UNPOOLED_ACCOUNT_PROVIDERS, provider);
 }
 
-export const KEY_ONLY_PROVIDERS = ["inception", "deepseek", "openrouter"] as const satisfies readonly AgentProviderId[];
+export const KEY_ONLY_PROVIDERS = [
+  "inception",
+  "deepseek",
+  "openrouter",
+  "groq",
+  "nvidia",
+  "huggingface",
+  "aihubmix",
+] as const satisfies readonly AgentProviderId[];
 export type KeyOnlyProviderId = (typeof KEY_ONLY_PROVIDERS)[number];
 
 export function isKeyOnlyProvider(provider: AgentProviderRef): provider is KeyOnlyProviderId {
@@ -717,6 +825,13 @@ export const OPENCODE_RECOMMENDED_FREE_MODELS: readonly AgentModelId[] = [
 
 export function isFreeOpencodeModel(id: string, name: string): boolean {
   return FREE_TIER_MODEL_IDS.has(id.trim().toLowerCase()) || isFreeOpencodeModelName(name);
+}
+
+export function isFreeModelId(provider: AgentProviderRef, id: string): boolean {
+  const model = id.trim().toLowerCase();
+  if (provider === "openrouter") return model.endsWith(":free");
+  if (provider === "aihubmix") return model.endsWith("-free");
+  return false;
 }
 
 export function accountUsageCoversModel(provider: AgentProviderId, model: string | null | undefined): boolean {

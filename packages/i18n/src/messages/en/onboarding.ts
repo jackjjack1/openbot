@@ -56,6 +56,11 @@ export const messages = defineMessages("onboarding", {
   "onboarding.provider.inceptionKey": "Mercury models with an Inception API key",
   "onboarding.provider.deepseekKey": "DeepSeek models with a DeepSeek API key",
   "onboarding.provider.openrouterKey": "Many models with an OpenRouter API key",
+  "onboarding.provider.groqKey": "Groq models with a Groq API key",
+  "onboarding.provider.nvidiaKey": "NVIDIA NIM models with an NVIDIA API key",
+  "onboarding.provider.huggingfaceKey": "Hugging Face models with a Hugging Face token",
+  "onboarding.provider.aihubmixKey":
+    "Free Xiaomi MiMo V2.6 Pro and Flash models: 5 requests/min, 100/day, 1M tokens/day each",
   "onboarding.provider.tryFree": "Try it free",
   "onboarding.provider.noSignIn": "No sign-in needed",
   "onboarding.provider.more": "More providers",

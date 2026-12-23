@@ -4193,9 +4193,17 @@ export class ProviderRuntime implements ProviderPort {
               ? sourceText("error.provider.deepseekSignIn")
               : provider === "openrouter"
                 ? sourceText("error.provider.openrouterSignIn")
-                : provider === "hermes"
-                  ? sourceText("error.provider.hermesSignIn")
-                  : agentProviderDescriptor(provider).signInMessage)
+                : provider === "groq"
+                  ? sourceText("error.provider.groqSignIn")
+                  : provider === "nvidia"
+                    ? sourceText("error.provider.nvidiaSignIn")
+                  : provider === "huggingface"
+                    ? sourceText("error.provider.huggingfaceSignIn")
+                    : provider === "aihubmix"
+                      ? sourceText("error.provider.aihubmixSignIn")
+                      : provider === "hermes"
+                        ? sourceText("error.provider.hermesSignIn")
+                        : agentProviderDescriptor(provider).signInMessage)
     );
   }
 

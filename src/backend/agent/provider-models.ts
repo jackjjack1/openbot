@@ -1,6 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentModelOption } from "@openbot/contracts/ipc";
-import { isFreeOpencodeModel, OPENCODE_RECOMMENDED_FREE_MODELS } from "@openbot/contracts/ipc";
+import { isFreeModelId, isFreeOpencodeModel, OPENCODE_RECOMMENDED_FREE_MODELS } from "@openbot/contracts/ipc";
 import type { AgentProvider } from "./../agent-client";
 import type { ModelListResponse } from "./../protocol";
 
@@ -18,8 +18,21 @@ function opencodeModelRank(model: AgentModelOption): number {
   return id.startsWith("opencode/") || id.startsWith("opencode-go/") ? recommended + 1 : recommended + 2;
 }
 
+function xiaomiFreeRank(provider: "openrouter" | "aihubmix", model: AgentModelOption): number {
+  const id = model.id.toLowerCase();
+  const preferred =
+    provider === "openrouter"
+      ? ["xiaomi/mimo-v2.6-pro:free", "xiaomi/mimo-v2.6-flash:free"]
+      : ["xiaomi-mimo-v2.6-pro-free", "xiaomi-mimo-v2.6-flash-free"];
+  const place = preferred.indexOf(id);
+  if (place >= 0) return place;
+  return isFreeModelId(provider, id) ? preferred.length : preferred.length + 1;
+}
+
 export const PREFERRED_MODEL_ORDER: ReadonlyMap<AgentProvider, (model: AgentModelOption) => number> = new Map([
   ["opencode", opencodeModelRank],
+  ["openrouter", (model) => xiaomiFreeRank("openrouter", model)],
+  ["aihubmix", (model) => xiaomiFreeRank("aihubmix", model)],
 ]);
 
 const THINKING_VARIANT_SUFFIX = ",thinking";

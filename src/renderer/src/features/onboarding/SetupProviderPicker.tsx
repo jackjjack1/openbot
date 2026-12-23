@@ -100,6 +100,11 @@ const PROVIDER_DESCRIPTION_KEYS: Readonly<Record<string, AppTextKey>> = {
   "Mercury models with an Inception API key": "onboarding.provider.inceptionKey",
   "DeepSeek models with a DeepSeek API key": "onboarding.provider.deepseekKey",
   "Many models with an OpenRouter API key": "onboarding.provider.openrouterKey",
+  "Groq models with a Groq API key": "onboarding.provider.groqKey",
+  "NVIDIA NIM models with an NVIDIA API key": "onboarding.provider.nvidiaKey",
+  "Hugging Face models with a Hugging Face token": "onboarding.provider.huggingfaceKey",
+  "Free Xiaomi MiMo V2.6 Pro and Flash models: 5 requests/min, 100/day, 1M tokens/day each":
+    "onboarding.provider.aihubmixKey",
   "Nous Portal plan or your Hermes setup": "onboarding.provider.hermesNous",
 };
 
