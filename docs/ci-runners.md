@@ -10,8 +10,8 @@ self-hosted runners with the label `openbot-ci`. The files are in
 
 | Runners | Jobs |
 | --- | --- |
-| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `detect`, `all-checks-pass`, `mobile-runtime` and `deploy-production`, and except the overflow lanes when the self-hosted queue is long (see below). Also Changelog, and Vulnerability scan except its daily run and its `track` job |
-| `ubuntu-latest` (GitHub) | `detect`, `all-checks-pass` and `mobile-runtime` (each takes less than 20 s, and a self-hosted queue before the first and after the last job adds to each run), `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
+| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `detect`, `all-checks-pass`, `mobile-runtime`, `lint` and `deploy-production`, and except the overflow lanes when the self-hosted queue is long (see below). Also Changelog, and Vulnerability scan except its daily run and its `track` job |
+| `ubuntu-latest` (GitHub) | `detect`, `all-checks-pass` and `mobile-runtime` (each takes less than 20 s, and a self-hosted queue before the first and after the last job adds to each run), `lint` (one of the longest jobs of most runs: on 2026-12-23 it waited 193 s for a big slot and then ran for 130 s), `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
 | `self-hosted` Macs | NorbiAI review, Provider live E2E |
 
 The `detect` job in `.github/workflows/ci.yml` runs on `ubuntu-latest`. It sets the output
@@ -39,7 +39,7 @@ Macs.
 ## Speed
 
 - **Shards.** CI runs only the crucial paths (see
-  [Development checks](development-checks.md#check-coverage)), so each sharded job runs in 1 shard. Before
+  [Development checks](development-checks.md#check-coverage)), so each sharded job runs in 1 shard, except Browser smoke, which runs in 2. Before
   2026-12-16 CI ran about 380 test steps in 23 jobs; the API job alone needed 7 shards. Each test
   step of a sharded job has `matrix.shard == 1 || matrix.shard == 0` in its `if:`. The API step runs a fixed list of
   scripts on a big slot, because `api:build:check` needs 6 GB. `bun run check:api` still runs all
@@ -56,10 +56,10 @@ Macs.
 - **Overflow to GitHub.** The repository is public, so `ubuntu-latest` costs nothing, and the
   organization can run 20 such jobs at the same time. `detect` counts the self-hosted jobs that
   wait and the GitHub-hosted jobs (every job without an `openbot-ci`, `openbot-ci-big` or `self-hosted` label, such as release builds on macOS or Windows) that run or wait in the other runs of all workflows (step "Choose the runner of the
-  overflow lanes", output `overflow_runner`). When 4 or more self-hosted jobs wait and the 4 jobs of
+  overflow lanes", output `overflow_runner`). When 4 or more self-hosted jobs wait and the 5 jobs of
   the overflow lanes still fit under 18 GitHub-hosted jobs, the overflow lanes of this run use
   `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (the largest small lanes before
-  2026-12-16), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
+  2026-12-16), and Tests (desktop), Cloudflare deployments and Storybook build (big slots, which wait the longest). They keep
   their shards. The step summary gives the counts. When the step fails, the lanes stay on
   `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
   These lanes take the same time on GitHub as on the self-hosted slots, or less (6 hours on

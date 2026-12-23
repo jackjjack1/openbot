@@ -14,7 +14,12 @@ import type { ConnectorRegistry } from "./features/connectors/connector-registry
 import { useConversationController } from "./features/conversation/conversation-controller-context";
 import { conversationPort } from "./features/conversation/conversation-port";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
-import { canManageStorage, serverHasBackgroundProcesses, serverHasStorage } from "./features/files/storage-usage";
+import {
+  canManageStorage,
+  serverHasBackgroundProcesses,
+  serverHasRetention,
+  serverHasStorage,
+} from "./features/files/storage-usage";
 import type { ServerSettingsModalProps } from "./features/servers/ServerSettingsModal";
 import type { ServerUpdateOptions } from "./features/servers/ServerUpdatePanel";
 import {
@@ -256,6 +261,7 @@ export function ServerSettingsOverlay(
                 ...props.storage,
                 canManage: canManageStorage(props.server),
                 backgroundProcesses: serverHasBackgroundProcesses(props.server),
+                retention: serverHasRetention(props.server),
               }
             : undefined
         }

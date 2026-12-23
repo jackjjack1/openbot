@@ -217,6 +217,7 @@ interface RelayPlanContinuation {
   prompts: number;
   errors: string[];
   notes: string[];
+  unansweredErrors: string[];
 }
 
 interface Report {
@@ -233,6 +234,7 @@ interface Report {
 const RELAY_AGENT_ID = "relay-agent";
 const RELAY_MODEL = `${RELAY_AGENT_ID}/relay`;
 const RELAY_REQUEST = "DISPATCH the report job";
+const UNANSWERED_REQUEST = "Stay silent";
 const CURSOR_VERSION = "2026.12.02-5c6ebdc";
 const SETTLED = ["completed", "failed", "interrupted", "cancelled"];
 
@@ -323,16 +325,23 @@ async function runRelayPlanContinuation(
     const promptsBefore = (await prompts()).length;
     const errorsBefore = errors.length;
     await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: RELAY_REQUEST }));
-    const delivery = await waitForProvider("the relay request to settle", () => {
-      const found = agents.listQueue(agent.id).deliveries.find((item) => item.text === RELAY_REQUEST);
-      return found && SETTLED.includes(found.status) && idle(agent.id) ? found : null;
-    });
+    const settle = (text: string) =>
+      waitForProvider(`the request "${text}" to settle`, () => {
+        const found = agents.listQueue(agent.id).deliveries.find((item) => item.text === text);
+        return found && SETTLED.includes(found.status) && idle(agent.id) ? found : null;
+      });
+    const delivery = await settle(RELAY_REQUEST);
     const shown = database.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages;
     const turnStart = shown.findLastIndex((message) => message.author === "user" && message.text === RELAY_REQUEST);
+    const promptCount = (await prompts()).length - promptsBefore;
+    const errorsAfterPlan = errors.length;
+    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: UNANSWERED_REQUEST }));
+    await settle(UNANSWERED_REQUEST);
     return {
       status: delivery.status,
-      prompts: (await prompts()).length - promptsBefore,
-      errors: errors.slice(errorsBefore),
+      prompts: promptCount,
+      errors: errors.slice(errorsBefore, errorsAfterPlan),
+      unansweredErrors: errors.slice(errorsAfterPlan),
       notes: shown
         .slice(turnStart + 1)
         .filter(
@@ -589,10 +598,11 @@ try {
 
   report.relayPlanContinuation = await runRelayPlanContinuation(root, "acp", RELAY_MODEL);
   report.cursorPlanContinuation = await runRelayPlanContinuation(root, "cursor", "relay");
-  for (const [name, plan] of [
-    ["Relay plan", report.relayPlanContinuation],
-    ["Cursor plan", report.cursorPlanContinuation],
+  for (const [provider, plan] of [
+    ["Relay", report.relayPlanContinuation],
+    ["Cursor", report.cursorPlanContinuation],
   ] as const) {
+    const name = `${provider} plan`;
     assert.equal(plan.status, "completed", `${name}: the request ends as completed.`);
     assert.equal(plan.prompts, 2, `${name}: the agent gets the request and one automatic continuation.`);
     assert.deepEqual(plan.errors, [], `${name}: the empty automatic continuation shows no error.`);
@@ -600,6 +610,11 @@ try {
       plan.notes,
       [sourceText("status.agent.planContinues", { current: 1, limit: 30 }), sourceText("status.agent.planStopped")],
       `${name}: the chat shows the continuation and the plan stop, with no retry warning.`,
+    );
+    assert.deepEqual(
+      plan.unansweredErrors,
+      [sourceText("error.provider.acpNoAnswer", { provider })],
+      `${provider}: a user message with no answer shows the no-answer error.`,
     );
   }
 

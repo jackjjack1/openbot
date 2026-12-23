@@ -12,7 +12,7 @@ import {
 } from "./chat-messages";
 import { startOfDay } from "./message-time";
 
-export type ChatListRow = ChatMessage | ChatMarkerGroup;
+type ChatListRow = ChatMessage | ChatMarkerGroup;
 
 export interface ChatListViewInput {
   messages: readonly ChatMessage[];

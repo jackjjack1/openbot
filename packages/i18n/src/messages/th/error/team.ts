@@ -151,6 +151,7 @@ export const messages = {
   "error.team.localServersUnsupported": "การเชื่อมต่อนี้ไม่รองรับเซิร์ฟเวอร์บนคอมพิวเตอร์นี้",
   "error.team.routineResultsUnsupported": "การเชื่อมต่อนี้ไม่รองรับปลายทางของงานประจำ",
   "error.team.agentMemoryLimitUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดความจำของเอเจนต์",
+  "error.team.retentionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการตั้งค่าการเก็บรักษาข้อมูล",
   "error.team.agentMemoryArchiveUnsupported": "เซิร์ฟเวอร์นี้เก็บความจำถาวรไม่ได้ อัปเดตเซิร์ฟเวอร์",
   "error.team.agentFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เอเจนต์",
   "error.team.channelFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ช่อง",

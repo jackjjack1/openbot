@@ -812,10 +812,6 @@
   width: 100%;
 }
 
-.message-entry-agent .message-shell:has(.message-data-table-scroll) {
-  align-items: flex-end;
-}
-
 .message-code-block {
   width: 100%;
   min-width: 0;

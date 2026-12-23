@@ -147,6 +147,8 @@ import {
   decodeProviderRuntimeSnapshotV8,
   decodeProviderUsageResetOutcome,
   decodeProviderUsageResets,
+  decodeRetentionPolicy,
+  decodeRetentionPreview,
   decodeRoutineResultConnectionOptions,
   decodeRoutineResultDestinationAnswer,
   decodeSaveSkillSuggestionResult,
@@ -258,6 +260,8 @@ import {
   type RenameProviderAccountInput,
   type ResetAgentSessionSettingInput,
   type ResetProviderUsageInput,
+  type RetentionPolicy,
+  type RetentionPreview,
   type RoutineResultConnectionOption,
   type RoutineResultDestination,
   type RoutineResultRoutineInput,
@@ -506,6 +510,7 @@ import type { PROVIDERS_V4_ROUTES } from "@openbot/contracts/team-protocol/provi
 import type { PROVIDERS_V5_ROUTES } from "@openbot/contracts/team-protocol/providers-v5";
 import { PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { REMOTE_CHAT_CONTENT_ROUTES } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import { RETENTION_ROUTES } from "@openbot/contracts/team-protocol/retention-v1";
 import { decodeRoutineEndTimes, ROUTINE_END_TIMES_ROUTES } from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import { ROUTINE_RECOVERY_ROUTES } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_ROUTES } from "@openbot/contracts/team-protocol/routine-results-v1";
@@ -1190,6 +1195,24 @@ export function setHostAgentMemoryLimit(
   limit: number,
 ): Effect.Effect<HostAgentMemoryLimit, TeamAdminRequestError> {
   return adminCall(() => request("POST", AGENT_MEMORY_LIMIT_ROUTES.update, decodeHostAgentMemoryLimit, { limit }));
+}
+
+export function getHostRetention(request: TeamApiRequest): Effect.Effect<RetentionPolicy, TeamAdminRequestError> {
+  return adminCall(() => request("POST", RETENTION_ROUTES.settings, decodeRetentionPolicy, {}));
+}
+
+export function setHostRetention(
+  request: TeamApiRequest,
+  policy: RetentionPolicy,
+): Effect.Effect<RetentionPolicy, TeamAdminRequestError> {
+  return adminCall(() => request("POST", RETENTION_ROUTES.update, decodeRetentionPolicy, { ...policy }));
+}
+
+export function previewHostRetention(
+  request: TeamApiRequest,
+  policy: RetentionPolicy,
+): Effect.Effect<RetentionPreview, TeamAdminRequestError> {
+  return adminCall(() => request("POST", RETENTION_ROUTES.preview, decodeRetentionPreview, { ...policy }));
 }
 
 export function getHostMemoryReview(request: TeamApiRequest): Effect.Effect<HostMemoryReview, TeamAdminRequestError> {

@@ -446,6 +446,10 @@ risks since the last release.
   `scripts/*-e2e.ts` or `scripts/*-smoke.ts`) that drives the real app, process or service. At the
   end, it writes a verifiable and repeatable artifact, such as a JSON report or a screenshot under
   `.openbot-build/`.
+- Commit a new E2E script only for a protected area or a core flow that no script covers. The
+  protected areas are user data, money, access, secret redaction and released wire contracts. For
+  all other changes, add a case to an existing script. If no script fits, do a one-time check and put
+  its result in the PR, but do not commit the check.
 - CI runs only the crucial paths: the static checks, the vitest files of the protected areas, the
   Team API wire contract, one smoke test for each surface, provider conformance, and the core
   account service tests ([check coverage](docs/development-checks.md#check-coverage)). Do not add

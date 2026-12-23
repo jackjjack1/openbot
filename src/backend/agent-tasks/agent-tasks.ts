@@ -602,8 +602,22 @@ export class AgentTasks implements TaskLanes {
       : this.#store.openTaskIds(agentId, "routine").length >= INPUT_LIMITS.agentRoutines;
   }
 
-  archiveIdleThreads(agentIds: readonly string[], now: number = Date.now()): void {
-    const lastActivityBefore = now - IDLE_THREAD_ARCHIVE_MS;
+  countIdleThreads(agentIds: readonly string[], before: string): number {
+    const lastActivityBefore = Date.parse(before);
+    return agentIds.reduce(
+      (count, agentId) =>
+        count +
+        this.#idleOrdinaryThreads(agentId).filter((task) => Date.parse(task.updatedAt) < lastActivityBefore).length,
+      0,
+    );
+  }
+
+  archiveIdleThreads(
+    agentIds: readonly string[],
+    now: number = Date.now(),
+    idleMs: number = IDLE_THREAD_ARCHIVE_MS,
+  ): void {
+    const lastActivityBefore = now - idleMs;
     for (const agentId of agentIds)
       this.#archiveIdle(
         agentId,

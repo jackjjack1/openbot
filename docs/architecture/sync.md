@@ -617,7 +617,7 @@ CI runs `test:remote-sync` (the desktop with a joined server) and `test:remote-s
 same over the WebRTC transport) in the Team API routes E2E job when desktop code changes.
 `test:sync`, `test:sync-log` and `test:mobile-server-sync` (the mobile sync client against a host)
 are manual checks.
-`test:web-sync` and `test:extension-sync` need a dev stack and run only by hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as WebRTC frames
+`test:web-sync` needs a dev stack and runs only by hand. `test:team-webrtc-wire-parity` decodes valid and invalid sync messages as WebRTC frames
 (client messages in `event-control` frames, host messages in `event` frames) and with the
 `sync-v1.ts` decoders, and fails when one is accepted or refused incorrectly. It also decodes valid and
 invalid `auth-complete` and `auth-confirmed` frames with the sign-in fields, and with `--before` it

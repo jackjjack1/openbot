@@ -88,7 +88,6 @@ these in the real app:
 `scripts/side-panel-panes-e2e.ts` checks the launcher and Add menu order, selection, close, collapse,
 maximize, an agent change with the panel open and closed, and the side question release in the
 `App/Playground` story.
-`scripts/web-side-panel-e2e.ts` compares the web and desktop panels in Storybook.
 
 An agent change closes Agent settings, Files, and a file preview (`resetPanelsForAgent` in
 `conversation-scope.ts`). The tabs stay. When the panel stays open, it then shows the last tab again.

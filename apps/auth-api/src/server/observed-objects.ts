@@ -18,7 +18,7 @@ interface ObjectCallFailures {
   lastMinute: string;
 }
 
-export const OBJECT_FAILURE_REPORT_INTERVAL_MS = 60_000;
+const OBJECT_FAILURE_REPORT_INTERVAL_MS = 60_000;
 export const MAX_OBJECT_FAILURE_MESSAGE = 160;
 export const OBJECT_FAILURE_METHOD_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u;
 export const OBJECT_FAILURE_COLO_PATTERN = /^(?:[A-Z]{3}|unknown)$/u;

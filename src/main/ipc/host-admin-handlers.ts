@@ -25,6 +25,8 @@ import {
   decodeMachineAlertSettings,
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
+  decodeRetentionPolicy,
+  decodeRetentionPreview,
   decodeServerAuditLog,
   decodeSetVoiceAudioInput,
   decodeVoiceAudioSetting,
@@ -61,6 +63,7 @@ import {
   parseProviderModelVisibilityChange,
   parseProviderModelVisibilityProvider,
   parseSignalHomeChoice,
+  type RetentionPolicy,
   type ServerAuditLog,
   type ServerAuditName,
   type ServerSummary,
@@ -187,6 +190,7 @@ import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   REMOTE_CHAT_CONTENT_ROUTES,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import { RETENTION_CAPABILITY, RETENTION_ROUTES } from "@openbot/contracts/team-protocol/retention-v1";
 import { SERVER_AUDIT_CAPABILITY, SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import {
@@ -221,6 +225,7 @@ import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } fr
 import type { RemoteRequestInit } from "../remote-server-client";
 import { predatesRemoteChatContent } from "../remote-server-summaries";
 import type { RemoteWorkflowError } from "../remote-service-effects";
+import type { RetentionSetting } from "../retention-policy-store";
 import type { ServerAuditStore } from "../server-audit-store";
 import { parseServerPersonality, type ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
 import {
@@ -264,6 +269,7 @@ interface HostAdminIpcDependencies {
   serverPersonality: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   serverSharedInstructions: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
   agentMemoryLimit: AgentMemoryLimitSetting;
+  retention: RetentionSetting;
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
@@ -302,6 +308,7 @@ export function hostAdminIpcHandlers({
   serverPersonality,
   serverSharedInstructions,
   agentMemoryLimit,
+  retention,
   memoryReview,
   skillLearning,
   browsingMemory,
@@ -388,6 +395,16 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, AGENT_MEMORY_LIMIT_CAPABILITY))
       throw new Error(sourceText("error.team.agentMemoryLimitUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostAgentMemoryLimit, { method: "POST", body }));
+  }
+  function remoteRetention<T>(
+    serverId: string,
+    route: string,
+    decode: (value: unknown) => T,
+    body: Record<string, never> | RetentionPolicy,
+  ): Promise<T> {
+    if (!remoteServers.supportsCapability(serverId, RETENTION_CAPABILITY))
+      throw new Error(sourceText("error.team.retentionUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decode, { method: "POST", body: { ...body } }));
   }
   function remoteMemoryReview(serverId: string, route: string, body: { interval?: number }) {
     if (!remoteServers.supportsCapability(serverId, MEMORY_REVIEW_CAPABILITY))
@@ -728,6 +745,19 @@ export function hostAdminIpcHandlers({
         local: async (limit) =>
           hostAgentMemoryLimit(await runCauseEffect(agentMemoryLimit.set(parseAgentMemoryLimitPreference({ limit })))),
         remote: (limit, serverId) => remoteMemoryLimit(serverId, AGENT_MEMORY_LIMIT_ROUTES.update, { limit }),
+      }),
+      getRetention: scopedQueryHandler({
+        local: () => retention.get(),
+        remote: (serverId) => remoteRetention(serverId, RETENTION_ROUTES.settings, decodeRetentionPolicy, {}),
+      }),
+      setRetention: scopedHandler(decodeRetentionPolicy, {
+        local: (policy) => runCauseEffect(retention.set(policy)),
+        remote: (policy, serverId) => remoteRetention(serverId, RETENTION_ROUTES.update, decodeRetentionPolicy, policy),
+      }),
+      previewRetention: scopedHandler(decodeRetentionPolicy, {
+        local: (policy) => runCauseEffect(retention.preview(policy)),
+        remote: (policy, serverId) =>
+          remoteRetention(serverId, RETENTION_ROUTES.preview, decodeRetentionPreview, policy),
       }),
       getMemoryReview: scopedQueryHandler({
         local: () => hostMemoryReview(memoryReview.get()),

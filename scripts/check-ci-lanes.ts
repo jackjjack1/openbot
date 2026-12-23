@@ -16,15 +16,53 @@ const LANES = {
     ...readdirSync(join(ROOT, PROVIDER_AGENTS)).map((file) => `${PROVIDER_AGENTS}/${file}`),
   ],
   remote: ["scripts/signal-security-e2e.ts", "remote/api/src/index.ts"],
+  api_tests: [
+    ...testFiles("apps/auth-api/test"),
+    "apps/auth-api/scripts/billing-snapshot-e2e.ts",
+    "apps/auth-api/scripts/credits-e2e.ts",
+    "apps/auth-api/scripts/session-ticket-replica-e2e.ts",
+    "apps/auth-api/scripts/access-token-revoke-e2e.ts",
+    "apps/auth-api/scripts/access-token-revoke-worker.ts",
+    "scripts/account-deletion-e2e.ts",
+    "scripts/cloudflare-objects-e2e.ts",
+  ],
+  mobile_charts: ["scripts/mobile-chart-view-e2e.ts"],
+  mobile_ota: [
+    "apps/mobile-updates/scripts/mobile-ota-e2e.ts",
+    "scripts/mobile-ota.ts",
+    "scripts/mobile-ota-release-notes-e2e.ts",
+    "scripts/mobile-ota-release-notes.ts",
+    "scripts/mobile-release-announcement-e2e.ts",
+    "scripts/check-release-notes.ts",
+    "scripts/discord-mobile-release-announcement.ts",
+    "scripts/prepare-release.ts",
+    "scripts/publish-mobile-release.ts",
+  ],
 };
+const EXTERNALS = [
+  "electron",
+  "chromium-bidi",
+  "chromium-bidi/*",
+  "cloudflare:*",
+  "vitest",
+  "wrangler",
+  "vite",
+  "@solidjs/vite-plugin",
+];
 const metafileSchema = z.object({ inputs: z.record(z.string(), z.unknown()) });
 const logger = createOpenBotLogger("check-ci-lanes");
+
+function testFiles(folder: string): string[] {
+  return readdirSync(join(ROOT, folder))
+    .filter((file) => file.endsWith(".test.ts"))
+    .map((file) => `${folder}/${file}`);
+}
 
 function loadedFiles(entries: readonly string[]): string[] {
   const output = mkdtempSync(join(tmpdir(), "openbot-ci-lanes-"));
   try {
     const metafile = join(output, "meta.json");
-    const externals = ["electron", "chromium-bidi", "chromium-bidi/*"].map((name) => `--external=${name}`);
+    const externals = EXTERNALS.map((name) => `--external=${name}`);
     const build = spawnSync(
       process.execPath,
       ["build", ...entries, "--target=bun", `--outdir=${output}`, `--metafile=${metafile}`, ...externals],

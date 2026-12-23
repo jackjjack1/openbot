@@ -3,6 +3,7 @@ import { useText } from "@openbot/ui/text";
 import type { McpPanelSignInApp } from "./McpSignInAppSection";
 import {
   isMcpKeyOnly,
+  isMcpRegistrationRefused,
   isMcpSignInCancelled,
   isMcpSignInOnHost,
   type McpServerConfig,
@@ -16,6 +17,7 @@ import {
 
 export interface McpServerTools {
   servers: () => readonly McpServerConfig[];
+  isCatalogServer: (config: McpServerConfig) => boolean;
   signIns: () => Record<string, McpSignInState>;
   save: (config: McpServerConfig) => Promise<McpServerConfig>;
   test: (config: McpServerConfig) => Promise<McpTestResult>;
@@ -51,6 +53,23 @@ interface McpServerHostTab {
 
 export type SettledTest = Exclude<McpTestState, { status: "testing" } | { status: "signing-in" }>;
 
+export interface SignInAppNeed {
+  test: McpTestState;
+  config: McpServerConfig;
+}
+
+const signInAppNeeds = new Map<string, SignInAppNeed>();
+
+export function holdSignInAppNeed(config: McpServerConfig, test: McpTestState): void {
+  signInAppNeeds.set(config.id, { test, config });
+}
+
+export function takeSignInAppNeed(id: string): SignInAppNeed | undefined {
+  const need = signInAppNeeds.get(id);
+  signInAppNeeds.delete(id);
+  return need;
+}
+
 export function useMcpRuns(tools: () => McpServerTools) {
   const { t, sourceText, errorMessage } = useText();
 
@@ -58,8 +77,18 @@ export function useMcpRuns(tools: () => McpServerTools) {
     return tools().signIn() && isMcpSignInOnHost(error) ? t("error.backend.mcpSignInRequired") : sourceText(error);
   }
 
-  function settled(result: McpTestResult): SettledTest {
+  const takesSignInApp = (config: McpServerConfig) =>
+    tools().signIn()?.app !== undefined && !tools().isCatalogServer(config);
+
+  function signInAppNeeded(error: string, config: McpServerConfig): SettledTest | null {
+    if (!isMcpRegistrationRefused(error) || !takesSignInApp(config)) return null;
+    return { status: "failed", error: t("error.backend.mcpSignInAppNeeded"), kind: "sign-in-app" };
+  }
+
+  function settled(result: McpTestResult, config: McpServerConfig): SettledTest {
     if (result.error) {
+      const appNeeded = signInAppNeeded(result.error, config);
+      if (appNeeded) return appNeeded;
       const address = mcpSignInAddress(result.error);
       return {
         status: "failed",
@@ -72,8 +101,10 @@ export function useMcpRuns(tools: () => McpServerTools) {
     return { status: "passed", toolCount: result.toolCount };
   }
 
-  function thrown(error: unknown): SettledTest {
+  function thrown(error: unknown, config: McpServerConfig): SettledTest {
     if (!(error instanceof Error)) return { status: "failed", error: t("mcp.panel.noAnswer"), kind: "other" };
+    const appNeeded = signInAppNeeded(error.message, config);
+    if (appNeeded) return appNeeded;
     return {
       status: "failed",
       error: errorMessage(error, t("mcp.panel.noAnswer")),
@@ -83,9 +114,9 @@ export function useMcpRuns(tools: () => McpServerTools) {
 
   async function runTest(config: McpServerConfig): Promise<SettledTest> {
     try {
-      return settled(await tools().test(config));
+      return settled(await tools().test(config), config);
     } catch (error) {
-      return thrown(error);
+      return thrown(error, config);
     }
   }
 
@@ -94,9 +125,9 @@ export function useMcpRuns(tools: () => McpServerTools) {
     if (!signIn) return null;
     try {
       const result = await signIn.start(config);
-      return result.error && isMcpSignInCancelled(result.error) ? null : settled(result);
+      return result.error && isMcpSignInCancelled(result.error) ? null : settled(result, config);
     } catch (error) {
-      return thrown(error);
+      return thrown(error, config);
     }
   }
 
@@ -104,7 +135,7 @@ export function useMcpRuns(tools: () => McpServerTools) {
 
   const testMessage = (test: McpTestState) => mcpTestMessage(test, t);
 
-  return { runTest, runSignIn, canSignIn, testMessage };
+  return { runTest, runSignIn, canSignIn, takesSignInApp, testMessage };
 }
 
 export function mcpTestTone(test: McpTestState): "danger" | "success" | "muted" {

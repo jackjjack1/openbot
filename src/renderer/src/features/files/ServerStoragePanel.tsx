@@ -6,12 +6,14 @@ import {
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
 import { MachineResources } from "@openbot/ui/features/files/MachineResources";
+import { RetentionLoadError, RetentionSection } from "@openbot/ui/features/files/RetentionSection";
 import { StorageOverview } from "@openbot/ui/features/files/StorageOverview";
 import { BackgroundProcessesSection } from "@openbot/ui/features/settings/BackgroundProcessesSection";
 import { createEffect, createSignal, Show } from "solid-js";
 import { type FilesPort, filesPort } from "./files-port";
 import { createMachineResources } from "./machine-resources";
 import { createServerBackgroundProcesses } from "./server-background-processes";
+import { createServerRetention } from "./server-retention";
 import { createServerAgents, createStorageUsage } from "./storage-usage";
 
 export interface ServerStorageOptions {
@@ -22,6 +24,7 @@ export interface ServerStorageOptions {
   members?: readonly TeamMemberSummary[];
   calls?: FilesPort;
   backgroundProcesses?: boolean;
+  retention?: boolean;
 }
 
 export function ServerStoragePanel(
@@ -39,6 +42,11 @@ export function ServerStoragePanel(
       serverId: props.serverId,
       shown: props.canManage && props.backgroundProcesses === true && calls().backgroundProcesses !== undefined,
     }),
+    calls,
+  );
+
+  const retention = createServerRetention(
+    () => ({ serverId: props.serverId, shown: props.retention === true && calls().retention !== undefined }),
     calls,
   );
 
@@ -133,6 +141,22 @@ export function ServerStoragePanel(
       runtimeProviders={removableRuntimes().providers}
       onRemoveRuntimes={removeRuntimes}
       onPreviewFile={(file) => void storage.fileAction(file, "open", { onShowInChat: () => undefined })}
+      retention={
+        <Show
+          when={retention.state.policy}
+          fallback={<Show when={retention.state.loadFailed}>{<RetentionLoadError />}</Show>}
+        >
+          {(policy) => (
+            <RetentionSection
+              policy={policy()}
+              onPreview={retention.preview}
+              onSave={async (next) => {
+                await retention.save(next);
+              }}
+            />
+          )}
+        </Show>
+      }
       machine={
         <>
           <Show when={machine.state.available}>
