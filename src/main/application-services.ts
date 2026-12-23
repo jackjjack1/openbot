@@ -5711,7 +5711,14 @@ export async function createApplicationServices({
   const hasServerInstaller = selfManaged || process.env.OPENBOT_HOSTED_SERVER === "1";
   const hostedInstaller =
     containerInstaller || (packagedLinux && hasServerInstaller && existsSync(HOSTED_UPDATE_TRIGGER));
+  // A local build can keep its extra providers across restarts: when the bundle carries the
+  // openbot-fork-no-updates marker (or the env var is set), the official auto-updater stays off
+  // so it cannot replace the rebuilt app with an official release.
+  const updatesDisabledForLocalBuild =
+    existsSync(join(process.resourcesPath, "openbot-fork-no-updates")) ||
+    process.env.OPENBOT_DISABLE_AUTO_UPDATE === "1";
   const updatesEnabled =
+    !updatesDisabledForLocalBuild &&
     !localServerChild &&
     app.isPackaged &&
     !isNixStoreInstall() &&
