@@ -24,6 +24,7 @@ import {
 } from "./database/conversation-queries";
 import { ConversationWriter } from "./database/conversation-writer";
 import { DatabaseCore, type DatabaseCoreOptions, type OrchestrationEventInput } from "./database/database-core";
+import { type DeletedEventCursor, scrubDeletedEventBatch } from "./database/deleted-event-scrub";
 import { deletedThreadMessageIds, threadMessageIds } from "./database/deleted-thread-messages";
 import {
   type ActiveHostedSiteConversationEvent,
@@ -483,6 +484,7 @@ export class OpenBotDatabase {
     detail?: unknown;
     commandId?: string;
     deletedMessageIds?: readonly string[];
+    scrubEvents?: boolean;
   }): number {
     return this.#conversationWrites.persistConversationChanges(input);
   }
@@ -828,6 +830,10 @@ export class OpenBotDatabase {
 
   pruneRetentionBatch(cursor: RetentionPruneCursor): RetentionPruneBatch {
     return pruneDatabaseRetentionBatch(this.#core, cursor);
+  }
+
+  scrubDeletedEvents(cursor: DeletedEventCursor): DeletedEventCursor | null {
+    return scrubDeletedEventBatch(this.#core, cursor);
   }
 
   backfillMessageSearchBatch(batchSize?: number): number {

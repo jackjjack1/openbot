@@ -163,6 +163,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Koneksi ini tidak mendukung server di komputer ini.",
   "error.team.routineResultsUnsupported": "Koneksi ini tidak mendukung tujuan rutinitas.",
   "error.team.agentMemoryLimitUnsupported": "Koneksi ini tidak mendukung batas memori agen.",
+  "error.team.retentionUnsupported": "Koneksi ini tidak mendukung pengaturan retensi data.",
   "error.team.agentMemoryArchiveUnsupported": "Server ini tidak dapat mengarsipkan memori. Perbarui server.",
   "error.team.agentFoldersUnsupported": "Koneksi ini tidak mendukung folder agen.",
   "error.team.channelFoldersUnsupported": "Koneksi ini tidak mendukung folder saluran.",

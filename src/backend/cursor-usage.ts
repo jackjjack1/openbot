@@ -31,7 +31,7 @@ class CursorUsageFailed extends Schema.TaggedError<CursorUsageFailed>()("CursorU
   cause: Schema.Defect(),
 }) {}
 
-export function cursorAuthFile(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+function cursorAuthFile(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
   switch (platform()) {
     case "win32":
       return join(env.APPDATA || join(home, "AppData", "Roaming"), "Cursor", "auth.json");

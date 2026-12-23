@@ -132,6 +132,28 @@ const isWorkflowRunReport = Schema.is(WorkflowRunReport);
 
 const FAILED_HANDOFF_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["failed", "interrupted", "cancelled"]);
 
+export interface MessageRemovalOptions {
+  keepFiles?: boolean;
+  threadId?: string;
+}
+
+type KeptFileOwner = (message: StoredMessage) => { ownerAgentId?: string | undefined; ownerThreadId: string | null };
+
+function keptByAgent(agentId: string, threadId: string | null = null): KeptFileOwner {
+  return ({ sender, channelId }) => ({
+    ownerAgentId: sender.kind === "agent" ? sender.agentId : agentId,
+    ownerThreadId: channelId === undefined ? null : threadId,
+  });
+}
+
+function keptByChannel(contexts: ReadonlyMap<string, string>): KeptFileOwner {
+  const [firstThread = null] = contexts.values();
+  return ({ sender }) => {
+    const ownerAgentId = sender.kind === "agent" ? sender.agentId : undefined;
+    return { ownerAgentId, ownerThreadId: contexts.get(ownerAgentId ?? "") ?? firstThread };
+  };
+}
+
 interface StoredMessage {
   channelId?: string | undefined;
   messaging?: MessagingOrigin;
@@ -1772,6 +1794,7 @@ export class MailboxStore {
     this: MailboxStore,
     agentId: string,
     taskId: string,
+    options: MessageRemovalOptions = {},
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const teammateAnswer = (message: StoredMessage) =>
@@ -1802,7 +1825,9 @@ export class MailboxStore {
       const { ids, deliveries } = found();
       const previous = this.#stateBeforeRemoval();
       const previousChanges = this.#snapshotChanges();
-      const files = this.#state.messages.filter((message) => ids.has(message.id)).flatMap(messageFiles);
+      const removedMessages = this.#state.messages.filter((message) => ids.has(message.id));
+      const files = removedMessages.flatMap(messageFiles);
+      if (options.keepFiles) this.#keepFilesOf(removedMessages, keptByAgent(agentId));
       this.#state.messages = this.#state.messages.filter((message) => !ids.has(message.id));
       this.#state.deliveries = this.#state.deliveries.filter((delivery) => !ids.has(delivery.messageId));
       const reactions = this.#state.reactions.filter((reaction) => ids.has(reaction.messageId));
@@ -1854,6 +1879,7 @@ export class MailboxStore {
     shownMessageIds: readonly string[],
     commandPrefix = `mailbox:history-deleted:${agentId}`,
     writeDeletion?: () => () => void,
+    options: MessageRemovalOptions = {},
   ): Effect.fn.Return<"busy" | "deleted", StoredStateFailure> {
     try {
       const shown = new Set(shownMessageIds);
@@ -1905,6 +1931,7 @@ export class MailboxStore {
       this.#state.deliveries = this.#state.deliveries.filter((candidate) => !removedDeliveryIds.has(candidate.id));
       for (const id of removedDeliveryIds) this.#changes.deliveryIds.add(id);
       if (removedMessageIds.size > 0) {
+        if (options.keepFiles) this.#keepFilesOf(lastOf, keptByAgent(agentId, options.threadId));
         this.#state.messages = this.#state.messages.filter((candidate) => !removedMessageIds.has(candidate.id));
         for (const id of removedMessageIds) this.#changes.messageIds.add(id);
         this.#forgetIdempotencyKeysOf(removedMessageIds);
@@ -1960,6 +1987,7 @@ export class MailboxStore {
     channelId: string,
     messageIds: readonly string[] | "all",
     commandPrefix = `mailbox:channel-history-deleted:${channelId}`,
+    keepFilesFor: ReadonlyMap<string, string> | null = null,
   ): Effect.fn.Return<void, StoredStateFailure> {
     try {
       const named = messageIds === "all" ? null : new Set(messageIds);
@@ -1985,6 +2013,7 @@ export class MailboxStore {
       const removedIds = new Set(messages.map((message) => message.id));
       const previous = this.#stateBeforeRemoval();
       const previousChanges = this.#snapshotChanges();
+      if (keepFilesFor) this.#keepFilesOf(messages, keptByChannel(keepFilesFor));
       this.#state.messages = this.#state.messages.filter((candidate) => !removed.has(candidate));
       for (const id of removedIds) this.#changes.messageIds.add(id);
       const reactions = this.#state.reactions.filter((reaction) => removedIds.has(reaction.messageId));
@@ -2964,7 +2993,10 @@ export class MailboxStore {
           [
             ...removedTransferRoots,
             ...removedGenerated
-              .map((attachment) => this.#files.generatedRootForPath(attachment.path))
+              .map(
+                (attachment) =>
+                  this.#files.generatedRootForPath(attachment.path) ?? this.#files.transferRootForPath(attachment.path),
+              )
               .filter((path): path is string => path !== null),
           ],
           true,
@@ -3015,8 +3047,9 @@ export class MailboxStore {
         (attachment) => !removedGenerated.includes(attachment),
       );
       for (const attachment of removedGenerated) {
-        const generatedRoot = this.#files.generatedRootForPath(attachment.path);
-        if (generatedRoot) removedTransferRoots.add(generatedRoot);
+        const root =
+          this.#files.generatedRootForPath(attachment.path) ?? this.#files.transferRootForPath(attachment.path);
+        if (root) removedTransferRoots.add(root);
       }
       try {
         this.#persist(
@@ -4485,50 +4518,88 @@ export class MailboxStore {
     this: MailboxStore,
     fileId: string,
   ): Effect.fn.Return<void, StoredStateFailure> {
+    if ((yield* this.deleteStoredFiles([fileId])) === 0)
+      return yield* new StoredStateFailure({ cause: new Error(sourceText("error.backend.fileGone")) });
+  }).bind(this);
+
+  deleteStoredFiles = Effect.fn("MailboxStore.deleteStoredFiles")(function* (
+    this: MailboxStore,
+    fileIds: readonly string[],
+    allowed: (fileIds: readonly string[]) => readonly string[] = (ids) => ids,
+  ): Effect.fn.Return<number, StoredStateFailure> {
     try {
       const managedPaths = new Map<string, string | null>();
-      for (const path of new Set(this.#undeletedFileRecords(fileId).map((target) => target.path))) {
+      for (const path of new Set(this.#undeletedFileRecords(fileIds).map((target) => target.path))) {
         managedPaths.set(path, yield* this.#files.managedTransferFile(path).pipe(toStoredStateFailure));
       }
-      const records = this.#fileRecords();
-      const targets = this.#undeletedFileRecords(fileId);
-      const previous = structuredClone(this.#state);
+      const targets = new Set(this.#undeletedFileRecords(allowed(fileIds)));
+      if (targets.size === 0) return 0;
+      const previousChanges = this.#snapshotChanges();
       const deletedAt = new Date().toISOString();
       for (const target of targets) target.deletedAt = deletedAt;
       for (const message of this.#state.messages) {
-        if (messageFiles(message).some((attachment) => targets.includes(attachment))) {
+        if (messageFiles(message).some((attachment) => targets.has(attachment))) {
           this.#changes.messageIds.add(message.id);
         }
       }
       for (const attachment of this.#state.generatedAttachments) {
-        if (targets.includes(attachment)) this.#changes.generatedAttachmentIds.add(attachment.id);
+        if (targets.has(attachment)) this.#changes.generatedAttachmentIds.add(attachment.id);
       }
-      const inUse = new Set(records.filter((record) => !record.deletedAt).map((record) => record.path));
+      const inUse = new Set(
+        this.#fileRecords()
+          .filter((record) => !record.deletedAt)
+          .map((record) => record.path),
+      );
       const deletions: string[] = [];
-      for (const path of new Set(targets.map((target) => target.path))) {
+      for (const path of new Set([...targets].map((target) => target.path))) {
         const managed = inUse.has(path) ? null : managedPaths.get(path);
         if (managed) deletions.push(managed);
       }
       try {
         this.#persist("mailbox.file-deleted", `mailbox:file-deleted:${randomUUID()}`, deletions);
       } catch (error) {
-        this.#state = previous;
+        for (const target of targets) delete target.deletedAt;
+        this.#restoreChanges(previousChanges);
         throw error;
       }
       yield* this.#drainFileDeletionOutboxEffect();
+      return new Set([...targets].map((target) => target.id)).size;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
   }, Effect.uninterruptible).bind(this);
 
+  messageFileIds(sender?: StoredMessage["sender"]["kind"]): Set<string> {
+    return new Set(
+      this.#state.messages
+        .filter((message) => sender === undefined || message.sender.kind === sender)
+        .flatMap(messageFiles)
+        .flatMap((file) => (file.deletedAt ? [] : [file.id])),
+    );
+  }
+
+  #keepFilesOf(messages: readonly StoredMessage[], owner: KeptFileOwner): void {
+    const known = new Set(this.#state.generatedAttachments.map((attachment) => attachment.id));
+    const kept: StoredGeneratedAttachment[] = [];
+    for (const message of messages) {
+      const { ownerAgentId, ownerThreadId } = owner(message);
+      for (const file of messageFiles(message)) {
+        if (file.deletedAt || known.has(file.id)) continue;
+        known.add(file.id);
+        kept.push({ ...file, ...(ownerAgentId ? { ownerAgentId } : {}), ownerThreadId });
+        this.#changes.generatedAttachmentIds.add(file.id);
+      }
+    }
+    if (kept.length > 0) this.#state.generatedAttachments = [...this.#state.generatedAttachments, ...kept];
+  }
+
   #fileRecords(): StoredAttachment[] {
     return [...this.#state.messages.flatMap(messageFiles), ...this.#state.generatedAttachments];
   }
 
-  #undeletedFileRecords(fileId: string): StoredAttachment[] {
-    const targets = this.#fileRecords().filter((record) => record.id === fileId && !record.deletedAt);
-    if (targets.length === 0) throw new Error(sourceText("error.backend.fileGone"));
-    return targets;
+  #undeletedFileRecords(fileIds: readonly string[]): StoredAttachment[] {
+    const ids = new Set(fileIds);
+    return this.#fileRecords().filter((record) => ids.has(record.id) && !record.deletedAt);
   }
 
   verifyDeliveryAttachments = Effect.fn("MailboxStore.verifyDeliveryAttachments")(function* (

@@ -5,7 +5,7 @@ import type { AcpModel } from "./acp-configuration";
 
 const logger = createOpenBotLogger("provider-runtime");
 
-export const CLINE_RECOMMENDED_MODELS_URL = "https://api.cline.bot/api/v1/ai/cline/recommended-models";
+const CLINE_RECOMMENDED_MODELS_URL = "https://api.cline.bot/api/v1/ai/cline/recommended-models";
 
 const FETCH_TIMEOUT_MS = 3_000;
 

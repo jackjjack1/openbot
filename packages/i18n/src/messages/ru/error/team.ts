@@ -161,6 +161,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Это подключение не поддерживает серверы на этом компьютере.",
   "error.team.routineResultsUnsupported": "Это подключение не поддерживает места отправки рутин.",
   "error.team.agentMemoryLimitUnsupported": "Это подключение не поддерживает лимит памяти агентов.",
+  "error.team.retentionUnsupported": "Это подключение не поддерживает настройки хранения данных.",
   "error.team.agentMemoryArchiveUnsupported": "Этот сервер не может архивировать записи памяти. Обновите сервер.",
   "error.team.agentFoldersUnsupported": "Это подключение не поддерживает папки агентов.",
   "error.team.channelFoldersUnsupported": "Это подключение не поддерживает папки каналов.",

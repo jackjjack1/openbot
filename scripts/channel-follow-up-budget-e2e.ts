@@ -10,6 +10,7 @@ import {
   CHANNEL_ASSIGNMENT_LIMIT_ERROR,
   type ChannelMessage,
   type ChannelTask,
+  isChannelHandoff,
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { ChannelImages } from "../src/backend/channel-images";
@@ -36,6 +37,8 @@ interface Report {
   cases: Record<string, CaseReport>;
   guard: {
     acceptedHandoffs: number;
+    shownHandoffs: number;
+    handoffsWithQuote: number;
     ninthAccepted: boolean | null;
     rootState: string;
     rootError: string | null;
@@ -375,12 +378,21 @@ try {
   }
   const guardedRoot = service.store.tasks(guarded.channelId).find((task) => task.id === guarded.root.id);
   assert.ok(guardedRoot);
+  const messages = service.store.messages(guarded.channelId);
+  const handoffs = messages.filter(isChannelHandoff);
   report.guard = {
     acceptedHandoffs,
+    shownHandoffs: handoffs.length,
+    handoffsWithQuote: handoffs.filter(({ message }) => message.replyToMessageId).length,
     ninthAccepted: typeof ninthAccepted === "boolean" ? ninthAccepted : null,
     rootState: guardedRoot.state,
     rootError: guardedRoot.error,
   };
+  assert.equal(handoffs.length, acceptedHandoffs, "The chat does not recognize each handoff.");
+  assert.deepEqual(
+    handoffs,
+    messages.filter(({ message }) => /^(Ana|Ben): Part \d/u.test(message.text)),
+  );
   assert.equal(ninthAccepted, false, "The handoff after the limit was accepted.");
   assert.equal(guardedRoot.state, "paused");
   assert.equal(guardedRoot.error, CHANNEL_ASSIGNMENT_LIMIT_ERROR);

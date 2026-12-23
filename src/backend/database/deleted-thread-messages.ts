@@ -62,13 +62,14 @@ export function recordDeletedThreadMessage(
   threadId: string,
   messageId: string,
   deletedAt: string,
+  scrubEvents = true,
 ): void {
   db.prepare(
     "INSERT OR IGNORE INTO projection_deleted_thread_messages (thread_id, message_id, deleted_at) VALUES (?, ?, ?)",
   ).run(threadId, messageId, deletedAt);
   unpinThreadMessage(db, threadId, messageId);
   moveReadCursorsBeforeRemoval(db, threadId, messageId);
-  scrubDeletedMessageEvents(db, threadId, messageId);
+  if (scrubEvents) scrubDeletedMessageEvents(db, threadId, messageId);
 }
 
 export function moveReadCursorsBeforeRemoval(db: DatabaseSync, threadId: string, messageId: string): void {
@@ -153,7 +154,7 @@ function scrubMessages(
   }
 }
 
-function scrubbedPayload(payload: DynamicRecord, isDeleted: (value: unknown) => boolean): DynamicRecord | null {
+export function scrubbedPayload(payload: DynamicRecord, isDeleted: (value: unknown) => boolean): DynamicRecord | null {
   const without = (messages: readonly unknown[]) => messages.filter((message) => !isDeleted(message));
   const next = { ...payload };
   let changed = false;

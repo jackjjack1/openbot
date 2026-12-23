@@ -436,6 +436,7 @@ export class ConversationWriter {
     detail?: unknown;
     commandId?: string;
     deletedMessageIds?: readonly string[];
+    scrubEvents?: boolean;
   }): number {
     const deletedMessageIds = input.deletedMessageIds ?? [];
     const removedMessageIds = [...new Set([...(input.removedMessageIds ?? []), ...deletedMessageIds])];
@@ -554,7 +555,8 @@ export class ConversationWriter {
           "DELETE FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?",
         );
         const deletedAt = new Date().toISOString();
-        for (const messageId of deletedMessageIds) recordDeletedThreadMessage(db, input.threadId, messageId, deletedAt);
+        for (const messageId of deletedMessageIds)
+          recordDeletedThreadMessage(db, input.threadId, messageId, deletedAt, input.scrubEvents);
         for (const messageId of removedMessageIds) {
           if (!pendingDeletions.has(messageId)) moveReadCursorsBeforeRemoval(db, input.threadId, messageId);
           deleteAttachments.run(`${input.threadId}:${messageId}`);

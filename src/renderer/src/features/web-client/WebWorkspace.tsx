@@ -191,6 +191,7 @@ import {
   getHostProviderEnvironment,
   getHostReleaseStatus,
   getHostRemoteChatContent,
+  getHostRetention,
   getHostSharedInstructions,
   getHostSkillLearning,
   getHostTimezone,
@@ -202,6 +203,7 @@ import {
   listHostedSites,
   manageOpenBotMcp,
   meetModelSettings,
+  previewHostRetention,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -218,6 +220,7 @@ import {
   setHostPromptSuggestions,
   setHostProviderEnvironment,
   setHostRemoteChatContent,
+  setHostRetention,
   setHostSharedInstructions,
   setHostSkillLearning,
   setHostTimezone,
@@ -2092,6 +2095,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         hostRequest(serverId);
         saveFile(await workspace.runtime.download(input.fileId));
       },
+    },
+    retention: {
+      getRetention: (serverId) =>
+        runTeamEffect(getHostRetention(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+      setRetention: (policy, serverId) =>
+        runTeamEffect(setHostRetention(hostRequest(serverId), policy).pipe(Effect.mapError((error) => error.cause))),
+      previewRetention: (policy, serverId) =>
+        runTeamEffect(
+          previewHostRetention(hostRequest(serverId), policy).pipe(Effect.mapError((error) => error.cause)),
+        ),
     },
     backgroundProcesses: {
       list: (serverId) =>

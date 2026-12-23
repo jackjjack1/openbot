@@ -821,37 +821,11 @@ The answers go through `redactMcpForAgent`, and the subject and text of a sent m
   tags, rules, icons and order of `email_mailboxes` and `email_organize`, and the signatures and
   templates of `email_templates` with a template send. It writes
   `.openbot-build/email-agent-tools-e2e/report.json`.
-- `scripts/email-agent-tools-live-smoke.ts` runs the real `EmailService` and the tools against a
-  real mailbox (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`; optional `EMAIL_SMOKE_USERNAME` and
-  `EMAIL_SMOKE_IMAP_*`/`EMAIL_SMOKE_SMTP_*`). It makes and removes a test tag, a test folder and
-  rules, sets a folder icon and the folder and tag order, makes a signature and a template and plans
-  a mail from them, sends one mail to the mailbox itself, then trashes it and the draft.
-  `EMAIL_SMOKE_NO_SEND=1` skips the send. It first removes what
-  an earlier run left. It is not in CI because it needs a real mailbox. It records only counts,
-  sizes and times in `.openbot-build/email-agent-tools-live/report.json`. Some providers deliver a
-  mail to the same mailbox late or not at all; then the send step fails while SMTP accepted the mail.
-- Open a message with a PDF in the desktop dev app. Run
-  `bun scripts/email-pdf-preview-e2e.ts --file=invoice.pdf --allow-mutations` with the attachment name.
-  The script checks the page panel, close, Save availability and reopen. It writes
-  `.openbot-build/email-pdf-preview-e2e/report.json`.
 - `scripts/email-live-smoke.ts` drives the service against a real mailbox
   (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`) and writes
   `.openbot-build/email-live-smoke/report.json`. Its step `first-sync-progress` records the
   progress events of the first sync, and its step `domain-rule` checks that a domain rule moves new
   mail out of the inbox.
-- `scripts/email-sync-smoke.ts` changes a smoke message and a smoke folder from a second IMAP client
-  and measures when the running dev app (`CDP_PORT`) shows each change. It writes
-  `.openbot-build/email-sync-smoke/report.json`.
-- `scripts/email-optimistic-smoke.ts` drives the running dev app (`CDP_PORT`): send, undo send,
-  the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
-  writes `.openbot-build/email-optimistic-smoke/report.json`.
-- `scripts/email-rail-notice-e2e.ts` drives the `App` story (`--storybook=<url>`): the new mail dot
-  for new, read and old mail, an open Email page, a second window, and the More button. It writes
-  `.openbot-build/email-rail-notice-e2e/report.json`.
-- `scripts/email-suggest-smoke.ts` sends a smoke mail to the smoke mailbox, opens it in the running
-  dev app (`CDP_PORT`) and drives the wand chips: 3 replies, the preview, Escape, the saved replies,
-  a pick, a rewrite, Undo, the instruction field, Cancel and an instruction. It uses a real model turn of the gear menu model and writes
-  `.openbot-build/email-suggest-smoke/report.json`.
 - `scripts/email-drafts-smoke.ts` drives the running dev app (`CDP_PORT`): new email and reply
   autosave, the Drafts place, an open draft that keeps the cursor after a save, discard, undo send,
   send, and a reload with a pending change or during the undo window. It reads each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.

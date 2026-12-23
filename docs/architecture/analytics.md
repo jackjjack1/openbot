@@ -129,8 +129,7 @@ the next start, `RunMarker.start` reads the file before it writes the new one. A
 and a run that saw the `powerMonitor` `shutdown` event. It counts the `.dmp` files in
 `crashDumps` with a time after that run's last sign of life, by name and time only, and compares
 that time with the boot time. `HostAnalytics` sends the result once as `system_unclean_exit` and
-keeps it in memory only. `scripts/unclean-exit-e2e.ts` kills the dev app's main process, quits
-it with SIGTERM, and checks the event and the marker on each start. `bun run dev:stop` sends SIGKILL
+keeps it in memory only. `bun run dev:stop` sends SIGKILL
 to the process group after 3 s, so a dev stop can count as `quitting`.
 
 `start-attempts.ts` keeps `openbot-start-attempts-v1.json` beside the run marker. It counts the

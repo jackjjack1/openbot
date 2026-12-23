@@ -293,6 +293,7 @@ import { TEAM_REASONING_EFFORTS_CAPABILITY } from "./reasoning-efforts-v1";
 import { TEAM_PERSISTENT_REASONING_CAPABILITY } from "./reasoning-efforts-v2";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "./remote-chat-content-v1";
 import { TEAM_REPLY_STEPS_CAPABILITY } from "./reply-steps-v1";
+import { RETENTION_CAPABILITY } from "./retention-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CALENDAR_PAGES_CAPABILITY } from "./routine-calendar-pages-v1";
 import { ROUTINE_CALENDAR_CAPABILITY } from "./routine-calendar-v1";
@@ -637,6 +638,7 @@ export {
   PUSH_NOTIFICATION_THREADS_CAPABILITY,
   PUSH_NOTIFICATIONS_CAPABILITY,
   QUIET_TURN_CAPABILITY,
+  RETENTION_CAPABILITY,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_PAGES_CAPABILITY,
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
@@ -1229,6 +1231,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [TEAM_PROMPT_CLOSE_REASON_CAPABILITY, V10],
   [ROUTINE_QUIET_RUNS_CAPABILITY, V10],
   [LIVE_VOICE_MODEL_CAPABILITY, V10],
+  [RETENTION_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

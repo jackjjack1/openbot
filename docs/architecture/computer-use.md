@@ -142,15 +142,6 @@ therefore holds a nonblocking exclusive lock for its shortcut in the user’s te
 The empty file name contains a hash of the accelerator. The system releases the lock when the
 file closes or the process exits. Other apps can still use the same shortcut on macOS.
 
-To test a change, open an agent chat in a development profile and run
-`bun scripts/screen-ask-shortcut-e2e.ts --allow-mutations`. The test restores the preferences.
-On Mac, add `--menu-bar` to open the selector from the native menu with the shortcut off.
-This check needs the menu bar icon, Accessibility access for the test process and Screen Recording
-access for the app. It cancels the selection without saving or sending the image.
-Use `--service=test-client` for the joined client. Add `--default-in-use` if a second instance
-holds the default and the test client uses a custom shortcut. The test then checks that
-Reset keeps the previous shortcut. Reports go to `.openbot-build/screen-ask-shortcut-<service>/`.
-
 To check the crop and delivery, start `bun run dev:test-client` and select a test agent on the
 local host. Run `bun scripts/screen-ask-e2e.ts --agent=<id> --allow-mutations` for the host.
 Add `--service=test-client` to run it from the joined desktop. Each run sends two questions about
@@ -322,8 +313,7 @@ points to another window, which does not help. `withBrowserSetupHint`
 to turn on remote debugging at `chrome://inspect/#remote-debugging`, then tries one more time. The
 driver opens no setup tab when remote debugging is already on, so the tab layout has no effect. The
 driver also does not turn it off at the end, so the hint says how the person can. The tap runs on the
-computer that has the browser, so an agent on a joined server gets the same hint. Check it with
-`bun run test:computer-use-browser-setup`.
+computer that has the browser, so an agent on a joined server gets the same hint.
 
 Chrome shows "Allow remote debugging?" on its last active window, not on the window that the agent
 uses. It keeps the prompt open after the connection closes, so each try can add one more. The driver on
@@ -388,9 +378,6 @@ The highlight controller sends the placements to an overlay when they change, an
 (`RESEND_AFTER_MS`), so an overlay page that loads again gets them. It reads
 `list_windows` every 33 ms while the placements change, and every 100 ms after 1 s with no change. Each
 tool call of an agent wakes it at once, so a click does not wait for the slower poll.
-`scripts/computer-use-cursor-motion-e2e.ts` measures these rules on the `AgentCursorMotion` story,
-with a covering "Mail" window, and writes its report to
-`.openbot-build/computer-use-cursor-motion-e2e/`.
 
 The driver lets only one `type_text` at a time into one app process. It refuses a second one at once
 with `input_busy`, also when two agents type into two windows of the same app, and the model must
@@ -400,8 +387,7 @@ tap sends all `type_text` calls, also those in `run_steps`, one at a time across
 the same connection wait with it, so their order stays the same. Typing takes about 1 s, so the wait
 is short. A wait ends after 30 s (`TYPING_WAIT_MAX_MS`): then the tap sends the call, and the driver can
 refuse it with `input_busy` as before. When the agent that waits is stopped, its call gets the stopped
-answer at once. `bun run test:computer-use-shared-app-typing` (macOS, Accessibility, TextEdit) types from
-two agents into two TextEdit documents at the same time, through the tap and straight to the driver.
+answer at once.
 
 The tray or menu bar menu shows a "Computer Use" heading and a "Stop <agent name>" item for each
 active session, up to `COMPUTER_USE_TRAY_LIMIT` (10). The other sessions go in a "More agents"

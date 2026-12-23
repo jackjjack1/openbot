@@ -162,6 +162,7 @@ export const messages = defineMessages("error.team", {
   "error.team.localServersUnsupported": "Servers on this computer are not supported by this connection.",
   "error.team.routineResultsUnsupported": "Routine destinations are not supported by this connection.",
   "error.team.agentMemoryLimitUnsupported": "The agent memory limit is not supported by this connection.",
+  "error.team.retentionUnsupported": "Data retention settings are not supported by this connection.",
   "error.team.agentMemoryArchiveUnsupported": "This server cannot archive memories. Update the server.",
   "error.team.agentFoldersUnsupported": "The agent folders are not supported by this connection.",
   "error.team.channelFoldersUnsupported": "The channel folders are not supported by this connection.",

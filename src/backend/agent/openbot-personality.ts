@@ -74,8 +74,6 @@ export function compactionLanguageReminder(sample: string | undefined): string {
   ].join("\n");
 }
 
-export const COMPACTION_LANGUAGE_REMINDER = compactionLanguageReminder(undefined);
-
 export const OPENBOT_REPLY_LANGUAGE_RULE =
   "Write all user text, also after tool results, OpenBot notes, or teammate messages, in your instructions' reply language, else the user's chat language, else your earlier language.";
 

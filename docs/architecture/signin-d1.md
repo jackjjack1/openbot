@@ -85,7 +85,7 @@ Every statement on the two tables, also SQL built at run time:
 | `apps/auth-api/migrations-signin/0001_signin_tables.sql` | `SIGNIN_DB` schema | new |
 
 Test scripts that write to the main tables with mode `off`: `auth-retention-e2e.ts`,
-`d1-write-cuts-e2e.ts`, `billing-object-e2e.ts`, `session-truth-shadow-e2e.ts`,
+`billing-object-e2e.ts`, `session-truth-shadow-e2e.ts`,
 `activity-truth-e2e.ts` and `scripts/owner-transfer-e2e.ts`.
 
 ## Migrations

@@ -137,6 +137,7 @@ import {
   DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE,
   DEFAULT_REMOTE_NETWORK_ROUTE,
   DEFAULT_REMOTE_SESSION_REUSE_PREFERENCE,
+  DEFAULT_RETENTION_POLICY,
   DEFAULT_SKILL_LEARNING_MODE,
   DEFAULT_TRANSPARENT_WINDOW,
   DEFAULT_VOICE_MODEL_ID,
@@ -147,6 +148,7 @@ import {
   type DynamicIslandPresentation,
   decodeContextCompactionSizeUpdate,
   decodeMachineAlertSettings,
+  decodeRetentionPolicy,
   defaultProviderModel,
   type ExternalLinkBrowsers,
   type ExternalLinkPreference,
@@ -209,6 +211,7 @@ import {
   type RemoteNetworkRouteState,
   type ReorderQueueInput,
   type RespondToPromptInput,
+  type RetentionPolicy,
   type Routine,
   type RoutineRun,
   type RoutineSchedule,
@@ -318,6 +321,7 @@ import { createMockOnePasswordConnector } from "./mock-onepassword-connector";
 import { createMockPasswordManagers } from "./mock-password-managers";
 import { createMockProviderRuntimes, type MockProviderRuntimeOptions } from "./mock-provider-runtimes";
 import { createMockReferral } from "./mock-referral";
+import { mockRetentionPreview } from "./mock-retention";
 import { mockRoutineCalendar } from "./mock-routine-calendar";
 import { createMockRoutineFeed } from "./mock-routine-feed";
 import { type MockRoutineResultsOptions, mockRoutineResults } from "./mock-routine-results";
@@ -606,6 +610,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let agentDefaults: AgentDefaults = { ...DEFAULT_AGENT_DEFAULTS };
   const emailSendersWithoutAsking = new Set<string>();
   const hostTurnLimits = createMockHostTurnLimits(() => emitAgentEvent({ type: "host-turn-limits-changed" }));
+  let retentionPolicy: RetentionPolicy = structuredClone(DEFAULT_RETENTION_POLICY);
   let agentMemoryLimit: AgentMemoryLimitPreference = { limit: DEFAULT_AGENT_MEMORY_LIMIT };
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
@@ -4444,6 +4449,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         for (const listener of agentMemoryLimitListeners) listener(clone(agentMemoryLimit));
         return hostAgentMemoryLimit(agentMemoryLimit);
       },
+      getRetention: async () => clone(retentionPolicy),
+      setRetention: async (policy) => {
+        retentionPolicy = decodeRetentionPolicy(policy);
+        return clone(retentionPolicy);
+      },
+      previewRetention: async (policy) => mockRetentionPreview(decodeRetentionPolicy(policy)),
       getMemoryReview: async () => hostMemoryReview(memoryReview),
       setMemoryReview: async (interval) => {
         if (!isMemoryReviewInterval(interval)) throw new Error("Memory review interval is required.");

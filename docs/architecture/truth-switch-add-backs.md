@@ -150,7 +150,7 @@ The other cuts change these rows:
 
 ## Method
 
-`apps/auth-api/scripts/truth-add-backs-e2e.ts` starts the local stack of the
+The measurement script is only in the Git history (`truth-add-backs-e2e`). It starts the local stack of the
 [scale step load test](scale-step-load-test.md) (`apps/auth-api/scripts/scale-step-stack.ts`) once
 for each profile. The probe Worker counts each D1 query by route, database, origin, access and
 statement text. Queries from Durable Objects, alarms and outbox flushes have the origin `objects`.
@@ -196,21 +196,6 @@ statement text. Queries from Durable Objects, alarms and outbox flushes have the
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) checks that the
 cuts keep the data correct. See [Add-back cuts](host-truth-shadow.md#add-back-cuts).
-
-## Run it
-
-```sh
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts --cadence=alarm
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts --cadence=event
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts --profiles=baseline,hostObject,hostObjectCuts
-node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts cleanup
-```
-
-Run it with Node: under Bun, Wrangler cannot forward the requests. The default cadence is `event`.
-A full run takes about 8 minutes on one worker. Thus it is not in `check:api`. The reports are
-`.openbot-build/truth-add-backs/report.json` (event) and `report-alarm.json` (alarm). The script exits
-with a non-zero code when a request of an event gets a status that is not the expected status. The
-report also keeps the Worker error logs of each profile.
 
 ## Limits
 

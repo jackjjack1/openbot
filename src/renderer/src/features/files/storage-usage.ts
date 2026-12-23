@@ -6,6 +6,7 @@ import {
   type StorageUsage,
 } from "@openbot/contracts/ipc";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "@openbot/contracts/team-protocol/background-processes-v1";
+import { RETENTION_CAPABILITY } from "@openbot/contracts/team-protocol/retention-v1";
 import { STORAGE_CHANNEL_CAPABILITY } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import type { AgentProfile } from "@openbot/ui/data";
@@ -14,7 +15,7 @@ import { currentText } from "@openbot/ui/text";
 import { type Accessor, createEffect, createSignal, createStore, reconcile, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { toAgentProfile } from "../../app-message-projection";
-import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
+import { serverCanAdminister, serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { type FilesPort, filesPort } from "./files-port";
 
 export function serverHasStorage(server: ServerSummary | undefined): server is ServerSummary {
@@ -26,6 +27,10 @@ export function serverHasBackgroundProcesses(server: ServerSummary | undefined):
     serverHasStorage(server) &&
     (server.kind === "local" || serverSupportsCapability(server, BACKGROUND_PROCESSES_CAPABILITY))
   );
+}
+
+export function serverHasRetention(server: ServerSummary | undefined): server is ServerSummary {
+  return serverHasStorage(server) && serverCanAdminister(server, RETENTION_CAPABILITY);
 }
 
 export function serverHasChannelStorage(server: ServerSummary | undefined): server is ServerSummary {
