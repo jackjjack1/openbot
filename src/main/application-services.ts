@@ -433,6 +433,7 @@ import { macHotkeyHeldByAnotherApp } from "./mac-hotkey-probe";
 import { restartFromInstalledCopy } from "./mac-installed-copy";
 import { hidePanelFromWindowSwitchers } from "./mac-panel-activation";
 import { MAC_PERMISSION_URLS } from "./mac-permission-urls";
+import type { MacScreen } from "./mac-screen-wake";
 import { stageSquirrelUpdate } from "./mac-squirrel-stage";
 import { MACHINE_ALERTS_PREFERENCE_FILE, MachineAlertMonitor, MachineAlertPreferenceStore } from "./machine-alerts";
 import { desktopMemoryLow, MachineMetricsSampler } from "./machine-metrics";
@@ -2638,13 +2639,20 @@ export async function createApplicationServices({
     const remote = remoteComputerUse.label(agentId);
     return remote && isAvatarColor(remote.color) ? { agent: { name: remote.name, color: remote.color } } : {};
   };
+  const macScreen: MacScreen = {
+    locked: screenLocked,
+    wake: () => {
+      execFile("/usr/bin/caffeinate", ["-u", "-t", "5"], () => undefined).unref();
+    },
+  };
   const computerUseDisplayAwake = new ComputerUseDisplayAwake({
     turnRunning: () => service.earliestRunningTurnStartedAt() !== null || remoteComputerUse.active(),
     hold: caffeinateDisplayHold((error) =>
       logger.warn("The Computer Use display hold did not start.", toLogValue(error)),
     ),
+    screen: macScreen,
   });
-  if (process.platform === "darwin") cuaDriver.onToolCall(() => computerUseDisplayAwake.noteToolCall());
+  if (process.platform === "darwin") cuaDriver.waitBeforeToolCall(() => computerUseDisplayAwake.noteToolCall());
   teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use display hold", () => computerUseDisplayAwake.release());
   const computerUseReads = new CuaDriverDaemonClient(() =>
     cuaDriver.mcpServerForProviders() ? cuaDriver.socketPath() : null,
@@ -4878,10 +4886,8 @@ export async function createApplicationServices({
       }),
     remoteDesktopStateDirectory: join(app.getPath("userData"), "remote-desktop-runtime"),
     getRemoteDesktopRuntimeCredentials: () => Effect.succeed(remoteDesktopRuntimeCredentials),
-    remoteDesktopScreenLocked: screenLocked,
-    wakeRemoteDesktopScreen: () => {
-      execFile("/usr/bin/caffeinate", ["-u", "-t", "5"], () => undefined).unref();
-    },
+    remoteDesktopScreenLocked: macScreen.locked,
+    wakeRemoteDesktopScreen: macScreen.wake,
     getRemoteDesktopDisplays: () => {
       const primaryId = screen.getPrimaryDisplay().id;
       return screen.getAllDisplays().map((display, index) => ({

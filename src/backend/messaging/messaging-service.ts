@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { DISCORD_ORCHESTRATOR_AVATAR } from "@openbot/contracts/discord-app";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -2048,6 +2048,12 @@ export class MessagingService {
         error: "A Telegram connection posts only in its own chat. Use the connection of that chat.",
         failure: "refused" as const,
       };
+    const oversize = yield* filesOverLimit(live.adapter, files);
+    if (oversize.length)
+      return {
+        error: `Nothing was posted. ${oversize.map(({ name, skip }) => `${name}: ${uploadSkipText(skip)}`).join(" ")} Make the file smaller or split it, or post a link to it.`,
+        failure: "refused" as const,
+      };
     const guildId = live.record.platform === "discord" ? live.identity.workspaceId : null;
     const text = redactPostText(markdown);
     const botUserId = live.identity.botUserId;
@@ -3015,6 +3021,21 @@ interface PostFileUpload {
   skipped: string[];
   reasons: SkippedReasons;
 }
+
+const filesOverLimit = Effect.fnUntraced(function* (adapter: MessagingAdapter, files: MessagingAnswerFile[]) {
+  const oversize: SkippedUpload[] = [];
+  for (const file of files) {
+    const limit = adapter.fileBytesLimit?.(file) ?? ATTACHMENT_LIMITS.fileBytes;
+    const size = yield* Effect.promise(() =>
+      stat(file.path).then(
+        (info) => info.size,
+        () => 0,
+      ),
+    );
+    if (size > limit) oversize.push({ name: file.name, skip: { reason: "too_large", limitBytes: limit } });
+  }
+  return oversize;
+});
 
 function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[]): string {
   if (!files.length) return "";

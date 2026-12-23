@@ -13,10 +13,19 @@ export function listenLoopbackExact(server: Server, noPort: () => Error, port: n
   return listenOn(server, noPort, port);
 }
 
-function listenOn(server: Server, noPort: () => Error, port: number): Promise<number> {
+export async function listenIpv6Loopback(server: Server, noPort: () => Error, port: number): Promise<boolean> {
+  try {
+    await listenOn(server, noPort, port, "::1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function listenOn(server: Server, noPort: () => Error, port: number, host = "127.0.0.1"): Promise<number> {
   return new Promise<number>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => {
+    server.listen(port, host, () => {
       server.removeListener("error", reject);
       const address = server.address();
       if (address === null || typeof address === "string") {

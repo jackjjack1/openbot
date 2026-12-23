@@ -13,8 +13,9 @@ import {
 import { isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { extractJsonObject, StructuredOutputError } from "../structured-output";
-import { EXTERNAL_EVENT_END, EXTERNAL_EVENT_START } from "../webhook-trigger";
+import { EXTERNAL_EVENT_START } from "../webhook-trigger";
 import { githubObjectKey, githubTriggerRepositories } from "./github-matching";
+import { EVENT_FRAME_END, removedEventText, shortenedParts, shortenedText } from "./shortened-input";
 import {
   GITHUB_BODY_LIMIT,
   type WorkflowGitHubChange,
@@ -24,6 +25,7 @@ import {
 import { fieldText, inputText } from "./workflow-walk";
 
 const TITLE_LIMIT = 256;
+const SHORTENED_EVENT_ROOM = 256;
 
 export interface GitHubOutputChoice {
   labels: boolean;
@@ -121,11 +123,17 @@ export function githubOutputPlan(
 
 export function githubOutputInput(inputs: readonly string[], message: string | null = null): string {
   const events = inputs.map((input) => input.trim()).filter((input) => input.startsWith(EXTERNAL_EVENT_START));
-  const text = message ?? inputText(inputs.filter((input) => !input.trim().startsWith(EXTERNAL_EVENT_START)));
-  return [text, ...events].filter(Boolean).join("\n\n").slice(0, INPUT_LIMITS.workflowStepInput);
+  const textInputs = inputs.filter((input) => !input.trim().startsWith(EXTERNAL_EVENT_START));
+  const text = message === null ? inputText(textInputs) : shortenedText(message, INPUT_LIMITS.workflowStepInput);
+  if (events.length === 0) return text;
+  const eventRoom = INPUT_LIMITS.workflowStepInput - (text ? text.length + 2 : 0);
+  const eventLength = events.join("\n\n").length;
+  const eventText =
+    eventLength > eventRoom && eventRoom < events.length * SHORTENED_EVENT_ROOM
+      ? removedEventText(eventLength)
+      : shortenedParts(events, eventRoom, (event) => event, "\n\n");
+  return [text, eventText].filter(Boolean).join("\n\n");
 }
-
-const FRAME_END = `\n${EXTERNAL_EVENT_END}`;
 
 const EMPTY_INPUT_NAME = /(?<=^|\n)Input \d+:\s*(?=Input \d+:\n|$)/gu;
 const INPUT_NAME = /(?<=^|\n)Input \d+:\n\n/gu;
@@ -133,8 +141,8 @@ const INPUT_NAME = /(?<=^|\n)Input \d+:\n\n/gu;
 export function withoutEvents(input: string): string {
   let text = input;
   for (let start = text.indexOf(EXTERNAL_EVENT_START); start >= 0; start = text.indexOf(EXTERNAL_EVENT_START)) {
-    const end = text.indexOf(FRAME_END, start);
-    text = text.slice(0, start) + (end < 0 ? "" : text.slice(end + FRAME_END.length));
+    const end = text.indexOf(EVENT_FRAME_END, start);
+    text = text.slice(0, start) + (end < 0 ? "" : text.slice(end + EVENT_FRAME_END.length));
   }
   if (text === input) return text;
   text = text.replace(EMPTY_INPUT_NAME, "");

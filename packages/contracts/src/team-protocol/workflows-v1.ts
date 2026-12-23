@@ -206,7 +206,7 @@ const step = fields(
     startedAt: nullable(timestamp),
     endedAt: nullable(timestamp),
   },
-  { waiting: boolean },
+  { waiting: boolean, inputShortened: boolean },
 );
 export const workflowRunDetailCodec = fields({ run, steps: list(step, WORKFLOW_RUN_STEP_LIMIT) });
 const runDetail = workflowRunDetailCodec;

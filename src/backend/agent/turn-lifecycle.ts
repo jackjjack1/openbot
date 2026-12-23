@@ -302,6 +302,7 @@ export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
 ]);
 
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
+const CODEX_USAGE_POLICY_REFUSAL = /\bflagged as potentially violating our usage policy\b/iu;
 const PROMPT_HOOK_PROVIDERS: ReadonlySet<AgentProviderId> = new Set(["codex", "claude"]);
 const PROMPT_BLOCK_TEXT = /^UserPromptSubmit operation blocked by hook(?::|$)/u;
 const PROMPT_BLOCK_ORIGINAL = "\n\nOriginal prompt: ";
@@ -321,8 +322,12 @@ const STOPPED_CONVERSATION_TEXT = {
 type ConversationPlace = keyof typeof STOPPED_CONVERSATION_TEXT;
 
 function isCodexSafetyBlock(provider: AgentProviderId, error: DynamicRecord | null | undefined): boolean {
+  if (provider !== "codex") return false;
   const errorInfo = error?.codexErrorInfo;
-  return provider === "codex" && typeof errorInfo === "string" && CODEX_SAFETY_BLOCKS.has(errorInfo);
+  return (
+    (typeof errorInfo === "string" && CODEX_SAFETY_BLOCKS.has(errorInfo)) ||
+    CODEX_USAGE_POLICY_REFUSAL.test(getString(error, "message") ?? "")
+  );
 }
 
 function safetyBlock(provider: AgentProviderId, error: DynamicRecord | null | undefined): SafetyBlock {

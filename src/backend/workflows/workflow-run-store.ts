@@ -31,6 +31,7 @@ import {
 } from "../database/database-rows";
 import type { OpenBotDatabase } from "../openbot-database";
 import { webhookReceiptCutoff } from "../webhook-route-store";
+import { isShortenedInput } from "./shortened-input";
 import { WorkflowQueueStore } from "./workflow-queue-store";
 import { AGENT_RUN_KEY_PREFIX, agentRunStarter, type WorkflowRunStarter } from "./workflow-run-starter";
 import { workflowTransaction } from "./workflow-transaction";
@@ -660,6 +661,7 @@ export function publicStep(step: StoredWorkflowStep): WorkflowStep {
     error: step.error,
     startedAt: step.startedAt,
     endedAt: step.endedAt,
+    ...(isShortenedInput(step.input) ? { inputShortened: true } : {}),
   };
 }
 
