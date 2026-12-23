@@ -7063,7 +7063,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 }
 
-export function isDynamicToolNamespace(value: unknown): value is DynamicToolNamespace {
+function isDynamicToolNamespace(value: unknown): value is DynamicToolNamespace {
   return (
     isRecord(value) &&
     value.type === "namespace" &&

@@ -287,7 +287,7 @@ const readUnknown = Effect.fn("EmailRead.unknown")(function* (
   return read;
 });
 
-export const readOneMessage = Effect.fn("EmailRead.one")(function* (
+const readOneMessage = Effect.fn("EmailRead.one")(function* (
   session: ImapSession,
   ref: EmailMessageRef,
   owner: EmailOwner,

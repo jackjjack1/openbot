@@ -62,6 +62,7 @@ export interface StorageOverviewProps {
   onPreviewFile: (file: StoredFileRow) => void;
   onFileAction: (file: StoredFileRow, action: StoredFileAction) => void | Promise<void>;
   machine?: JSX.Element;
+  retention?: JSX.Element;
 }
 
 const LARGEST_CHATS = 5;
@@ -199,6 +200,8 @@ export function StorageOverview(props: StorageOverviewProps) {
             </div>
           </Show>
         </section>
+
+        {props.retention}
 
         <Show when={agentRows().length > 0}>
           <section class="storage-section" aria-labelledby={`${headingId}-agents`}>

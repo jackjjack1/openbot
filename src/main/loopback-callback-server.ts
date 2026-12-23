@@ -1,9 +1,9 @@
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type RequestListener } from "node:http";
 import type { Socket } from "node:net";
 import type { AppTextKey } from "@openbot/i18n";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { LanguageService } from "./language-service";
-import { listenLoopback, listenLoopbackExact } from "./listen-loopback";
+import { listenIpv6Loopback, listenLoopback, listenLoopbackExact } from "./listen-loopback";
 
 const logger = createOpenBotLogger("loopback-callback-server");
 
@@ -34,7 +34,7 @@ export async function startLoopbackCallbackServer(
   const answering = new Set<Socket>();
   const reading = new Set<Socket>();
   let closing = false;
-  const server: Server = createServer((request, response) => {
+  const answerRequest: RequestListener = (request, response) => {
     const socket = request.socket;
     answering.add(socket);
     response.on("close", () => {
@@ -73,22 +73,29 @@ export async function startLoopbackCallbackServer(
       for (const [name, value] of new URLSearchParams(form)) checked.searchParams.set(name, value);
       answer(options.receive(checked));
     });
-  });
-  server.on("connection", (socket) => {
-    sockets.add(socket);
-    socket.on("close", () => sockets.delete(socket));
-  });
+  };
+  const server = createServer(answerRequest);
+  const ipv6Server = createServer(answerRequest);
+  for (const listener of [server, ipv6Server])
+    listener.on("connection", (socket) => {
+      sockets.add(socket);
+      socket.on("close", () => sockets.delete(socket));
+    });
 
   const port =
     "exact" in options.port
       ? await listenLoopbackExact(server, options.noPort, options.port.exact)
       : await listenLoopback(server, options.noPort, options.port.preferred);
+  const ipv6 = await listenIpv6Loopback(ipv6Server, options.noPort, port);
+  if (!ipv6) logger.info("The sign-in callback listener answers on IPv4 only.", { port });
   return {
     port,
     close: async () => {
       closing = true;
       for (const socket of sockets) if (!answering.has(socket) || reading.has(socket)) socket.destroy();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await Promise.all(
+        [server, ipv6Server].map((listener) => new Promise<void>((resolve) => listener.close(() => resolve()))),
+      );
     },
   };
 }

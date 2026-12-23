@@ -148,6 +148,7 @@ export const messages = {
   "error.team.localServersUnsupported": "目前連線不支援此電腦上的伺服器。",
   "error.team.routineResultsUnsupported": "此連線不支援自動化任務的結果去向。",
   "error.team.agentMemoryLimitUnsupported": "此連線不支援助手的記憶上限。",
+  "error.team.retentionUnsupported": "此連線不支援資料保留設定。",
   "error.team.agentMemoryArchiveUnsupported": "此伺服器無法歸檔記憶。請更新伺服器。",
   "error.team.agentFoldersUnsupported": "目前連線不支援助手的資料夾。",
   "error.team.channelFoldersUnsupported": "目前連線不支援頻道的資料夾。",

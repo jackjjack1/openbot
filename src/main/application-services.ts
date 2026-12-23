@@ -561,6 +561,7 @@ import { HOSTED_UPDATE_MAXIMUM_IDLE_WAIT_MS, RequestedUpdate, RequestedUpdateRef
 import { RequiredUpdate } from "./required-update";
 import { ResourceMonitor } from "./resource-monitor";
 import { StatementTimings } from "./resource-summary";
+import { createRetentionPolicyStore, type RetentionSetting, retentionSetting } from "./retention-policy-store";
 import { RoutineFeedServer } from "./routine-feed-server";
 import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import type { UncleanExitProperties } from "./run-marker";
@@ -697,6 +698,7 @@ const PUSH_NOTIFICATION_FILE = "openbot-push-notifications-v1.json";
 const BUSY_MESSAGE_MODE_PREFERENCE_FILE = "openbot-busy-message-mode-v1.json";
 const AGENT_DEFAULTS_PREFERENCE_FILE = "openbot-agent-defaults-v1.json";
 const AGENT_MEMORY_LIMIT_PREFERENCE_FILE = "openbot-agent-memory-limit-v1.json";
+const RETENTION_POLICY_FILE = "openbot-retention-v1.json";
 const MEMORY_REVIEW_PREFERENCE_FILE = "openbot-memory-review-v1.json";
 const SKILL_LEARNING_PREFERENCE_FILE = "openbot-skill-learning-v1.json";
 const BROWSING_MEMORY_PREFERENCE_FILE = "openbot-browsing-memory-v1.json";
@@ -936,6 +938,7 @@ export interface ApplicationServices extends RemoteSessionServices {
   busyMessageMode: BusyMessageModePreferenceStore;
   agentDefaults: AgentDefaultsPreferenceStore;
   agentMemoryLimit: AgentMemoryLimitSetting;
+  retention: RetentionSetting;
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
@@ -2033,6 +2036,7 @@ export async function createApplicationServices({
   const busyMessageMode = new BusyMessageModePreferenceStore(
     join(app.getPath("userData"), BUSY_MESSAGE_MODE_PREFERENCE_FILE),
   );
+  const retentionPolicy = createRetentionPolicyStore(join(app.getPath("userData"), RETENTION_POLICY_FILE));
   const agentMemoryLimit = new AgentMemoryLimitPreferenceStore(
     join(app.getPath("userData"), AGENT_MEMORY_LIMIT_PREFERENCE_FILE),
   );
@@ -2157,6 +2161,7 @@ export async function createApplicationServices({
       notificationPreference.load(),
       busyMessageMode.load(),
       agentMemoryLimit.load(),
+      retentionPolicy.load(),
       agentNotificationLevels.load(),
       notificationRules.load(),
       sidebarPins.load(),
@@ -3065,6 +3070,11 @@ export async function createApplicationServices({
     approvalAutomation,
     busyMessageMode: () => busyMessageMode.get().mode,
     agentMemoryLimit: () => agentMemoryLimit.get().limit,
+    retention: {
+      policy: () => retentionPolicy.get(),
+      savedFiles: () => new Set(Object.keys(libraryFolders.getSnapshot().placement)),
+      filesDeleted: () => storageUsage.invalidate(),
+    },
     memoryReviewInterval: () => memoryReview.get().interval,
     skillLearning: () => skillLearning.get().mode,
     userBrowsing: {
@@ -3146,6 +3156,7 @@ export async function createApplicationServices({
     service.skillRevisionChanged();
   });
   const agentMemoryLimitSetting = reloadingAgentMemoryLimit(agentMemoryLimit, service);
+  const retention = retentionSetting(retentionPolicy, service);
   promptCacheTtl.onChange(() => service.notifyProviderSettingsChanged());
   const cacheExpiryCompactionSetting = cacheExpiryCompactionControl(cacheExpiryCompaction);
   const backgroundCompactionSetting = backgroundCompactionControl(backgroundCompaction, (enabled) =>
@@ -4671,6 +4682,7 @@ export async function createApplicationServices({
       personality: serverPersonality,
       sharedInstructions: serverSharedInstructions,
       memoryLimit: agentMemoryLimitSetting,
+      retention,
       memoryReview,
       skillLearning,
       browsingMemory,
@@ -6082,6 +6094,7 @@ export async function createApplicationServices({
     busyMessageMode,
     agentDefaults,
     agentMemoryLimit: agentMemoryLimitSetting,
+    retention,
     memoryReview,
     skillLearning,
     browsingMemory,

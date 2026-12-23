@@ -170,6 +170,19 @@ export const StorageInServerSettings: Story = {
   ),
 };
 
+export const StorageDataRetention: Story = {
+  name: "Storage: Data retention",
+  render: () => (
+    <ServerSettingsStory
+      settings={{
+        ...serverSettingsArgs(),
+        storage: { ...storageArgs("This Mac"), retention: true },
+        initialSection: "storage",
+      }}
+    />
+  ),
+};
+
 export const StorageInRemoteServerSettings: Story = {
   name: "Storage: Server settings, remote server",
   render: () => (

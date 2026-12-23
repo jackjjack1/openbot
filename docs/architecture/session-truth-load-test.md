@@ -22,7 +22,7 @@ value in both modes.
 
 ## Method
 
-`scripts/session-truth-load-e2e.ts` drives the test Worker `openbot-auth-api-test` (D1
+The test script is only in the Git history (`session-truth-load-e2e`). It drives the test Worker `openbot-auth-api-test` (D1
 `openbot-auth-test`). It makes synthetic accounts with the prefix `load-<run>-`, then deletes them.
 
 1. It sets `SESSION_TRUTH_MODE` on the test Worker only, first `compare`, then `read`. At the end it
@@ -46,21 +46,6 @@ value in both modes.
 5. The cold run (`--only-cold`) uses 3,000 users that each call `/v1/me` one time, with a session
    that was last used 2 days ago. This is the first check of a session in an isolate.
 6. The report goes to `.openbot-build/session-truth-load/report.json`.
-
-Commands:
-
-```sh
-cd apps/auth-api
-bunx dotenvx run -q -f .env.production -fk <main checkout>/.env.keys -- \
-  bun ../../scripts/session-truth-load-e2e.ts run
-bunx dotenvx run -q -f .env.production -fk <main checkout>/.env.keys -- \
-  bun ../../scripts/session-truth-load-e2e.ts run --only-cold --cold=3000
-bunx dotenvx run -q -f .env.production -fk <main checkout>/.env.keys -- \
-  bun ../../scripts/session-truth-load-e2e.ts cleanup
-```
-
-The name is not `signal-load-e2e.ts`, because the test does not use Signal. It loads the account
-Worker and its D1.
 
 ## Warm cache
 

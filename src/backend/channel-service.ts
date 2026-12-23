@@ -725,6 +725,45 @@ export class ChannelService {
       ),
   );
 
+  expiredMessages(channelId: string, before: string, after: number): { ids: string[]; next: number | null } {
+    const open = this.store.tasks(channelId).filter((task) => !terminal(task));
+    const openTasks = new Set(open.map((task) => task.id));
+    const openMessages = new Set(open.flatMap((task) => [task.requestMessageId, ...task.sourceMessageIds]));
+    const { messages, next } = this.store.messagesBefore(channelId, before, after);
+    return {
+      ids: messages
+        .filter(({ id, taskId }) => !openMessages.has(id) && !(taskId !== null && openTasks.has(taskId)))
+        .map(({ id }) => id),
+      next,
+    };
+  }
+
+  readonly expireMessages = Effect.fn("ChannelService.expireMessages")(function* (
+    this: ChannelService,
+    channelId: string,
+    before: string,
+    after: number,
+    allowed: () => boolean,
+  ): Effect.fn.Return<{ count: number; next: number | null }, ChannelOperationError> {
+    let expired: { count: number; next: number | null } = { count: 0, next: null };
+    yield* this.#serialize(
+      channelId,
+      Effect.gen({ self: this }, function* () {
+        if (this.#deletedChannels.has(channelId) || !(yield* channelSync(() => this.store.exists(channelId)))) return;
+        if (!allowed()) return;
+        const { ids, next } = yield* channelSync(() => this.expiredMessages(channelId, before, after));
+        const removed = yield* channelSync(() => this.store.expireMessages(channelId, ids));
+        expired = { count: removed.length, next };
+        const contexts = new Map(this.store.contexts(channelId).map(({ agentId, threadId }) => [agentId, threadId]));
+        yield* this.mailbox
+          .deleteChannelMessageCopies(channelId, removed, `mailbox:channel-messages-expired:${channelId}`, contexts)
+          .pipe(Effect.mapError(channelFailure));
+      }).pipe(Effect.uninterruptible),
+    );
+    if (expired.count > 0) this.publish(channelId);
+    return expired;
+  });
+
   private readonly apply = Effect.fn("ChannelService.apply")(function* (
     this: ChannelService,
     command: ChannelServiceCommand,

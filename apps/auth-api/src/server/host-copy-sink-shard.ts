@@ -1,4 +1,4 @@
-export const HOST_COPY_SINK_SHARDS = 4;
+const HOST_COPY_SINK_SHARDS = 4;
 export const HOST_COPY_WINDOW_MS = 2_000;
 
 function shardOf(hostId: string): number {

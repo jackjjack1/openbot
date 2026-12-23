@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 
 export interface StorageThread {
@@ -67,20 +68,25 @@ export function storagePlacementPage(
   );
   const placements: StoragePlacement[] = [];
   for (const row of rows) {
-    const rowId = requiredStringColumn(row, "attachment_id");
-    const ownerId = requiredStringColumn(row, "owner_id");
-    const separator = ownerId.indexOf(":");
-    if (separator <= 0 || !rowId.startsWith(`${ownerId}:`)) continue;
-    const attachmentId = rowId.slice(ownerId.length + 1);
-    const messageId = ownerId.slice(separator + 1);
-    if (!attachmentId || !messageId) continue;
-    placements.push({
-      attachmentId,
-      threadId: ownerId.slice(0, separator),
-      messageId,
-      createdAt: requiredStringColumn(row, "created_at"),
-    });
+    const placement = storagePlacement(row);
+    if (placement) placements.push(placement);
   }
   const last = rows.at(-1);
   return { placements, nextId: rows.length < limit || !last ? null : requiredStringColumn(last, "attachment_id") };
+}
+
+export function storagePlacement(row: DynamicRecord): StoragePlacement | null {
+  const rowId = requiredStringColumn(row, "attachment_id");
+  const ownerId = requiredStringColumn(row, "owner_id");
+  const separator = ownerId.indexOf(":");
+  if (separator <= 0 || !rowId.startsWith(`${ownerId}:`)) return null;
+  const attachmentId = rowId.slice(ownerId.length + 1);
+  const messageId = ownerId.slice(separator + 1);
+  if (!attachmentId || !messageId) return null;
+  return {
+    attachmentId,
+    threadId: ownerId.slice(0, separator),
+    messageId,
+    createdAt: requiredStringColumn(row, "created_at"),
+  };
 }

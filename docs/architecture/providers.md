@@ -101,7 +101,7 @@ to the thinking group. The rule applies only when the model name in `message_sta
 that the query loads sets `showThinkingSummaries: true`, because private reasoning then also has text and looks the
 same. For this reason OpenBot does not request thinking summaries. The history import leaves out a thinking block that
 the chat already shows as a progress message. `scripts/claude-thinking-boundary-e2e.ts` tests this with a stand-in
-CLI, and `scripts/claude-progress-bubbles-smoke.ts` runs real models.
+CLI.
 
 Claude can write one more message in the same turn after a reply that ended with `stop_reason: "end_turn"`, for
 example when a Stop hook returns `additionalContext`. Claude Code sends no message for that hook. When thinking or a
@@ -637,12 +637,11 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   become `unknown` for the model. OpenBot raises this limit to 65,536 bytes
   (`tool_input_schema_max_bytes`) when Codex uses OpenAI models, because they load the tools only when
   they need them. A custom endpoint and Computer Use keep the Codex default: they can get each tool in
-  each request. Codex before 0.158.0 ignores the setting (#36206). `bun run test:codex-tool-schema-limit`
-  checks this.
+  each request. Codex before 0.158.0 ignores the setting (#36206).
 - Each provider that is on starts at launch, to read its sign-in state and models. `ProviderRuntime`
   stops a provider that no agent uses 60 s after its start, and does not wait for the next idle check.
   Its state and models stay in the app. While no agent has a provider, such as in the first setup, the
-  slower idle check applies. `bun run test:provider-unused-release` checks this.
+  slower idle check applies.
 - A message to a provider CLI that stopped for idleness is stored at once
   (`ProviderRuntime.wakesAfterIdleStop`), and the drain starts the CLI again, so the chat shows the
   agent working during the start. After a failed start, or after any other stop, a send waits for
@@ -694,7 +693,7 @@ the number of turns that supplied a value. A zero count means the value is unkno
 Codex and Muse complete explicit compaction through turn events. Pi completes it through the request
 response. Claude manages compaction natively. When Claude Code stops a turn with "Autocompact is
 thrashing", OpenBot shows its own text, drops that Claude session, and the next message starts a new
-session with the history handoff (`scripts/claude-autocompact-stop-e2e.ts`). OpenCode also uses turn
+session with the history handoff. OpenCode also uses turn
 events: `thread/compact/start` sends a bare `/compact` prompt as a turn in the session itself, and the `opencode/compaction` marker
 ends it. OpenCode 1 (checked on 1.19.6) sends no marker. It sends the summary as answer text, then the
 token count of the summary request, and it ends the turn with `end_turn` also when the summary failed.
@@ -822,8 +821,7 @@ row, and `ProviderRuntime` reads the shell again every 30 s, up to 10 times, and
 (`recoverLoginPath`). Each of these reads can take 2 minutes. A read that is too slow gets SIGTERM 10 s
 before SIGKILL, because a hard stop can leave a lock file of a version manager. When one of these
 reads answers, only those providers start again. A refresh by the user and a new start of one
-provider for a waiting routine also read the shell again. `bun run test:slow-login-shell`
-checks this; CI does not run it. The version probe and each process that OpenBot starts for the CLI (app server, ACP,
+provider for a waiting routine also read the shell again. The version probe and each process that OpenBot starts for the CLI (app server, ACP,
 Claude sessions, sign-in and sign-out) start with the resolved `launchPath`: the login-shell
 folders, then OpenBot's own, then the CLI's folder for a system copy. An app that Finder starts can
 then run a `#!/usr/bin/env node` CLI. A CLI that exists but does not start reports whether the
@@ -845,11 +843,8 @@ again at each provider status and each change to the agent list, so a server's f
 starts the download without a restart. An explicit
 `OPENBOT_CODEX_PATH` is never `incomplete`. An installed Codex can lose this file while it is stopped for
 idleness. The start after an idle stop reuses the CLI that OpenBot found before, so it checks for the
-file again, and a missing file starts the full search (#36610). `bun scripts/codex-wake-missing-host-e2e.ts`
-checks this; CI does not run it. The download replaces the CLI as Download in Settings
-does. `bun run test:server-incomplete-codex` (`test:provider-update-busy` also runs it) checks
-these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
-does not cover the agent-list event or the server kinds.
+file again, and a missing file starts the full search (#36610). The download replaces the CLI as Download in Settings
+does.
 
 The start-up check verifies each installed copy, and a copy that fails is downloaded again. When an
 older copy passes, OpenBot uses it until the update check, which then downloads the failed version
@@ -1110,9 +1105,6 @@ unload without the config server's tool. 2.4.3 adds them again on `location.shut
 `OPENCODE_CONFIG` file, so a value in the project's `opencode.json` wins. The driver adds no value when
 a global config file sets one, also `false`, or when the user sets `OPENCODE_CONFIG`. An
 organization's remote config comes before that file, so OpenBot's value replaces a value set there.
-`bun scripts/opencode-idle-folder-mcp-e2e.ts` (add `--user-timeout` for the user's own value) runs
-the real driver and CLI with a stdio MCP server in the global config, and writes
-`.openbot-build/opencode-idle-folder-mcp/<case>-<version>.json`.
 
 OpenCode 1 sends the input schema of each app tool to the model. OpenCode 2 keeps them out of the
 request (Code Mode), except for a server with `"codemode": false` in the user's own config. Some models,
@@ -1126,11 +1118,6 @@ keeps an app for each directory, so the same process still sends its schemas aft
 again without it. After an idle release the chat opens with
 the app again, and the same recovery runs. The check does not start the local apps of a confined agent.
 When it finds no app with a loop, or the session does not open, the turn fails with `error.provider.opencodeToolFormatRefused`.
-`OPENCODE_CLI=<path> bun run test:opencode-looping-tool <case>` runs the real driver and CLI (`app`,
-`slow-app`, `stop`, `app-accepted` or `own-config`). On its first start, OpenCode 1 installs
-`@opencode-ai/plugin` in its config folder, which can take minutes and holds the session. To skip that,
-make a folder with `home`, `config`, `data`, `state` and `cache`, run `npm install --save-exact
-@opencode-ai/plugin@<OpenCode version>` in its `config/opencode`, and set `OPENCODE_SEED=<folder>`. The script writes `.openbot-build/opencode-looping-tool-e2e/<case>-<version>.json`.
 
 On Windows, OpenCode picks PowerShell 7 first and accepts its Microsoft Store alias in `WindowsApps`.
 Its process service (`@opencode/pty` 0.6.0) starts that alias only some of the time: Windows refuses it
@@ -1655,7 +1642,7 @@ verification request wins, then another `PERMISSION_DENIED (code 403)`. The netw
 failure in each such line. A 401, a 503, an unknown line or no line keeps `error.provider.geminiNoModels`.
 No log text or link reaches the user. `authenticate` accepts a saved sign-in without a page, so Connect signs
 out first when Google refuses the account. The user can then choose a different one. An account that needs
-verification keeps its sign-in. Both texts stay after the start limit (`keepsStartReason`). `scripts/antigravity-empty-models-e2e.ts` checks each case.
+verification keeps its sign-in. Both texts stay after the start limit (`keepsStartReason`).
 
 The CLI gives the same `authRequired` answer when it cannot reach Google, and its log then says
 `token may still be valid` (seen with 1.5.19, #18655). So the driver sets `rechecksFirstSignInFailure`:
@@ -1665,8 +1652,7 @@ shared launch start of all providers, waits for the same delay again and does no
 or a sign-out from OpenBot, resets this, so
 a user who is really signed out gets one series and no more. A sign-in that the user starts and that
 fails ends the series too, so a recheck does not replace the reason of the failure (#36017); a
-cancelled sign-in keeps it. `scripts/antigravity-launch-sign-in-recheck-e2e.ts` proves the recovery, the
-end of the series and the reason that stays.
+cancelled sign-in keeps it.
 On Ubuntu 24.04, install a desktop browser and `xdg-utils` before sign-in. The Google
 callback uses `127.0.0.1` on the host, so complete sign-in in a desktop session on that same
 VM. A browser on another computer cannot complete this loopback callback. A server with no
@@ -1941,12 +1927,10 @@ does not. That merged total is the Grok plan quota, so the reading sets `sharedQ
 (not sent on the Team API): the page rail then shows the Grok ring alone when Grok has one. Its
 hover card lists the Cursor reading too, and the ring draws the reading with the least left. A failed `GetPlanInfo` keeps the split. No token, a 401 or 403, or no percentage gives no reading. The dock poll calls
 `readCursorUsage` directly, as it does for OpenCode, so it does not start the CLI for a reading.
-`scripts/cursor-usage-e2e.ts` covers it.
 
 The Grok reading comes from `_x.ai/billing`, the personal billing of the signed-in account. When
 `_x.ai/auth/info` gives a `teamName`, the team sets the limits and that billing does not apply, so the
 Grok client gives no reading, as the Grok CLI shows no usage for a team account.
-`scripts/grok-team-usage-e2e.ts` covers it.
 
 Team API v1–v5 do not know `cursor`. The host hides Cursor agents, models, status, and sign-in
 state from peers on those versions, and the `providers-v1` to `providers-v3` routes omit it. A route
@@ -2266,7 +2250,6 @@ differ only in case break some Windows tools. `cmd.exe` cannot find a program wi
 than 8,191 characters, so a longer result is not used and the start-time `PATH` stays. Custom agents
 and OpenBot's own lookup of MCP server commands (`agentLaunchPath`) keep the start-time `PATH`. A refresh
 by the user and a new start of one provider for a waiting routine read the registry again.
-`bun run test:windows-registry-path-cli` checks this with a simulated Windows; CI does not run it.
 
 A missing CLI is `not-installed`. On macOS and Linux, with no `OPENBOT_HERMES_PATH`, its row has a
 Download: `HermesInstaller` (`src/main/hermes-installer.ts`) runs the official installer as the
@@ -2308,8 +2291,7 @@ older line without them, and shares the servers again (#15923). Both Hermes flav
 `sessionProcessesBefore: "0.22.3"`: when `initialize` reports an older `agentInfo.version`,
 each session runs in a Hermes process of its own, as for Mistral. Hermes keeps its sessions in
 `state.db`, so an idle session closes with its process and loads again in a new one. A version that
-`isVersion` does not read keeps the shared process. `bun run test:hermes-session-processes` checks
-0.21.3, 0.22.2 and 0.22.3 with a fake `hermes` agent.
+`isVersion` does not read keeps the shared process.
 Hermes reads only one project context file: `.hermes.md` or `HERMES.md` before `AGENTS.md`. It
 reads project skills only in a git root that `skills.trusted_project_dirs` names. A Hermes turn can
 stop sending updates while the agent compresses a long chat. The built-in and custom Hermes
@@ -2357,9 +2339,7 @@ goes in the root `description` of its schema, which the Hermes `tool_describe` s
 does not read; in the tool description it moved results down. The tools that every agent has directly
 get it too, because OpenBot's `tool_describe` is not listed. The browser core guidance comes with the
 first browser result (`browserToolsPrimer`), as for the other providers. With the Hermes search off,
-the model gets all tools: about 230 KB of schemas with 142 catalog tools. `bun run test:hermes-catalog-tools`
-(`HERMES_REPO`, `HERMES_PYTHON`) gives the tools of the real bridge to the tool search of a Hermes
-checkout and writes `.openbot-build/hermes-catalog-tools-e2e/report.json`.
+the model gets all tools: about 230 KB of schemas with 142 catalog tools.
 
 ### Custom agents
 
@@ -2952,8 +2932,7 @@ for the standard speed, a model with no tiers, or a model that is not in the lis
 `service-tier` file in the key extension folder of the thread, or removes the file for `null`. The
 OpenRouter key extension reads that file in `before_provider_request` for each request and adds
 `service_tier`, also for compaction and subagent requests of that thread. Pi 1.10.0 has no tier
-support of its own. `scripts/openrouter-speed-e2e.ts` checks the list, the picker fields and the
-request body with a fake Pi and a fake endpoint list (`.openbot-build/openrouter-speed-e2e/`).
+support of its own.
 
 ## Muse
 

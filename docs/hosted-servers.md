@@ -1436,8 +1436,7 @@ the restart stops leaves its server offline until the lease of 6 hours ends. To 
 timer, delete `pool-operator-keys` and the `pool-operator` line of `authorized_keys2`, remove the key from
 each pool machine, delete its `openbot-operator-*` secret in the Contabo account, and replace each setting
 that it had.
-`bun run test:pool-operator` checks the runner and the settings, and `bun run test:hosted-late-move-alert`
-checks the alerts of the Worker.
+`bun run test:pool-operator` checks the runner and the settings.
 
 #### Discord messages of a plan move
 
@@ -2856,7 +2855,6 @@ minutes after the payment and one time. It needs `OPENPANEL_CLIENT_ID` and `OPEN
 too. A first purchase sends no payment message: the start of its subscription already sent the `New`
 message. An imported payment, a $0 paid invoice (a trial start or a $0 proration) and a checkout step
 send no message either. An account that is gone shows as `unknown account`.
-`bun run test:billing-sale-alert` checks the messages.
 
 The amount of a purchase message is the list amount of one period, before a discount. A license at the
 bundle price adds `bundle`. A claim in `billing_webhook_events` stops a second message for one change:
