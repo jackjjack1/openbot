@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "Antwoorden verstuurd",
   "prompt.question.skipped": "Overgeslagen",
   "prompt.question.privateAnswer": "Privéantwoord",
+  "prompt.question.copyUnsent": "Niet-verzonden antwoord kopiëren",
   "prompt.question.next": "Volgende",
   "prompt.question.cancel": "Vragen annuleren",
   "prompt.question.privatePlaceholder": "Vul een privéantwoord in",

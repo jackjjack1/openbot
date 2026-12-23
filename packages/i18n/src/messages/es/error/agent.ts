@@ -135,6 +135,8 @@ export const messages = {
     "{provider} repitió muchas veces un paso fallido, así que OpenBot detuvo este turno. Envía el mensaje de nuevo o elige otro modelo.",
   "error.agent.repeatedStepStopped":
     "{provider} repitió muchas veces el mismo paso, así que OpenBot detuvo este turno. Envía el mensaje de nuevo o elige otro modelo.",
+  "error.agent.repetitionStopped":
+    "{provider} escribió el mismo texto una y otra vez, así que OpenBot detuvo este turno. Envía el mensaje de nuevo o elige otro modelo.",
   "error.agent.answerCutOff":
     "El agente se detuvo antes de terminar su respuesta, así que la respuesta no está completa. Envía el mensaje de nuevo.",
   "error.agent.compactionConnectionLost":

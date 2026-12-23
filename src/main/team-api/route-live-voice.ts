@@ -147,7 +147,7 @@ export async function routeLiveVoice(
   try {
     session = await runCauseEffect(
       liveVoice.startLiveVoice(
-        { agentId: input.agentId, sdp: input.sdp },
+        { agentId: input.agentId, sdp: input.sdp, ...(input.model ? { model: input.model } : {}) },
         isCodexLiveVoice(input.voice) ? input.voice : null,
         { memberId: member.id, sender: memberSender(member), privileged: canAdministerServer(member.role) },
       ),

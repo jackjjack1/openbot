@@ -53,6 +53,7 @@ interface Report {
   steered?: Finished & { turnId: string; prompts: LogEntry[]; cancelSent: boolean };
   twice?: Finished & { prompts: LogEntry[] };
   answerBeforeSteer?: { status: string | null; items: CompletedItem[] };
+  codeBeforeSteer?: Record<string, { status: string | null; items: CompletedItem[] }>;
   beforeAnswer?: Finished & { events: string[] };
   wrongTurn?: { refused: string; prompts: number };
   afterTurn?: { refused: string; prompts: number };
@@ -102,6 +103,22 @@ const prompts = async (log: string) => (await readJsonl<LogEntry>(log)).filter((
 interface RunningTurn {
   id: string;
   done: Promise<Finished>;
+}
+
+function collectCompletedItems(client: AgentClient, thread: string): { items: CompletedItem[]; stop: () => void } {
+  const items: CompletedItem[] = [];
+  const collect = (notification: AppServerNotification) => {
+    if (notification.method !== "item/completed" || getString(notification.params, "threadId") !== thread) return;
+    const item = getRecord(notification.params, "item");
+    items.push({
+      id: getString(item, "id"),
+      type: getString(item, "type"),
+      phase: getString(item, "phase"),
+      text: getString(item, "text"),
+    });
+  };
+  client.on("notification", collect);
+  return { items, stop: () => client.off("notification", collect) };
 }
 
 async function startTurn(
@@ -345,23 +362,12 @@ try {
   );
   report.twice = { ...twice, prompts: twicePrompts };
 
-  const completedItems: CompletedItem[] = [];
-  const collectItems = (notification: AppServerNotification) => {
-    if (notification.method !== "item/completed" || getString(notification.params, "threadId") !== thread) return;
-    const item = getRecord(notification.params, "item");
-    completedItems.push({
-      id: getString(item, "id"),
-      type: getString(item, "type"),
-      phase: getString(item, "phase"),
-      text: getString(item, "text"),
-    });
-  };
-  client.on("notification", collectItems);
+  const { items: completedItems, stop: stopCollecting } = collectCompletedItems(client, thread);
   const explainTurn = await startTurn(client, thread, log, "explain");
   assert.equal(await steer(client, thread, explainTurn.id, "use the other branch"), explainTurn.id);
   await writeFile(afterSteerRelease, "");
   const explained = await explainTurn.done;
-  client.off("notification", collectItems);
+  stopCollecting();
   report.answerBeforeSteer = { status: explained.status, items: completedItems };
   assert.equal(explained.status, "completed");
   const answers = completedItems.filter((item) => item.type === "agentMessage" && item.phase !== "commentary");
@@ -378,6 +384,30 @@ try {
     completedItems.every((item) => item.text !== EXPLANATION || item.phase === "final_answer"),
     "The answer before a steer must not also show as a step note.",
   );
+
+  report.codeBeforeSteer = {};
+  for (const prompt of ["code", "code on an old CLI", "code with ids", "code during a command"]) {
+    const duringCommand = prompt === "code during a command";
+    const { items, stop } = collectCompletedItems(client, thread);
+    const codeTurn = await startTurn(client, thread, log, prompt);
+    assert.equal(await steer(client, thread, codeTurn.id, "explain it", duringCommand), codeTurn.id);
+    const coded = await codeTurn.done;
+    stop();
+    report.codeBeforeSteer[prompt] = { status: coded.status, items };
+    assert.equal(coded.status, "completed");
+    assert.deepEqual(
+      items.filter((item) => item.type === "agentMessage").map(({ phase, text }) => ({ phase, text })),
+      [
+        {
+          phase: "final_answer",
+          text: "Here is the code:\n\n```python\ndef a():\n    return 1\n```\n\nThat is the code.",
+        },
+        { phase: "final_answer", text: "steered: explain it" },
+        ...(duringCommand ? [{ phase: "final_answer", text: "Done." }] : []),
+      ],
+      `The reply that streams on after a steer must stay whole (${prompt}).`,
+    );
+  }
 
   const slow = await startTurn(client, thread, log, "slow start");
   const beforeSlow = await readJsonl<LogEntry>(log);

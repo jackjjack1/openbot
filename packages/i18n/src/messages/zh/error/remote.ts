@@ -167,6 +167,8 @@ export const messages = {
   "error.remote.sessionNotActive": "远程会话未处于活动状态。",
   "error.remote.accountSessionEnded": "账户会话已结束。",
   "error.remote.hostOffline": "该主机已离线。",
+  "error.remote.ownerSignedOutHere":
+    "此服务器在这台电脑上。只有当其所有者账户在此处登录 OpenBot 时它才会运行。请使用所有者账户登录以打开它。",
   "error.remote.sessionEnded": "远程会话结束了。",
   "error.remote.ticketInvalidOrExpired": "远程凭证无效或已过期。",
   "error.remote.signalInvalidMessage": "Signal 返回了无效的消息。",

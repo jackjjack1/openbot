@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "שיתוף לשוניות דפדפן",
   "extension.browser.shareTabsDescription":
     "אפשר לסוכנים לראות כותרות וכתובות של לשוניות פתוחות ללא פרמטרים של שאילתה, ולבקש אישור לפני שימוש בלשונית.",
+  "extension.browser.action.select": "בחירת אפשרות ב-{detail}",
   "extension.signIn.withApp": "שליחה לאפליקציות OpenBot שלי",
   "extension.signIn.appDescription": "נשלח בקשת התחברות ל-OpenBot במחשב ובטלפון שלך.",
   "extension.signIn.email": "אימייל",

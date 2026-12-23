@@ -36,12 +36,14 @@ import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { channelTaskActivities } from "@/features/channels/model/channel-task-actions";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useThreadOlderMessages } from "@/features/servers/model/use-thread-older-messages";
-import { useTurnStepLinesOf } from "@/features/workspace/components/use-agent-activity";
+import { useAgentActivity, useTurnStepLinesOf } from "@/features/workspace/components/use-agent-activity";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { openTurnActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { showsOnline } from "@/features/workspace/model/server-status";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
@@ -51,7 +53,14 @@ import { ArrowDown, ChevronDown, ChevronRight, Puzzle } from "@/shared/ui/icons"
 import { ChatMarkdown } from "../components/chat-markdown";
 import { turnDuration } from "../components/chat-turn-steps-row";
 import { firstParam, useAgentConversation } from "../components/use-conversation-message";
-import { type TurnThinkingStep, turnStartLoaded, turnThinkingSteps, turnTimes } from "../model/turn-thinking";
+import { type FollowedReply, useFollowedTurnId, useReplyMissing } from "../components/use-followed-turn";
+import {
+  latestTurnId,
+  type TurnThinkingStep,
+  turnStartLoaded,
+  turnThinkingSteps,
+  turnTimes,
+} from "../model/turn-thinking";
 
 const FOLLOW_SLACK = 48;
 const STEP_PAGE = 30;
@@ -195,6 +204,7 @@ const TimelineStep = memo(
               color={foreground}
               streaming={step.streaming}
               finished={!step.streaming}
+              agentReply
               animationEnabled={step.streaming}
               selectable={isIOS || !step.streaming}
               linkFavicons={false}
@@ -225,7 +235,7 @@ const TimelineStep = memo(
     left.onLayout === right.onLayout,
 );
 
-interface TurnConversation {
+interface TurnConversation extends FollowedReply {
   messages: readonly ConversationMessage[];
   activeTurnId: string | null;
   hasOlder: boolean;
@@ -238,7 +248,8 @@ interface TurnConversation {
 function useChannelTurnConversation(
   serverId: string,
   channelId: string | undefined,
-  turnId: string,
+  openedTurnId: string,
+  memberAgentId: string | undefined,
 ): TurnConversation | null {
   const { channelStore } = useMobileWorkspaceActions();
   const subscribe = useCallback(
@@ -274,27 +285,36 @@ function useChannelTurnConversation(
     if (channelId === undefined) return null;
     const entries = page?.messages ?? [];
     const shown = entries.filter((entry) => !(entry.superseded && entry.message.itemType === "commentary"));
-    const agentId = entries.find((entry) => entry.author.kind === "agent" && entry.message.turnId === turnId)?.author
-      .id;
-    const latestTurn = entries.findLast((entry) => entry.author.id === agentId && entry.message.turnId)?.message.turnId;
-    const running = channelTaskActivities(page?.tasks ?? [], entries, leadAgentId).some(
-      (activity) => activity.agentId === agentId && (activity.turnId ?? latestTurn) === turnId,
-    );
+    const agentId =
+      memberAgentId ??
+      entries.find((entry) => entry.author.kind === "agent" && entry.message.turnId === openedTurnId)?.author.id;
+    const replyMessages = entries.flatMap((entry) => (entry.author.id === agentId ? [entry.message] : []));
+    const memberActivity = (startingTaskIds?: readonly string[]) =>
+      channelTaskActivities(page?.tasks ?? [], entries, leadAgentId, startingTaskIds).find(
+        (candidate) => candidate.agentId === agentId,
+      );
+    const activity = memberActivity();
     return {
       messages: shown.map((entry) => entry.message),
-      activeTurnId: agentId && running ? turnId : null,
+      activeTurnId: activity ? (activity.turnId ?? latestTurnId(replyMessages)) : null,
       hasOlder: page?.olderCursor != null,
       olderLoading: older === "loading",
       olderError: older === "failed",
       loadOlder,
       agentId,
+      loaded: page !== undefined,
+      replyExpected: memberActivity(page?.startingTaskIds) !== undefined,
+      runningTurnId: activity?.turnId ?? null,
+      runningTurnMayBeOld: replyMessages.findLast((message) => message.turnId)?.status !== "streaming",
+      replyMessages,
     };
-  }, [channelId, page, leadAgentId, turnId, older, loadOlder]);
+  }, [channelId, page, leadAgentId, openedTurnId, memberAgentId, older, loadOlder]);
 }
 
 function useTurnConversation(agentId: string, serverId: string, taskId: string | undefined): TurnConversation {
   const queryScope = useQueryScope();
   const conversation = useAgentConversation(agentId);
+  const liveActivity = openTurnActivity(useAgentActivity(agentId), conversation);
   const loadOlderMessages = useMobileWorkspaceSelector((current) => current.loadOlderMessages);
   const loadOlder = useCallback(() => loadOlderMessages(agentId, serverId), [loadOlderMessages, agentId, serverId]);
   const taskConversation = useQuery<ConversationSnapshot>({
@@ -312,22 +332,41 @@ function useTurnConversation(agentId: string, serverId: string, taskId: string |
     snapshot: taskConversation.data,
     enabled: taskId !== undefined && agentId !== "",
   });
-  if (taskId === undefined)
+  if (taskId === undefined) {
+    const messages = conversation?.messages ?? NO_MESSAGES;
+    const activeTurnId = conversation?.activeTurnId ?? null;
+    const otherThread = Boolean(
+      liveActivity?.threadId && conversation?.threadId && liveActivity.threadId !== conversation.threadId,
+    );
     return {
-      messages: conversation?.messages ?? NO_MESSAGES,
-      activeTurnId: conversation?.activeTurnId ?? null,
+      messages,
+      activeTurnId,
       hasOlder: Boolean(conversation?.pageInfo.hasOlder && !conversation.detached),
       olderLoading: conversation?.olderLoading ?? false,
       olderError: conversation?.olderError ?? false,
       loadOlder,
+      loaded: conversation !== undefined,
+      replyExpected: liveActivity !== undefined && !otherThread,
+      runningTurnId: liveActivity?.turnId === activeTurnId ? activeTurnId : null,
+      runningTurnMayBeOld: false,
+      replyMessages: messages,
     };
+  }
+  const task = tasks.data?.tasks.find((candidate) => candidate.id === taskId);
+  const activeTurnId = task?.activeTurnId ?? null;
+  const messages = taskOlder.messages ?? NO_MESSAGES;
   return {
-    messages: taskOlder.messages ?? NO_MESSAGES,
-    activeTurnId: tasks.data?.tasks.find((task) => task.id === taskId)?.activeTurnId ?? null,
+    messages,
+    activeTurnId,
     hasOlder: taskOlder.hasOlder,
     olderLoading: taskOlder.olderLoading,
     olderError: taskOlder.olderError,
     loadOlder: taskOlder.loadOlder,
+    loaded: taskOlder.messages !== undefined,
+    replyExpected: task?.state === "running",
+    runningTurnId: activeTurnId,
+    runningTurnMayBeOld: false,
+    replyMessages: messages,
   };
 }
 
@@ -341,16 +380,22 @@ export function TurnThinkingScreen() {
   const { t } = text;
   const params = useLocalSearchParams<{
     agentId?: string;
-    turnId: string;
+    turnId?: string;
     serverId?: string;
     taskId?: string;
     channelId?: string;
   }>();
-  const turnId = firstParam(params.turnId) ?? "";
+  const openedTurnId = firstParam(params.turnId) ?? "";
+  const agentParam = firstParam(params.agentId);
   const taskId = firstParam(params.taskId);
   const serverParam = firstParam(params.serverId);
-  const channelConversation = useChannelTurnConversation(serverParam ?? "", firstParam(params.channelId), turnId);
-  const agentId = firstParam(params.agentId) ?? channelConversation?.agentId ?? "";
+  const channelConversation = useChannelTurnConversation(
+    serverParam ?? "",
+    firstParam(params.channelId),
+    openedTurnId,
+    agentParam,
+  );
+  const agentId = agentParam ?? channelConversation?.agentId ?? "";
   const agent = useMobileWorkspaceSelector((current) =>
     current.agents.find(
       (candidate) => candidate.id === agentId && (serverParam === undefined || candidate.serverId === serverParam),
@@ -359,18 +404,26 @@ export function TurnThinkingScreen() {
   const serverId = serverParam ?? agent?.serverId ?? "";
   const remoteContent = useRemoteChatContent(serverId);
   const agentConversation = useTurnConversation(channelConversation ? "" : agentId, serverId, taskId);
-  const { messages, activeTurnId, hasOlder, olderLoading, olderError, loadOlder } =
-    channelConversation ?? agentConversation;
+  const turnConversation = channelConversation ?? agentConversation;
+  const { messages, activeTurnId, hasOlder, olderLoading, olderError, loadOlder } = turnConversation;
+  const followedTurnId = useFollowedTurnId(turnConversation, openedTurnId);
+  const turnId = followedTurnId ?? "";
+  const online = useMobileWorkspaceSelector((current) =>
+    showsOnline(current.servers.find((server) => server.id === serverId)),
+  );
+  const replyMissing = useReplyMissing(followedTurnId === null, turnConversation.replyExpected, online);
+  const awaitingReply = followedTurnId === null && !replyMissing;
   const shownTurnIds = useMemo(() => [turnId], [turnId]);
   const lines = useTurnStepLinesOf(serverId, shownTurnIds)[turnId];
   const steps = useMemo(() => turnThinkingSteps(messages, turnId, lines), [messages, turnId, lines]);
   const times = useMemo(() => turnTimes(messages, turnId), [messages, turnId]);
-  const running = activeTurnId === turnId;
+  const running = followedTurnId !== null && activeTurnId === followedTurnId;
+  const live = running || awaitingReply;
   const elapsed = useElapsedSeconds(times?.startedAt ?? null, running);
   const seconds = running ? elapsed : times ? Math.round((times.endedAt - times.startedAt) / 1000) : null;
   const reducedMotion = useReducedMotion();
   const [foreground, muted, accent, rail] = useThemeColor(["foreground", "muted", "accent", "separator"]);
-  const needsEarlier = hasOlder && !turnStartLoaded(messages, turnId);
+  const needsEarlier = followedTurnId !== null && hasOlder && !turnStartLoaded(messages, turnId);
 
   const openWindow = (): StepWindow =>
     running
@@ -490,11 +543,11 @@ export function TurnThinkingScreen() {
       contentHeight.current = height;
       if (!opened.current) {
         opened.current = true;
-        following.current = running;
+        following.current = live;
       }
       follow();
     },
-    [running, follow],
+    [live, follow],
   );
   const toLatest = useCallback(() => {
     following.current = true;
@@ -503,7 +556,7 @@ export function TurnThinkingScreen() {
   }, [reducedMotion]);
 
   const stepCount = t("mobile.chat.thinking.steps", { count: steps.length });
-  const title = running
+  const title = live
     ? t("mobile.chat.thinking.titleLive")
     : seconds !== null
       ? t("mobile.chat.thinking.titleDone", { duration: turnDuration(seconds, text) })
@@ -513,7 +566,9 @@ export function TurnThinkingScreen() {
         steps: stepCount,
         duration: elapsed === null ? "" : turnDuration(elapsed, text),
       })
-    : stepCount;
+    : followedTurnId === null
+      ? null
+      : stepCount;
 
   return (
     <View style={{ flex: 1 }} onLayout={onLayout}>
@@ -527,14 +582,18 @@ export function TurnThinkingScreen() {
       >
         <LayoutAnimationConfig skipEntering>
           <View className="mb-4 flex-row items-center gap-2">
-            {running ? <View className="size-2 rounded-full bg-success" /> : null}
+            {live ? <View className="size-2 rounded-full bg-success" /> : null}
             <Typography.Paragraph type="body-xs" className="text-muted">
-              {agent ? `${agent.name} · ${status}` : status}
+              {[agent?.name, status].filter(Boolean).join(" · ")}
             </Typography.Paragraph>
           </View>
           {steps.length === 0 ? (
             <Typography.Paragraph type="body-sm" className="text-muted">
-              {running ? t("mobile.chat.activity.thinking") : t("mobile.chat.thinking.empty")}
+              {live
+                ? t("mobile.chat.activity.thinking")
+                : replyMissing
+                  ? t("mobile.chat.thinking.notStarted")
+                  : t("mobile.chat.thinking.empty")}
             </Typography.Paragraph>
           ) : (
             shownSteps.map((step, index) => (

@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "أُرسلت الإجابات",
   "prompt.question.skipped": "تم التخطي",
   "prompt.question.privateAnswer": "إجابة خاصة",
+  "prompt.question.copyUnsent": "نسخ الإجابة غير المرسلة",
   "prompt.question.next": "التالي",
   "prompt.question.cancel": "إلغاء الأسئلة",
   "prompt.question.privatePlaceholder": "أدخل إجابة خاصة",

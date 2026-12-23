@@ -184,6 +184,7 @@ const LINK_ERROR = {
   refused: "connector.whatsapp.failedRefused",
   busy: "connector.whatsapp.failedBusy",
   unavailable: "connector.whatsapp.failedUnavailable",
+  declined: "connector.whatsapp.failedDeclined",
 } as const satisfies Record<NonNullable<WhatsAppLinkState["error"]>, AppTextKey>;
 
 function phoneNumber(digits: string): string {

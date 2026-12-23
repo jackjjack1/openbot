@@ -1,4 +1,6 @@
-import type { ClientAgentSummary } from "@openbot/contracts/ipc";
+import { isKnownAgentProvider } from "@openbot/contracts/agent-providers";
+import { type ClientAgentSummary, sameAgentModelChoice } from "@openbot/contracts/ipc";
+import { AGENT_USAGE_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_WELCOME_CAPABILITY, TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { classifyFailure } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
@@ -64,7 +66,8 @@ const AgentActions = createSimpleContext({
     } = useAgents();
     const { initializeConversation, removeConversation } = useConversation();
     const threads = useAgentThreads();
-    const { setActiveTurns, setFailedTurns, setQueues, setPendingPrompts } = useTurns();
+    const { activeTurns, queues, usageLimitedModels, setActiveTurns, setFailedTurns, setQueues, setPendingPrompts } =
+      useTurns();
     const { sidebarLayout, setSidebarLayout, applySidebarLayoutAction, removePinnedSidebarItemEverywhere } =
       useSidebar();
     const { selectAgent, openCreatedAgent } = useNavigation();
@@ -233,11 +236,33 @@ const AgentActions = createSimpleContext({
       },
     );
 
+    function queueMayWaitForUsageLimit({ provider, model, providerAccountId }: AgentProfile): boolean {
+      if (!activeServerSupportsCapability(AGENT_USAGE_LIMIT_CAPABILITY) || !isKnownAgentProvider(provider)) return true;
+      const choice = { provider, model, ...(providerAccountId === undefined ? {} : { providerAccountId }) };
+      return usageLimitedModels().some((limited) => sameAgentModelChoice(limited, choice));
+    }
+
+    function agentHasUnfinishedWork(agent: AgentProfile): boolean {
+      if (activeTurns()[agent.id]) return true;
+      const mayWaitForUsageLimit = queueMayWaitForUsageLimit(agent);
+      return (queues()[agent.id]?.deliveries ?? []).some(
+        (delivery) =>
+          delivery.status === "starting" ||
+          delivery.status === "running" ||
+          (delivery.status === "queued" && !mayWaitForUsageLimit),
+      );
+    }
+
     async function deleteAgent(agentId: string, resumed = false) {
       if (agentSetupOpen() && creatingAgent()) return;
       if (pendingDeletes.has(agentId)) return;
       const agent = agentList().find((candidate) => candidate.id === agentId);
       if (!agent) return;
+      if (!resumed && agentHasUnfinishedWork(agent)) {
+        const { t } = currentText();
+        actionToast.error(t("agent.error.deleteFailed"), { description: t("error.agent.stopBeforeDelete") });
+        return;
+      }
       const serverId = activeServerId();
       if (agent.setupGuide) {
         if (resumed) forgetPendingAgentDelete(serverId, agentId);

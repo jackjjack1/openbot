@@ -995,6 +995,10 @@ export const messages = {
   "settings.voice.live.account": "חשבון",
   "settings.voice.live.accountAutomatic": "אוטומטי",
   "settings.voice.live.accountDescription": "חשבון ChatGPT שבו משתמש הקול החי. יש לבחור חשבון שהמינוי שלו כולל קול.",
+  "settings.voice.live.model": "מודל",
+  "settings.voice.live.modelAutomatic": "אוטומטי",
+  "settings.voice.live.modelDescription":
+    "חל על השיחה הקולית הבאה שלכם. במצב אוטומטי נשאר המודל הרגיל. גם שרת עם גרסה ישנה יותר של OpenBot משתמש במודל הרגיל.",
   "settings.voice.server.section": "שרת קול",
   "settings.voice.server.title": "שרת תואם OpenAI",
   "settings.voice.server.notSetUp": "לא הוגדר",

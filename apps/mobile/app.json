@@ -372,7 +372,8 @@
                 "targetCellHeight": 2,
                 "resizeMode": "both",
                 "initialLayout": "./src/features/widgets/custom-widget-layout.android.tsx",
-                "previewImage": "./assets/widgets/custom-widget.png"
+                "previewImage": "./assets/widgets/custom-widget.png",
+                "configurable": true
               }
             },
             {

@@ -29,6 +29,8 @@ const TAB_NOT_ANSWERING =
 const OTHER_EXTENSION_REFUSAL = /Cannot access a chrome-extension:\/\/ URL of different extension/iu;
 const OTHER_EXTENSION_BLOCKS =
   'Another Chrome extension shows its own part inside this page, so Chrome does not let OpenBot read or use the page. Do not try again now. Tell the person: in Chrome, click the Extensions button (the puzzle piece) next to the address bar, and turn off the other extensions for this site one at a time, or set their site access to "When you click the extension". Password managers and writing helpers often do this. Then reload the page. Try again only after the person says that it is done.';
+const TYPED_AT_DROPDOWN =
+  "This field is a dropdown, so typing cannot choose an option. Nothing was typed. Use select_option with the text of the option. If that is refused, ask the person to choose the option in the tab.";
 const SNAPSHOT_TEXT = 40_000;
 const SNAPSHOT_ELEMENTS = 400;
 const FRAME_WAIT_MS = 5_000;
@@ -760,6 +762,8 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         return await click(id, url, command.target, context);
       case "type":
         return await typeText(id, url, command, context);
+      case "select":
+        return await selectOption(id, url, command, context);
       case "press":
         await context.allow("site", url, command.key);
         if (looksLikeGrant(url)) await context.allow("sign-in", url, command.key);
@@ -1073,12 +1077,19 @@ interface Located {
   download: boolean;
   password: boolean;
   payment: boolean;
+  dropdown: boolean;
 }
 
-async function locate(id: number, target: ClientBrowserTarget, focus: boolean): Promise<Located> {
+async function locate(
+  id: number,
+  target: ClientBrowserTarget,
+  focus: boolean,
+  purpose: "click" | "type" | "select",
+): Promise<Located> {
+  const interactive = purpose === "select" ? "select" : INTERACTIVE;
   const frame = frameOf(id, target);
   const gone = `No element matches ${targetWords(target)}. Take a new snapshot.`;
-  const value: DynamicRecord = await inPage(id, pageLocate, { target, focus, interactive: INTERACTIVE }, frame).catch(
+  const value: DynamicRecord = await inPage(id, pageLocate, { target, focus, interactive, purpose }, frame).catch(
     (error: unknown) => {
       if (!frame || endsCommand(error)) throw error;
       return { found: false, reason: gone };
@@ -1087,7 +1098,7 @@ async function locate(id: number, target: ClientBrowserTarget, focus: boolean): 
   if (value.found !== true) throw new BrowserCommandError("failed", isString(value.reason) ? value.reason : gone);
   const box = frame ? await frameBox(id, frame, await listFrames(id)).catch(quiet) : null;
   if (frame && !box) throw new BrowserCommandError("failed", gone);
-  const { x, y, label, href, download, password, payment } = value;
+  const { x, y, label, href, download, password, payment, dropdown } = value;
   if (
     !isNumber(x) ||
     !isNumber(y) ||
@@ -1095,10 +1106,11 @@ async function locate(id: number, target: ClientBrowserTarget, focus: boolean): 
     !isString(href) ||
     !isBoolean(download) ||
     !isBoolean(password) ||
-    !isBoolean(payment)
+    !isBoolean(payment) ||
+    !isBoolean(dropdown)
   )
     throw new BrowserCommandError("failed", "The page did not answer.");
-  return { x: x + (box?.x ?? 0), y: y + (box?.y ?? 0), label, href, download, password, payment };
+  return { x: x + (box?.x ?? 0), y: y + (box?.y ?? 0), label, href, download, password, payment, dropdown };
 }
 
 async function mouseClick(id: number, x: number, y: number): Promise<void> {
@@ -1123,7 +1135,7 @@ async function click(
   await context.allow("site", url, targetWords(target));
   await allowFrame(url, frameOf(id, target), targetWords(target), context);
   await attachForInput(id);
-  const found = await locate(id, target, false);
+  const found = await locate(id, target, false, "click");
   if (looksLikeGrant(url) || looksLikeGrant(found.href)) await context.allow("sign-in", url, found.label);
   if (found.download) await context.allow("download", url, found.href || found.label);
   await overlay(id, "click", found.x, found.y);
@@ -1137,24 +1149,53 @@ async function click(
   return result(`Clicked ${found.label}.${moved}${files}`, tab);
 }
 
-async function typeText(
+async function focusAllowedField(
   id: number,
   url: string,
-  command: Extract<ClientBrowserCommand, { kind: "type" }>,
+  command: Extract<ClientBrowserCommand, { kind: "type" | "select" }>,
   context: CommandContext,
-): Promise<ClientBrowserResult> {
-  const frame = frameOf(id, command.target);
-  await context.allow("site", url, targetWords(command.target));
-  await allowFrame(url, frame, targetWords(command.target), context);
+): Promise<{ found: Located; frame: Frame | undefined }> {
+  const { target } = command;
+  const frame = frameOf(id, target);
+  await context.allow("site", url, targetWords(target));
+  await allowFrame(url, frame, targetWords(target), context);
   await attachForInput(id);
-  const found = await locate(id, command.target, false);
+  const found = await locate(id, target, false, command.kind);
+  if (command.kind === "type" && found.dropdown) throw new BrowserCommandError("failed", TYPED_AT_DROPDOWN);
   const site = frameSite(frame, url);
   if (found.password) await context.allow("password", site, found.label);
   else if (found.payment) await context.allow("payment", site, found.label);
   if (looksLikeGrant(url)) await context.allow("sign-in", url, found.label);
   await overlay(id, "point", found.x, found.y);
   agentControls(id);
-  await locate(id, command.target, true);
+  await locate(id, target, true, command.kind);
+  return { found, frame };
+}
+
+async function selectOption(
+  id: number,
+  url: string,
+  command: Extract<ClientBrowserCommand, { kind: "select" }>,
+  context: CommandContext,
+): Promise<ClientBrowserResult> {
+  const { found, frame } = await focusAllowedField(id, url, command, context);
+  const { value, tab } = await afterAction(id, () => {
+    agentControls(id);
+    return inPage(id, pageSelect, command.values, frame);
+  });
+  if (!isString(value.text)) throw new BrowserCommandError("failed", "The page did not answer.");
+  if (value.done !== true) throw new BrowserCommandError("failed", value.text);
+  const moved = tab.url && tab.url !== url ? ` The tab is now at ${tab.url}.` : "";
+  return result(`${value.text} Dropdown: ${found.label}.${moved}`, tab);
+}
+
+async function typeText(
+  id: number,
+  url: string,
+  command: Extract<ClientBrowserCommand, { kind: "type" }>,
+  context: CommandContext,
+): Promise<ClientBrowserResult> {
+  const { found } = await focusAllowedField(id, url, command, context);
   if (command.text) await send(id, "Input.insertText", { text: command.text });
   else await pressKey(id, "Backspace");
   const tab = command.submit ? (await afterAction(id, () => pressKey(id, "Enter"))).tab : await chrome.tabs.get(id);
@@ -1305,6 +1346,30 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
   const refs = new Map<string, WeakRef<Element>>();
   globalThis.openbotRefs = refs;
   const lines: string[] = [];
+  const labelWithoutOptions = (select: HTMLSelectElement) => {
+    const label = select.labels[0];
+    if (!label) return "";
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    let text = "";
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      if (!node.parentElement?.closest("select")) text += node.textContent ?? "";
+    return text.trim();
+  };
+  let optionRoom = 6_000;
+  const optionList = (select: HTMLSelectElement) => {
+    const labels = [...select.options]
+      .filter((option) => !option.matches(":disabled"))
+      .map((option) => clean(option.label, 120))
+      .filter(Boolean);
+    const shown: string[] = [];
+    for (const label of labels.slice(0, 30)) {
+      if (label.length > optionRoom) break;
+      optionRoom -= label.length;
+      shown.push(`"${label}"`);
+    }
+    if (labels.length > shown.length) shown.push(`${labels.length - shown.length} more`);
+    return shown.length ? ` options: ${shown.join(", ")}` : "";
+  };
   let count = 0;
   for (const element of document.querySelectorAll(input.interactive)) {
     if (count >= input.elements) break;
@@ -1316,6 +1381,7 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
     const ref = `e${input.start + count}`;
     refs.set(ref, new WeakRef(element));
     const field = element instanceof HTMLInputElement ? element : null;
+    const select = element instanceof HTMLSelectElement ? element : null;
     const tag = element.tagName.toLowerCase();
     const role = element.getAttribute("role") ?? (tag === "a" ? "link" : field ? `input ${field.type}` : tag);
     const tokens = (element.getAttribute("autocomplete") ?? "").split(/\s+/);
@@ -1324,7 +1390,7 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
     const name = clean(
       element.getAttribute("aria-label") ||
         (field?.labels?.[0]?.innerText ?? "") ||
-        element.innerText ||
+        (select ? labelWithoutOptions(select) : element.innerText) ||
         element.getAttribute("placeholder") ||
         element.getAttribute("title") ||
         (field && (field.type === "submit" || field.type === "button") ? field.value : ""),
@@ -1334,7 +1400,7 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
     if (field && !password && !payment && field.type !== "submit" && field.type !== "button") {
       value = field.type === "checkbox" || field.type === "radio" ? "" : clean(field.value, 80);
     } else if (element instanceof HTMLTextAreaElement && !payment) value = clean(element.value, 80);
-    else if (element instanceof HTMLSelectElement) value = clean(element.selectedOptions[0]?.text ?? "", 80);
+    else if (select && !payment) value = clean(select.selectedOptions[0]?.text ?? "", 80);
     const flags = [
       password ? "password field" : "",
       payment ? "payment field" : "",
@@ -1343,7 +1409,7 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
     ].filter(Boolean);
     const href = element instanceof HTMLAnchorElement ? ` -> ${element.href.slice(0, 200)}` : "";
     lines.push(
-      `[${ref}] ${role} "${name}"${value ? ` value="${value}"` : ""}${flags.length ? ` (${flags.join(", ")})` : ""}${href}`,
+      `[${ref}] ${role} "${name}"${value ? ` value="${value}"` : ""}${flags.length ? ` (${flags.join(", ")})` : ""}${href}${select && !payment ? optionList(select) : ""}`,
     );
   }
   const text = (document.body?.innerText ?? "").replace(/\n{3,}/g, "\n\n").trim();
@@ -1672,23 +1738,118 @@ function pageHasText(text: string) {
   return { found: (document.body?.innerText ?? "").toLowerCase().includes(text.toLowerCase()) };
 }
 
-function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; interactive: string }) {
+function pageSelect(values: string[]) {
+  const failed = (text: string) => ({ done: false, text: text.slice(0, 1_500) });
+  const select = globalThis.openbotField?.deref();
+  if (!select?.isConnected) return failed("The page changed. Take a new snapshot.");
+  if (!(select instanceof HTMLSelectElement))
+    return failed("The target is not a select element. Click it, take a snapshot, then click the option.");
+  if (select.matches(":disabled")) return failed("The dropdown is disabled.");
+  if (!select.multiple && values.length > 1) return failed("This dropdown takes only one option.");
+  const plain = (text: string) => text.replace(/\s+/g, " ").trim();
+  const quoted = (texts: string[]) => texts.map((text) => `"${text}"`).join(", ");
+  const options = [...select.options];
+  const wanted = new Set<HTMLOptionElement>();
+  for (const value of values) {
+    const shown = plain(value);
+    const cut = shown.endsWith("…") ? shown.slice(0, -1) : null;
+    const texts = (option: HTMLOptionElement) => [plain(option.label), plain(option.text)];
+    const matches =
+      [
+        options.filter((option) => texts(option).includes(shown)),
+        options.filter((option) => option.value === value),
+        cut ? options.filter((option) => texts(option).some((text) => text.startsWith(cut))) : [],
+      ].find((found) => found.length > 0) ?? [];
+    if (!matches.length)
+      return failed(`The dropdown has no option "${value}". Options: ${quoted(options.map((o) => plain(o.label)))}`);
+    if (new Set(matches.map((option) => option.value)).size > 1)
+      return failed(
+        `More than one option is "${value}". Use one of these option values: ${quoted(matches.map((o) => o.value))}`,
+      );
+    const match = matches.find((option) => !option.matches(":disabled"));
+    if (!match) return failed(`The option "${value}" is disabled.`);
+    wanted.add(match);
+  }
+  const chosen = quoted([...wanted].map((option) => plain(option.label)));
+  if (options.every((option) => option.selected === wanted.has(option)))
+    return { done: true, text: `${chosen} was already selected.` };
+  if (select.multiple) for (const option of options) option.selected = wanted.has(option);
+  else for (const option of wanted) option.selected = true;
+  select.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  const selected = [...select.selectedOptions];
+  const kept = [...wanted].every((option) => selected.some((now) => now.value === option.value));
+  if (kept || !select.isConnected) return { done: true, text: `Selected ${chosen}.` };
+  const shown = quoted(selected.map((option) => plain(option.label))) || "no option";
+  return {
+    done: true,
+    text: `Selected ${chosen}, then the page changed the dropdown. It now shows ${shown}. Take a snapshot to check the page.`,
+  };
+}
+
+function pageLocate(input: {
+  target: ClientBrowserTarget;
+  focus: boolean;
+  interactive: string;
+  purpose: "click" | "type" | "select";
+}) {
   const { target } = input;
   const visible = (element: Element) => {
     const box = element.getBoundingClientRect();
     const style = getComputedStyle(element);
     return box.width >= 1 && box.height >= 1 && style.visibility !== "hidden" && style.display !== "none";
   };
+  const labelWithoutOptions = (select: HTMLSelectElement) => {
+    const label = select.labels[0];
+    if (!label) return "";
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    let text = "";
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      if (!node.parentElement?.closest("select")) text += node.textContent ?? "";
+    return text.trim();
+  };
   const nameOf = (element: Element) =>
     (
       element.getAttribute("aria-label") ||
-      (element instanceof HTMLElement ? element.innerText : "") ||
+      (element instanceof HTMLSelectElement
+        ? labelWithoutOptions(element)
+        : element instanceof HTMLElement
+          ? element.innerText
+          : "") ||
       (element instanceof HTMLInputElement ? element.value || element.placeholder : "") ||
       element.getAttribute("title") ||
       ""
     )
       .replace(/\s+/g, " ")
       .trim();
+  const shownName = (element: Element) =>
+    element instanceof HTMLSelectElement
+      ? (element.getAttribute("aria-label") || element.innerText || element.title).replace(/\s+/g, " ").trim()
+      : nameOf(element);
+  const searchName = input.purpose === "click" ? shownName : nameOf;
+  const fields = "input, textarea, select, [contenteditable=''], [contenteditable=true]";
+  const fieldOf = (element: Element) => {
+    const labelled = element.closest("label")?.control;
+    let field = element.matches(fields)
+      ? element
+      : (element.querySelector(fields) ??
+        element.closest(fields) ??
+        (labelled?.matches(fields) ? labelled : null) ??
+        element);
+    while (!field.matches(fields) && field.shadowRoot) {
+      const inner = field.shadowRoot.querySelector(fields);
+      if (!inner) break;
+      field = inner;
+    }
+    return field;
+  };
+  const takesText = (element: Element) => {
+    const field = fieldOf(element);
+    return (
+      !(field instanceof HTMLSelectElement) &&
+      field.matches(`${fields}, [role=textbox], [role=combobox], [role=searchbox]`)
+    );
+  };
   let element: Element | null = null;
   if ("ref" in target) {
     const found = globalThis.openbotRefs?.get(target.ref)?.deref();
@@ -1702,15 +1863,22 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
   } else if ("text" in target) {
     const wanted = target.text.replace(/\s+/g, " ").trim().toLowerCase();
     let loose: Element | null = null;
+    let namedDropdown: HTMLSelectElement | null = null;
     for (const candidate of document.querySelectorAll(input.interactive)) {
       if (!visible(candidate)) continue;
-      const name = nameOf(candidate).toLowerCase();
+      const name = searchName(candidate).toLowerCase();
+      if (input.purpose === "type" && candidate instanceof HTMLSelectElement) {
+        if (name === wanted) namedDropdown ??= candidate;
+        continue;
+      }
       if (name === wanted) {
-        element = candidate;
-        break;
+        const settled = input.purpose !== "type" || takesText(candidate);
+        if (settled || !element) element = candidate;
+        if (settled) break;
       }
       if (!loose && name.includes(wanted)) loose = candidate;
     }
+    if (namedDropdown && shownName(namedDropdown).toLowerCase() === wanted) element ??= namedDropdown;
     element ??= loose;
     if (!element && document.body) {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -1722,6 +1890,7 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
         }
       }
     }
+    if (namedDropdown && !(element && takesText(element))) element = namedDropdown;
   } else {
     element =
       document.elementsFromPoint(target.x, target.y).find((found) => found.localName !== "openbot-agent-overlay") ??
@@ -1733,13 +1902,8 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
     }
   }
   if (!element) return { found: false };
-  const fields = "input, textarea, select, [contenteditable=''], [contenteditable=true]";
-  let field = element.matches(fields) ? element : (element.querySelector(fields) ?? element.closest(fields) ?? element);
-  while (!field.matches(fields) && field.shadowRoot) {
-    const inner = field.shadowRoot.querySelector(fields);
-    if (!inner) break;
-    field = inner;
-  }
+  const field = fieldOf(element);
+  globalThis.openbotField = new WeakRef(field);
   const opaque = (node: Element) =>
     node instanceof HTMLIFrameElement ||
     node instanceof HTMLFrameElement ||
@@ -1779,6 +1943,7 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
     href: link instanceof HTMLAnchorElement ? link.href : "",
     download: link instanceof HTMLAnchorElement && link.hasAttribute("download"),
     password: field instanceof HTMLInputElement && field.type === "password",
+    dropdown: field instanceof HTMLSelectElement,
     payment: [element, field].some(opaque) || tokens.some((token) => token.startsWith("cc-")),
   };
 }

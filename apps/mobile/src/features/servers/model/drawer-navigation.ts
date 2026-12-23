@@ -18,6 +18,7 @@ const pagePaths = new Set<string>(Object.values(DRAWER_PAGES));
 
 export function isDrawerPage(pathname: string, params?: Route<string>["params"]): boolean {
   if (pathname === DRAWER_PAGES.tasks && params && "agentId" in params && params.agentId) return false;
+  if (pathname === DRAWER_PAGES.dashboard && params && "pageId" in params && params.pageId) return false;
   return pagePaths.has(pathname);
 }
 

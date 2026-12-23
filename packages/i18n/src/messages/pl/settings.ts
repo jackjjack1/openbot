@@ -1064,6 +1064,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automatycznie",
   "settings.voice.live.accountDescription":
     "Konto ChatGPT, którego używa głos na żywo. Wybierz konto, którego plan obejmuje głos.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Automatyczny",
+  "settings.voice.live.modelDescription":
+    "Dotyczy następnej rozmowy głosowej. Opcja Automatyczny zachowuje model standardowy. Serwer ze starszą wersją OpenBot też używa modelu standardowego.",
   "settings.voice.recognition.title": "Rozpoznawanie mowy",
   "settings.voice.recognition.changeLabel": "Zmień model rozpoznawania mowy",
   "settings.voice.replyVoice.title": "Głos odpowiedzi",

@@ -6,6 +6,14 @@ export const messages = {
   "error.mcp.linkOwner":
     "サーバーをリンクできません。両方のサーバーが同じ所有者アカウントで公開されているか確認してください。",
   "error.mcp.linkCheckFailed": "OpenBot はサーバーのアカウントを確認できませんでした。後でもう一度お試しください。",
+  "error.mcp.linkCallNotSent":
+    "このサーバーがリンク先のサーバーに接続できなかったため、呼び出しは実行されませんでした。もう一度試しても安全です。問題が続く場合は、相手のサーバーがオンラインで、「Server links」でまだリンクされていることを確認してください。",
+  "error.mcp.linkCallUnconfirmed":
+    "リンク先のサーバーからの応答が届きませんでした。操作は完了している可能性があります。先に結果を確認してください。実行されていない場合は、同じ requestId で呼び出しを繰り返してください。",
+  "error.mcp.linkCallUnlinked":
+    "相手のサーバーがこのサーバーとリンクされなくなったため、呼び出しは実行されませんでした。「Server links」でリンクをもう一度オンにできます。",
+  "error.mcp.linkDataTooLarge":
+    "リクエストまたはその応答が、サーバー間のリンクには大きすぎます。1 回の呼び出しで送信または読み取るデータを減らしてください。変更を行う呼び出しの場合は、先に結果を確認してください。",
   "error.mcp.redirectByName": "このアドレスには名前でアクセスできません。",
   "error.mcp.redirectNotSignIn": "このアドレスはサインインの一部ではありません。",
   "error.mcp.redirectRefused": "サインインが拒否されました。OpenBot に戻って、もう一度お試しください。",

@@ -349,12 +349,12 @@ export const messages = {
   "mobile.server.threads.stop": "Thread stoppen",
   "mobile.server.threads.close": "Archiveren",
   "mobile.server.threads.reopen": "Herstellen",
-  "mobile.server.threads.closedNote": "Deze thread is gearchiveerd. Herstel hem om een bericht te sturen.",
   "mobile.server.threads.queued": "Berichten die in deze thread wachten",
   "mobile.server.threads.failedTitle": "De thread is mislukt",
   "mobile.server.threads.failedBody": "De aanbieder gaf geen reden. Stuur een bericht om het opnieuw te proberen.",
   "mobile.server.threads.messagePlaceholder": "Bericht aan de thread",
   "mobile.server.threads.continuePlaceholder": "Thread voortzetten",
+  "mobile.server.threads.restorePlaceholder": "Stuur een bericht om deze thread te herstellen",
   "mobile.server.threads.notFound": "Deze thread staat niet meer op de server.",
   "mobile.server.threads.error.start": "Kan de thread niet starten.",
   "mobile.server.threads.error.send": "Kan het bericht niet naar de thread sturen.",
@@ -1168,6 +1168,8 @@ export const messages = {
     "Er loopt al een andere koppeling. Wacht tot die klaar is en probeer het dan opnieuw.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot kan WhatsApp niet bereiken. Controleer de internetverbinding.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp heeft de verbinding van OpenBot niet geaccepteerd. Wacht een paar minuten en probeer het dan opnieuw.",
   "mobile.server.connectors.whatsapp.tryAgain": "Probeer opnieuw",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "Deze nieuwe agent beantwoordt de berichten voor OpenBot op {number} en op elk nummer dat je later koppelt.",
@@ -1327,6 +1329,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "Account toevoegen met code",
   "mobile.server.providers.addAccountWithKey": "Account toevoegen met API-sleutel",
   "mobile.server.providers.accountFailedTitle": "Kan het account niet wijzigen",
+  "mobile.server.providers.accountSignInAgain": "Opnieuw inloggen",
   "mobile.server.providers.accountSignInWithCode": "Inloggen met code",
   "mobile.server.providers.accountsKeyHint":
     "Elke agent gebruikt één account. Kies het in de instellingen van de agent. Een nieuw account heeft een API-sleutel van dat account nodig.",
@@ -2065,6 +2068,10 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "Werk de dashboardkaart ‘{title}’ (ID {id}) bij met actuele gegevens.",
   "mobile.server.dashboard.changeFailed": "De wijziging aan het dashboard is niet opgeslagen.",
   "mobile.server.dashboard.tryAgain": "Probeer het opnieuw.",
+  "mobile.server.dashboard.dataTable": "Datatabel",
+  "mobile.server.dashboard.pageStatic":
+    "Getoond zonder scripts en externe inhoud, omdat externe inhoud uit staat op deze server.",
+  "mobile.server.dashboard.quote": "Citeren",
   "mobile.server.providers.updateAllFailedTitle": "Sommige updates zijn niet gestart",
   "mobile.server.route.googleApps": "Google-apps",
   "mobile.server.googleApps.unsupported":

@@ -52,6 +52,7 @@ import type { PastePreview } from "./stores/composer-actions";
 import type { SidePanelsState } from "./stores/panels-store";
 import { createPendingSendStore } from "./stores/pending-send-store";
 import type { SideQuestionState } from "./stores/side-question-store";
+import type { ThreadImport } from "./stores/thread-composer-actions";
 import { createVoiceSessions } from "./stores/voice-session-store";
 import type { KeptVoiceRecordings, VoiceCloudStream } from "./stores/voice-store";
 import type { VoiceStopNotice } from "./voice-status";
@@ -82,6 +83,10 @@ interface ConversationResources {
     }
   >;
   importTargetAgents: Map<string, { agentId: string; serverId: string }>;
+  threadImports: Map<string, ThreadImport>;
+  threadImportView: object | undefined;
+  stopThreadImports: (() => void) | undefined;
+  sendingThreadDrafts: Set<string>;
   seenMessageIds: Set<string>;
   typingIdleTimer: ReturnType<typeof setTimeout> | undefined;
   typingAgentId: string | null;
@@ -122,6 +127,8 @@ interface ConversationResources {
     }
   >;
 }
+
+const TYPED_PROMPT_ANSWERS_LIMIT = 50;
 
 export function createStableConversationState(
   props: Pick<ConversationProps, "onTypingChange">,
@@ -170,6 +177,7 @@ export function createStableConversationState(
   const pendingSends = createPendingSendStore();
   const attachmentUploads = createAttachmentUploadStore();
   const [promptSuggestions, setPromptSuggestions] = createStore<Record<string, PromptSuggestion>>({});
+  const [typedPromptAnswers, setTypedPromptAnswers] = createStore<Record<string, Record<string, string>>>({});
   const restoredAttachmentDraftKeys = restoredAttachmentKeys(storedDrafts?.agents);
   const [conversationErrors, setConversationErrors] = createSignal<Record<string, string>>({});
   const [conversationErrorRuns, setConversationErrorRuns] = createSignal<
@@ -315,6 +323,10 @@ export function createStableConversationState(
     turnRuntimes: new Map(),
     browserOpenRequests: new Map(),
     importTargetAgents: new Map<string, { agentId: string; serverId: string }>(),
+    threadImports: new Map<string, ThreadImport>(),
+    threadImportView: undefined,
+    stopThreadImports: undefined,
+    sendingThreadDrafts: new Set<string>(),
     seenMessageIds: new Set<string>(),
     typingIdleTimer: undefined,
     typingAgentId: null,
@@ -408,6 +420,22 @@ export function createStableConversationState(
       if (!untrack(() => promptSuggestions[key])) return;
       setPromptSuggestions((current) => {
         delete current[key];
+      });
+    },
+    typedPromptAnswers,
+    keepTypedPromptAnswers(key: string, answers: Record<string, string> | undefined) {
+      setTypedPromptAnswers((kept) => {
+        if (!answers) {
+          delete kept[key];
+          return;
+        }
+        kept[key] = answers;
+        for (const oldest of Object.keys(kept).slice(0, -TYPED_PROMPT_ANSWERS_LIMIT)) delete kept[oldest];
+      });
+    },
+    clearTypedPromptAnswers() {
+      setTypedPromptAnswers((kept) => {
+        for (const key of Object.keys(kept)) delete kept[key];
       });
     },
     appendChannelText(target: { serverId: string; channelId: string }, text: string) {

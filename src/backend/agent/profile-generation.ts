@@ -35,7 +35,7 @@ const CANCELLED_MESSAGE = sourceText("error.agent.profileEndpointsChanged");
 
 export class GenerationUsageLimitError extends Schema.TaggedError<GenerationUsageLimitError>()(
   "GenerationUsageLimitError",
-  { resetsAt: Schema.NullOr(Schema.Number), cause: Schema.Defect() },
+  { resetsAt: Schema.NullOr(Schema.Number), creditsRefused: Schema.Boolean, cause: Schema.Defect() },
 ) {}
 
 export class ProfileGenerationFailed extends Schema.TaggedError<ProfileGenerationFailed>()("ProfileGenerationFailed", {
@@ -182,14 +182,15 @@ const TOOLLESS_FEATURES = { ...NO_TOOL_FEATURES, web_search: false, standalone_w
 
 const NO_AGENTS = { enabled: false };
 
-const SEARCH_PROMPT_CONFIG = {
+const TEXT_PROMPT_CONFIG = {
   "skills.include_instructions": false,
   include_permissions_instructions: false,
-  include_environment_context: false,
   include_collaboration_mode_instructions: false,
   "tools.update_plan.enabled": false,
   "tools.experimental_request_user_input.enabled": false,
 };
+
+const SEARCH_PROMPT_CONFIG = { ...TEXT_PROMPT_CONFIG, include_environment_context: false };
 
 const TURN_INSTRUCTIONS: Record<ToollessMode, { base: string; developer: string }> = {
   text: {
@@ -286,6 +287,7 @@ export const toollessTurn = Effect.fnUntraced(function* (
             ephemeral: true,
             persistSession: false,
             profileGeneration: true,
+            promptCache: mode !== "text" || structured,
             sandbox: "read-only",
             approvalPolicy: "never",
             dynamicTools: [],
@@ -293,7 +295,7 @@ export const toollessTurn = Effect.fnUntraced(function* (
             environments: [],
             baseInstructions: instructions.base,
             developerInstructions: instructions.developer,
-            config,
+            config: mode === "text" ? { ...config, ...TEXT_PROMPT_CONFIG } : config,
             ...(structured ? { outputSchema } : {}),
           },
           decodeRecordResponse,
@@ -350,7 +352,7 @@ const profileCompletion = Effect.fnUntraced(function* (
     const answers = new Map<string, string>();
     const commentary = new Set<string>();
     const answer = () => [...answers.values()].join("");
-    let limit: { resetsAt: number | null } | null = null;
+    let limit: { resetsAt: number | null; creditsRefused: boolean } | null = null;
     const finish = (effect: Effect.Effect<string, ProfileGenerationFailed | GenerationUsageLimitError>) => {
       cleanup();
       resume(effect);
@@ -366,7 +368,10 @@ const profileCompletion = Effect.fnUntraced(function* (
       observe?.(notification);
       const params = notification.params;
       if (notification.method === USAGE_LIMIT_METHOD) {
-        limit = { resetsAt: isRecord(params) && typeof params.resetsAt === "number" ? params.resetsAt : null };
+        limit = {
+          resetsAt: isRecord(params) && typeof params.resetsAt === "number" ? params.resetsAt : null,
+          creditsRefused: isRecord(params) && params.creditsRefused === true,
+        };
       }
       if (notification.method === "error") {
         const message = getString(params, "message") ?? getString(getRecord(params, "error"), "message");
@@ -379,7 +384,7 @@ const profileCompletion = Effect.fnUntraced(function* (
           isPlanLimitDiagnostic(message) ||
           (error?.codexErrorInfo === "usageLimitExceeded" && !isBalanceDiagnostic(message))
         )
-          limit ??= { resetsAt: null };
+          limit ??= { resetsAt: null, creditsRefused: false };
       }
       if (notification.method === "item/started") {
         const item = getRecord(params, "item");
@@ -411,6 +416,7 @@ const profileCompletion = Effect.fnUntraced(function* (
             Effect.fail(
               new GenerationUsageLimitError({
                 resetsAt: limit.resetsAt,
+                creditsRefused: limit.creditsRefused,
                 cause: providerFailure(sourceText("error.agent.profileFailed"), provider),
               }),
             ),

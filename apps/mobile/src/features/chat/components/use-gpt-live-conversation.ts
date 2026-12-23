@@ -1,4 +1,4 @@
-import type { CodexLiveVoice } from "@openbot/contracts/ipc";
+import type { CodexLiveModel, CodexLiveVoice } from "@openbot/contracts/ipc";
 import {
   isLiveVoiceName,
   type LiveVoiceEvent,
@@ -36,6 +36,7 @@ interface GptLiveConversationInput {
   endsOnBack: boolean;
   agentId: string;
   voice: CodexLiveVoice | null;
+  model: CodexLiveModel | null;
   startSession: (input: LiveVoiceStartRequest) => Promise<LiveVoiceSessionResponse>;
   stopSession: (sessionId: string) => Promise<void>;
   serverId: string;
@@ -352,10 +353,15 @@ function createController({
       await connection.setLocalDescription(offer);
       const sdp = connection.localDescription?.sdp ?? offer.sdp;
       if (!sdp) throw new Error("No offer.");
-      const { agentId, voice } = input();
+      const { agentId, voice, model } = input();
       starting = true;
       endedEarly.clear();
-      const request = { agentId, sdp, ...(isLiveVoiceName(voice) ? { voice } : {}) };
+      const request = {
+        agentId,
+        sdp,
+        ...(isLiveVoiceName(voice) ? { voice } : {}),
+        ...(model ? { model } : {}),
+      };
       const session = await retryNotSent(
         () => input().startSession(request),
         NOT_SENT_START_RETRY_DELAYS_MS,

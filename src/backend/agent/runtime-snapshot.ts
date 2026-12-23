@@ -152,7 +152,7 @@ export interface RuntimeSnapshotSources {
   mailbox: Pick<MailboxStore, "listRuntimeWork">;
   turn: Pick<TurnLifecycle, "failedTurns" | "subagentTurns" | "backgroundWork">;
   attention: Pick<AttentionRegistry, "runtimeAttention">;
-  usageLimits: Pick<UsageLimitGate, "limitedAgents" | "limitedModels" | "failedModels">;
+  usageLimits: Pick<UsageLimitGate, "limitedAgents" | "limitedModels" | "failedModels" | "agentFailedModels">;
   waitsForLimit: (agentId: string) => boolean;
 }
 
@@ -234,6 +234,7 @@ function buildRuntimeSnapshotNow({
     usageLimits: usageLimits.limitedAgents().filter((limit) => waitsForLimit(limit.agentId)),
     usageLimitedModels: usageLimits.limitedModels(),
     failedModels: usageLimits.failedModels(),
+    agentFailedModels: usageLimits.agentFailedModels(),
     subagentTurns: turn.subagentTurns(agentIds),
     backgroundWork: turn.backgroundWork(agentIds),
     planSteps,

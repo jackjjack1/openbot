@@ -759,7 +759,9 @@ export const nativeWidgets: WidgetKit = {
   updateCustom(props) {
     customWidget.updateSnapshot(withoutNulls(props));
   },
-  configureCustom(options) {
-    customWidget.setConfigurationParameterEnum("widget", options);
+  configureCustom(chooser) {
+    customWidget.setConfigurationParameterEnum("widget", chooser.options);
   },
+  customChoices: () => [],
+  removeCustomChoices() {},
 };

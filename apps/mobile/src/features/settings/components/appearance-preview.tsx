@@ -4,7 +4,11 @@ import { useThemeColor } from "heroui-native/hooks";
 import type { ComponentType } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
-import { ChatBackdropLayer, useChatBackdropBase } from "@/features/chat/components/chat-backdrop-layer";
+import {
+  ChatBackdropLayer,
+  useBackdropReplyFill,
+  useChatBackdropBase,
+} from "@/features/chat/components/chat-backdrop-layer";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
 import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { useChatBackgroundColor } from "@/features/settings/model/chat-background";
@@ -73,6 +77,7 @@ export function AppearancePreview() {
   const base = backdropBase ?? chatBackground ?? background;
   const plain =
     seeThrough && backdropBase !== null ? `${control}99` : (mixColor(base, control, PLAIN_BUBBLE_SHARE) ?? control);
+  const reply = useBackdropReplyFill() ?? plain;
   const solid = pageColor ?? (mode === "custom" ? customColor : SAMPLE_AGENT_COLOR);
   const bubble = mode === "none" ? plain : style === "tint" ? tintedMessageColor(solid, surface, dark) : solid;
   return (
@@ -95,7 +100,7 @@ export function AppearancePreview() {
         {thinking ? (
           <DetailRow icon={Brain} label={t("mobile.settings.appearance.preview.thinking")} color={muted} />
         ) : null}
-        <View className="max-w-[85%] self-start rounded-2xl px-3 py-2" style={{ backgroundColor: plain }}>
+        <View className="max-w-[85%] self-start rounded-2xl px-3 py-2" style={{ backgroundColor: reply }}>
           <Typography type="body-sm" className="text-foreground">
             {t("mobile.settings.appearance.backdrop.previewAnswer")}
           </Typography>

@@ -1027,6 +1027,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automática",
   "settings.voice.live.accountDescription":
     "A conta ChatGPT que a voz ao vivo usa. Escolha uma conta cujo plano inclua voz.",
+  "settings.voice.live.model": "Modelo",
+  "settings.voice.live.modelAutomatic": "Automático",
+  "settings.voice.live.modelDescription":
+    "Vale para sua próxima conversa por voz. Automático mantém o modelo padrão. Um servidor com uma versão mais antiga do OpenBot também usa o modelo padrão.",
   "settings.voice.recognition.title": "Reconhecimento de voz",
   "settings.voice.recognition.changeLabel": "Alterar o modelo de reconhecimento de voz",
   "settings.voice.replyVoice.title": "Voz das respostas",

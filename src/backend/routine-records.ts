@@ -124,6 +124,7 @@ function eventRoutineRun({
   status,
   error,
   missed,
+  quiet,
   createdAt,
   updatedAt,
 }: RoutineRunFields): EventRoutineRun {
@@ -139,6 +140,7 @@ function eventRoutineRun({
     status,
     error: error?.slice(0, ROUTINE_RECOVERY_RUN_ERROR_LIMIT) ?? null,
     ...(missed === undefined ? {} : { missed }),
+    ...(quiet === undefined ? {} : { quiet }),
     createdAt,
     updatedAt,
   };

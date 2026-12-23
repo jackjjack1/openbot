@@ -33,6 +33,18 @@ export const messages = {
   "mobile.widget.actions.photos": "Aggiungi foto",
   "mobile.widget.actions.dictate": "Detta",
   "mobile.widget.actions.voice": "Avvia una conversazione vocale",
+  "mobile.widget.gallery.needsYou": "Vedi gli agenti che aspettano la tua approvazione o risposta.",
+  "mobile.widget.gallery.agents": "Apri la chat di un agente fissato e vedi il suo stato.",
+  "mobile.widget.gallery.agentChoice": "Scegli l’agente mostrato dal widget piccolo.",
+  "mobile.widget.gallery.chats": "Leggi le ultime risposte dei tuoi agenti.",
+  "mobile.widget.gallery.routines": "Vedi le prossime esecuzioni delle routine e l’ultima non riuscita.",
+  "mobile.widget.gallery.custom": "Widget personalizzato",
+  "mobile.widget.gallery.customDetail":
+    "Mostra un widget che un agente ha creato per te. Chiedine uno a un agente in una chat.",
+  "mobile.widget.gallery.customChoice": "Scegli il widget da mostrare.",
+  "mobile.widget.gallery.ask": "Chiedi al tuo agente",
+  "mobile.widget.gallery.askDetail":
+    "Chiedi all’agente scelto in Impostazioni > Comandi rapidi, aggiungi una foto, detta o avvia una conversazione vocale.",
   "mobile.widget.custom.unsupported":
     "Questo server non ha widget per la schermata Home. Aggiorna il server per usarli.",
   "mobile.widget.custom.trend": "Andamento: {values}",
@@ -46,6 +58,7 @@ export const messages = {
   "mobile.widget.custom.goneDetail":
     "Modifica questo widget per sceglierne un altro, o chiedi a un agente di crearne uno nuovo.",
   "mobile.widget.custom.newest": "Widget più recente",
+  "mobile.widget.custom.choose": "Scegli un widget",
   "mobile.widget.custom.settings.title": "Widget",
   "mobile.widget.custom.settings.detailTitle": "Widget",
   "mobile.widget.custom.settings.emptyTitle": "Ancora nessun widget",
@@ -76,12 +89,12 @@ export const messages = {
   "mobile.widget.custom.settings.openChat": "Apri chat",
   "mobile.widget.custom.settings.androidUse": "Mostra nel widget Android",
   "mobile.widget.custom.settings.androidFooter":
-    "Il widget personalizzato nella tua schermata Home mostra questo widget. Se non ne scegli uno, mostra il più recente.",
+    "Questa scelta vale per i widget personalizzati nella schermata Home che non hanno una scelta propria. Se non ne scegli uno, mostrano il più recente.",
   "mobile.widget.custom.settings.howTitle": "Come aggiungerlo",
   "mobile.widget.custom.settings.howIos":
-    "Tieni premuto sulla schermata Home, tocca Modifica, poi Aggiungi widget. Trova OpenBot e aggiungi Custom widget. Poi tieni premuto il widget, tocca Modifica widget e scegli questo widget.",
+    "Tieni premuto sulla schermata Home, tocca Modifica, poi Aggiungi widget. Trova OpenBot e aggiungi “{widget}”. Poi tieni premuto il widget, tocca Modifica widget e scegli questo widget.",
   "mobile.widget.custom.settings.howAndroid":
-    "Tieni premuto sulla schermata Home e tocca Widget. Trova OpenBot e trascina Custom widget nella schermata Home. Per mostrare questo widget, scegli Mostra nel widget Android qui sopra.",
+    "Tieni premuto sulla schermata Home e tocca Widget. Trova OpenBot, trascina Custom widget nella schermata Home e scegli questo widget. Per cambiarlo in seguito su Android 12 o versioni successive, tieni premuto il widget e apri le sue impostazioni.",
   "mobile.widget.custom.refresh.title": "Aggiornamenti",
   "mobile.widget.custom.refresh.auto": "Aggiorna automaticamente",
   "mobile.widget.custom.refresh.interval": "Aggiorna",

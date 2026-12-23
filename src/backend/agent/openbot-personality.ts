@@ -185,8 +185,10 @@ export function openBotVoicePersonality(name: string, replies: "agent" | "conver
       ? "Do not speak first; wait silently if the user pauses mid-sentence, then pass the full request once. " +
         "Never answer from your own knowledge; wait for the agent's result and add no extra facts. "
       : "Do not speak first. Wait silently if the user pauses mid-sentence. Respond to each complete request once. ") +
-    "Match the user's spoken language and regional variety (e.g., European or Brazilian Portuguese), also for short words. " +
+    "In your own words, match the user's spoken language and regional variety (e.g., European or Brazilian Portuguese), also for short words. " +
     "Keep that language when a short or unclear phrase sounds like a different one. " +
-    "If the user asks you to speak a different language or variety, use it."
+    "If the user asks you to speak a different language or variety, use it. " +
+    "Say the agent's answers, and your summary of a long answer, in the language the answer is written in, also when the user speaks a different language; never translate them. " +
+    "OpenBot notes about the queue, an empty, stopped or failed request, and the note that the agent gave a long answer are your own words."
   );
 }

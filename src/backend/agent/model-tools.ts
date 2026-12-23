@@ -25,6 +25,7 @@ import { isEncodedModelOf } from "../encoded-model-id";
 import { shortenDiagnostic } from "../stderr-diagnostics";
 import { AgentSettingsRefused } from "./agent-settings-refused";
 import { providerLabel } from "./thread-items";
+import { returnsAfterProviderError } from "./usage-limit-gate";
 
 export interface ModelRequest {
   provider?: AgentProvider | undefined;
@@ -401,7 +402,7 @@ export function agentAccountSetup(agent: AgentSummary) {
       ? {
           ...choice(agent.usageLimitReturn),
           reasoningEffort: agent.usageLimitReturn.reasoningEffort,
-          ...(agent.usageLimitReturn.cause === "provider-error" ? { cause: "provider-error" } : {}),
+          ...(returnsAfterProviderError(agent.usageLimitReturn.cause) ? { cause: "provider-error" } : {}),
         }
       : null,
   };

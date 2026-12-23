@@ -195,6 +195,7 @@ async function scheduledRun(fixture: Fixture, routine: Routine): Promise<Routine
 function assertSkipped(run: RoutineRun): void {
   assert.equal(run.deliveryId, null, "A skipped run sends nothing to the agent.");
   assert.equal(run.status, "succeeded", "A skipped run ends as succeeded.");
+  assert.equal(run.quiet, true, "History marks a skipped run as nothing new.");
 }
 
 function assertWoke(run: RoutineRun): void {

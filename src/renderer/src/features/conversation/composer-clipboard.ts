@@ -3,6 +3,7 @@ import {
   expandAttachmentReferences,
   serializeAttachmentReference,
 } from "@openbot/contracts/attachment-references";
+import { withChatPageTitles } from "@openbot/contracts/chat-page-links";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AttachmentSummary, FilePreview } from "@openbot/contracts/ipc";
@@ -136,7 +137,7 @@ async function copiedAttachmentIds(entries: ClipboardEntry[]): Promise<ReadonlyS
 export function copyChatMessage(message: AgentMessage, plainText: string, preview?: PreviewAttachment) {
   const files = message.attachments;
   return files?.length
-    ? copyMessageWithAttachments(message.body, plainText, files, preview)
+    ? copyMessageWithAttachments(withChatPageTitles(message.body), plainText, files, preview)
     : writeClipboardText(plainText);
 }
 

@@ -14,12 +14,22 @@ export interface WidgetKitConfiguration {
   agents: { name: string; value: string }[];
 }
 
+export interface CustomWidgetChooser {
+  title: string;
+  emptyTitle: string;
+  emptyDetail: string;
+  done: string;
+  options: { name: string; value: string }[];
+}
+
 export interface WidgetKit {
   dir: string;
   update(set: Partial<WidgetPropsSet>, now: number): void;
   configure(options: WidgetKitConfiguration): void;
   updateCustom(props: CustomWidgetProps): void;
-  configureCustom(options: { name: string; value: string }[]): void;
+  configureCustom(chooser: CustomWidgetChooser): void;
+  customChoices(): string[];
+  removeCustomChoices(values: string[]): void;
 }
 
 export type WidgetKitLoader = () => WidgetKit | null;

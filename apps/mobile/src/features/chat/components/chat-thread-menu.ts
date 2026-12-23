@@ -1,10 +1,12 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
-import type { AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
+import type { AgentTask, AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
 import { router } from "expo-router";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useAgentThreadReads } from "@/features/chat/components/use-agent-thread-reads";
-import { useOpenAgentTasks } from "@/features/chat/components/use-open-agent-tasks";
+import { useOpenAgentTaskList } from "@/features/chat/components/use-open-agent-tasks";
+import { useHeldOrder, useOrderVisit } from "@/features/workspace/components/use-held-order";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import { inHeldOrder } from "@/features/workspace/model/held-order";
 import type { MenuAction } from "@/shared/components/menu-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -14,6 +16,8 @@ export const DRAFT_THREAD_ID = "new";
 
 const THREAD_PREFIX = "thread:";
 const MENU_TITLE_LENGTH = 34;
+
+const taskId = (task: AgentTask) => task.id;
 
 function menuTitle(title: string): string {
   if (title.length <= MENU_TITLE_LENGTH) return title;
@@ -43,7 +47,13 @@ export function useChatThreadMenu(
 ): ChatThreadMenu | undefined {
   const { t } = useText();
   const supported = useMobileWorkspaceSelector((current) => current.canUseTasks(agent.serverId));
-  const tasks = useOpenAgentTasks(agent.serverId, agent.id);
+  const { tasks: newestTasks, settled } = useOpenAgentTaskList(agent.serverId, agent.id);
+  const extendOrder = useCallback(
+    (held: readonly string[] | null) => inHeldOrder(newestTasks, held ?? [], taskId).map(taskId),
+    [newestTasks],
+  );
+  const order = useHeldOrder(useOrderVisit(agent.serverId, `${agent.id}:${activeId}`), settled, extendOrder);
+  const tasks = useMemo(() => (order ? inHeldOrder(newestTasks, order, taskId) : newestTasks), [newestTasks, order]);
   const reads = useAgentThreadReads(agent.serverId, agent.id);
   const agentColor = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor);
   return useMemo(() => {

@@ -290,6 +290,7 @@ interface RemoteServerManagerOptions {
   appVersion?: string;
   webrtcTransport?: TeamWebRtcClientTransport;
   getLocalHostId?: () => string | null;
+  isOwnerSignedOutHere?: (serverId: string) => boolean;
   hostedServers?: HostedServerWakeHooks;
   connectTrace?: HostDirectoryTrace;
   accountReady?: Effect.Effect<unknown, RemoteWorkflowError>;
@@ -397,6 +398,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #workflowSpotSends = new Map<string, WorkflowSpotControl | null>();
   readonly #getLocalHostId: () => string | null;
   readonly #removedLocalHostId: string | null;
+  readonly #isOwnerSignedOutHere: (serverId: string) => boolean;
   #localMemberLimit: Pick<ServerSummary, "memberLimit" | "licenseRaisesMemberLimit"> = {};
   #keyChangedAt = new Map<string, number>();
   #accountHidden: ReadonlyMap<string, boolean> = new Map();
@@ -460,6 +462,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#webrtcTransport = options.webrtcTransport ?? null;
     this.#removedLocalHostId = options.removedLocalHostId ?? null;
     this.#getLocalHostId = options.getLocalHostId ?? (() => null);
+    this.#isOwnerSignedOutHere = options.isOwnerSignedOutHere ?? (() => false);
     this.#hostedServers = options.hostedServers ?? null;
     this.#connectTrace = options.connectTrace;
     this.#accountReady = options.accountReady ?? Effect.void;
@@ -938,6 +941,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return binding;
   }
 
+  #stoppedByOwnerSignOut(serverId: string, issue: ServerConnectionIssue | null): boolean {
+    return issue?.reference === "signal/host_unavailable" && this.#isOwnerSignedOutHere(serverId);
+  }
+
   list(): ServerSummary[] {
     return remoteServerSummaries(
       this.#store.servers,
@@ -951,8 +958,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       .map((server) => {
         const mute = this.#store.muteState(server.id);
         const hidden = this.#accountHidden.get(server.id);
+        const { issue } = server;
         return {
           ...server,
+          ...(issue && this.#stoppedByOwnerSignOut(server.id, issue)
+            ? { issue: { ...issue, message: sourceText("error.remote.ownerSignedOutHere") } }
+            : {}),
           ...(server.active && this.mobileConnectHost() ? { mobileConnectAvailable: true as const } : {}),
           notificationsMuted: mute.muted,
           notificationsMutedUntil: mute.mutedUntil,
@@ -1860,7 +1871,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       if (Result.isFailure(attempt1)) {
         const error = attempt1.failure.cause;
         this.#connections.reportError(serverId, error, blockedState);
+        const stoppedByOwnerSignOut = this.#stoppedByOwnerSignOut(serverId, this.#connections.issueFor(serverId));
         if (!this.#events.isReconnectSuspended(serverId)) yield* this.#events.restart(serverId);
+        if (stoppedByOwnerSignOut)
+          return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.ownerSignedOutHere")) });
         return yield* new RemoteWorkflowError({ cause: error });
       } else if (attempt1.success !== undefined) return attempt1.success;
       return yield* remoteDecode(() => requiredServerSummary(this.list(), serverId));

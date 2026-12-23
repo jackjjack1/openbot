@@ -272,10 +272,6 @@
   padding-block-start: var(--openbot-space-2);
 }
 
-.usage-rail-panel .usage-rail-section:hover .account-usage-pace-toggle {
-  opacity: 1;
-}
-
 .usage-rail-panel .usage-rail-comparison[data-columns="1"] .usage-rail-columns {
   grid-template-columns: minmax(0, 1fr) 40%;
 }

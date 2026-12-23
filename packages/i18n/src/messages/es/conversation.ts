@@ -115,6 +115,7 @@ export const messages = {
   "conversation.threads.branch.from": "Ramificado de {title}",
   "conversation.threads.branch.fromDeleted": "Ramificado de un hilo eliminado",
   "conversation.threads.view.newPlaceholder": "Nuevo hilo con {name}",
+  "conversation.threads.view.restorePlaceholder": "Envía un mensaje para restaurar este hilo",
   "conversation.threads.view.placeholder": "Escribe a {name} en este hilo",
   "conversation.threads.view.queued": "Mensajes en espera en este hilo",
   "conversation.threads.view.failed": "El hilo falló",

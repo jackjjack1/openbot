@@ -1,3 +1,4 @@
+import { DASHBOARD_CARDS_VIEW } from "@openbot/contracts/dashboard-page-document";
 import { DASHBOARD_PAGE_LIMITS, type DashboardPageSummary } from "@openbot/contracts/ipc";
 import { buttonVariants, Check, DropdownMenu, LayoutDashboard, Plus, RefreshCw } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
@@ -7,7 +8,6 @@ import { TabShape } from "../conversation/TabShape";
 import { ThreadTabs } from "../conversation/threads/ThreadTabs";
 import type { ThreadItem } from "../conversation/threads/thread-types";
 import { DashboardPageGlyph } from "./DashboardPageIcon";
-import { DASHBOARD_CARDS_VIEW } from "./dashboard-pages";
 
 export interface DashboardPageTabs {
   ids: readonly string[];

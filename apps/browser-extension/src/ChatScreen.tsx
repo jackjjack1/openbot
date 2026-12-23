@@ -250,6 +250,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
                     <div class="ch-bubble ch-agent message-markdown">
                       <MarkdownMessageText
                         body={message().text}
+                        agentText
                         streaming={message().status === "streaming"}
                         agents={mentionAgents()}
                         attachments={message().attachments}

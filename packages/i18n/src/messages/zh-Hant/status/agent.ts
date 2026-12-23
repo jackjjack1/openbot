@@ -29,6 +29,7 @@ export const messages = {
   "status.agent.routineSkippedRunWaitsProvider": "已跳過：上一次執行在等待供應商啟動",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",
   "status.agent.modelSwitchedForError": "供應商出錯。已切換到 {model}。",
+  "status.agent.modelSwitchedForNoAnswer": "{previous} 結束本輪對話時沒有給出回答。已切換到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的額度已用完。已切換到 {model}。要再次使用它，請新增額度，然後選擇它。",
   "status.agent.modelSwitchedForNoLicense":

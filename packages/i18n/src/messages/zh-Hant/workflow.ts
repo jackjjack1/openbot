@@ -81,6 +81,7 @@ export const messages = {
   "workflow.node.result.title": "結果",
   "workflow.node.result.copy": "複製結果",
   "workflow.node.result.empty": "無輸出",
+  "workflow.node.result.inputShortened": "輸入過長。此步驟只收到了部分輸入。",
   "workflow.node.result.yes": "是",
   "workflow.node.result.no": "否",
   "workflow.node.result.list": "結果",

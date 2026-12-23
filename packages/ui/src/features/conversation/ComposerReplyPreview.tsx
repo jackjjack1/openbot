@@ -23,6 +23,8 @@ export function ComposerReplyPreview(props: {
         </span>
         <ReplyQuote
           body={props.message.body || t("composer.reply.attachment")}
+          agentText={props.message.author === "agent"}
+          cut={props.message.streaming}
           agents={props.agents}
           skills={props.skills}
           attachments={props.message.attachments}

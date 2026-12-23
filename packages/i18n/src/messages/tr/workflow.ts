@@ -80,6 +80,7 @@ export const messages = {
   "workflow.node.result.title": "Sonuç",
   "workflow.node.result.copy": "Sonucu kopyala",
   "workflow.node.result.empty": "Çıktı yok",
+  "workflow.node.result.inputShortened": "Girdi çok uzundu. Bu adım girdinin tamamını almadı.",
   "workflow.node.result.yes": "Evet",
   "workflow.node.result.no": "Hayır",
   "workflow.node.result.list": "Sonuçlar",

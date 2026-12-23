@@ -16,6 +16,7 @@ import { withoutTurnContext } from "./agent/developer-instructions";
 import { secretElicitationField } from "./agent/prompts";
 import { isContextTooSmallFailure, isPiCompactionNoOp } from "./agent/provider-diagnostics";
 import { waitForSuccessfulProcess } from "./agent/provider-status";
+import { RunawayRepetitionWatch } from "./agent/runaway-repetition";
 import { toolActivity, toolProgressText } from "./agent/thread-items";
 import { TurnContext } from "./agent/turn-context";
 import {
@@ -57,6 +58,7 @@ import { createPiKeyExtension, writePiServiceTier } from "./pi-key-providers";
 import {
   createPiMcpExtension,
   PI_PREPARED_COMPACTION_COMMAND,
+  PI_STOP_RESTORE_WAIT_COMMAND,
   type PiMcpExtension,
   piMcpServerKeys,
   piMcpStartFailures,
@@ -241,6 +243,10 @@ const PiContextUsage = Schema.Struct({
   contextWindow: Schema.Finite.check(Schema.isGreaterThan(0)),
 });
 
+function exceedsWindow(usage: typeof PiContextUsage.Type): boolean {
+  return usage.tokens > usage.contextWindow;
+}
+
 export interface PiProviderOptions {
   requestTimeoutMs?: number;
   discoveryCwd?: () => string;
@@ -279,6 +285,9 @@ interface PiTurn {
   waitingOnUser: number;
   compacting: boolean;
   stalled: string | null;
+  repeating: boolean;
+  textWatch: RunawayRepetitionWatch;
+  thinkingWatch: RunawayRepetitionWatch;
   unprompted: boolean;
 }
 interface PiThread {
@@ -399,18 +408,16 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const noOp = isPiCompactionNoOp(message);
     const tooSmall = isContextTooSmallFailure(message);
     if (!noOp && !tooSmall) return yield* failure;
-    const usedShare = yield* thread.rpc.request({ type: "get_session_stats" }, 2_000).pipe(
-      Effect.map((stats) =>
-        Option.map(
-          Schema.decodeUnknownOption(PiContextUsage)(getRecord(stats, "contextUsage")),
-          (usage) => usage.tokens / usage.contextWindow,
-        ),
-      ),
-      Effect.orElseSucceed(() => Option.none<number>()),
+    const usage = yield* thread.rpc.request({ type: "get_session_stats" }, 2_000).pipe(
+      Effect.map((stats) => Schema.decodeUnknownOption(PiContextUsage)(getRecord(stats, "contextUsage"))),
+      Effect.orElseSucceed(() => Option.none<typeof PiContextUsage.Type>()),
     );
-    const full = Option.exists(usedShare, (share) => share >= CONTEXT_COMPACTION_THRESHOLD);
+    const full = Option.exists(
+      usage,
+      (value) => value.tokens / value.contextWindow >= CONTEXT_COMPACTION_THRESHOLD && !(noOp && exceedsWindow(value)),
+    );
     if (full && tooSmall) return yield* providerFailure(new Error(this.#contextTooSmall(message)));
-    if (!noOp || full || Option.isNone(usedShare)) return yield* failure;
+    if (!noOp || full || Option.isNone(usage)) return yield* failure;
     logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
   });
 
@@ -631,7 +638,13 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         if (thread?.turn) {
           thread.turn.stopped = true;
           yield* thread.rpc.request({ type: "clear_queue" }).pipe(Effect.ignore);
-          yield* thread.rpc.request({ type: "abort" });
+          const stopRestoreWait = thread.deferredMcp
+            ? thread.rpc.request({ type: "prompt", message: `/${PI_STOP_RESTORE_WAIT_COMMAND}` }).pipe(Effect.ignore)
+            : Effect.void;
+          yield* Effect.all([thread.rpc.request({ type: "abort" }), stopRestoreWait], {
+            concurrency: "unbounded",
+            discard: true,
+          });
         }
         response = {};
         break;
@@ -1242,6 +1255,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       waitingOnUser: 0,
       compacting: false,
       stalled: null,
+      repeating: false,
+      textWatch: new RunawayRepetitionWatch(),
+      thinkingWatch: new RunawayRepetitionWatch(),
       unprompted,
     };
     thread.turn = turn;
@@ -1273,6 +1289,21 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       yield* thread.rpc.request({ type: "abort" }).pipe(Effect.ignore);
       yield* this.#finish(thread, "failed", failure, "stalled");
     }
+  });
+
+  readonly #stopRepetition = Effect.fn("PiAgentClient.stopRepetition")(function* (
+    this: PiAgentClient,
+    thread: PiThread,
+    turn: PiTurn,
+  ) {
+    if (thread.turn !== turn || turn.finishing || turn.stopped || turn.stalled) return;
+    this.emit("diagnostic", `Pi repeated the same output; ending turn ${turn.id}.`);
+    const failure = sourceText("error.agent.repetitionStopped", { provider: agentProviderName(this.provider) });
+    turn.stalled = failure;
+    turn.repeating = true;
+    yield* thread.rpc.request({ type: "clear_queue" }).pipe(Effect.ignore);
+    yield* thread.rpc.request({ type: "abort" }).pipe(Effect.ignore);
+    yield* this.#finish(thread, "failed", failure, "turn_limit");
   });
 
   readonly #steer = Effect.fn("PiAgentClient.steer")(function* (
@@ -1337,7 +1368,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   #notifyContextUsage(thread: PiThread, stats: unknown): void {
     const context = Schema.decodeUnknownOption(PiContextUsage)(getRecord(stats, "contextUsage"));
-    if (Option.isNone(context)) return;
+    if (Option.isNone(context) || exceedsWindow(context.value)) return;
     this.#notify("thread/tokenUsage/updated", thread, {
       tokenUsage: {
         last: { totalTokens: context.value.tokens },
@@ -1463,7 +1494,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
           thread,
           turn.stalled || (!turn.stopped && failure) ? "failed" : turn.stopped ? "interrupted" : "completed",
           failure ?? undefined,
-          turn.stalled ? "stalled" : (turn.failureCause ?? undefined),
+          turn.repeating ? "turn_limit" : turn.stalled ? "stalled" : (turn.failureCause ?? undefined),
         ),
       );
     } else if (record.type === "auto_retry_start") {
@@ -1494,11 +1525,15 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         delta,
         summaryIndex: 0,
       });
+      if ((kind === "text_delta" ? turn.textWatch : turn.thinkingWatch).feed(delta))
+        this.#background(this.#stopRepetition(thread, turn));
     } else if (record.type === "message_end") {
       const message = getRecord(record, "message");
       if (getString(message, "role") !== "assistant") return;
       this.#observeCacheWrite(thread.id, getRecord(message, "usage"));
       const id = `${turn.id}:message:${turn.messageIndex++}`;
+      turn.textWatch = new RunawayRepetitionWatch();
+      turn.thinkingWatch = new RunawayRepetitionWatch();
       for (const key of turn.items.keys()) if (key.startsWith(`${id}:`)) turn.items.delete(key);
       const stop = getString(message, "stopReason");
       const toolsWillRun = stop !== "error" && stop !== "aborted";
@@ -1573,6 +1608,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         error: { message: this.#redact(failure) },
         willRetry: false,
         ...(causeCode ? { causeCode } : {}),
+        ...(turn.repeating ? { stoppedBy: "openbot", openBotStop: "repetition" } : {}),
       });
     yield* thread.rpc.request({ type: "get_session_stats" }, 2_000).pipe(
       Effect.flatMap((stats) => {

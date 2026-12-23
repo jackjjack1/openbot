@@ -147,6 +147,7 @@ export function AgentEventBridge() {
     setBackgroundWork,
     setUsageLimitedModels,
     setFailedModels,
+    setAgentFailedModels,
     setWaitedUsageLimits,
     setContextStates,
     setThreadContextStates,
@@ -656,6 +657,7 @@ export function AgentEventBridge() {
     );
     setUsageLimitedModels((current) => keepEqualList(current, [...(snapshot.usageLimitedModels ?? [])]));
     setFailedModels((current) => keepEqualList(current, [...(snapshot.failedModels ?? [])]));
+    setAgentFailedModels((current) => keepEqualList(current, [...(snapshot.agentFailedModels ?? [])]));
     setSubagentTurns((current) =>
       keepEqualRecord(
         current,

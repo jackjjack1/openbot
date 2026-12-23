@@ -10,7 +10,7 @@ import type {
   DraftAttachment,
   LocalBrowserSecretResponse,
 } from "@openbot/contracts/ipc";
-import { SCREEN_ASK_FILE } from "@openbot/contracts/ipc";
+import { AGENT_DOCK_LIMITS, SCREEN_ASK_FILE } from "@openbot/contracts/ipc";
 import {
   AppWindow,
   ArrowUp,
@@ -53,7 +53,7 @@ import type { SidebarWaitReason } from "../sidebar/sidebar-types";
 import type { AgentDockSeat } from "./AgentDock";
 import { type AgentDockThreadChoices, AgentDockThreadMenu } from "./AgentDockThreadMenu";
 
-const VISIBLE_MESSAGES = 60;
+const VISIBLE_MESSAGES = AGENT_DOCK_LIMITS.messages + AGENT_DOCK_LIMITS.notes;
 const STICK_TO_END_PX = 80;
 const THUMB_INSET_PX = 6;
 const THUMB_MIN_PX = 24;
@@ -535,6 +535,8 @@ export function AgentDockChat(props: {
                               <div class="agent-dock-markdown message-markdown">
                                 <MarkdownMessageText
                                   body={message.body}
+                                  agentText={message.author === "agent"}
+                                  cut={message.streaming}
                                   agents={props.agents}
                                   attachments={message.attachments}
                                   onSelectAgent={(agentId) => props.onSelectAgent?.(agentId)}

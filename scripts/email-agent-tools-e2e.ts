@@ -681,6 +681,14 @@ function cardState(requestId: number) {
   return snapshot.messages.find((message) => message.uiBlock?.blockId === `block-${requestId}`)?.uiBlock?.state;
 }
 
+const answerSchema = z.object({ contentItems: z.tuple([z.object({ text: z.string() })]) });
+const sentSchema = z.object({ status: z.literal("sent"), sentBy: z.string() });
+
+function sentBy(requestId: number): string {
+  const answer = answerSchema.parse(JSON.parse(client.answers.get(requestId) ?? "null"));
+  return sentSchema.parse(JSON.parse(answer.contentItems[0].text)).sentBy;
+}
+
 async function sendMode(args: unknown, turnId: string) {
   const answer = await Effect.runPromise(tools.handle("email_mailboxes", args, { ...context, turnId }));
   return { ok: answer.success, text: textOf(answer) };
@@ -1162,7 +1170,7 @@ try {
     live.sendError = null;
     await press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER);
     assert.equal(calls.sent.length, 1);
-    assert.ok(client.answers.get(card.id)?.includes("sent"));
+    assert.equal(sentBy(card.id), "person");
     return message;
   });
 
@@ -1297,6 +1305,7 @@ try {
     assert.equal(calls.sent.length, before + 1);
     assert.ok(sendsWithoutAsking.has(AGENT));
     assert.ok(client.answers.get(card.id)?.includes("automatic"), client.answers.get(card.id));
+    assert.equal(sentBy(card.id), "person");
     return client.answers.get(card.id);
   });
 
@@ -1346,14 +1355,26 @@ try {
     assert.equal(card.spec.title, sourceText("status.agent.gmailSend.automaticTitle"));
     assert.ok(!actionIds(card.spec).includes(EMAIL_SEND_ALWAYS_ACTION_ID));
     assert.equal(cardState(card.id)?.autoAnswer?.actionId, EMAIL_SEND_ACTION_ID);
-    const answer = await waitFor("the automatic send", () => client.answers.get(card.id));
-    assert.ok(answer.includes("sent"), answer);
+    await waitFor("the automatic send", () => client.answers.get(card.id));
+    assert.equal(sentBy(card.id), "countdown");
     assert.equal(calls.sent.length, before + 1);
     const state = cardState(card.id);
     assert.equal(state?.status, "answered");
     assert.equal(state?.autoAnswer?.done, true);
     assert.equal(state?.autoAnswer?.allowed, true);
     return state;
+  });
+
+  await step("a person who presses Send during the countdown is the sender", async () => {
+    const result = await plan({ to: ["dana@client.test"], subject: "Now", text: "Send now." });
+    assert.equal(result.kind, "confirm");
+    if (result.kind !== "confirm") return;
+    const before = calls.sent.length;
+    const card = showCard(result.card, result.letter, true, 60_000);
+    await press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER);
+    assert.equal(calls.sent.length, before + 1);
+    assert.equal(sentBy(card.id), "person");
+    return client.answers.get(card.id);
   });
 
   await step("a person stops the automatic card with Don't send", async () => {

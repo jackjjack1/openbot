@@ -227,9 +227,9 @@ try {
         result.states.maximized,
       );
       check(
-        `${client} ${width}: the resize handle respects the available space`,
+        `${client} ${width}: the resize handle moves the panel inside the available space`,
         result.resize.after === Math.min(result.resize.maximum, result.resize.before + RESIZE_BY) &&
-          (width !== DESKTOP_WIDTHS[0] || result.resize.after - result.resize.before === RESIZE_BY),
+          result.resize.after - result.resize.before === RESIZE_BY,
         result.resize,
       );
       check(

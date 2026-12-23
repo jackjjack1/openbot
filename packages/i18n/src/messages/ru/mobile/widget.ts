@@ -33,6 +33,18 @@ export const messages = {
   "mobile.widget.actions.photos": "Добавить фото",
   "mobile.widget.actions.dictate": "Диктовать",
   "mobile.widget.actions.voice": "Начать голосовой разговор",
+  "mobile.widget.gallery.needsYou": "Смотрите, какие агенты ждут вашего одобрения или ответа.",
+  "mobile.widget.gallery.agents": "Откройте чат закреплённого агента и посмотрите его состояние.",
+  "mobile.widget.gallery.agentChoice": "Выберите агента, которого показывает маленький виджет.",
+  "mobile.widget.gallery.chats": "Читайте новые ответы ваших агентов.",
+  "mobile.widget.gallery.routines": "Смотрите следующие запуски регламентов и последний неудачный запуск.",
+  "mobile.widget.gallery.custom": "Свой виджет",
+  "mobile.widget.gallery.customDetail":
+    "Показывает виджет, который создал для вас агент. Попросите об этом агента в чате.",
+  "mobile.widget.gallery.customChoice": "Выберите виджет для показа.",
+  "mobile.widget.gallery.ask": "Спросить агента",
+  "mobile.widget.gallery.askDetail":
+    "Спросите агента, выбранного в разделе «Настройки > Быстрые команды», добавьте фото, диктуйте или начните голосовой разговор.",
   "mobile.widget.custom.unsupported":
     "На этом сервере нет виджетов для экрана «Домой». Обновите сервер, чтобы ими пользоваться.",
   "mobile.widget.custom.trend": "Динамика: {values}",
@@ -45,6 +57,7 @@ export const messages = {
   "mobile.widget.custom.goneTitle": "Виджет удалён",
   "mobile.widget.custom.goneDetail": "Измените этот виджет, чтобы выбрать другой, или попросите агента создать новый.",
   "mobile.widget.custom.newest": "Самый новый виджет",
+  "mobile.widget.custom.choose": "Выберите виджет",
   "mobile.widget.custom.settings.title": "Виджеты",
   "mobile.widget.custom.settings.detailTitle": "Виджет",
   "mobile.widget.custom.settings.emptyTitle": "Виджетов пока нет",
@@ -75,12 +88,12 @@ export const messages = {
   "mobile.widget.custom.settings.openChat": "Открыть чат",
   "mobile.widget.custom.settings.androidUse": "Показывать в виджете Android",
   "mobile.widget.custom.settings.androidFooter":
-    "Свой виджет на экране «Домой» показывает этот виджет. Если ничего не выбрать, он показывает самый новый.",
+    "Этот выбор действует для своих виджетов на главном экране, для которых не выбран отдельный виджет. Если ничего не выбрать, они показывают самый новый.",
   "mobile.widget.custom.settings.howTitle": "Как добавить",
   "mobile.widget.custom.settings.howIos":
-    "Нажмите и удерживайте экран «Домой», коснитесь «Править», затем «Добавить виджет». Найдите OpenBot и добавьте «Custom widget». Затем нажмите и удерживайте виджет, коснитесь «Изменить виджет» и выберите этот виджет.",
+    "Нажмите и удерживайте экран «Домой», коснитесь «Править», затем «Добавить виджет». Найдите OpenBot и добавьте «{widget}». Затем нажмите и удерживайте виджет, коснитесь «Изменить виджет» и выберите этот виджет.",
   "mobile.widget.custom.settings.howAndroid":
-    "Нажмите и удерживайте главный экран и коснитесь «Виджеты». Найдите OpenBot и перетащите «Custom widget» на главный экран. Чтобы показать этот виджет, выберите выше «Показывать в виджете Android».",
+    "Нажмите и удерживайте главный экран и коснитесь «Виджеты». Найдите OpenBot, перетащите «Custom widget» на главный экран и выберите этот виджет. Чтобы изменить его позже на Android 12 или новее, нажмите и удерживайте виджет и откройте его настройки.",
   "mobile.widget.custom.refresh.title": "Обновления",
   "mobile.widget.custom.refresh.auto": "Обновлять автоматически",
   "mobile.widget.custom.refresh.interval": "Обновление",

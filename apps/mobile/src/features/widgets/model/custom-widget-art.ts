@@ -226,15 +226,21 @@ export async function drawCustomWidgetArt(dir: string, requests: ReadonlyMap<str
   return written;
 }
 
-export function keepCustomWidgetArt(dir: string, used: ReadonlySet<string>): void {
+export function keepCustomWidgetArt(dir: string, used: ReadonlySet<string>): string[] {
   const folder = artFolder(dir);
+  const removed: string[] = [];
   try {
-    if (!folder?.exists) return;
-    for (const entry of folder.list())
-      if (!used.has(`${CUSTOM_WIDGET_ART_FOLDER}/${entry.name}`) && !writing.has(entry.uri)) entry.delete();
+    if (!folder?.exists) return removed;
+    for (const entry of folder.list()) {
+      const name = `${CUSTOM_WIDGET_ART_FOLDER}/${entry.name}`;
+      if (used.has(name) || writing.has(entry.uri)) continue;
+      entry.delete();
+      removed.push(name);
+    }
   } catch (error) {
     supportLog.add("warn", "app", `Widget pictures not removed: ${supportLogValue(error)}`);
   }
+  return removed;
 }
 
 export function removeCustomWidgetArt(dir: string): void {

@@ -31,6 +31,7 @@ const ACTIONS = [
   "screenshot",
   "click",
   "type",
+  "select",
   "press",
   "scroll",
   "wait_for",

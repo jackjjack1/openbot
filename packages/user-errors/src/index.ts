@@ -1,5 +1,6 @@
 import {
   localizeSourceText,
+  matchingSourceKeys,
   type SourceMessages,
   sourceTranslateFor,
   type TranslatedLocale,
@@ -69,6 +70,15 @@ const CUT_OFF_ANSWER = /\bIncomplete response returned, reason: (?!content_filte
 const TECHNICAL_OUTPUT =
   /(?:\bSQLITE_\w+|\bERR_\w+|^E[A-Z_]+:|^Command failed|^spawn |\n\s*at |\[object Object\]|^\s*[<{[]|\/(?:Users|home|tmp|private|var|etc|usr)\/|[A-Za-z]:\\)/u;
 
+const PATH_MESSAGE_KEYS: readonly string[] = [
+  "error.provider.claudeFolderUnavailable",
+  "error.provider.claudeFolderReadOnly",
+];
+
+function isTechnicalOutput(message: string): boolean {
+  return TECHNICAL_OUTPUT.test(message) && !matchingSourceKeys(message).some((key) => PATH_MESSAGE_KEYS.includes(key));
+}
+
 export function classifyUserError(error: unknown): UserErrorKind {
   const message = normalizeMessage(error);
   const code = errnoCode(message);
@@ -113,7 +123,7 @@ export function userErrorMessage(error: unknown, fallback: string, locale: Trans
     error instanceof SyntaxError ||
     error instanceof ReferenceError ||
     error instanceof RangeError ||
-    TECHNICAL_OUTPUT.test(message)
+    isTechnicalOutput(message)
   ) {
     return fallback;
   }

@@ -240,6 +240,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Sembunyikan keluaran",
   "mobile.workflow.run.answerYes": "Jawaban: ya",
   "mobile.workflow.run.answerNo": "Jawaban: tidak",
+  "mobile.workflow.run.inputShortened": "Masukan terlalu panjang. Langkah ini tidak menerima semuanya.",
   "mobile.workflow.run.approve": "Setujui",
   "mobile.workflow.run.decline": "Tolak",
   "mobile.workflow.run.retry": "Coba lagi langkah ini",

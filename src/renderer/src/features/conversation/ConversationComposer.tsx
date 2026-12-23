@@ -20,11 +20,11 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isTeammateRequest,
+  localVoiceModelBytes,
   type QueueSnapshot,
   queueHoldWorker,
   routineRunsTurn,
   savedCustomModelId,
-  whisperModelBytes,
 } from "@openbot/contracts/ipc";
 import {
   TEAM_ANY_FILE_ATTACHMENTS_CAPABILITY,
@@ -96,6 +96,7 @@ import { useConversationViewScope } from "./conversation-scope";
 import { appsToConnect } from "./marketplace-app-state";
 import { suggestionForLatestTurn } from "./prompt-suggestions";
 import { isMissingAttachmentUpload } from "./restored-draft-attachments";
+import { composerUploadFiles } from "./stores/attachment-upload-store";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
 import { voiceStopNoticeText } from "./voice-status";
 
@@ -182,6 +183,7 @@ export function ConversationComposer() {
     dismissVoiceStopNotice,
     voiceLanguageNotice,
     dismissVoiceLanguageNotice,
+    otherVoiceLanguageModelId,
     chooseOtherVoiceLanguage,
     voiceLiveText,
     voicePhase: sharedVoicePhase,
@@ -244,20 +246,7 @@ export function ConversationComposer() {
   const callBlocked = () =>
     callVoice() === "start" && (!agentReady() || Boolean(providerUpdateRequired()) || sharedVoicePhase() !== "idle");
   const savePending = () => Boolean(editingDeliveryId() && editingPendingSave());
-  const uploadFiles = createMemo(() =>
-    currentUploads().flatMap((upload) =>
-      upload.files.map((file, index) => ({
-        key: `${upload.requestId}:${index}`,
-        uploadId: upload.requestId,
-        preview: file.preview,
-        name: file.name,
-        size: file.size,
-        sent: upload.files.length === 1 ? upload.sent : null,
-        error: upload.error,
-        reattach: isMissingAttachmentUpload(upload.requestId),
-      })),
-    ),
-  );
+  const uploadFiles = createMemo(() => composerUploadFiles(currentUploads()));
   const composerAttachmentRow = () =>
     rowDraftAttachments().length > 0 || currentPastePreviews().length > 0 || uploadFiles().length > 0;
   const composerResize = createComposerResize({
@@ -568,12 +557,17 @@ export function ConversationComposer() {
   const agentAccountId = () => props.agent?.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
   const agentUsageLimit = (limit: AccountUsageLimit) =>
     limit.id === props.agent?.provider && (limit.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === agentAccountId();
+  const heldAtUsageLimit = (provider: AgentModelChoice["provider"]) => {
+    const model = props.agent?.model;
+    return model ? props.usageLimited?.({ provider, model, providerAccountId: agentAccountId() }) === true : false;
+  };
   const usageExhausted = createMemo(() => {
     const provider = props.agent?.provider;
     if (!provider || !isKnownAgentProvider(provider)) return null;
     const spent = spentUsageWindow(props.accountUsage?.limits, provider, agentAccountId(), props.agent?.model, now());
     if (!spent) return null;
-    const { slot, window, covers, onCredits } = spent;
+    const { slot, window, covers } = spent;
+    const onCredits = spent.onCredits && !heldAtUsageLimit(provider);
     return {
       provider,
       resetsAt: window.resetsAt,
@@ -897,7 +891,9 @@ export function ConversationComposer() {
             {() => (
               <ComposerNotice
                 tone="info"
-                body={t("composer.voice.languageNotice", { size: format.fileSize(whisperModelBytes()) })}
+                body={t("composer.voice.languageNotice", {
+                  size: format.fileSize(localVoiceModelBytes(otherVoiceLanguageModelId())),
+                })}
                 action={
                   <Button type="button" size="sm" onClick={() => void chooseOtherVoiceLanguage()}>
                     {t("composer.voice.languageNotice.action")}

@@ -388,7 +388,7 @@ function NodeView({ node, parent, dark }: { node: DesignNode; parent: DesignAxis
       return (
         <View
           style={{
-            flexGrow: 1,
+            flexGrow: node.flexH || node.flexV ? 1 : 0,
             flexShrink: 1,
             flexBasis: 0,
             ...(node.axis === "h" ? { minWidth: node.size } : { minHeight: node.size }),

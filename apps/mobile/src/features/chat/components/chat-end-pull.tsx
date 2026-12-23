@@ -35,6 +35,7 @@ const ANDROID_START = 6;
 const ANDROID_HOLD_MS = 350;
 const ANDROID_MOVE = 2;
 const ANDROID_CANCEL = 12;
+const ANDROID_TAP_TRAVEL = 20;
 const ANDROID_SETTLE = { duration: 350, dampingRatio: 1, reduceMotion: ReduceMotion.System };
 const RESET = { duration: 200, reduceMotion: ReduceMotion.System };
 
@@ -65,10 +66,20 @@ export function useChatEndPull({
   const openAction = useRef(onOpen);
   openAction.current = onOpen;
   const open = useCallback(() => openAction.current(), []);
+  const touchedPress = useRef<(() => void) | null>(null);
+  const setTouchedPress = useCallback((press: (() => void) | null) => {
+    touchedPress.current = press;
+  }, []);
+  const pressTouched = useCallback(() => {
+    const press = touchedPress.current;
+    touchedPress.current = null;
+    press?.();
+  }, []);
   const { dragging, atEnd, scrollOffset } = motion;
   const shift = useSharedValue(0);
   const touchStart = useSharedValue({ x: 0, y: 0, at: 0, moving: false });
-  const pullStart = useSharedValue(0);
+  const pullStart = useSharedValue({ x: 0, y: 0, travel: 0 });
+  const pullTravel = useSharedValue(0);
   const pulling = useSharedValue(false);
   const endOffset = useSharedValue<number | null>(null);
 
@@ -145,32 +156,39 @@ export function useChatEndPull({
           touchStart.set({ ...start, moving: true });
         }
         if (Math.abs(side) > ANDROID_CANCEL || up < -ANDROID_CANCEL) GestureStateManager.fail(event.handlerTag);
-        else if (up > ANDROID_START && atEnd.get()) GestureStateManager.activate(event.handlerTag);
+        else if (up > ANDROID_START && atEnd.get()) {
+          pullTravel.set(Math.hypot(up, side));
+          GestureStateManager.activate(event.handlerTag);
+        }
       },
       onActivate: (event) => {
         "worklet";
         pulling.set(true);
-        pullStart.set(event.translationY);
+        pullStart.set({ x: event.translationX, y: event.translationY, travel: pullTravel.get() });
       },
       onUpdate: (event) => {
         "worklet";
-        const travel = Math.max(0, pullStart.get() - event.translationY);
+        const start = pullStart.get();
+        const distance = Math.hypot(event.translationX - start.x, event.translationY - start.y);
+        pullTravel.set(Math.max(pullTravel.get(), start.travel + distance));
+        const travel = Math.max(0, start.y - event.translationY);
         const moved = ANDROID_BAND * (1 - 1 / ((travel * ANDROID_BAND_FACTOR) / ANDROID_BAND + 1));
         shift.set(moved);
         update(moved);
       },
-      onFinalize: () => {
+      onFinalize: (event) => {
         "worklet";
+        if (pulling.get() && !event.canceled && pullTravel.get() <= ANDROID_TAP_TRAVEL) scheduleOnRN(pressTouched);
         pulling.set(false);
         if (shift.get() > 0) shift.set(withSpring(0, ANDROID_SETTLE));
         release();
       },
     }),
-    [on, atEnd, update, release, shift, touchStart, pullStart, pulling],
+    [on, atEnd, update, release, shift, touchStart, pullStart, pullTravel, pulling, pressTouched],
   );
   const gesture = usePanGesture(config);
 
-  return { progress, armed, gesture, shift };
+  return { progress, armed, gesture, shift, setTouchedPress };
 }
 
 const MAX_RING_COLORS = 4;

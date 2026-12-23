@@ -362,6 +362,8 @@ export interface EmailSendCard {
   text: string;
 }
 
+type EmailSentBy = "person" | "countdown";
+
 type EmailSendPlan =
   | { kind: "result"; response: OpenBotToolResponse }
   | { kind: "confirm"; card: EmailSendCard; letter: EmailSendInput };
@@ -462,14 +464,17 @@ export class AgentEmailTools {
     );
   });
 
-  send(letter: EmailSendInput): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
+  send(
+    letter: EmailSendInput,
+    sentBy: EmailSentBy = "person",
+  ): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
     const email = this.email();
     if (!email) return Effect.fail({ cause: new Error(sourceText(FAILURE_KEYS.missing)) });
     return email.send(letter).pipe(
       Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
       Effect.flatMap((result) =>
         result.ok
-          ? Effect.succeed({ status: "sent", from: letter.from, to: letter.to.join(", ") })
+          ? Effect.succeed({ status: "sent", sentBy, from: letter.from, to: letter.to.join(", ") })
           : Effect.fail({ cause: new Error(sourceText(FAILURE_KEYS[result.error])) }),
       ),
     );
@@ -487,7 +492,7 @@ export class AgentEmailTools {
   ): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
     return this.sendsWithoutAsking(agentId).pipe(
       Effect.flatMap((allowed) =>
-        allowed ? this.send(letter) : Effect.fail({ cause: new Error(AUTOMATIC_SEND_OFF) }),
+        allowed ? this.send(letter, "countdown") : Effect.fail({ cause: new Error(AUTOMATIC_SEND_OFF) }),
       ),
     );
   }

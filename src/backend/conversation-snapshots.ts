@@ -446,6 +446,7 @@ function joinedReplyParts(reply: string, parts: readonly ConversationMessage[]):
     const shown = isQuietLine(joined.at(-1)?.text ?? "") ? joined.slice(0, -1) : joined;
     const separators = joinedReplySeparators(reply, shown);
     if (separators !== null && (separators > 0 || shown.length < joined.length)) return joined;
+    if ((joinedReplySeparators(reply, joined) ?? 0) > 0) return joined;
   }
   return [];
 }

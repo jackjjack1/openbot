@@ -43,6 +43,7 @@ export function dockMessage(message: AgentMessage): AgentDockMessage {
     body: message.body.slice(0, INPUT_LIMITS.messageText),
     attachments,
     ...(isDockVisualReply({ ...message, attachments }) ? { visual: true } : {}),
+    ...(message.streaming ? { streaming: true } : {}),
   };
 }
 

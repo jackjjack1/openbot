@@ -65,7 +65,12 @@ import {
   isLightboxImage,
 } from "./ImageLightbox";
 import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
-import { MarkdownMessageText, type MessageImageFile, messageImageFiles } from "./MarkdownMessageText";
+import {
+  MarkdownMessageText,
+  type MessageImageFile,
+  type MessagePages,
+  messageImageFiles,
+} from "./MarkdownMessageText";
 import { emptyEndedAnswerLabel } from "./new-message-tally";
 import { ReplyQuote } from "./ReplyQuote";
 import { ResultWave } from "./ResultWave";
@@ -290,6 +295,7 @@ export function MessageBody(props: {
   showFull?: boolean | undefined;
   open?: boolean | undefined;
   remoteContent?: boolean | undefined;
+  pages?: MessagePages | undefined;
 }) {
   const { t } = useText();
   const streamingBody = createStreamingBody(
@@ -317,7 +323,11 @@ export function MessageBody(props: {
   const fullText = () =>
     props.message.author === "agent" ? streamedBody() : (selectionInstruction()?.instruction ?? props.message.body);
   const longMessage = createMemo(
-    () => props.message.streaming !== true && !streamingBody.revealing() && fullText().length > LONG_MESSAGE_CHARACTERS,
+    () =>
+      props.message.streaming !== true &&
+      !streamingBody.revealing() &&
+      !props.pages?.ids.size &&
+      fullText().length > LONG_MESSAGE_CHARACTERS,
   );
   untrack(() => {
     if (props.message.streaming === true || streamingBody.revealing()) expandedLongMessages.add(props.message.id);
@@ -538,9 +548,8 @@ export function MessageBody(props: {
       }
     },
   );
-  const shownText = createMemo(() =>
-    longMessage() && !expanded() && props.showFull !== true ? messagePreview(fullText()) : fullText(),
-  );
+  const cut = () => longMessage() && !expanded() && props.showFull !== true;
+  const shownText = createMemo(() => (cut() ? messagePreview(fullText()) : fullText()));
   const streamingTailAfter = () => (streamingBody.animateTail() ? 0 : undefined);
   let messageContentResize: HTMLDivElement | undefined;
   let mediaBefore: HTMLDivElement | undefined;
@@ -694,6 +703,8 @@ export function MessageBody(props: {
             <ReplyQuote
               id={referenceTextId}
               body={referenced().body || t("chat.message.attachment")}
+              agentText={referenced().author === "agent"}
+              cut={referenced().streaming}
               agents={props.agents}
               skills={props.skills}
               attachments={referenced().attachments}
@@ -722,6 +733,7 @@ export function MessageBody(props: {
                 <MarkdownMessageText
                   body={shownText()}
                   agentReply={props.message.author === "agent"}
+                  cut={cut()}
                   agents={props.agents}
                   skills={props.skills}
                   attachments={props.message.attachments}
@@ -734,6 +746,7 @@ export function MessageBody(props: {
                   onOpenWorkspaceFile={props.onOpenWorkspaceFile}
                   onOpenQuote={props.onOpenQuote}
                   onOpenTag={props.onOpenTag}
+                  pages={props.pages}
                   streaming={streamingBody.revealing()}
                   streamingTailAfter={streamingTailAfter()}
                   remoteContent={props.remoteContent}

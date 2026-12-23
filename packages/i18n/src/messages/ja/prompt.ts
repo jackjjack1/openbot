@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "回答を送信しました",
   "prompt.question.skipped": "スキップしました",
   "prompt.question.privateAnswer": "非公開の回答",
+  "prompt.question.copyUnsent": "未送信の回答をコピー",
   "prompt.question.next": "次へ",
   "prompt.question.cancel": "質問をキャンセル",
   "prompt.question.privatePlaceholder": "非公開の回答を入力してください",

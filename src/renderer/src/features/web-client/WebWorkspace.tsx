@@ -409,6 +409,7 @@ import { requestDashboardPage } from "../dashboard/dashboard-pages-store";
 import type { DashboardPort } from "../dashboard/dashboard-port";
 import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { requestEmailThread, setEmailLinkOpener } from "../email/email-link-requests";
+import { createEmailNotice } from "../email/email-notice";
 import type { FilesPort } from "../files/files-port";
 import { hostedPlanStorageGb, LIBRARY_FILES_INPUT, prefetchStorageUsage } from "../files/storage-usage";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
@@ -728,6 +729,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       controller.setConversationErrors({});
       controller.setChannelDrafts({});
       controller.setThreadDrafts({});
+      controller.clearTypedPromptAnswers();
       const editAgentId = untrack(controller.editingAgentId);
       const editServerId = untrack(controller.editingServerId);
       if (!revoked && editAgentId && editServerId) {
@@ -1721,6 +1723,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (unsupported) setHostPage(null);
     },
   );
+  const emailNotice = createEmailNotice({
+    serverId: () => (emailSupported() ? emailServerId() : undefined),
+    host: () => emailHost,
+    pageOpen: () => page() === "email",
+  });
   function emailRailAction(): ((button: HTMLElement) => void) | undefined {
     if (!emailSupported()) return undefined;
     return (button) => {
@@ -3311,7 +3318,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   const usageLimitsShown = () => workspace.state.capabilities.includes(AGENT_USAGE_LIMIT_CAPABILITY);
   const usageLimited = (choice: AgentModelChoice) => hostUsageLimits()?.usageLimited(choice) === true;
-  const providerFailed = (choice: AgentModelChoice) => hostUsageLimits()?.providerFailed(choice) === true;
+  const providerFailed = (choice: AgentModelChoice) =>
+    hostUsageLimits()?.providerFailed(choice, workspace.state.selectedId) === true;
   const usageLimitAskFor = usageLimitAskFrom({
     available: (agentId) => usageLimitsShown() && deletesAnyAgentMessage(agentId),
     rememberable: () => serverCanAdminister(server(), "agent-backup-models-v1"),
@@ -3868,6 +3876,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}
               onEmail={emailRailAction()}
+              emailNotice={emailNotice()}
               onDashboard={dashboardRailAction()}
               onUsage={(button) => {
                 const id = server()?.id;

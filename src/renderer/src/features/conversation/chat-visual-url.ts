@@ -1,4 +1,6 @@
-import { CHAT_VISUAL_PAGE_LIMIT, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
+import { CHAT_VISUAL_PAGE_LIMIT, chatVisualReply, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
+import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import type { AgentMessage } from "@openbot/ui/data";
 
 export function chatVisualPageUrl(previewUrl: string | null | undefined): string | undefined {
   if (!previewUrl) return undefined;
@@ -23,4 +25,17 @@ export function htmlFilePageHtml(
   if (attachment && !isChatVisualMimeType(attachment.mimeType)) return undefined;
   if (!isChatVisualMimeType(preview.mimeType)) return undefined;
   return new TextDecoder().decode(preview.bytes);
+}
+
+export interface ChatVisualPage {
+  attachment: AttachmentSummary;
+  height?: number;
+}
+
+export function shownVisualReply(
+  message: AgentMessage,
+  loadPage: ((attachment: AttachmentSummary) => Promise<string>) | undefined,
+): ChatVisualPage | null {
+  const visual = chatVisualReply(message);
+  return visual && (chatVisualPageUrl(visual.attachment.previewUrl) || loadPage) ? visual : null;
 }

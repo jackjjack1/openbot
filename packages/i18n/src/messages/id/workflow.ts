@@ -75,6 +75,7 @@ export const messages = {
   "workflow.node.result.title": "Hasil",
   "workflow.node.result.copy": "Salin hasil",
   "workflow.node.result.empty": "Tidak ada keluaran",
+  "workflow.node.result.inputShortened": "Masukan terlalu panjang. Langkah ini tidak menerima semuanya.",
   "workflow.node.result.yes": "Ya",
   "workflow.node.result.no": "Tidak",
   "workflow.node.result.list": "Hasil",

@@ -6,6 +6,14 @@ export const messages = {
   "error.mcp.linkOwner":
     "Nie można połączyć tych serwerów. Sprawdź, czy oba opublikowano na tym samym koncie właściciela.",
   "error.mcp.linkCheckFailed": "OpenBot nie mógł sprawdzić kont serwerów. Spróbuj ponownie później.",
+  "error.mcp.linkCallNotSent":
+    "Wywołanie nie zostało wykonane, ponieważ ten serwer nie mógł połączyć się z powiązanym serwerem. Można bezpiecznie spróbować ponownie. Jeśli problem się powtarza, sprawdź, czy drugi serwer jest online i nadal jest powiązany w „Server links”.",
+  "error.mcp.linkCallUnconfirmed":
+    "Odpowiedź powiązanego serwera nie dotarła. Działanie mogło zostać ukończone. Najpierw sprawdź jego wynik. Jeśli nie zostało wykonane, powtórz wywołanie z tym samym requestId.",
+  "error.mcp.linkCallUnlinked":
+    "Wywołanie nie zostało wykonane, ponieważ drugi serwer nie jest już powiązany z tym serwerem. Można ponownie włączyć powiązanie w „Server links”.",
+  "error.mcp.linkDataTooLarge":
+    "Żądanie lub jego odpowiedź są za duże dla powiązania serwerów. Wysyłaj lub odczytuj mniej danych w jednym wywołaniu. Jeśli wywołanie wprowadza zmianę, najpierw sprawdź jego wynik.",
   "error.mcp.redirectByName": "Ten adres nie jest osiągalny po nazwie.",
   "error.mcp.redirectNotSignIn": "Ten adres nie jest częścią logowania.",
   "error.mcp.redirectRefused": "Logowanie zostało odrzucone. Wróć do OpenBot i spróbuj ponownie.",

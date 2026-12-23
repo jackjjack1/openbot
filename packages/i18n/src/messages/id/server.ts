@@ -97,6 +97,7 @@ export const messages = {
   "server.connection.panelsFailed": "Beberapa panel ruang kerja gagal dimuat. Coba lagi.",
   "server.connection.retry": "Coba lagi",
   "server.connection.manage": "Buka pengaturan",
+  "server.connection.switchAccount": "Ganti akun",
   "server.connection.restored": "Koneksi ke {name} pulih",
   "server.connection.details": "Detail",
   "server.status.steps": "Langkah koneksi",

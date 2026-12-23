@@ -1,8 +1,9 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { routineRunDetails } from "@openbot/team-client/agent-tasks";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -21,6 +22,7 @@ import { useThreadWaits } from "@/features/workspace/components/use-live-workspa
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { loadNewestTaskConversation } from "@/features/workspace/model/task-cache";
+import { InlineAction } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 import {
   CalendarCheck,
@@ -43,6 +45,7 @@ import {
 } from "./chat-activity-line";
 import { ChatMarkdown } from "./chat-markdown";
 import { Spinner } from "./chat-subagents";
+import { useKeptOpen } from "./use-kept-open";
 
 const ROUTINE_MARKER_ICONS: Record<RoutineMarkerEvent, OpenBotIcon> = {
   created: CalendarPlus,
@@ -138,7 +141,7 @@ export function RoutineMarkerRow({ message }: { message: RoutineMarker }) {
       {open ? (
         <View className="gap-2 ps-5 pe-1 pt-1">
           {answers.map((answer) => (
-            <ChatMarkdown key={answer.id} body={answer.body} color={colors.name} compact finished />
+            <ChatMarkdown key={answer.id} body={answer.body} color={colors.name} compact finished agentReply />
           ))}
         </View>
       ) : null}
@@ -163,7 +166,7 @@ function RoutineRunRow({
   const { loadAgentTasks, loadArchivedRoutineTask, loadAgentTaskConversation, controlAgentTask, stopRoutineRun } =
     useMobileWorkspaceActions();
   const available = chat.canReadRuns;
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useKeptOpen(`routine-run:${card.runId}`, false);
   const [stopping, setStopping] = useState(false);
   const [opening, setOpening] = useState(false);
   const recent = useQuery({
@@ -246,8 +249,14 @@ function RoutineRunRow({
       setOpening(false);
     }
   };
+  const question = prompt?.question && !prompt.isSecret ? prompt.question : null;
+  const progress = running && !needsAttention ? task?.progress : null;
+  const shownDetails = expanded ? details : undefined;
+  const answer = message.event === "succeeded" || message.event === "failed" ? shownDetails?.answer : undefined;
+  const canOpen = available && !!taskId && (expanded || needsAttention);
+  const showsStop = available && canStop;
   return (
-    <View className="my-1 gap-2 rounded-2xl border border-border bg-surface p-3">
+    <View>
       <ChatActivityLine
         icon={<MarkerIcon event={message.event} colors={colors} />}
         label={t(message.label)}
@@ -262,44 +271,43 @@ function RoutineRunRow({
             }
           : {})}
       />
-      {prompt?.question && !prompt.isSecret ? (
-        <Typography.Paragraph type="body-sm" numberOfLines={3}>
-          {prompt.question}
-        </Typography.Paragraph>
-      ) : null}
-      {running && !needsAttention && task?.progress ? (
-        <Typography.Paragraph type="body-sm" className="text-text-secondary" numberOfLines={2}>
-          {task.progress}
-        </Typography.Paragraph>
-      ) : null}
-      {expanded && details ? (
-        <View className="gap-1">
-          <Typography.Paragraph type="body-sm" numberOfLines={4}>
-            {details.instruction}
-          </Typography.Paragraph>
-          {details.steps.map((step) => (
-            <Typography.Paragraph key={step.id} type="body-xs" className="text-text-muted" numberOfLines={2}>
+      {question || progress || shownDetails || canOpen || showsStop ? (
+        <View className="gap-1 ps-6 pe-1">
+          {question ? (
+            <Typography.Paragraph type="body-sm" numberOfLines={3}>
+              {question}
+            </Typography.Paragraph>
+          ) : null}
+          {progress ? (
+            <Typography.Paragraph type="body-xs" numberOfLines={2} style={{ color: colors.name }}>
+              {progress}
+            </Typography.Paragraph>
+          ) : null}
+          {shownDetails ? (
+            <Typography.Paragraph type="body-xs" numberOfLines={3} style={{ color: colors.muted }}>
+              {shownDetails.instruction.replace(/\s+/gu, " ").trim()}
+            </Typography.Paragraph>
+          ) : null}
+          {shownDetails?.steps.map((step) => (
+            <Typography.Paragraph key={step.id} type="body-xs" numberOfLines={1} style={{ color: colors.dim }}>
               {step.text}
             </Typography.Paragraph>
           ))}
-          {(message.event === "succeeded" || message.event === "failed") && details.answer ? (
-            <Typography.Paragraph type="body-sm" numberOfLines={4}>
-              {details.answer}
-            </Typography.Paragraph>
+          {answer ? (
+            <ChatMarkdown body={cleanAgentMessageText(answer)} color={colors.name} compact finished agentReply />
           ) : null}
-        </View>
-      ) : null}
-      {available && (canStop || (taskId && expanded)) ? (
-        <View className="flex-row flex-wrap items-center gap-2">
-          {taskId && (expanded || needsAttention) ? (
-            <Button size="sm" variant="secondary" isDisabled={opening} onPress={() => void open()}>
-              <Button.Label>{action}</Button.Label>
-            </Button>
-          ) : null}
-          {canStop ? (
-            <Button size="sm" variant="ghost" isDisabled={stopping} onPress={() => void stop()}>
-              <Button.Label className="text-danger-text">{t("mobile.workflow.run.stop")}</Button.Label>
-            </Button>
+          {canOpen || showsStop ? (
+            <View className="flex-row flex-wrap items-center gap-4">
+              {canOpen ? <InlineAction label={action} disabled={opening} onPress={() => void open()} /> : null}
+              {showsStop ? (
+                <InlineAction
+                  danger
+                  label={t("mobile.workflow.run.stop")}
+                  disabled={stopping}
+                  onPress={() => void stop()}
+                />
+              ) : null}
+            </View>
           ) : null}
         </View>
       ) : null}

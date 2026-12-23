@@ -146,7 +146,10 @@ function publicCandidates(candidates: number): CandidateReport {
 class SilentHostBridge extends TeamWebRtcBridge {
   answeredConnects = 0;
 
-  constructor(readonly remoteCandidateReports: readonly CandidateReport[]) {
+  constructor(
+    readonly remoteCandidateReports: readonly CandidateReport[],
+    readonly hostAway: boolean,
+  ) {
     super();
   }
 
@@ -160,6 +163,7 @@ class SilentHostBridge extends TeamWebRtcBridge {
         this.emit("signalReady", input.peerId);
         for (const { candidates, privateOnly } of this.remoteCandidateReports)
           this.emit("remoteCandidates", input.peerId, candidates, privateOnly);
+        if (this.hostAway) this.emit("hostWaiting", input.peerId, true);
         this.answeredConnects += 1;
       });
     });
@@ -209,14 +213,23 @@ const cipher = {
 const centralAccount = { createTeamAuthTicket: unused, getEmail: () => "e2e@example.invalid" };
 const root = await mkdtemp(join(tmpdir(), "openbot-remote-connect-timeout-text-"));
 
-async function makeClient(name: string, remoteCandidateReports: readonly CandidateReport[]) {
+interface ClientOptions {
+  hostAway?: boolean;
+  ownerSignedOutHere?: boolean;
+}
+
+async function makeClient(
+  name: string,
+  remoteCandidateReports: readonly CandidateReport[],
+  { hostAway = false, ownerSignedOutHere = false }: ClientOptions = {},
+) {
   mkdirSync(join(root, name), { recursive: true });
   const hostId = randomUUID();
   const keys = generateKeyPairSync("ed25519", {
     publicKeyEncoding: { type: "spki", format: "pem" },
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
   });
-  const bridge = new SilentHostBridge(remoteCandidateReports);
+  const bridge = new SilentHostBridge(remoteCandidateReports, hostAway);
   const transport = new TeamWebRtcClientTransport({
     bridge,
     listHosts: () =>
@@ -260,6 +273,7 @@ async function makeClient(name: string, remoteCandidateReports: readonly Candida
     appVersion: APP_VERSION,
     webrtcTransport: transport,
     getLocalHostId: () => null,
+    isOwnerSignedOutHere: (serverId) => ownerSignedOutHere && serverId === hostId,
   });
   await runCauseEffect(manager.initialize());
   await runCauseEffect(manager.awaitHostDirectory());
@@ -269,15 +283,35 @@ async function makeClient(name: string, remoteCandidateReports: readonly Candida
     const entry = manager.list().find((server) => server.id === hostId);
     return { state: entry?.state ?? null, issue: entry?.issue?.message ?? null };
   };
-  return { bridge, manager, status };
+  const retryError = async () => {
+    let message: string | null = null;
+    const retry = runCauseEffect(manager.retryConnection(hostId)).then(
+      () => {
+        message = "";
+      },
+      (error: unknown) => {
+        message = error instanceof Error ? error.message : String(error);
+      },
+    );
+    await settle();
+    if (message === null) await advance(CONNECT_LIMIT_MS + 1_000);
+    await retry;
+    return message;
+  };
+  return { bridge, manager, status, retryError };
 }
 
 type Client = Awaited<ReturnType<typeof makeClient>>;
 const clients: Client[] = [];
 
-async function timeoutText(name: string, remoteCandidateReports: readonly CandidateReport[]) {
-  const client = await makeClient(name, remoteCandidateReports);
+async function openClient(name: string, reports: readonly CandidateReport[], options?: ClientOptions) {
+  const client = await makeClient(name, reports, options);
   clients.push(client);
+  return client;
+}
+
+async function timeoutText(name: string, remoteCandidateReports: readonly CandidateReport[]) {
+  const client = await openClient(name, remoteCandidateReports);
   await until(() => (client.bridge.answeredConnects > 0 ? true : null), "the host answer of the first connect");
   await advance(CONNECT_LIMIT_MS + 1_000);
   return until(() => client.status().issue, "the connect timeout issue");
@@ -318,6 +352,35 @@ try {
     const issue = await timeoutText("no-report", []);
     assert.equal(issue, sourceText("error.remote.iceFailed"));
     return { issue };
+  });
+
+  await step("an offline server of a signed-out owner on this computer names the owner", async () => {
+    const client = await openClient("owner-signed-out", [], { hostAway: true, ownerSignedOutHere: true });
+    const issue = await until(() => client.status().issue, "the offline issue");
+    const retry = await client.retryError();
+    assert.equal(issue, sourceText("error.remote.ownerSignedOutHere"));
+    assert.equal(retry, sourceText("error.remote.ownerSignedOutHere"));
+    return { issue, retry };
+  });
+
+  await step("another failure of that server keeps its own cause", async () => {
+    const client = await openClient("owner-signed-out-no-path", [publicCandidates(4)], { ownerSignedOutHere: true });
+    await until(() => (client.bridge.answeredConnects > 0 ? true : null), "the host answer of the first connect");
+    await advance(CONNECT_LIMIT_MS + 1_000);
+    const issue = await until(() => client.status().issue, "the connect timeout issue");
+    const retry = await client.retryError();
+    assert.equal(issue, sourceText("error.remote.iceFailed"));
+    assert.equal(retry, sourceText("error.remote.iceFailed"));
+    return { issue, retry };
+  });
+
+  await step("an offline server on another computer keeps the offline text", async () => {
+    const client = await openClient("other-computer", [], { hostAway: true });
+    const issue = await until(() => client.status().issue, "the offline issue");
+    const retry = await client.retryError();
+    assert.equal(issue, sourceText("error.remote.hostOffline"));
+    assert.equal(retry, sourceText("error.remote.hostOffline"));
+    return { issue, retry };
   });
 
   report.passed = true;
