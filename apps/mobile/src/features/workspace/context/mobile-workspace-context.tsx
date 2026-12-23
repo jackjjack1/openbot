@@ -256,6 +256,7 @@ import {
   retainLocationAlwaysAllowed,
 } from "@/features/chat/model/location-always-allowed";
 import { deleteServerSideQuestions } from "@/features/chat/model/side-questions";
+import { forgetDashboardViews, retainDashboardViews } from "@/features/dashboard/model/dashboard-selection";
 import { publishEmailEvent } from "@/features/email/model/email-events";
 import { useLiveActivity } from "@/features/live-activity/use-live-activity";
 import { AppBadgeSync } from "@/features/push-notifications/app-badge-sync";
@@ -913,6 +914,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       forgetSignalHomes(serverIds);
       forgetMcpSignInReturns(serverIds);
       forgetSavedPlanLimits(serverIds);
+      forgetDashboardViews(serverIds);
       setSidebarByServer((current) => withoutKeys(current, serverIds));
       setHostHidden((current) => withoutKeys(current, serverIds));
       hostColors.current = withoutKeys(hostColors.current, serverIds);
@@ -959,6 +961,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           retainSignalHomes,
           retainMcpSignInReturns,
           retainSavedPlanLimits,
+          retainDashboardViews,
         ])
           retain(ids);
         for (const host of hosts) removedServers.current.delete(host.hostId);
@@ -1666,10 +1669,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       openingChat = false,
     ) => {
       const generation = loadGeneration.current;
+      const readLive = async () => (serverId ? syncCollections.conversationLogs.read(serverId, agentId) : null);
       const page = await conversationStore.loadLatest(
         agentId,
         async () =>
-          (serverId ? await syncCollections.conversationLogs.read(serverId, agentId) : null) ??
+          (await readLive()) ??
           request(
             "GET",
             feedbackChatPath(
@@ -1685,6 +1689,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         () => generation === loadGeneration.current && Boolean(serverId) && !removedServers.current.has(serverId ?? ""),
         refresh,
         attach,
+        readLive,
       );
       refreshUnsettledRows(agentId, serverId);
       if (serverId && generation === loadGeneration.current) persistServer(serverId);
@@ -1787,7 +1792,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         const path = TEAM_API_ROUTES.agent.conversationPage(id);
         const limit = visible ? latestPageSize(id) : READ_LATEST_PAGE_SIZE;
         const fetchPage = () => client.request("GET", `${path}?limit=${limit}`, decodeConversationPage);
-        return conversationStore.loadLatest(id, fetchPage, context.isCurrent, visible).catch(() => null);
+        const readLive = () => syncCollections.conversationLogs.read(serverId, id);
+        return conversationStore
+          .loadLatest(id, fetchPage, context.isCurrent, visible, false, readLive)
+          .catch(() => null);
       };
 
       async function prefetch() {
@@ -1830,7 +1838,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       }
       trackUntilSettled(serverLoads.current, refresh());
     },
-    [channelStore, conversationStore, persistServer, latestPageSize],
+    [channelStore, conversationStore, persistServer, latestPageSize, syncCollections],
   );
 
   const loadServer = useCallback(
@@ -2180,6 +2188,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           queryKeys.chatMediaFiles(hostId),
           queryKeys.chatAttachments(hostId),
           queryKeys.chatAttachmentCopies(hostId),
+          queryKeys.widgetRoutines(queryScope, hostId),
         ])
           void queryClient.refetchQueries(
             {
@@ -2209,6 +2218,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       limitFirstConnection,
       backgroundRefreshStatus,
       queryClient,
+      queryScope,
       resendFailedReads,
     ],
   );
@@ -2575,7 +2585,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         void queryClient.cancelQueries({ queryKey }).then(() => queryClient.setQueryData(queryKey, snapshot));
       },
       conversationLog: (serverId, agentId) => {
-        if (kept(serverId) && conversationStore.get(agentId) && conversationStore.invalidate(agentId))
+        if (kept(serverId) && conversationStore.acceptsLiveChange(agentId))
           void loadConversation(agentId, serverId, true).catch(() => undefined);
       },
     };

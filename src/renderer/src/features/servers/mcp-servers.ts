@@ -83,6 +83,10 @@ export function mcpFailureKind(sourceText: string): McpFailureKind {
   return (key && FAILURE_KINDS[key]) || "other";
 }
 
+export function isMcpRegistrationRefused(sourceText: string): boolean {
+  return matchingSourceKeys(sourceText)[0] === "error.backend.mcpRegistrationRefused";
+}
+
 export function isMcpSignInOnHost(sourceText: string): boolean {
   return matchingSourceKeys(sourceText)[0] === "error.backend.mcpSignInOnHost";
 }

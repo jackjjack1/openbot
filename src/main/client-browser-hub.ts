@@ -4,6 +4,7 @@ import {
   CLIENT_BROWSER_EVENT,
   CLIENT_BROWSER_LIMITS,
   CLIENT_BROWSER_PRESENCE_TTL_MS,
+  type ClientBrowserAddedCommand,
   type ClientBrowserAnswer,
   type ClientBrowserCommand,
   type ClientBrowserCommandEvent,
@@ -29,6 +30,7 @@ function chromeKey(sessionId: string): string {
 interface Presence {
   memberId: string;
   tabs: ClientTab[];
+  commands: readonly ClientBrowserAddedCommand[];
   order: number;
   expiry: ReturnType<typeof setTimeout>;
   reconnecting: ReturnType<typeof setTimeout> | null;
@@ -84,6 +86,7 @@ export class ClientBrowserHub implements ClientBrowser {
     this.#presence.set(sessionId, {
       memberId,
       tabs: presence.tabs,
+      commands: presence.commands ?? [],
       order: kept?.order ?? ++this.#order,
       expiry,
       reconnecting: null,
@@ -142,6 +145,7 @@ export class ClientBrowserHub implements ClientBrowser {
     const chromes = this.#sessions(memberId).map(({ sessionId, presence }) => ({
       chrome: chromeKey(sessionId),
       tabs: presence.tabs,
+      commands: presence.commands,
     }));
     return chromes.length ? chromes : null;
   }

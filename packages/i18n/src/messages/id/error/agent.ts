@@ -132,6 +132,8 @@ export const messages = {
     "{provider} berkali-kali mengulangi langkah yang gagal sehingga OpenBot menghentikan giliran ini. Kirim ulang pesan atau pilih model lain.",
   "error.agent.repeatedStepStopped":
     "{provider} mengulangi langkah yang sama berkali-kali sehingga OpenBot menghentikan giliran ini. Kirim ulang pesan atau pilih model lain.",
+  "error.agent.repetitionStopped":
+    "{provider} terus-menerus menulis teks yang sama sehingga OpenBot menghentikan giliran ini. Kirim ulang pesan atau pilih model lain.",
   "error.agent.answerCutOff":
     "Agen berhenti sebelum menyelesaikan jawabannya sehingga jawaban tidak lengkap. Kirim ulang pesan.",
   "error.agent.compactionConnectionLost":

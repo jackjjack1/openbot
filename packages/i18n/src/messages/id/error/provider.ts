@@ -20,6 +20,8 @@ export const messages = {
   "error.provider.acpServerLostEnded": "Koneksi {provider} terputus sehingga OpenBot mengakhiri prosesnya.",
   "error.provider.acpModelLimited":
     "{provider} tidak dapat menjalankan model ini saat ini. Coba lagi sebentar lagi, atau pilih model lain.",
+  "error.provider.acpStopUnfinished":
+    "{provider} tidak menyelesaikan giliran yang dihentikan sehingga OpenBot mengakhiri prosesnya.",
   "error.provider.acpSettingsTimedOut": "{provider} tidak merespons tepat waktu. Coba lagi sebentar lagi.",
   "error.provider.acpPlanUsedUp":
     "Menurut {provider}, kuota paket Anda sudah habis. Pilih model lain atau tingkatkan paket {provider} Anda.",
@@ -237,6 +239,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "Codex di komputer ini menggunakan penyedia model lain yang tidak menggunakan akun ChatGPT atau kunci API OpenAI. Agen ChatGPT kini dapat menggunakan penyedia itu. Untuk menggunakan akun ChatGPT Anda, kembalikan pengaturan penyedia model Codex ke OpenAI.",
   "error.provider.signInExpired": "Sesi masuk {provider} Anda kedaluwarsa. Masuk lagi untuk melanjutkan.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude tidak dapat memperbarui sesi masuknya karena foldernya {path} tidak tersedia. Hubungkan drive yang berisi folder ini, atau ganti nama tautannya agar Claude dapat membuat folder baru. Lalu coba lagi.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude tidak dapat memperbarui sesi masuknya karena tidak dapat menulis ke foldernya {path}. Beri akun pengguna Anda akses tulis ke folder ini, lalu kirim pesan Anda lagi.",
   "error.provider.cliActivateFailed": "OpenBot gagal mengaktifkan CLI terkelola.",
   "error.provider.noMainlandChinaSignIn": "{provider} tidak menyediakan metode masuk untuk Tiongkok daratan.",
   "error.provider.cliNewVersionNotStarted": "Versi baru gagal dimulai.",
@@ -364,6 +370,8 @@ export const messages = {
     "{provider} menjalankan beberapa langkah, lalu mengakhiri giliran tanpa jawaban. Tanyakan kepada agen apa yang telah dilakukannya sebelum mengirim ulang permintaan yang sama.",
   "error.provider.stepsWithoutAnswer":
     "{provider} menjalankan beberapa langkah tetapi tidak menjawab. Tanyakan kepada agen apa yang telah dilakukannya sebelum mencoba lagi.",
+  "error.provider.routineNoReport":
+    "{provider} menjalankan beberapa langkah tetapi tidak mengirim laporan. Buka pelaksanaan untuk melihat tindakan agen sebelum menjalankan rutinitas lagi.",
   "error.provider.acpRefusedNoReason": "{provider} berhenti tanpa jawaban. Kirim ulang pesan.",
   "error.provider.channelNoAnswer":
     "{provider} mengakhiri giliran tanpa jawaban. Di saluran, klik Lanjutkan untuk menjalankan tugas lagi atau Alihkan untuk memberikannya kepada anggota lain.",
@@ -505,6 +513,8 @@ export const messages = {
   "error.provider.usageLimitReached": "Akun mencapai batas penggunaan.",
   "error.provider.claudeContextFull":
     "Obrolan ini terlalu panjang untuk Claude. OpenBot memulai sesi Claude Code baru dengan riwayat obrolan. Coba lagi.",
+  "error.provider.claudeCompactionStopped":
+    "Claude berulang kali memadatkan obrolan ini, tetapi tetap terlalu penuh. Pesan berikutnya memulai sesi Claude baru. Agen mungkin melupakan detail, jadi ulangi hal penting. Jika terjadi lagi dan model mendukung, perbesar “Padatkan obrolan saat mencapai” di Pengaturan server → Penyedia.",
   "error.provider.codexContextFull":
     "Obrolan ini terlalu panjang untuk {provider}. OpenBot memulai sesi {provider} baru dengan riwayat obrolan terbaru. Kirim ulang pesan Anda. Jika pesan ini muncul lagi, buka pengaturan agen dan mulai obrolan baru.",
   "error.provider.codexContextRestarted":
@@ -581,6 +591,8 @@ export const messages = {
     "OpenCode menolak permintaan tanpa memberikan alasan. Ini dapat terjadi pada obrolan panjang atau setelah pergantian model. OpenBot memulai sesi OpenCode baru dengan riwayat obrolan. Coba lagi. Jika kesalahan berlanjut, pilih model lain atau tingkat upaya lebih rendah.",
   "error.provider.opencodeInputRefused":
     "Model menolak isi obrolan ini tanpa memberikan alasan. Penyebabnya mungkin file dalam obrolan, seperti PDF atau gambar. OpenBot memulai sesi OpenCode baru dengan riwayat obrolan. Kirim ulang pesan tanpa file atau pilih model lain.",
+  "error.provider.opencodeImageRequestCancelled":
+    "Penyedia model menghentikan permintaan dengan gambar Anda tanpa memberikan alasan. OpenBot melanjutkan obrolan ini tanpa gambar tersebut. Kirim ulang pesan tanpa gambar atau pilih model yang dapat membaca gambar.",
   "error.provider.opencodeCompactionFailed":
     "Model gagal merangkum obrolan panjang ini untuk menyediakan ruang di jendela konteksnya. OpenBot memulai sesi OpenCode baru dengan riwayat obrolan. Coba lagi. Jika kesalahan berlanjut, pilih model yang lebih canggih.",
   "error.provider.museMcpStartupFault":
@@ -708,6 +720,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "Akun {provider} ini sudah terhubung.",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google masuk dengan akun {provider} yang sudah terhubung. Google menggunakan akun yang aktif di browser web Anda. Untuk menambahkan akun lain, pilih Tambahkan akun dengan kode, lalu pilih akun di halaman Google.",
+  "error.provider.accountNeedsSignIn":
+    "Akun {provider} ini sudah ada di daftar ({account}), tetapi perlu masuk lagi. Pilih Masuk lagi pada akun itu di Pengaturan server → Penyedia.",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google masuk dengan akun {provider} yang sudah ada di daftar ({account}), tetapi perlu masuk lagi. Pilih Masuk lagi pada akun itu. Untuk menambahkan akun lain, pilih Tambahkan akun dengan kode, lalu pilih akun di halaman Google.",
   "error.provider.accountDefault": "Akun {provider} pertama tidak dapat dihapus.",
   "error.provider.accountUsesKey":
     "Akun {provider} ini menggunakan kunci API yang tersimpan dan tidak memiliki sesi masuk. Ubah kunci di Pengaturan server → Penyedia.",

@@ -77,6 +77,7 @@ export const messages = {
   "workflow.node.result.title": "結果",
   "workflow.node.result.copy": "結果をコピー",
   "workflow.node.result.empty": "出力なし",
+  "workflow.node.result.inputShortened": "入力が長すぎました。このステップは入力の一部しか受け取っていません。",
   "workflow.node.result.yes": "はい",
   "workflow.node.result.no": "いいえ",
   "workflow.node.result.list": "結果",

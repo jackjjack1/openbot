@@ -140,6 +140,7 @@ export const messages = {
     other: "Пропущено более {count}: не запущено в запланированное время",
   },
   "routine.history.ranLate": "Запущено с опозданием в {time}",
+  "routine.history.nothingNew": "Ничего нового",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Запросы вебхука загрузить не удалось.",
   "routine.card.running": {

@@ -5,6 +5,14 @@ export const messages = {
   "error.mcp.publicAddressUnavailable": "공개 HTTPS 주소가 준비되지 않았습니다. 1분 후에 다시 시도하세요.",
   "error.mcp.linkOwner": "서버를 연결할 수 없습니다. 두 서버가 같은 소유자 계정에 게시되었는지 확인하세요.",
   "error.mcp.linkCheckFailed": "OpenBot에서 서버 계정을 확인할 수 없습니다. 나중에 다시 시도하세요.",
+  "error.mcp.linkCallNotSent":
+    "이 서버가 연결된 서버에 접속할 수 없어 호출이 실행되지 않았습니다. 다시 시도해도 안전합니다. 문제가 계속되면 상대 서버가 온라인이고 ‘Server links’에서 여전히 연결되어 있는지 확인하세요.",
+  "error.mcp.linkCallUnconfirmed":
+    "연결된 서버의 응답이 도착하지 않았습니다. 작업이 완료되었을 수 있습니다. 먼저 결과를 확인하세요. 실행되지 않았다면 같은 requestId로 호출을 반복하세요.",
+  "error.mcp.linkCallUnlinked":
+    "상대 서버가 더 이상 이 서버와 연결되어 있지 않아 호출이 실행되지 않았습니다. ‘Server links’에서 연결을 다시 켤 수 있습니다.",
+  "error.mcp.linkDataTooLarge":
+    "요청 또는 응답이 서버 연결에서 처리하기에 너무 큽니다. 한 번의 호출에서 보내거나 읽는 데이터를 줄이세요. 변경하는 호출이라면 먼저 결과를 확인하세요.",
   "error.mcp.redirectByName": "이 주소는 이름으로 접근할 수 없어요.",
   "error.mcp.redirectNotSignIn": "이 주소는 로그인 과정에 속하지 않아요.",
   "error.mcp.redirectRefused": "로그인이 거부되었어요. OpenBot으로 돌아가 다시 시도해 주세요.",

@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "ブラウザのタブを共有",
   "extension.browser.shareTabsDescription":
     "開いているタブのタイトルとクエリパラメーターを除いたアドレスをエージェントに表示し、タブを使う前に確認します。",
+  "extension.browser.action.select": "{detail} でオプションを選択",
   "extension.signIn.withApp": "OpenBot アプリに送信",
   "extension.signIn.appDescription": "コンピューターとスマートフォンの OpenBot にサインインリクエストを送信します。",
   "extension.signIn.email": "メールアドレス",

@@ -8,12 +8,12 @@ import { type AccessibilityActionInfo, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
 import { cardAgeText, useMinuteClock } from "@/features/dashboard/model/card-age";
-import { ChartView, chartScrolls } from "@/shared/components/chart-view";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { Check, Ellipsis, RefreshCw, TriangleAlert } from "@/shared/ui/icons";
+import { DashboardChart, DashboardChartToggle } from "./dashboard-chart";
 import { DashboardNumbers, DashboardStat } from "./dashboard-number";
 
 const CHART_HEIGHT = 200;
@@ -36,17 +36,6 @@ export interface DashboardCardActions {
 
 function chartHeight(card: DashboardCard) {
   return card.rows >= 3 ? TALL_CHART_HEIGHT : CHART_HEIGHT;
-}
-
-function ChartUnavailable({ height }: { height: number }) {
-  const { t } = useText();
-  return (
-    <View className="justify-center" style={{ height }}>
-      <Typography.Paragraph className="text-muted">
-        {t("mobile.server.dashboard.chartUnavailable")}
-      </Typography.Paragraph>
-    </View>
-  );
 }
 
 function CardRefresh({ card, title, actions }: { card: DashboardCard; title: string; actions: DashboardCardActions }) {
@@ -178,11 +167,13 @@ function CardHeader({
   actions,
   showSource,
   titleAccessibility,
+  children,
 }: {
   card: DashboardCard;
   title: string;
   actions: DashboardCardActions;
   showSource: boolean;
+  children: ReactNode;
   titleAccessibility: CardTitleAccessibility | undefined;
 }) {
   const { t } = useText();
@@ -207,13 +198,22 @@ function CardHeader({
         ) : null}
         <CardAge updatedAt={card.updatedAt} />
       </View>
+      {children}
       <CardRefresh card={card} title={title} actions={actions} />
       {actions.canAct ? <CardMenu card={card} actions={actions} /> : null}
     </View>
   );
 }
 
-function CardBody({ card, chart }: { card: DashboardCard; chart: ChatChartSpec | null }) {
+function CardBody({
+  card,
+  chart,
+  showTable,
+}: {
+  card: DashboardCard;
+  chart: ChatChartSpec | null;
+  showTable: boolean;
+}) {
   const [foreground] = useThemeColor(["foreground"]);
   const body = card.body;
   switch (body.kind) {
@@ -225,12 +225,12 @@ function CardBody({ card, chart }: { card: DashboardCard; chart: ChatChartSpec |
       return <ChatMarkdown body={body.text} color={foreground} compact finished selectable={false} />;
     case "chart":
       return (
-        <ChartView
+        <DashboardChart
           source={body.source}
+          spec={chart}
           title={chart?.title ?? card.title}
           height={chartHeight(card)}
-          scroll={chartScrolls(chart?.type ?? null)}
-          unavailable={<ChartUnavailable height={chartHeight(card)} />}
+          showTable={showTable}
         />
       );
   }
@@ -257,6 +257,7 @@ export function DashboardCardView({
   titleAccessibility?: CardTitleAccessibility;
 }) {
   const chart = useMemo(() => dashboardCardChart(card), [card]);
+  const [showTable, setShowTable] = useState(false);
   const title = chart?.title ?? card.title;
   return (
     <CardFrame title={title}>
@@ -266,8 +267,12 @@ export function DashboardCardView({
         actions={actions}
         showSource={card.body.kind !== "stat" && card.body.kind !== "numbers"}
         titleAccessibility={titleAccessibility}
-      />
-      <CardBody card={card} chart={chart} />
+      >
+        {chart ? (
+          <DashboardChartToggle showTable={showTable} title={title} onToggle={() => setShowTable((shown) => !shown)} />
+        ) : null}
+      </CardHeader>
+      <CardBody card={card} chart={chart} showTable={showTable} />
     </CardFrame>
   );
 }

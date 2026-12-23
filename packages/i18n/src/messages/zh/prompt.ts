@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "答案已发出",
   "prompt.question.skipped": "已略过",
   "prompt.question.privateAnswer": "保密回答",
+  "prompt.question.copyUnsent": "复制未发送的回答",
   "prompt.question.next": "下一步",
   "prompt.question.cancel": "放弃回答",
   "prompt.question.privatePlaceholder": "请输入保密回答",

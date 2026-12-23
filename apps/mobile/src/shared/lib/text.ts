@@ -107,6 +107,15 @@ export function currentLocale(): TranslatedLocale {
   return resolveLocale(useAppLanguage.getState().value, phoneSettingsNow().locale);
 }
 
+function isTranslatedLanguage(tag: string): boolean {
+  return /^en\b/iu.test(tag) || resolveLocale("system", tag) !== "en";
+}
+
+export function systemNamesText(): MobileText {
+  const locale = resolveLocale("system", phoneLanguages().find(isTranslatedLanguage) ?? "en");
+  return sharedText(locale, locale);
+}
+
 export function useText(): MobileText {
   const language = useAppLanguage((state) => state.value);
   const settings = useSyncExternalStore(subscribePhoneSettings, phoneSettingsNow);

@@ -167,8 +167,15 @@ export function syncEventQueries(
   if (event.type === "library-folders-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverLibraryFolders(scope, serverId) });
   }
-  if (event.type === "dashboard-changed") {
+  if (event.type === "dashboard-changed" || event.type === "agent-access-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboard(scope, serverId) });
+  }
+  if (
+    event.type === "dashboard-pages-changed" ||
+    event.type === "routines-changed" ||
+    event.type === "agent-access-changed"
+  ) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboardPages(scope, serverId) });
   }
   if (event.type === "custom-widgets-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.customWidgets(scope, serverId) });
@@ -217,6 +224,51 @@ const AGENTS_CHANGED_QUERIES_MS = 250;
 const scheduledAgentsChanged = new WeakMap<QueryClient, Set<string>>();
 const scheduledRoutineChanges = new WeakMap<QueryClient, Map<string, { pending: boolean }>>();
 
+const WIDGET_ROUTINE_LOAD_GAP_MS = 60_000;
+
+interface WidgetRoutineLoads {
+  changed: boolean;
+  gap: ReturnType<typeof setTimeout> | undefined;
+  load(): void;
+}
+
+const widgetRoutineLoads = new WeakMap<QueryClient, Map<string, WidgetRoutineLoads>>();
+
+function widgetRoutinesChanged(client: QueryClient, scope: QueryScope, serverId: string): void {
+  const servers = widgetRoutineLoads.get(client) ?? new Map<string, WidgetRoutineLoads>();
+  widgetRoutineLoads.set(client, servers);
+  const id = JSON.stringify([...scope, serverId]);
+  const filters = { queryKey: queryKeys.widgetRoutines(scope, serverId) };
+  const waiting = servers.get(id);
+  if (waiting) {
+    waiting.changed = true;
+    void client.invalidateQueries({ ...filters, refetchType: "none" });
+    return;
+  }
+  const loads: WidgetRoutineLoads = {
+    changed: false,
+    gap: undefined,
+    load() {
+      clearTimeout(loads.gap);
+      loads.changed = client.isFetching(filters) > 0 && client.getQueryData(filters.queryKey) === undefined;
+      void client.invalidateQueries(filters);
+      loads.gap = setTimeout(() => {
+        if (loads.changed) loads.load();
+        else servers.delete(id);
+      }, WIDGET_ROUTINE_LOAD_GAP_MS);
+    },
+  };
+  servers.set(id, loads);
+  loads.load();
+}
+
+function forgetWidgetRoutineLoads(client: QueryClient, scope: QueryScope, serverId: string): void {
+  const servers = widgetRoutineLoads.get(client);
+  const id = JSON.stringify([...scope, serverId]);
+  clearTimeout(servers?.get(id)?.gap);
+  servers?.delete(id);
+}
+
 export function resetRoutineQueries(
   client: QueryClient,
   scope: QueryScope,
@@ -225,6 +277,7 @@ export function resetRoutineQueries(
 ): void {
   forgetRoutineReads(serverId);
   scheduledRoutineChanges.get(client)?.delete(JSON.stringify([...scope, serverId]));
+  forgetWidgetRoutineLoads(client, scope, serverId);
   const clear = (filters: QueryFilters) => {
     if (action === "remove") client.removeQueries(filters);
     else void client.resetQueries(filters);
@@ -250,14 +303,14 @@ function scheduleRoutineRefresh(client: QueryClient, scope: QueryScope, serverId
     current.pending = true;
     return;
   }
-  const refresh = { pending: false };
+  const refresh = { pending: true };
   scheduled.set(id, refresh);
   const flush = async () => {
     if (scheduled.get(id) !== refresh) return;
+    if (refresh.pending) widgetRoutinesChanged(client, scope, serverId);
     refresh.pending = false;
     const calendars = { queryKey: queryKeys.serverRoutines(scope, serverId) };
     const reading = client.isFetching(calendars) > 0;
-    void client.invalidateQueries({ queryKey: queryKeys.widgetRoutines(scope, serverId), refetchType: "none" });
     await Promise.all(
       [calendars, { queryKey: queryKeys.routineWebhooks(serverId) }].map((filters) =>
         client.invalidateQueries(filters, { cancelRefetch: false }),

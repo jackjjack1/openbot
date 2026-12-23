@@ -1011,6 +1011,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Otomatis",
   "settings.voice.live.accountDescription":
     "Akun ChatGPT untuk suara langsung. Pilih akun dengan paket yang mencakup fitur suara.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Otomatis",
+  "settings.voice.live.modelDescription":
+    "Berlaku untuk percakapan suara Anda berikutnya. Otomatis mempertahankan model standar. Server dengan versi OpenBot yang lebih lama juga menggunakan model standar.",
   "settings.voice.server.section": "Server suara",
   "settings.voice.server.title": "Server yang kompatibel dengan OpenAI",
   "settings.voice.server.notSetUp": "Belum disiapkan",

@@ -1,7 +1,7 @@
 import { UI_BLOCK_PREVIEW_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/ui-block-preview-edit-v1";
 import { withWholePromptText } from "@openbot/team-client/runtime-attention";
 import type { QuestionPromptComposerAnswer } from "@openbot/ui/components/QuestionPromptBubble";
-import { createMemo, Loading, Show } from "solid-js";
+import { createMemo, Loading, Show, untrack } from "solid-js";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { QuestionPromptBubble, UiBlockPrompt } from "./conversation-cards";
@@ -19,7 +19,8 @@ export function ConversationQuestionPrompt(props: {
     openExternalMessageUrl,
     keepUnsentPromptAnswer,
     keepTypedPromptAnswers,
-    typedPromptAnswersOfOpenPrompt,
+    typedPromptAnswersKey,
+    typedPromptAnswersOf,
     keepConfirmingAction,
     confirmingActionOfOpenPrompt,
   } = useConversationViewScope();
@@ -51,8 +52,9 @@ export function ConversationQuestionPrompt(props: {
         };
         const presentResolution = () =>
           view.onPromptResolutionPresented?.(entry.prompt.agentId, entry.prompt.turnId, entry.prompt.requestId);
+        const answersKey = untrack(() => typedPromptAnswersKey(entry.key));
         const keepDrafts = (drafts: Record<string, string> | undefined) => {
-          if (keyedPrompt() === entry) keepTypedPromptAnswers(drafts);
+          if (drafts === undefined || keyedPrompt() === entry) keepTypedPromptAnswers(answersKey, drafts);
         };
         return (
           <Loading>
@@ -63,7 +65,7 @@ export function ConversationQuestionPrompt(props: {
                   questions={shownQuestions()}
                   elementRef={(element) => props.elementRef?.(element)}
                   registerComposerAnswer={props.registerComposerAnswer}
-                  drafts={typedPromptAnswersOfOpenPrompt()}
+                  drafts={typedPromptAnswersOf(entry.key)}
                   onDraftsChange={keepDrafts}
                   sendShortcut={deviceSendShortcut(view.platform)}
                   onSubmit={answer}

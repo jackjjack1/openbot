@@ -464,8 +464,9 @@ On macOS, drivers 0.52.9 to 0.78.0 keep no screenshot frame after a read that en
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
 foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
 screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: true`) has no
-accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
-on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
+accessibility result to fail, so the driver keeps its frame. The macOS agent instructions, and the turn
+note for a shared Mac, name that read (`MACOS_UNRESOLVED_WINDOW_RULE`). When a driver release with
+trycua/cua#8117 is pinned, the rule can go.
 
 Drivers 0.52.9 to 0.78.0 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
 screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
@@ -625,7 +626,7 @@ need this: tini signals only OpenBot.
 Because the driver draws no cursor, its motion styles do not apply. The renderer plays the driver's
 `adaptive` style itself (`agent-cursor-motion.ts`, a port of the driver's `trajectory.rs`): a Fitts
 min-jerk glide with a gentle bow, as "Cursor motion" above says. The tap delays only a `type_text` that waits for another
-one, so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
+one and a call that wakes a locked Mac display (see below), so the cursor shows where an action went, from 160 ms to about 950 ms after the driver acts. The workflow builder
 cursor uses the same planner.
 
 On macOS the daemon gets `CUA_DRIVER_KEEP_DISPLAY_AWAKE=0`, and OpenBot keeps the display awake
@@ -645,6 +646,19 @@ guard was. A call outside a turn, such as background provider work, thus keeps t
 time, and the display never stays on longer than before. The guard exists because display sleep locks the
 session, and a locked session gives Computer Use no windows and no input. OpenBot's own
 `list_windows` reads for the highlight go to the daemon socket, not to the tap, so they take no hold.
+
+The hold does not turn on a display that is already off. A routine that starts after the display
+slept thus found the session locked, and the driver refused with `screen_locked` (#20999). The driver
+itself wakes the display only for a display capture, not for a window read or input. So the
+first call that takes the hold, when `powerMonitor.getSystemIdleState` reports `locked`, wakes the
+display with `caffeinate -u -t 5` and waits up to 2 s for the lock to clear
+(`mac-screen-wake.ts`, the same wake as Control Computer, #15706). The tap keeps that call and the
+lines after it in the queue of the connection until the wait ends, so the order of requests and
+answers stays the same. A Mac that asks for a password stays locked: the call then goes to the driver after
+2 s, and the driver's refusal still tells the agent to ask for an unlock. A call from another
+connection (another agent) during the wake waits for the same wake. Later calls under the same hold
+do not wait again. `scripts/computer-use-display-wake-e2e.ts` drives the real tap with a fake
+daemon and a fake lock state for these cases.
 
 Every copy OpenBot starts gets `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` and
 `CUA_DRIVER_RS_UPDATE_CHECK=0`. OpenBot ships the driver, so its vendor analytics are not something
@@ -823,8 +837,11 @@ only its loopback address, and cannot call the app. The app calls the page with 
   in the sheet's header copies the shown values and Moonlight's raw values.
   OpenBot's patch hides Moonlight's sidebar, so the app adds a key bar above the phone keyboard.
 - Typing sends `keydown` and `keyup` of a US keyboard to the document, as the paste script does.
-  Sunshine on macOS does not type text ("Unicode input not yet implemented for MacOS"), so only a
-  character with no key goes through Moonlight's `sendText`, which Windows and Linux hosts type.
+  A character with no key, such as an Arabic letter, goes through Moonlight's `sendText`. Upstream
+  Sunshine at our pinned version does not type text on macOS, so OpenBot's patch adds it
+  (`src/platform/macos/openbot_text.h`): each character is a key event that carries the text, with no
+  modifier keys. A Mac host with an older OpenBot ignores these characters. On a Windows host, all
+  characters except Space, Enter and Tab go through `sendText`.
 - Zoom is a transform of Moonlight's `.video-stream` element. That element is `position: fixed`, so
   a transform of a parent would move it out of view. Moonlight's page animates every transform for
   0.25 s, so the script turns off the video's transition: each pan step reads the video's place,

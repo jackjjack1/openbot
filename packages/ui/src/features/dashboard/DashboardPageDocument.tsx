@@ -1,18 +1,17 @@
 import {
-  type ChatChartSpec,
-  chatChartHeading,
-  isChatChartLanguage,
-  parseChatChart,
-} from "@openbot/contracts/chat-chart";
-import {
-  type DashboardPageIcon,
-  type DashboardPageView,
-  type DashboardStatTile,
-  dashboardPageActionId,
-  isDashboardPagePassword,
-  parseDashboardStats,
-} from "@openbot/contracts/ipc";
-import { markdownPlainText as blockPlainText } from "@openbot/contracts/markdown-preview-text";
+  type DashboardPageChartPart,
+  type DashboardPageDocument as DashboardPageContent,
+  type DashboardPagePart,
+  type DashboardPagePartRef,
+  type DashboardPageRow,
+  dashboardChartHeight,
+  dashboardPageActionGroup,
+  dashboardPageNoteGroups,
+  dashboardPagePanels,
+  dashboardPageRows,
+  dashboardPageSections,
+} from "@openbot/contracts/dashboard-page-document";
+import { type DashboardPageIcon, type DashboardPageView, isDashboardPagePassword } from "@openbot/contracts/ipc";
 import {
   ArrowUp,
   Bot,
@@ -72,7 +71,6 @@ import {
 import { prefersReducedMotion } from "../../utils";
 import { DashboardChart, DashboardChartToggle } from "./DashboardChart";
 import { DashboardPageIconMenu } from "./DashboardPageIcon";
-import { dashboardChartHeight } from "./dashboard-chart-height";
 import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
 
 export type DashboardModelPicker = ComponentProps<typeof ProviderModelPicker>;
@@ -107,15 +105,6 @@ export type DashboardPagePublishing = Readonly<{
   onCopy: (url: string) => void;
 }>;
 
-type ChartPart = { kind: "chart"; id: string; spec: ChatChartSpec | null; title: string; context: string };
-type StatPart = { id: string; tile: DashboardStatTile; context: string };
-type MarkdownPart = { kind: "markdown"; id: string; block: string; raw: string; context: string; label: string };
-type ItemPart = { kind: "item"; id: string; text: string; actions: string; context: string; label: string };
-type PagePart = { kind: "stats"; id: string; tiles: StatPart[] } | ChartPart | MarkdownPart | ItemPart;
-type PageRow = { kind: "charts"; id: string; charts: ChartPart[] } | { kind: "part"; id: string; part: PagePart };
-type PageSection = { id: string; title: string; parts: PagePart[] };
-type PagePanel = { id: string; title: string; rows: PageRow[]; items: number; wide: boolean };
-type PartRef = { id: string; label: string; context: string };
 type Point = { x: number; y: number };
 type QuoteMark = { text: string; height: number };
 type PageComment = Point & {
@@ -143,16 +132,23 @@ type PageChoice = {
 };
 type NoteRow = { id: string; partId: string; text: string };
 type NoteKind = "comment" | "choice";
-type SelectedQuote = { part: PartRef; point: Point; mark: QuoteMark; range: Range; left: number; top: number };
+type SelectedQuote = {
+  part: DashboardPagePartRef;
+  point: Point;
+  mark: QuoteMark;
+  range: Range;
+  left: number;
+  top: number;
+};
 type Comments = {
   active: () => boolean;
-  frame: (element: HTMLElement, part: () => PartRef) => () => void;
+  frame: (element: HTMLElement, part: () => DashboardPagePartRef) => () => void;
   forPart: (partId: string) => PageComment[];
   number: (id: string) => number;
   editing: (id: string) => boolean;
   editingPart: (partId: string) => boolean;
   highlighted: (partId: string) => boolean;
-  place: (part: PartRef, point: Point, mark?: QuoteMark) => void;
+  place: (part: DashboardPagePartRef, point: Point, mark?: QuoteMark) => void;
   save: (id: string, text: string) => void;
   remove: (id: string) => void;
   close: (id: string) => void;
@@ -160,14 +156,9 @@ type Comments = {
 };
 type StatusKind = "sending" | "waiting" | "sent" | "failed";
 type Status = { kind: StatusKind; pageId: string; updatedAt: string; error?: unknown };
-type PromptGroup = { partId: string; block: string; notes: string[] };
 
-const STATS_LANGUAGE = "stats";
+const PAGE_PARSER = { blocks: markdownBlocks, plainText: markdownPlainText };
 const WAIT_MS = 180_000;
-const LABEL_LENGTH = 60;
-const TRAILING_ACTIONS = /(?:\s*\[[^\]\n]+\]\(action:[^)\s]+(?:\s+"[^"\n]*")?\))+\s*$/u;
-const SUBHEADING = /^#{3,}/u;
-const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+/u;
 const KEYBOARD_POINT: Point = { x: 0.97, y: 0.5 };
 const KEYBOARD_POINT_STEP = 0.05;
 const FLIP_AT = 0.55;
@@ -178,162 +169,6 @@ let commentSeq = 0;
 function nextCommentId(): string {
   commentSeq += 1;
   return `comment-${commentSeq}`;
-}
-
-function shortLabel(text: string): string {
-  const flat = text.replace(/\s+/gu, " ").trim();
-  return flat.length > LABEL_LENGTH ? `${flat.slice(0, LABEL_LENGTH - 1)}…` : flat;
-}
-
-function inSection(heading: string | undefined, raw: string): string {
-  return heading ? `${heading}\n\n${raw}` : raw;
-}
-
-function statParts(id: string, source: string, heading: string | undefined): StatPart[] {
-  return parseDashboardStats(source).map((tile, index) => ({
-    id: `${id}-${index}`,
-    tile,
-    context: inSection(heading, [tile.value, tile.label, tile.note].filter(Boolean).join(" | ")),
-  }));
-}
-
-function trailingActions(raw: string): { text: string; actions: string } | null {
-  const match = TRAILING_ACTIONS.exec(raw);
-  if (!match) return null;
-  return { text: raw.slice(0, match.index).trim(), actions: match[0].trim() };
-}
-
-function itemPart(id: string, text: string, actions: string, heading: string | undefined): ItemPart {
-  const raw = `${text} ${actions}`;
-  return {
-    kind: "item",
-    id,
-    text,
-    actions,
-    context: inSection(heading, raw),
-    label: shortLabel(markdownPlainText(text)),
-  };
-}
-
-function listItems(id: string, raw: string, heading: string | undefined): ItemPart[] | null {
-  const lines = raw.split("\n");
-  const items = lines.map((line, index) => {
-    if (!LIST_ITEM.test(line)) return null;
-    const split = trailingActions(line.replace(LIST_ITEM, ""));
-    return split && split.text !== "" ? itemPart(`${id}-${index}`, split.text, split.actions, heading) : null;
-  });
-  return items.every((item) => item !== null) ? items : null;
-}
-
-function markdownPart(id: string, block: string, raw: string, heading: string | undefined): MarkdownPart {
-  return {
-    kind: "markdown",
-    id,
-    block,
-    raw,
-    context: inSection(heading, raw),
-    label: shortLabel(blockPlainText(raw)),
-  };
-}
-
-function withActions(parts: PagePart[], id: string, raw: string, heading: string | undefined): void {
-  const split = trailingActions(raw);
-  const last = parts.at(-1);
-  if (split && split.text !== "") {
-    parts.push(itemPart(id, split.text, split.actions, heading));
-    return;
-  }
-  if (split && last?.kind === "markdown" && last.block === "paragraph") {
-    parts[parts.length - 1] = itemPart(last.id, last.raw, split.actions, heading);
-    return;
-  }
-  parts.push(markdownPart(id, "paragraph", raw, heading));
-}
-
-type PageCharts = Map<string, ChatChartSpec | null>;
-
-function pageSections(
-  markdown: string,
-  previousCharts: PageCharts,
-): { sections: PageSection[]; definitions: string; charts: PageCharts } {
-  const { blocks, definitions } = markdownBlocks(markdown);
-  const charts: PageCharts = new Map();
-  const sections: PageSection[] = [{ id: "intro", title: "", parts: [] }];
-  let heading: string | undefined;
-  blocks.forEach((block, index) => {
-    const id = `part-${index}`;
-    if (block.type === "heading" && !SUBHEADING.test(block.raw)) {
-      heading = block.raw;
-      sections.push({ id, title: markdownPlainText(block.text), parts: [] });
-      return;
-    }
-    const parts = sections[sections.length - 1]?.parts ?? [];
-    if (block.type === "code" && block.lang === STATS_LANGUAGE) {
-      parts.push({ kind: "stats", id, tiles: statParts(id, block.text, heading) });
-      return;
-    }
-    if (block.type === "code" && isChatChartLanguage(block.lang)) {
-      const key = `${block.lang}\n${block.text}`;
-      const spec = charts.get(key) ?? previousCharts.get(key) ?? parseChatChart(block.text, block.lang);
-      charts.set(key, spec);
-      const title = spec ? chatChartHeading(spec) : "";
-      parts.push({ kind: "chart", id, spec, title, context: inSection(heading, block.raw) });
-      return;
-    }
-    if (block.type === "paragraph") {
-      withActions(parts, id, block.raw, heading);
-      return;
-    }
-    const items = block.type === "list" ? listItems(id, block.raw, heading) : null;
-    if (items) parts.push(...items);
-    else parts.push(markdownPart(id, block.type, block.raw, heading));
-  });
-  return { sections, definitions, charts };
-}
-
-function pageRows(parts: readonly PagePart[]): PageRow[] {
-  const rows: PageRow[] = [];
-  for (const part of parts) {
-    const last = rows.at(-1);
-    if (part.kind === "chart" && last?.kind === "charts" && last.charts.length < 2) {
-      last.charts.push(part);
-      continue;
-    }
-    rows.push(
-      part.kind === "chart" ? { kind: "charts", id: part.id, charts: [part] } : { kind: "part", id: part.id, part },
-    );
-  }
-  return rows;
-}
-
-function needsFullWidth(parts: readonly PagePart[]): boolean {
-  const charts = parts.filter((part) => part.kind === "chart").length;
-  return (
-    charts > 1 || parts.some((part) => part.kind === "stats" || (part.kind === "markdown" && part.block === "table"))
-  );
-}
-
-function pagePanels(sections: readonly PageSection[]): PagePanel[] {
-  const panels = sections.map(
-    (section): PagePanel => ({
-      id: section.id,
-      title: section.title,
-      rows: pageRows(section.parts),
-      items: section.parts.filter((part) => part.kind === "item").length,
-      wide: needsFullWidth(section.parts),
-    }),
-  );
-  let open: PagePanel | null = null;
-  for (const panel of panels) {
-    if (panel.wide) {
-      if (open) open.wide = true;
-      open = null;
-    } else {
-      open = open ? null : panel;
-    }
-  }
-  if (open) open.wide = true;
-  return panels;
 }
 
 function startsInsideCommentUi(event: MouseEvent): boolean {
@@ -368,17 +203,6 @@ function framePoint(frame: HTMLElement, clientX: number, clientY: number): Point
   return { x: unit(inline / rect.width), y: unit((clientY - rect.top) / rect.height) };
 }
 
-function actionGroup(partId: string, raw: string, action: string): string {
-  const line = raw
-    .split("\n")
-    .findIndex((text) =>
-      Array.from(text.matchAll(/\]\(\s*<?(action:[^\s)>]+)/gu)).some(
-        ([, href]) => dashboardPageActionId(href ?? "") === action,
-      ),
-    );
-  return `${partId}:${Math.max(line, 0)}`;
-}
-
 function markQuote(range: Range | null): void {
   if (typeof CSS === "undefined" || !("highlights" in CSS)) return;
   if (range) CSS.highlights.set(QUOTE_HIGHLIGHT, new Highlight(range));
@@ -395,7 +219,7 @@ function quoteText(selection: Selection): string {
 }
 
 function PartFrame(props: {
-  part: PartRef;
+  part: DashboardPagePartRef;
   comments: Comments;
   class: string;
   tone?: string | undefined;
@@ -1074,20 +898,11 @@ export function createDashboardPageDraft() {
 export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const { t, format } = useText();
   const now = createClock();
-  const document = createMemo<ReturnType<typeof pageSections>>((previous) =>
-    pageSections(props.page.markdown ?? "", previous?.charts ?? new Map()),
+  const document = createMemo<DashboardPageContent>((previous) =>
+    dashboardPageSections(props.page.markdown ?? "", previous?.charts ?? new Map(), PAGE_PARSER),
   );
-  const intro = createMemo(() => pageRows(document().sections[0]?.parts ?? []));
-  const panels = createMemo(() => pagePanels(document().sections.slice(1)));
-  const partOrder = createMemo(
-    () =>
-      new Map(
-        document()
-          .sections.flatMap((section) => section.parts)
-          .flatMap((part) => (part.kind === "stats" ? part.tiles.map((tile) => tile.id) : [part.id]))
-          .map((id, index) => [id, index]),
-      ),
-  );
+  const intro = createMemo(() => dashboardPageRows(document().sections[0]?.parts ?? []));
+  const panels = createMemo(() => dashboardPagePanels(document().sections.slice(1)));
   const state = untrack(() => props.draftState);
   const [comments, setComments] = state.comments;
   const [choices, setChoices] = state.choices;
@@ -1095,7 +910,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const [highlightId, setHighlightId] = createSignal<string | null>(null);
   const [commenting, setCommenting] = createSignal(false);
   const [selected, setSelected] = createSignal<SelectedQuote | null>(null);
-  const frames = new Map<HTMLElement, () => PartRef>();
+  const frames = new Map<HTMLElement, () => DashboardPagePartRef>();
   let content: HTMLDivElement | undefined;
   let selecting = false;
   const fades = createScrollFades();
@@ -1218,8 +1033,8 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
       setEditingId(id);
     },
   };
-  const choose = (part: PartRef, raw: string, action: string, label: string) => {
-    const group = actionGroup(part.id, raw, action);
+  const choose = (part: DashboardPagePartRef, raw: string, action: string, label: string) => {
+    const group = dashboardPageActionGroup(part.id, raw, action);
     const existing = liveChoices().find((choice) => choice.group === group);
     if (existing?.sent) return;
     const rest = choices().filter((choice) => isLive(choice) && choice.group !== group);
@@ -1244,9 +1059,9 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     ]);
   };
   const actionState =
-    (part: PartRef, raw: string) =>
+    (part: DashboardPagePartRef, raw: string) =>
     (action: string): MarkdownActionState | undefined => {
-      const group = actionGroup(part.id, raw, action);
+      const group = dashboardPageActionGroup(part.id, raw, action);
       const choice = liveChoices().find((item) => item.group === group);
       if (!choice) return undefined;
       return choice.action === action ? "chosen" : "other";
@@ -1395,34 +1210,24 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
 
   const notesPrompt = (picked: readonly PageChoice[], notes: readonly PageComment[], request: string) => {
     const page = props.page;
-    const groups = new Map<string, PromptGroup>();
-    const add = (partId: string, block: string, note: string) => {
-      const key = `${partId}\n${block}`;
-      const group = groups.get(key);
-      if (group) group.notes.push(note);
-      else groups.set(key, { partId, block, notes: [note] });
-    };
-    for (const choice of picked) {
-      add(
-        choice.partId,
-        choice.context,
-        t("dashboard.doc.prompt.choice", { choice: choice.label, action: choice.action }),
-      );
-    }
-    for (const comment of notes) {
-      add(
-        comment.partId,
-        comment.context,
-        comment.quote === ""
-          ? t("dashboard.doc.prompt.comment", { comment: comment.text })
-          : t("dashboard.doc.prompt.commentQuote", { quote: comment.quote, comment: comment.text }),
-      );
-    }
-    const order = partOrder();
-    const rank = (group: PromptGroup) => order.get(group.partId) ?? order.size;
-    const parts = [...groups.values()]
-      .sort((first, second) => rank(first) - rank(second))
-      .map((group) => t("dashboard.doc.prompt.part", { block: group.block, notes: group.notes.join("\n\n") }));
+    const entries = [
+      ...picked.map((choice) => ({
+        partId: choice.partId,
+        block: choice.context,
+        note: t("dashboard.doc.prompt.choice", { choice: choice.label, action: choice.action }),
+      })),
+      ...notes.map((comment) => ({
+        partId: comment.partId,
+        block: comment.context,
+        note:
+          comment.quote === ""
+            ? t("dashboard.doc.prompt.comment", { comment: comment.text })
+            : t("dashboard.doc.prompt.commentQuote", { quote: comment.quote, comment: comment.text }),
+      })),
+    ];
+    const parts = dashboardPageNoteGroups(entries, document().sections).map((group) =>
+      t("dashboard.doc.prompt.part", { block: group.block, notes: group.notes.join("\n\n") }),
+    );
     if (request !== "") parts.push(t("dashboard.doc.prompt.request", { request }));
     const joined = parts.join("\n\n");
     return picked.length > 0
@@ -1444,7 +1249,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
 
   const statusKind = () => shownStatus();
 
-  const markdown = (raw: string, part: PartRef) => (
+  const markdown = (raw: string, part: DashboardPagePartRef) => (
     <div class="dashboard-doc-markdown message-markdown">
       <MarkdownMessageText
         imagesAsLinks
@@ -1459,7 +1264,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     </div>
   );
 
-  const renderPart = (part: PagePart) => (
+  const renderPart = (part: DashboardPagePart) => (
     <Switch>
       <Match when={part.kind === "stats" ? part : null}>
         {(stats) => (
@@ -1499,8 +1304,8 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     </Switch>
   );
 
-  const chartLabel = (chart: ChartPart) => chart.title || t("dashboard.doc.chart");
-  const renderRows = (rows: readonly PageRow[]) => (
+  const chartLabel = (chart: DashboardPageChartPart) => chart.title || t("dashboard.doc.chart");
+  const renderRows = (rows: readonly DashboardPageRow[]) => (
     <For each={rows} keyed={(row) => row.id}>
       {(row) => (
         <Show when={chartsRow(row())} fallback={<PartRow row={row()} render={renderPart} />}>
@@ -1715,11 +1520,11 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   );
 }
 
-function chartsRow(row: PageRow): Extract<PageRow, { kind: "charts" }> | null {
+function chartsRow(row: DashboardPageRow): Extract<DashboardPageRow, { kind: "charts" }> | null {
   return row.kind === "charts" ? row : null;
 }
 
-function PartRow(props: { row: PageRow; render: (part: PagePart) => JSX.Element }) {
+function PartRow(props: { row: DashboardPageRow; render: (part: DashboardPagePart) => JSX.Element }) {
   const part = () => (props.row.kind === "part" ? props.row.part : null);
   return (
     <Show when={part()} keyed>
@@ -1729,8 +1534,8 @@ function PartRow(props: { row: PageRow; render: (part: PagePart) => JSX.Element 
 }
 
 function ChartRow(props: {
-  row: Extract<PageRow, { kind: "charts" }>;
-  label: (chart: ChartPart) => string;
+  row: Extract<DashboardPageRow, { kind: "charts" }>;
+  label: (chart: DashboardPageChartPart) => string;
   comments: Comments;
 }) {
   return (

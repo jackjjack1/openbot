@@ -436,6 +436,9 @@ fixture with a 1.2-second image and a 300 ms fetch (`.openbot-build/internal-spe
 medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 → 355 ms, typing with
 submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 ms with the data in 5 of
 5 runs. A page that changes 120, 200 or 300 ms after its data arrives was read correctly in all runs.
+After an `evaluate`, a document that has arrived and still loads at the deadline is not an error: the
+agent gets the value with a note. A navigation that did not arrive by then is stopped, and the
+`evaluate` fails, so a script does not read the previous page as the new one.
 
 Four changes remove agent turns at the start of a browser task:
 

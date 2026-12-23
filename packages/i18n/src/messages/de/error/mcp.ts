@@ -7,6 +7,14 @@ export const messages = {
   "error.mcp.linkOwner":
     "Die Server lassen sich nicht verknüpfen. Prüfe, ob beide im selben Eigentümerkonto veröffentlicht sind.",
   "error.mcp.linkCheckFailed": "OpenBot konnte die Serverkonten nicht prüfen. Versuche es später erneut.",
+  "error.mcp.linkCallNotSent":
+    "Der Aufruf wurde nicht ausgeführt, weil dieser Server keine Verbindung zum verknüpften Server herstellen konnte. Ein neuer Versuch ist sicher. Wenn das weiterhin passiert, prüfe, ob der andere Server online ist und unter „Server links“ noch als verknüpft angezeigt wird.",
+  "error.mcp.linkCallUnconfirmed":
+    "Die Antwort des verknüpften Servers ist nicht angekommen. Die Aktion kann abgeschlossen sein. Prüfe zuerst das Ergebnis. Wenn sie nicht ausgeführt wurde, wiederhole den Aufruf mit derselben requestId.",
+  "error.mcp.linkCallUnlinked":
+    "Der Aufruf wurde nicht ausgeführt, weil der andere Server nicht mehr mit diesem Server verknüpft ist. Eine Person kann die Verknüpfung unter „Server links“ wieder einschalten.",
+  "error.mcp.linkDataTooLarge":
+    "Die Anfrage oder ihre Antwort ist zu groß für eine Serververknüpfung. Sende oder lies weniger Daten pro Aufruf. Wenn der Aufruf etwas ändert, prüfe zuerst das Ergebnis.",
   "error.mcp.redirectByName": "Diese Adresse ist nicht über ihren Namen erreichbar.",
   "error.mcp.redirectNotSignIn": "Diese Adresse gehört nicht zu einer Anmeldung.",
   "error.mcp.redirectRefused": "Die Anmeldung wurde abgelehnt. Kehre zu OpenBot zurück und versuche es erneut.",

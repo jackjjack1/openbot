@@ -97,6 +97,7 @@ import {
   isAvatarColor,
   isBusyMessageMode,
   isChatBackgroundColor,
+  isCodexLiveModel,
   isCodexLiveVoice,
   isCustomAgentCheckResult,
   isCustomAgentResult,
@@ -727,7 +728,7 @@ export function decodeSpeechModelStatus(value: unknown): SpeechModelStatus {
 
 export function decodeSpeechSettings(value: unknown): SpeechSettings {
   const settings = decodeRecord(value, "speech settings");
-  const { modelId, voice, elevenLabsVoice, xaiVoice, speed, codexLiveVoice, turnPauseMs } = settings;
+  const { modelId, voice, elevenLabsVoice, xaiVoice, speed, codexLiveVoice, codexLiveModel, turnPauseMs } = settings;
   if (
     !isSpeechModelId(modelId) ||
     !isSpeechVoice(voice) ||
@@ -735,6 +736,7 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
     !isXaiSpeechVoice(xaiVoice) ||
     !isSpeechSpeed(speed) ||
     !(codexLiveVoice === null || isCodexLiveVoice(codexLiveVoice)) ||
+    !(codexLiveModel === null || isCodexLiveModel(codexLiveModel)) ||
     !isVoiceTurnPause(turnPauseMs)
   )
     throw new Error("Invalid speech settings.");
@@ -747,6 +749,7 @@ export function decodeSpeechSettings(value: unknown): SpeechSettings {
     speed,
     codexLive: requiredBoolean(settings, "codexLive"),
     codexLiveVoice,
+    codexLiveModel,
     geminiLive: requiredBoolean(settings, "geminiLive"),
     turnPauseMs,
   };

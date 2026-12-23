@@ -131,6 +131,7 @@ interface StepReport {
   deliveryError: string | null;
   phoneText: string;
   historyText: string | null;
+  reverts: number;
   passed: boolean;
 }
 
@@ -158,12 +159,12 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-function turnStartCount(): number {
+function requestCount(method: string): number {
   try {
     return completeLines(readFileSync(logPath, "utf8"))
       .filter(Boolean)
       .map((line) => JSON.parse(line))
-      .filter((entry) => isRecord(entry) && getString(entry, "method") === "turn/start").length;
+      .filter((entry) => isRecord(entry) && getString(entry, "method") === method).length;
   } catch {
     return 0;
   }
@@ -203,6 +204,11 @@ const PHONE_FALLBACK = "The phone shows its generic failure text.";
 const HISTORY_FALLBACK = sourceText("error.provider.acpRefusedNoReason", { provider: "ChatGPT" });
 const SAFETY = "blocked this message because of its safety rules";
 const UNINTENDED = "This request was blocked by our safety systems. Reason: Potentially unintended activity.";
+const USAGE_POLICY = "Invalid prompt: your prompt was flagged as potentially violating our usage policy.";
+const USAGE_POLICY_WITH_LINK = `${USAGE_POLICY} Please try again with a different prompt: https://platform.openai.com/docs/guides/reasoning#advice-on-prompting`;
+const REJECTED_REPLAY = "Request blocked.";
+const REFUSAL_REMOVED = sourceText("error.provider.codexSafetyBlocked", { provider: "ChatGPT", reason: USAGE_POLICY });
+const REFUSAL_KEPT = sourceText("error.provider.codexSafetyBlockedKept", { provider: "ChatGPT", reason: USAGE_POLICY });
 const STOPPED_CHAT = sourceText("error.provider.codexChatStopped", { provider: "ChatGPT", reason: UNINTENDED });
 const STOPPED_SIDE_THREAD = sourceText("error.provider.codexConversationStopped", {
   provider: "ChatGPT",
@@ -228,11 +234,12 @@ try {
     const busy = agents
       .listQueue(agent.id)
       .deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
-    return turnStartCount() > 0 && !busy;
+    return requestCount("turn/start") > 0 && !busy;
   });
 
   const step = async (name: string, text: string, control: Control, taskId?: string) => {
     await writeFile(controlPath, JSON.stringify(control));
+    const revertsBefore = requestCount("thread/revert");
     const receipt = await runCauseEffect(
       agents.sendMessage({ agentId: agent.id, text, ...(taskId ? { taskId } : {}) }),
     );
@@ -254,6 +261,7 @@ try {
       deliveryError,
       phoneText: userErrorMessage(deliveryError, PHONE_FALLBACK),
       historyText,
+      reverts: requestCount("thread/revert") - revertsBefore,
       passed: false,
     };
     report.steps.push(result);
@@ -292,6 +300,40 @@ try {
       failures.push(error instanceof Error ? error.message : String(error));
     }
   }
+  const refused = { block: USAGE_POLICY, info: "other" };
+  const refusals: Array<[string, Control, string, number]> = [
+    ["a removed usage policy refusal", { ...refused, revert: true }, REFUSAL_REMOVED, 1],
+    [
+      "a removed usage policy refusal with a link",
+      { ...refused, block: USAGE_POLICY_WITH_LINK, revert: true },
+      REFUSAL_REMOVED,
+      1,
+    ],
+    ["a usage policy refusal that Codex kept", refused, REFUSAL_KEPT, 1],
+    ["a usage policy refusal after a step", { ...refused, tool: true, revert: true }, REFUSAL_KEPT, 0],
+    [
+      "a usage policy refusal reported only when the turn ends",
+      { ...refused, onlyCompleted: true, revert: true },
+      REFUSAL_REMOVED,
+      1,
+    ],
+  ];
+  for (const [name, control, expected, reverts] of refusals) {
+    const result = await step(name, "Separate the artwork.", control);
+    try {
+      expectSafetyText(result, expected);
+      assert.equal(result.reverts, reverts, `${name}: OpenBot sent ${result.reverts} reverts`);
+    } catch (error) {
+      result.passed = false;
+      failures.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  const replay = await step("a rejected replay", "Hello.", { block: REJECTED_REPLAY, info: "other", revert: true });
+  assert.equal(replay.deliveryStatus, "failed", `${replay.name}: the turn did not fail`);
+  assert.ok(!replay.deliveryError?.includes(SAFETY), `${replay.name}: the chat shows ${replay.deliveryError}`);
+  assert.equal(replay.reverts, 0, `${replay.name}: OpenBot removed the message`);
+  replay.passed = true;
+
   const stopped = { block: UNINTENDED, info: "misalignmentPolicyViolation" };
   const stoppedChats: Array<[string, Control]> = [
     ["a stopped chat after OpenBot removed the message", { ...stopped, revert: true }],

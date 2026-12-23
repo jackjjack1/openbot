@@ -1,5 +1,6 @@
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import {
+  CLIENT_BROWSER_ADDED_COMMANDS,
   CLIENT_BROWSER_COMMAND_TIMEOUT_MS,
   CLIENT_BROWSER_LIMITS,
   type ClientBrowserAnswer,
@@ -147,6 +148,7 @@ function buildBrowserPresence(tabs: readonly chrome.tabs.Tab[], currentTabId?: n
       .sort((left, right) => rank(right) - rank(left))
       .flatMap((tab) => presenceTab(tab) ?? [])
       .slice(0, CLIENT_BROWSER_LIMITS.tabs),
+    commands: [...CLIENT_BROWSER_ADDED_COMMANDS],
   };
 }
 
@@ -447,7 +449,12 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     }
     if (message.kind === BROWSER_PRESENCE_MESSAGE) {
       void presence().then(
-        (value) => sendResponse({ sharing: value.sharing, tabs: value.tabs.map((tab: ClientTab) => ({ ...tab })) }),
+        (value) =>
+          sendResponse({
+            sharing: value.sharing,
+            tabs: value.tabs.map((tab: ClientTab) => ({ ...tab })),
+            ...(value.commands ? { commands: [...value.commands] } : {}),
+          }),
         () => sendResponse({ sharing: false, tabs: [] }),
       );
       return true;

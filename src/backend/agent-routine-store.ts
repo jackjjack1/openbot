@@ -5,6 +5,7 @@ import type {
   RoutineRunStatus,
   UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
+import { readCommandResults } from "./database/database-core";
 import {
   databaseRow,
   databaseRows,
@@ -26,6 +27,10 @@ import {
   type WebhookReceiveResult,
 } from "./routine-store";
 import { ROUTINE_TABLES } from "./routine-tables";
+
+function quietRunKey(runId: string): string {
+  return `routine:quiet-run:${runId}`;
+}
 
 const HIDDEN_AGENT_ROUTINE_PAUSE_COMMAND_ID = "routine:hidden-agent-pause:v1";
 
@@ -157,7 +162,27 @@ export class AgentRoutineStore extends RoutineStore {
   }
 
   listRuns(agentId: string, routineId: string, limit = 50, withSkipped = false): RoutineRun[] {
-    return this.listRunRows(agentId, routineId, limit, withSkipped).map(toRun);
+    const runs = this.listRunRows(agentId, routineId, limit, withSkipped).map(toRun);
+    const quiet = readCommandResults(
+      this.database.connection,
+      runs.flatMap((run) => (run.status === "succeeded" ? [quietRunKey(run.id)] : [])),
+    );
+    return runs.map((run) => (quiet.get(quietRunKey(run.id)) === true ? { ...run, quiet: true } : run));
+  }
+
+  rememberQuietRun(run: RoutineRun): void {
+    this.database.dispatch(
+      quietRunKey(run.id),
+      [
+        {
+          aggregateType: this.tables.runAggregate,
+          aggregateId: run.routineId,
+          eventType: "routine.quiet-run",
+          payload: { runId: run.id },
+        },
+      ],
+      () => true,
+    );
   }
 
   pendingRuns(): RoutineRun[] {

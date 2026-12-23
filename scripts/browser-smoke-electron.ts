@@ -25,6 +25,7 @@ import { CONSENT_WORLD } from "../src/backend/browser-consent";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type DynamicToolResult, getString } from "../src/backend/protocol";
+import { hiddenCodeFieldPage, runHiddenCodeFieldScenario } from "./browser-hidden-code-field";
 import { runSecretHandoffScenario } from "./browser-secret-smoke";
 import { waitForPresentedFrame } from "./browser-smoke-frames";
 import { parseBrowserToolText } from "./browser-snapshot-text";
@@ -270,6 +271,26 @@ const server = createServer((request, response) => {
     });
     response.write("stalled download");
     setTimeout(() => response.destroy(), 30_000).unref();
+    return;
+  }
+  if (url.pathname === "/hidden-code-field" || url.pathname === "/hidden-code-done") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(
+      url.pathname === "/hidden-code-done" ? "<h1>Signed in</h1>" : hiddenCodeFieldPage(url.search.slice(1)),
+    );
+    return;
+  }
+  if (url.pathname.startsWith("/file-input-")) {
+    const hidden = '<input type="file" hidden><input type="file" hidden>';
+    const pages: Record<string, string> = {
+      "/file-input-late": `<p>Loading</p>${hidden}<script>addEventListener('load', () => setTimeout(() => { document.querySelector('p').outerHTML = '<button>New order</button>'; }, 200));</script>`,
+      "/file-input-picture": `${hidden}<div style="width:300px;height:200px;background:#c33"></div>`,
+      "/file-input-article": `${hidden}<button>Read</button><p>${"Long article text. ".repeat(20)}</p>`,
+      "/file-input-long": `${hidden}${Array.from({ length: 200 }, (_, index) => `<p><button>Row ${index + 1}</button></p>`).join("")}`,
+      "/file-input-label": `<label for="file">Choose file</label><input id="file" type="file" aria-label="Report" onchange="document.querySelector('label').textContent = this.files[0].name; document.body.dataset.uploads = Number(document.body.dataset.uploads ?? 0) + 1">`,
+    };
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(pages[url.pathname]);
     return;
   }
   if (url.pathname === "/settle") {
@@ -681,6 +702,8 @@ const SCENARIOS = [
   "takeover-stuck-page",
   "slow-script-page",
   "select-postback",
+  "file-input-pages",
+  "hidden-code-field",
 ];
 
 void main().catch((error) => {
@@ -790,6 +813,10 @@ async function main(): Promise<void> {
           await runCookieBannerScenario(browser, origin);
         } else if (scenario === "select-postback") {
           await runSelectPostbackScenario(browser, origin);
+        } else if (scenario === "file-input-pages") {
+          await runFileInputPagesScenario(browser, origin, temporaryRoot);
+        } else if (scenario === "hidden-code-field") {
+          await runHiddenCodeFieldScenario(browser, origin);
         } else {
           const { tab, contents } = await openTabWithContents(browser, `${origin}/v2`, "smoke-thread", "smoke-bot");
           try {
@@ -883,6 +910,8 @@ async function main(): Promise<void> {
     await runDoubleClickScenario(browser, origin);
     await runRedirectNavigationScenario(browser, origin);
     await runSelectPostbackScenario(browser, origin);
+    await runFileInputPagesScenario(browser, origin, temporaryRoot);
+    await runHiddenCodeFieldScenario(browser, origin);
     await runStalledOpenScenario(browser, origin);
     const v2Tab = await runCauseEffect(browser.open(`${origin}/v2`, "smoke-thread", "smoke-bot"));
     const v2Contents = webContents
@@ -2278,7 +2307,7 @@ async function main(): Promise<void> {
     await runToolBoundaryScenario(browser, origin);
     await runPopupScenario(browser, origin);
     await runAgentTabBackgroundScenario(browser, origin);
-    await runSecretHandoffScenario(browser, origin);
+    if (!process.argv.includes("--skip-secret-handoff")) await runSecretHandoffScenario(browser, origin);
     if (!controlPhases.includes("open:acting") || !controlPhases.includes("open:waiting")) {
       throw new Error(`Browser control lifecycle was not reported: ${controlPhases.join(", ")}`);
     }
@@ -4137,6 +4166,41 @@ async function waitForKeyInput(browser: BrowserHost, tabId: string, contents: We
   }
   await contents.executeJavaScript("document.getElementById('smoke-key-probe').remove()", true);
   if (!landed) throw new Error("The view never delivered a native key event to the page.");
+}
+
+async function runFileInputPagesScenario(browser: BrowserHost, origin: string, temporaryRoot: string): Promise<void> {
+  const report: Record<string, boolean> = {};
+  const read = async (page: string) => {
+    const { tab, contents } = await openTabWithContents(browser, `${origin}/${page}`, "smoke-thread", "smoke-bot");
+    const result = await callBrowserTool(browser, "snapshot", { tabId: tab.id, image: "auto" });
+    return { tab, contents, result, hasImage: result.contentItems.some((item) => item.type === "inputImage") };
+  };
+  const late = await read("file-input-late");
+  report.lateContentRead = JSON.stringify(toolTextPayload(late.result)).includes("New order");
+  await runCauseEffect(browser.close(late.tab.id));
+  for (const page of ["file-input-picture", "file-input-article"]) {
+    const { tab, hasImage } = await read(page);
+    report[`${page}-image`] = hasImage;
+    await runCauseEffect(browser.close(tab.id));
+  }
+  const long = await read("file-input-long");
+  const rows = (await runCauseEffect(browser.snapshot(long.tab.id))).elements;
+  report.longPageListsAllControls = rows.some((element) => element.name === "Row 200");
+  report.longPageListsFileInput = rows.some((element) => element.tag === "input");
+  await runCauseEffect(browser.close(long.tab.id));
+  const { tab, contents } = await read("file-input-label");
+  const { elements, revision } = await runCauseEffect(browser.snapshot(tab.id));
+  const target = { kind: "ref", ref: elements.find((element) => element.name === "Report")?.ref, revision };
+  const path = join(temporaryRoot, "report.txt");
+  await writeFile(path, "report fixture");
+  await callBrowserTool(browser, "upload_files", { tabId: tab.id, target, paths: [path] });
+  await callBrowserTool(browser, "upload_files", { tabId: tab.id, target, paths: [path] });
+  report.sameRefUploadsTwice = (await contents.executeJavaScript("document.body.dataset.uploads", true)) === "2";
+  await runCauseEffect(browser.close(tab.id));
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(".openbot-build/browser-file-input-pages.json", JSON.stringify(report, null, 2));
+  if (Object.values(report).includes(false))
+    throw new Error(`A file input changed how a page is read: ${JSON.stringify(report)}`);
 }
 
 async function runDoubleClickScenario(browser: BrowserHost, origin: string): Promise<void> {

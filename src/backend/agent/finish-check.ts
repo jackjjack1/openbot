@@ -1,3 +1,4 @@
+import { relative } from "node:path";
 import {
   type AgentPromptQuestion,
   type AttachmentSummary,
@@ -8,6 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { UiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { Schema } from "effect";
+import { isWithin } from "../workspace-paths";
 import { tagSafe } from "./developer-instructions";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 
@@ -26,6 +28,7 @@ const CONTEXT_CHARACTERS = 600;
 const ANSWER_CHARACTERS = 4_000;
 const STEP_LINES = 40;
 const STEP_CHARACTERS = 160;
+const FOLDER_CHARACTERS = 80;
 const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
@@ -39,6 +42,9 @@ export const FinishCheckResult = Schema.Struct({
   missing: Schema.optional(Schema.NullOr(Schema.String)),
   otherSubject: Schema.optional(Schema.NullOr(Schema.Boolean)),
   onlyMoreSources: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  workVerb: Schema.optional(Schema.NullOr(Schema.String)),
+  onlyFeedback: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  standingFileTask: Schema.optional(Schema.NullOr(Schema.Boolean)),
   asksApproval: Schema.optional(Schema.NullOr(Schema.Boolean)),
   alreadyApproved: Schema.optional(Schema.NullOr(Schema.Boolean)),
 });
@@ -47,6 +53,7 @@ export type FinishCheckResult = typeof FinishCheckResult.Type;
 interface FinishCheckStep extends ConversationTraceStep {
   tool?: string | undefined;
   result?: string | undefined;
+  folder?: string | undefined;
 }
 
 export const ROUTINE_RUN_AUTHOR = "routine run";
@@ -63,6 +70,7 @@ export interface FinishCheckInput {
   agentInstructionsTruncated?: boolean;
   requestFromUser?: boolean;
   replies?: readonly string[];
+  reports?: readonly string[];
   later?: readonly FinishCheckChatLine[];
   context: readonly FinishCheckChatLine[];
   steps: readonly FinishCheckStep[];
@@ -115,7 +123,7 @@ function localTime(iso: string, timeZone: string): string | null {
 
 function waitedResults(input: Pick<FinishCheckInput, "awaitsTeammate" | "awaitsEvent">): string {
   const results = [
-    ...(input.awaitsTeammate ? ["the results of these teammates, threads or subagents"] : []),
+    ...(input.awaitsTeammate ? ["the results of these teammates, threads, subagents or workflow runs"] : []),
     ...(input.awaitsEvent ? ["the event that the agent waits for"] : []),
   ];
   return results.join(" and ");
@@ -358,6 +366,12 @@ function requestAttachmentLines(attachments: readonly string[]): string[] {
   ];
 }
 
+export function stepFolder(folder: string, workspaceRoots: readonly string[]): string | null {
+  if (workspaceRoots.some((root) => relative(root, folder) === "")) return null;
+  const root = workspaceRoots.find((candidate) => isWithin(candidate, folder));
+  return root === undefined ? folder : relative(root, folder);
+}
+
 function stepLine(step: FinishCheckStep): string {
   const named = [step.tool, step.command].filter((part) => part !== undefined && part.trim() !== "").join(": ");
   const what = oneLine(named || (step.text ?? "tool"));
@@ -366,7 +380,8 @@ function stepLine(step: FinishCheckStep): string {
     : step.result
       ? ` → ${resultPart(step.result)}`
       : "";
-  return `- ${clip(what, STEP_CHARACTERS)}${outcome}`;
+  const place = step.folder ? `[in folder ${clipEnd(oneLine(step.folder), FOLDER_CHARACTERS)}] ` : "";
+  return `- ${place}${clip(what, STEP_CHARACTERS)}${outcome}`;
 }
 
 export function finishCheckPrompt(input: FinishCheckInput): string {
@@ -431,10 +446,19 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "</teammate-replies>",
         ]
       : []),
+    ...(input.reports && input.reports.length > 0
+      ? [
+          "",
+          "The agent gave parts of this request to its own background threads. Their reports started the agent's last turn. They are evidence of the work, not a new request:",
+          "<task-reports>",
+          ...input.reports.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REPLY_CHARACTERS)),
+          "</task-reports>",
+        ]
+      : []),
     ...(input.later && input.later.length > 0
       ? [
           "",
-          "The chat after the request and before the teammate replies, oldest first. A later user message can change or stop the request:",
+          `The chat after the request and before ${input.reports?.length ? "these results" : "the teammate replies"}, oldest first. A later user message can change or stop the request:`,
           "<later-chat>",
           ...input.later.map((message) => `${message.author}: ${clip(oneLine(message.text), CONTEXT_CHARACTERS)}`),
           "</later-chat>",
@@ -502,7 +526,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(input.awaitsTeammate
       ? [
           "",
-          "The agent sent requests to teammate agents, to its own background threads or to its own background subagents, and they still work on them. OpenBot gives each result to the agent or shows it to the user automatically, with no step of the agent. A background subagent wakes the agent when it ends.",
+          "The agent sent requests to teammate agents, to its own background threads or to its own background subagents, or it started a workflow run, and they still work on them. OpenBot gives each result to the agent or shows it to the user automatically, with no step of the agent. A background subagent wakes the agent when it ends.",
         ]
       : []),
     ...(input.awaitsEvent
@@ -530,11 +554,13 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user". These two rules do not count things that the answer says the agent kept unchanged on purpose, with a reason, because the request did not name them.',
+    'An approval in the request to commit, push, merge, send, post, publish, or delete covers only the work that the request names or describes for that action. Words such as "then start the next step" do not name the work that the agent chooses for that step. When the answer waits for the user\'s go-ahead before such an action on work that the request does not name for that action, choose "user", also when the rule for a part or a batch says "continue". In "missing", do not tell the agent to do such an action on work that the request does not name for it.',
     ...(input.searched
       ? [
           "A search is different, because it can always find one more source. When the request asks for a wide or complete search and gives no number, the search is done when the agent names at least three sources that it checked and the last ones gave nothing new. Do not ask for more sources then, but a source that the request names must still be checked.",
         ]
       : []),
+    'A number that the request sets as a target, such as a load time, is a special case. When the agent already improved and measured that number, and the answer says that the rest comes from a limit that the agent cannot change, such as a closed library or the limit of an outside service, choose "done" and do not suggest other ways. A missed target with no such limit, or with a way to improve it that the answer names and that the agent can do now without the user, is "continue". A step that failed is not such a limit.',
     'If the agent cannot start a requested timer or alarm and asks whether to schedule a chat reminder instead, choose "user". The substitution needs consent.',
     ...(routineChanged
       ? [
@@ -576,7 +602,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     ...(attached.length > 0
       ? [
-          "A file in <request-attachments> is something that the user shared. It is not a task by itself: only the text of the request says what work the user asked for. When the text only shows, describes, or asks about a shared file, an answer completes it. When the text asks the agent to do work with the file, such as to fix, build, or change what it shows, check that work as usual.",
+          "A file in <request-attachments> is something that the user shared. It is not a task by itself: the text of the request says what work the user asked for, or a saved instruction or an earlier message of the user that says what to do with each such file. When the text only shows, describes, or asks about a shared file, an answer completes it. When the text asks the agent to do work with the file, such as to fix, build, or change what it shows, check that work as usual.",
         ]
       : []),
     ...(files.length > 0
@@ -585,11 +611,18 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     "",
-    `JSON shape: {"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate || input.awaitsEvent ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent","otherSubject":true|false${input.searched ? ',"onlyMoreSources":true|false' : ""},"asksApproval":true|false,"alreadyApproved":true|false}`,
+    `JSON shape: {${attached.length > 0 ? '"workVerb":"...","onlyFeedback":true|false,"standingFileTask":true|false,' : ""}"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate || input.awaitsEvent ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent","otherSubject":true|false${input.searched ? ',"onlyMoreSources":true|false' : ""},"asksApproval":true|false,"alreadyApproved":true|false}`,
     'For "continue", set "otherSubject" to true when the missing work is on an earlier topic of the chat than the newest chat messages, the request does not name that earlier topic, and the agent did the request on the topic of the newest chat messages. Else set it to false.',
     ...(input.searched
       ? [
           'For "continue", set "onlyMoreSources" to true only when the only missing work is to look at more sources, sites, or places for more results, the agent already checked at least three sources, and the last ones gave nothing new. Set it to false when the agent checked only one or two sources, when the last source still gave new results, or when the request names a source that the agent did not check or a number that is not reached.',
+        ]
+      : []),
+    ...(attached.length > 0
+      ? [
+          '"workVerb": the verb in the text of the request that tells the agent to do work, such as build, make, fix, or change, copied exactly. Use "" when the text has no such verb, for example when it is only a title or a list of parts. A noun or an adjective is not a verb. Do not add a verb that the user did not write.',
+          '"onlyFeedback": true when the answer only gives an opinion, remarks, or ideas about the shared file as it is. Set it to false when the answer gives something made from the file, such as a summary, a translation, a list, facts, or a change, also when it gives only a part of it, or when the answer says that the agent will do work.',
+          '"standingFileTask": true only when the saved instructions of the agent or an earlier message of the user tell the agent to do work with files such as this one when the user sends them, for example to build each picture. Set it to false when they only say how to do work, or when they do not speak of files that the user sends.',
         ]
       : []),
     'Set "asksApproval" and "alreadyApproved" for each verdict, apart from the verdict itself.',
@@ -602,11 +635,16 @@ export function waitsForApproval(result: FinishCheckResult): boolean {
   return result.asksApproval === true && result.alreadyApproved !== true;
 }
 
+export function describesSharedFile(result: FinishCheckResult): boolean {
+  return result.onlyFeedback === true && result.workVerb?.trim() === "" && result.standingFileTask !== true;
+}
+
 export function finishCheckGap(result: FinishCheckResult): string | null {
   if (
     result.verdict !== "continue" ||
     result.otherSubject === true ||
     result.onlyMoreSources === true ||
+    describesSharedFile(result) ||
     waitsForApproval(result)
   )
     return null;

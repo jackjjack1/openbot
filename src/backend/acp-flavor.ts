@@ -75,6 +75,14 @@ export interface AcpContextUse {
   readonly size: number;
 }
 
+export type AcpSessionMcpState = "loaded" | "empty" | "failed" | "pending";
+
+interface AcpSessionMcpList {
+  readonly method: string;
+  announcedReady(method: string, params: DynamicRecord): { sessionId: string; name: string } | null;
+  state(answer: DynamicRecord, name: string): AcpSessionMcpState;
+}
+
 export interface AcpMcpServerFailure {
   readonly sessionId: string;
   readonly name: string;
@@ -117,6 +125,7 @@ export interface AcpFlavor {
     contextUse: () => AcpContextUse | null,
   ): string;
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
+  continuesAfterWork?(error: unknown): boolean;
   failureReport?: RegExp;
   failureFromReply?(
     answer: string,
@@ -186,6 +195,7 @@ export interface AcpFlavor {
     sessionLost?: RegExp;
   };
   cancelLocallyThenResume?: true;
+  restartsWhenStopStaysBusy?: true;
   steerByPromptSince?: string;
   steerByPromptCapability?: string;
   interruptToolsOnStop?: true;
@@ -226,6 +236,7 @@ export interface AcpFlavor {
   turnStallMs?: number;
   openToolStallMs?: number;
   runsCommand?: (step: ThreadItem) => boolean;
+  startsSubagent?: (update: SessionUpdate) => boolean;
   subagentTools?: readonly string[];
   mcpServersPerDirectory?: true;
   mcpServersLoadWithSession?: true;
@@ -236,6 +247,7 @@ export interface AcpFlavor {
   relayStdioMcpServers?: true | "unconfined";
   mcpServerFailure?(method: string, params: DynamicRecord): AcpMcpServerFailure | null;
   mcpStartupWait?: { ms: number; ready(method: string, params: DynamicRecord): string | null };
+  sessionMcpList?: AcpSessionMcpList;
   mcpServerName?(name: string): string;
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
   mcpServerLimit?: number;
@@ -365,6 +377,22 @@ function grokMcpServerFailure(method: string, params: DynamicRecord): AcpMcpServ
   return { sessionId: params.sessionId, name: params.name, reason };
 }
 
+function grokMcpServerReady(method: string, params: DynamicRecord): { sessionId: string; name: string } | null {
+  if (method !== "x.ai/mcp/server_status" || params.status !== "ready" || params.reason !== "initialized") return null;
+  if (typeof params.sessionId !== "string" || typeof params.name !== "string") return null;
+  return { sessionId: params.sessionId, name: params.name };
+}
+
+function grokSessionMcpState(answer: DynamicRecord, name: string): AcpSessionMcpState {
+  const { servers } = isRecord(answer.result) ? answer.result : answer;
+  const server = Array.isArray(servers) ? servers.find((row) => isRecord(row) && row.name === name) : undefined;
+  const session = isRecord(server) && isRecord(server.session) ? server.session : null;
+  if (session?.enabled !== true) return "pending";
+  if (session.status === "unavailable") return "failed";
+  if (session.status !== "ready") return "pending";
+  return Array.isArray(session.tools) && session.tools.length > 0 ? "loaded" : "empty";
+}
+
 const GROK_MCP_STARTUP_WAIT_MS = 10_000;
 
 function grokMcpStartedSession(method: string, params: DynamicRecord): string | null {
@@ -379,6 +407,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
   emptyAnswerFailure: noAnswerUnlessPlanOrCompaction,
   mcpServerFailure: grokMcpServerFailure,
   mcpStartupWait: { ms: GROK_MCP_STARTUP_WAIT_MS, ready: grokMcpStartedSession },
+  sessionMcpList: { method: "_x.ai/mcp/list", announcedReady: grokMcpServerReady, state: grokSessionMcpState },
   mcpServerName: grokMcpServerName,
   relayStdioMcpServers: "unconfined",
   restoreFailure: (error) =>
@@ -623,6 +652,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   refusesUntilRestart: hermesRefusal,
   lostServerUntilRestart: hermesGatewayLost,
   sessionBusy: hermesSessionBusy,
+  restartsWhenStopStaysBusy: true,
   configConflict: hermesRevisionConflict,
   listedModelRefused: hermesModelUnresolved,
   mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
@@ -901,6 +931,11 @@ const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
   trailingAnswerMarkers: ANTIGRAVITY_GOAL_MARKERS,
 };
 
+function startsKiroSubagent(update: SessionUpdate): boolean {
+  const mark = isRecord(update._meta) ? update._meta.kiro : undefined;
+  return isRecord(mark) && (mark.toolName === "subagent" || mark.kind === "agent-subtask");
+}
+
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,
   agy: CUSTOM_ANTIGRAVITY_FLAVOR,
@@ -916,6 +951,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     refusesUntilRestart: hermesRefusal,
     lostServerUntilRestart: hermesGatewayLost,
     sessionBusy: hermesSessionBusy,
+    restartsWhenStopStaysBusy: true,
     configConflict: hermesRevisionConflict,
     listedModelRefused: hermesModelUnresolved,
     mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
@@ -959,7 +995,13 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   },
   copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
   devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true, turnStallMs: DEVIN_TURN_STALL_MS },
-  "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
+  "kiro-cli": {
+    ...CUSTOM_ACP_FLAVOR,
+    mcpToolCallLimitMs: 120_000,
+    modelConfigId: "model",
+    openToolStallMs: 30 * 60_000,
+    startsSubagent: startsKiroSubagent,
+  },
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
 };
 

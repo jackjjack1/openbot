@@ -27,6 +27,9 @@ interface Report {
   cardAfterSkip?: CardState;
   lateAnswers?: string[];
   cardAfterStop?: CardState;
+  cardAfterStoppedCall?: CardState;
+  cardAfterFailedTurn?: CardState;
+  cardAfterLostProvider?: CardState;
 }
 
 const report: Report = { passed: false, lateAnswers: [] };
@@ -55,6 +58,7 @@ const snapshot: ConversationSnapshot = {
   messages: [],
 };
 let snapshotChanged: () => void = () => {};
+let stoppedTurn: string | null = null;
 const registry = new AttentionRegistry({
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? "agent-1" : undefined),
@@ -76,6 +80,7 @@ const registry = new AttentionRegistry({
   emitError: () => {},
   emitRuntimeSnapshot: () => snapshotChanged(),
   lateAnswerTarget: () => ({}),
+  userStoppedTurn: (_agentId, _threadId, turnId) => turnId === stoppedTurn,
   sendLateAnswer: (_agentId, _target, text) => report.lateAnswers?.push(text),
 });
 
@@ -228,9 +233,42 @@ try {
   turn = "turn-2";
   await askUntilClientGivesUp();
   assert.ok(registry.pendingPrompts()[0]?.detached, "The second card also waits after the client's cancel.");
+  stoppedTurn = turn;
   registry.clearForTurn(THREAD, turn, false);
   report.cardAfterStop = card(turn);
-  assert.deepEqual(report.cardAfterStop, { status: "expired" }, "Stop still closes a card that waits.");
+  assert.deepEqual(report.cardAfterStop, { status: "cancelled" }, "Stop still closes a card that waits.");
+  assert.equal(registry.pendingPrompts().length, 0);
+
+  const ask = (askedTurn: string) =>
+    registry.surfaceDynamicPrompt(agent, {
+      id: `request-${askedTurn}`,
+      method: "item/tool/call",
+      params: {
+        threadId: THREAD,
+        turnId: askedTurn,
+        callId: `call-${askedTurn}`,
+        namespace: "openbot",
+        tool: "ask_user",
+        arguments: { questions: [{ id: "walk", question: "Walk now?" }] },
+      },
+    });
+
+  ask("turn-stopped-by-user");
+  stoppedTurn = "turn-stopped-by-user";
+  registry.cancelRequest(agent, "request-turn-stopped-by-user");
+  report.cardAfterStoppedCall = card("turn-stopped-by-user");
+  assert.deepEqual(report.cardAfterStoppedCall, { status: "cancelled" }, "Stop can end the tool call before the turn.");
+
+  ask("turn-failed");
+  registry.clearForTurn(THREAD, "turn-failed", false);
+  report.cardAfterFailedTurn = card("turn-failed");
+  assert.deepEqual(report.cardAfterFailedTurn, { status: "expired" }, "A turn that fails alone is not a Stop.");
+
+  ask("turn-lost");
+  stoppedTurn = "turn-lost";
+  registry.clearPrompts(agent);
+  report.cardAfterLostProvider = card("turn-lost");
+  assert.deepEqual(report.cardAfterLostProvider, { status: "expired" }, "A lost provider process is not a Stop.");
   assert.equal(registry.pendingPrompts().length, 0);
   report.passed = true;
 } finally {

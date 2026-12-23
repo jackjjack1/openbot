@@ -16,6 +16,7 @@ export const messages = {
   "error.provider.acpServerLost": "{provider} 的连接已断开。请重新发送消息。",
   "error.provider.acpServerLostEnded": "{provider} 的连接已断开，OpenBot 已结束其进程。",
   "error.provider.acpModelLimited": "{provider} 目前无法运行此模型。请稍后再试，或选择其他模型。",
+  "error.provider.acpStopUnfinished": "{provider} 没有结束已停止的轮次，OpenBot 已结束其进程。",
   "error.provider.acpSettingsTimedOut": "{provider} 未及时响应。请稍后重试。",
   "error.provider.acpPlanUsedUp": "{provider} 提示你的套餐额度已用完。请选择其他模型，或升级你的 {provider} 套餐。",
   "error.provider.acpMcpNotLoaded":
@@ -200,6 +201,10 @@ export const messages = {
   "error.provider.noAuthenticatedAccount": "{provider} 没有返回已认证的账户。",
   "error.provider.codexModelProvider":
     "此电脑上的 Codex 使用其他模型提供方，该提供方不使用 ChatGPT 登录或 OpenAI API 密钥。ChatGPT 智能体现在可以使用该提供方。要使用你的 ChatGPT 账号，请将 Codex 的模型提供方改回 OpenAI。",
+  "error.provider.claudeFolderUnavailable":
+    "Claude 无法续期登录，因为它的文件夹 {path} 不可用。请连接存放此文件夹的磁盘，或重命名该链接，让 Claude 可以新建文件夹。然后重试。",
+  "error.provider.claudeFolderReadOnly":
+    "Claude 无法续期登录，因为它无法写入它的文件夹 {path}。请为你的用户账户授予此文件夹的写入权限，然后重新发送消息。",
   "error.provider.signInExpired": "你的 {provider} 登录已过期。请重新登录后继续。",
   "error.provider.cliActivateFailed": "OpenBot 无法启用托管 CLI。",
   "error.provider.noMainlandChinaSignIn": "{provider} 没有中国大陆的登录方式。",
@@ -317,6 +322,8 @@ export const messages = {
   "error.provider.noAnswerAfterSteps":
     "{provider} 执行了一些步骤后结束了本轮对话，但没有给出回答。再次发送相同请求之前，请先问问助手做了什么。",
   "error.provider.stepsWithoutAnswer": "{provider} 执行了一些步骤，但没有给出回答。重试之前，请先问问助手做了什么。",
+  "error.provider.routineNoReport":
+    "{provider} 执行了一些步骤，但没有发送报告。再次运行该自动化任务之前，请打开这次运行，查看智能体做了什么。",
   "error.provider.acpRefusedNoReason": "{provider} 已停止，没有给出回答。请重新发送消息。",
   "error.provider.channelNoAnswer":
     "{provider} 结束本轮对话时没有给出回答。请在频道中点击“继续”再次运行任务，或点击“重新分配”将它交给其他成员。",
@@ -441,6 +448,8 @@ export const messages = {
   "error.provider.usageLimitReached": "该账户已达到使用上限。",
   "error.provider.claudeContextFull":
     "此聊天对 Claude 来说已经太长。OpenBot 已带着聊天记录开启新的 Claude Code 会话，请重试。",
+  "error.provider.claudeCompactionStopped":
+    "Claude 反复压缩此聊天，但聊天仍然太满。你的下一条消息会在此开启新的 Claude 会话。智能体可能会忘记部分细节，请重复重要的内容。如果再次发生且模型支持，请在“服务器设置 > 服务商”中为“压缩聊天的大小”选择更大的值。",
   "error.provider.codexContextFull":
     "此聊天对 {provider} 来说已经太长。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话。请重新发送你的消息。如果此提示再次出现，请打开智能体设置并开始新聊天。",
   "error.provider.codexContextRestarted":
@@ -517,6 +526,8 @@ export const messages = {
     "OpenCode 拒绝了该请求，但没有说明原因。长对话中或更换模型后可能出现这种情况。OpenBot 已带着对话历史开启了新的 OpenCode 会话。请重试。如果错误仍然出现，请选择其他模型或降低强度。",
   "error.provider.opencodeInputRefused":
     "模型拒绝了这个聊天的内容，但没有给出原因。聊天中的文件（例如 PDF 或图片）可能导致这种情况。OpenBot 已带着聊天记录开启新的 OpenCode 会话。请去掉该文件后重新发送消息，或换一个模型。",
+  "error.provider.opencodeImageRequestCancelled":
+    "模型提供商停止了包含你的图片的请求，但没有给出原因。OpenBot 将在不带图片的情况下继续这个聊天。请去掉图片后重新发送消息，或换一个能读取图片的模型。",
   "error.provider.opencodeCompactionFailed":
     "模型无法总结这段长对话，因此无法在上下文窗口中腾出空间。OpenBot 已带着聊天记录开启新的 OpenCode 会话，请重试。如果仍然报错，请选择更强的模型。",
   "error.provider.museMcpStartupFault":
@@ -624,6 +635,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "此 {provider} 账户已连接。",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google 使用了已连接的 {provider} 账户登录。Google 会使用你在网页浏览器中登录的账户。要添加其他账户，请选择“用验证码添加账号”，然后在 Google 页面上选择账户。",
+  "error.provider.accountNeedsSignIn":
+    "此 {provider} 账户已在列表中（{account}），但需要重新登录。请在服务器设置 → 服务商中为该账户选择“再次登录”。",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google 使用了已在列表中的 {provider} 账户（{account}）登录，但该账户需要重新登录。请为该账户选择“再次登录”。要添加其他账户，请选择“用验证码添加账号”，然后在 Google 页面上选择账户。",
   "error.provider.accountDefault": "无法移除第一个 {provider} 账户。",
   "error.provider.accountUsesKey":
     "此 {provider} 账号使用已保存的 API 密钥，没有登录。请在服务器设置 → 服务商中更改密钥。",

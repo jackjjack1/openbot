@@ -20,6 +20,7 @@ export const messages = {
   "error.provider.acpServerLostEnded": "{provider} perdió su conexión, así que OpenBot terminó su proceso.",
   "error.provider.acpModelLimited":
     "{provider} no puede usar este modelo ahora. Inténtalo de nuevo en un momento o elige otro modelo.",
+  "error.provider.acpStopUnfinished": "{provider} no terminó un turno detenido, así que OpenBot terminó su proceso.",
   "error.provider.acpSettingsTimedOut": "{provider} no respondió a tiempo. Vuelve a intentarlo en un momento.",
   "error.provider.acpPlanUsedUp":
     "{provider} indica que tu plan está agotado. Elige otro modelo o mejora tu plan de {provider}.",
@@ -242,6 +243,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "Codex en este ordenador usa otro proveedor de modelos, y ese proveedor no usa un inicio de sesión de ChatGPT ni una clave de API de OpenAI. Los agentes de ChatGPT ya pueden usar ese proveedor. Para usar tu cuenta de ChatGPT, vuelve a poner OpenAI como proveedor de modelos de Codex.",
   "error.provider.signInExpired": "Tu sesión de {provider} caducó. Vuelve a iniciar sesión para continuar.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude no puede renovar su inicio de sesión porque su carpeta {path} no está disponible. Conecta la unidad con esta carpeta o cambia el nombre del enlace para que Claude pueda crear una carpeta nueva. Después, inténtalo de nuevo.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude no puede renovar su inicio de sesión porque no puede escribir en su carpeta {path}. Da a tu cuenta de usuario permiso de escritura en esta carpeta y envía tu mensaje de nuevo.",
   "error.provider.cliActivateFailed": "OpenBot no pudo activar la CLI gestionada.",
   "error.provider.noMainlandChinaSignIn": "{provider} no tiene inicio de sesión para China continental.",
   "error.provider.cliNewVersionNotStarted": "La nueva versión no se inició.",
@@ -369,6 +374,8 @@ export const messages = {
     "{provider} hizo algunos pasos y terminó el turno sin respuesta. Pregunta al agente qué hizo antes de enviar la misma solicitud otra vez.",
   "error.provider.stepsWithoutAnswer":
     "{provider} hizo algunos pasos, pero no respondió. Pregunta al agente qué hizo antes de volver a intentarlo.",
+  "error.provider.routineNoReport":
+    "{provider} hizo algunos pasos, pero no envió ningún informe. Abre la ejecución para ver qué hizo el agente antes de volver a ejecutar la rutina.",
   "error.provider.acpRefusedNoReason": "{provider} se detuvo sin respuesta. Envía el mensaje de nuevo.",
   "error.provider.channelNoAnswer":
     "{provider} terminó el turno sin respuesta. En el canal, haz clic en Continuar para ejecutar la tarea de nuevo, o en Reasignar para dársela a otro miembro.",
@@ -508,6 +515,8 @@ export const messages = {
   "error.provider.usageLimitReached": "La cuenta alcanzó su límite de uso.",
   "error.provider.claudeContextFull":
     "Este chat se volvió demasiado largo para Claude. OpenBot inició una nueva sesión de Claude Code con el historial del chat. Inténtalo de nuevo.",
+  "error.provider.claudeCompactionStopped":
+    "Claude compactó este chat varias veces, pero siguió demasiado lleno. Tu próximo mensaje inicia aquí una nueva sesión de Claude. El agente puede olvidar detalles: repite lo importante. Si se repite y el modelo lo permite, aumenta «Compactar chats en» en Ajustes del servidor → Proveedores.",
   "error.provider.codexContextFull":
     "Este chat se ha vuelto demasiado largo para {provider}. OpenBot ha iniciado una nueva sesión de {provider} con el historial reciente del chat. Envía tu mensaje de nuevo. Si este mensaje vuelve a aparecer, abre los ajustes del agente e inicia un chat nuevo.",
   "error.provider.codexContextRestarted":
@@ -584,6 +593,8 @@ export const messages = {
     "OpenCode rechazó la solicitud y no indicó la causa. Esto puede ocurrir en un chat largo o después de cambiar de modelo. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Inténtalo de nuevo. Si el error continúa, elige otro modelo o un esfuerzo menor.",
   "error.provider.opencodeInputRefused":
     "El modelo rechazó el contenido de este chat y no indicó la causa. Un archivo del chat, como un PDF o una imagen, puede causarlo. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Envía tu mensaje de nuevo sin el archivo o elige otro modelo.",
+  "error.provider.opencodeImageRequestCancelled":
+    "El proveedor del modelo detuvo la solicitud con tu imagen y no indicó la causa. OpenBot continúa este chat sin la imagen. Envía tu mensaje de nuevo sin la imagen o elige un modelo que pueda leer imágenes.",
   "error.provider.opencodeCompactionFailed":
     "El modelo no pudo resumir este chat largo para liberar espacio en su ventana de contexto. OpenBot inició una nueva sesión de OpenCode con el historial del chat. Inténtalo de nuevo. Si el error continúa, elige un modelo más potente.",
   "error.provider.museMcpStartupFault":
@@ -712,6 +723,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "Esta cuenta de {provider} ya está conectada.",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google inició sesión con una cuenta de {provider} que ya está conectada. Google usa la cuenta con la que iniciaste sesión en tu navegador. Para añadir otra cuenta, elige Añadir cuenta con código y luego la cuenta en la página de Google.",
+  "error.provider.accountNeedsSignIn":
+    "Esta cuenta de {provider} ya está en la lista ({account}), pero necesita un nuevo inicio de sesión. Elige Volver a iniciar sesión en esa cuenta, en Ajustes del servidor → Proveedores.",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google inició sesión con una cuenta de {provider} que ya está en la lista ({account}), pero que necesita un nuevo inicio de sesión. Elige Volver a iniciar sesión en esa cuenta. Para añadir otra cuenta, elige Añadir cuenta con código y luego la cuenta en la página de Google.",
   "error.provider.accountDefault": "No se puede eliminar la primera cuenta de {provider}.",
   "error.provider.accountUsesKey":
     "Esta cuenta de {provider} usa la clave de API guardada y no tiene inicio de sesión. Cambia la clave en Ajustes del servidor → Proveedores.",

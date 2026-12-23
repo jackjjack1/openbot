@@ -966,6 +966,10 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "자동",
   "settings.voice.live.accountDescription":
     "라이브 음성이 사용하는 ChatGPT 계정입니다. 요금제에 음성이 포함된 계정을 선택하세요.",
+  "settings.voice.live.model": "모델",
+  "settings.voice.live.modelAutomatic": "자동",
+  "settings.voice.live.modelDescription":
+    "다음 음성 대화부터 적용됩니다. 자동을 선택하면 표준 모델을 유지합니다. 이전 버전의 OpenBot을 쓰는 서버도 표준 모델을 사용합니다.",
   "settings.voice.recognition.title": "음성 인식",
   "settings.voice.recognition.changeLabel": "음성 인식 모델 변경",
   "settings.voice.replyVoice.title": "답변 음성",

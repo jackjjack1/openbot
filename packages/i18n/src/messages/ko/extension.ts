@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "브라우저 탭 공유",
   "extension.browser.shareTabsDescription":
     "에이전트가 쿼리 매개변수 없이 열린 탭 제목과 페이지 주소를 보고, 탭을 사용하기 전에 확인을 요청해요.",
+  "extension.browser.action.select": "{detail}에서 옵션 선택",
   "extension.signIn.withApp": "내 OpenBot 앱으로 보내기",
   "extension.signIn.appDescription": "컴퓨터와 휴대폰의 OpenBot으로 로그인 요청을 보내요.",
   "extension.signIn.email": "이메일",

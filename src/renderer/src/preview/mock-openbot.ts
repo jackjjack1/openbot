@@ -1813,7 +1813,15 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setXWayland: async () => undefined,
       onCloseChat: () => () => undefined,
       onScreenChat: () => () => undefined,
-      listDisplays: async () => [{ id: 1, label: "Built-in Retina Display", primary: true, internal: true }],
+      listDisplays: async () => [
+        {
+          id: 1,
+          label: "Built-in Retina Display",
+          primary: true,
+          internal: true,
+          bounds: { x: 0, y: 0, width: 1512, height: 982 },
+        },
+      ],
       drag: async () => undefined,
       onMoved: () => () => undefined,
     },

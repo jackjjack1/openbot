@@ -1,4 +1,10 @@
-import { CODEX_LIVE_VOICES, type CodexLiveVoice, SPEECH_VOICES } from "@openbot/contracts/ipc";
+import {
+  CODEX_LIVE_MODELS,
+  CODEX_LIVE_VOICES,
+  type CodexLiveModel,
+  type CodexLiveVoice,
+  SPEECH_VOICES,
+} from "@openbot/contracts/ipc";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
@@ -20,7 +26,7 @@ import { loadElevenLabsVoices, useElevenLabsVoices } from "../model/elevenlabs-v
 import type { ReplyVoiceChoice } from "../model/reply-voice";
 import { useSupertonicModel } from "../model/supertonic-model";
 import { saveVoiceSettings, useVoiceSettings } from "../model/voice-settings";
-import { ChoiceRow, gptLiveVoiceLabel, supertonicVoiceLabel } from "./voice-settings-screen";
+import { ChoiceRow, gptLiveModelLabel, gptLiveVoiceLabel, supertonicVoiceLabel } from "./voice-settings-screen";
 
 interface VoiceOption {
   id: string;
@@ -79,8 +85,34 @@ function GptLiveVoiceChoice() {
   );
 }
 
+function GptLiveModelChoice() {
+  const { t } = useText();
+  const chosen = useVoiceSettings((state) => state.gptLiveModel);
+  const choose = (model: CodexLiveModel | null) => {
+    if (model === chosen) return;
+    void haptics.selection();
+    void saveVoiceSettings({ gptLiveModel: model });
+  };
+  return (
+    <SettingsContent>
+      <Stack.Screen options={{ title: t("mobile.settings.voice.gptLive.model") }} />
+      <SettingsSection footer={t("mobile.settings.voice.gptLive.modelFooter")}>
+        {[null, ...CODEX_LIVE_MODELS].map((model) => (
+          <ChoiceRow
+            key={model ?? "automatic"}
+            checked={model === chosen}
+            label={gptLiveModelLabel(model, t)}
+            onPress={() => choose(model)}
+          />
+        ))}
+      </SettingsSection>
+    </SettingsContent>
+  );
+}
+
 export function VoiceChoiceScreen() {
   const { engine } = useLocalSearchParams<{ engine?: string }>();
+  if (engine === "gpt-live-model") return <GptLiveModelChoice />;
   return engine === "gpt-live" ? <GptLiveVoiceChoice /> : <VoiceList elevenLabs={engine === "elevenlabs"} />;
 }
 

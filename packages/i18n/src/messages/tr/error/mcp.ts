@@ -5,6 +5,14 @@ export const messages = {
   "error.mcp.publicAddressUnavailable": "Herkese açık HTTPS adresi hazır değil. Bir dakika sonra tekrar deneyin.",
   "error.mcp.linkOwner": "Bu sunucular bağlanamıyor. İkisinin de aynı sahip hesabında yayımlandığını kontrol edin.",
   "error.mcp.linkCheckFailed": "OpenBot sunucu hesaplarını doğrulayamadı. Daha sonra tekrar deneyin.",
+  "error.mcp.linkCallNotSent":
+    "Bu sunucu bağlantılı sunucuya bağlanamadığı için çağrı çalışmadı. Tekrar denemek güvenlidir. Sorun devam ederse diğer sunucunun çevrimiçi olduğunu ve “Server links” bölümünde hâlâ bağlantılı göründüğünü kontrol edin.",
+  "error.mcp.linkCallUnconfirmed":
+    "Bağlantılı sunucunun yanıtı ulaşmadı. İşlem tamamlanmış olabilir. Önce sonucunu kontrol edin. Çalışmadıysa çağrıyı aynı requestId ile tekrarlayın.",
+  "error.mcp.linkCallUnlinked":
+    "Diğer sunucu artık bu sunucuya bağlantılı olmadığı için çağrı çalışmadı. Bir kişi bağlantıyı “Server links” bölümünden yeniden açabilir.",
+  "error.mcp.linkDataTooLarge":
+    "İstek veya yanıtı bir sunucu bağlantısı için çok büyük. Tek çağrıda daha az veri gönderin veya okuyun. Çağrı bir değişiklik yapıyorsa önce sonucunu kontrol edin.",
   "error.mcp.redirectByName": "Bu adrese ada göre ulaşılamıyor.",
   "error.mcp.redirectNotSignIn": "Bu adres bir giriş işleminin parçası değil.",
   "error.mcp.redirectRefused": "Oturum açma reddedildi. OpenBot'a dönüp tekrar deneyin.",

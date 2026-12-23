@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "Udostępniaj karty przeglądarki",
   "extension.browser.shareTabsDescription":
     "Pozwól agentom widzieć tytuły otwartych kart i adresy stron bez parametrów zapytania oraz pytać przed użyciem karty.",
+  "extension.browser.action.select": "Wybierz opcję w {detail}",
   "extension.signIn.withApp": "Wyślij do moich aplikacji OpenBot",
   "extension.signIn.appDescription": "Wyślemy prośbę o logowanie do OpenBot na Twoim komputerze i telefonie.",
   "extension.signIn.email": "E-mail",

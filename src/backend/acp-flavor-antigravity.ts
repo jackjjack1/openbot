@@ -1,6 +1,5 @@
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { RequestError } from "@agentclientprotocol/sdk";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
@@ -217,10 +216,6 @@ function geminiRequestFailure(error: unknown, detail: string, log: (text: string
   if (!key) return detail;
   if (key === "error.provider.antigravityToolFormatRefused") log(`Gemini turn failed: ${reason}`);
   return geminiRequestFailureText(key, reason);
-}
-
-export function antigravityGeminiHome(env: Readonly<Record<string, string | undefined>>): string {
-  return env.GEMINI_HOME?.trim() || join(homedir(), ".gemini");
 }
 
 export const GEMINI_DIR_FLAG = "--gemini-dir=";

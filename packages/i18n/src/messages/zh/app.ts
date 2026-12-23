@@ -73,6 +73,7 @@ export const messages = {
   "app.rail.providers": "服务商",
   "app.rail.crm": "CRM",
   "app.rail.email": "邮件",
+  "app.rail.emailNotice": "邮件，有新邮件",
   "app.rail.dashboard": "仪表板",
   "app.rail.marketplace": "市场",
   "app.rail.settings": "设置",

@@ -39,6 +39,8 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const CLAUDE = agentProviderDescriptor("claude").displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: CLAUDE });
 const PROMPT_BLOCK = "UserPromptSubmit operation blocked by hook:\n[/hooks/check.sh]: Request refused.";
+const COMPACTION_STOP =
+  "Autocompact is thrashing: the context refilled to the limit within 3 turns of the previous compact, 3 times in a row.";
 const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: CLAUDE });
 
 process.env.HOME = home;
@@ -112,6 +114,15 @@ const turn = (message) => {
   const text = JSON.stringify(message.message);
   log({ prompt: text });
   save({ type: "user", uuid: message.uuid, message: message.message });
+  if (text.includes("AFTER-STOP")) {
+    assistant(message, [{ type: "text", text: "Done." }]);
+    result(message, "Done.");
+    return;
+  }
+  if (text.includes("COMPACTION-STOP")) {
+    errorResult(message, [${JSON.stringify(COMPACTION_STOP)}]);
+    return;
+  }
   if (text.includes("ADVISOR-")) {
     if (text.includes("ADVISOR-AFTER-TEXT")) assistant(message, [{ type: "text", text: "Pushed." }]);
     else toolStep(message, "toolu_bash_push", "Bash", { command: "git push" });
@@ -464,6 +475,14 @@ try {
     report.failures.push(
       `a next step while earlier background work runs: ${laterTurn.turns} turns ran and the message ended as ${laterTurn.status}; the agent must continue.`,
     );
+  const compactionStop = await runCase("COMPACTION-STOP");
+  if (
+    compactionStop.status !== "failed" ||
+    compactionStop.runs !== 2 ||
+    JSON.stringify(compactionStop.errors) !== JSON.stringify([sourceText("error.provider.claudeCompactionStopped")])
+  )
+    report.failures.push(`a compaction stop with no output: ${JSON.stringify(compactionStop)}.`);
+  expect("a message after a compaction stop", await runCase("AFTER-STOP"), "completed", [], "Done.");
 
   const runInChannel = async (text: string): Promise<ChannelCaseResult> => {
     const person = { id: "local", name: "Alex" };

@@ -111,6 +111,7 @@ export const messages = {
   "conversation.threads.branch.from": "分支自 {title}",
   "conversation.threads.branch.fromDeleted": "分支自已刪除的討論串",
   "conversation.threads.view.newPlaceholder": "與 {name} 的新討論串",
+  "conversation.threads.view.restorePlaceholder": "傳送訊息以恢復此討論串",
   "conversation.threads.view.placeholder": "在此討論串中給 {name} 發訊息",
   "conversation.threads.view.queued": "該討論串中等待的訊息",
   "conversation.threads.view.failed": "討論串失敗",

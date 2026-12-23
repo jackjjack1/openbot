@@ -34,6 +34,16 @@ describe("chatFailureReason for a stalled turn", () => {
   });
 });
 
+describe("chatFailureReason for a Claude folder failure", () => {
+  it("posts the sign-in reason and keeps the folder path out of the chat", () => {
+    const signInExpired = sourceText("error.provider.signInExpired", { provider: "Claude" });
+    for (const path of ["~/.claude", "/Volumes/Ana/claude", "C:\\Users\\ana\\.claude"]) {
+      expect(chatFailureReason(sourceText("error.provider.claudeFolderUnavailable", { path }))).toBe(signInExpired);
+      expect(chatFailureReason(sourceText("error.provider.claudeFolderReadOnly", { path }))).toBe(signInExpired);
+    }
+  });
+});
+
 describe("isOtherOpenBotPost for a stall post", () => {
   it("finds the stall posts of another OpenBot on the same number", () => {
     expect(isOtherOpenBotPost(turnStalled("My Lab"))).toBe(true);

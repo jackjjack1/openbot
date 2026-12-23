@@ -2,6 +2,7 @@ import {
   type CustomProviderHarness,
   type CustomProviderHeader,
   type CustomProviderModel,
+  type CustomProviderReasoningEffort,
   customModelKey,
 } from "@openbot/contracts/ipc";
 import type { Schema } from "effect";
@@ -14,7 +15,7 @@ export interface CustomProviderConfig {
   readonly models: readonly CustomProviderModel[];
   readonly headers: readonly CustomProviderHeader[];
   readonly harness?: CustomProviderHarness;
-  readonly withoutReasoning?: readonly string[];
+  readonly endpointEfforts?: ReadonlyMap<string, readonly CustomProviderReasoningEffort[]>;
 }
 
 export type CustomProviderSource = () => readonly CustomProviderConfig[];
@@ -203,7 +204,7 @@ function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
       provider.models.map((model) => {
         const key = customModelKey(provider.id, model.id);
         const entry = {
-          ...modelEntry(model, provider.withoutReasoning?.includes(model.id) === true),
+          ...modelEntry(model, model.reasoningEfforts ?? provider.endpointEfforts?.get(model.id)),
           provider: { npm },
         };
         return [key, key === model.id ? entry : { id: model.id, ...entry }];
@@ -218,19 +219,18 @@ export function customModelOutputLimit(model: CustomProviderModel, contextWindow
   return model.maxOutput ?? Math.min(DEFAULT_OUTPUT_LIMIT, Math.floor(contextWindow / 2));
 }
 
-function modelEntry(model: CustomProviderModel, withoutReasoning: boolean): OpenCodeModelEntry {
+function modelEntry(
+  model: CustomProviderModel,
+  efforts: readonly CustomProviderReasoningEffort[] | undefined,
+): OpenCodeModelEntry {
   return {
     name: model.name,
     ...(model.contextWindow === undefined
       ? {}
       : { limit: { context: model.contextWindow, output: customModelOutputLimit(model, model.contextWindow) } }),
-    ...(model.reasoningEfforts === undefined
-      ? withoutReasoning
-        ? { variants: {} }
-        : {}
-      : {
-          variants: Object.fromEntries(model.reasoningEfforts.map((effort) => [effort, { reasoningEffort: effort }])),
-        }),
+    ...(efforts === undefined
+      ? {}
+      : { variants: Object.fromEntries(efforts.map((effort) => [effort, { reasoningEffort: effort }])) }),
     ...(model.inputs === undefined ? {} : { modalities: { input: ["text", ...model.inputs], output: ["text"] } }),
   };
 }

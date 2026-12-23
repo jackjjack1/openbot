@@ -114,6 +114,7 @@ export const messages = {
   "conversation.threads.branch.from": "Ramificado de {title}",
   "conversation.threads.branch.fromDeleted": "Ramificado de um tópico excluído",
   "conversation.threads.view.newPlaceholder": "Novo tópico com {name}",
+  "conversation.threads.view.restorePlaceholder": "Envie uma mensagem para restaurar este tópico",
   "conversation.threads.view.placeholder": "Mensagem para {name} neste tópico",
   "conversation.threads.view.queued": "Mensagens em espera neste tópico",
   "conversation.threads.view.failed": "O tópico falhou",

@@ -66,6 +66,7 @@ const ModelListEnvelope = Schema.Struct({ data: Schema.Array(Schema.Unknown) });
 export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
   target: ModelServerTarget,
   timeoutMs: number,
+  wanted?: ReadonlySet<string>,
 ): Effect.fn.Return<DetectedModel[], ProbeError> {
   const host = hostOf(target.baseUrl);
   const url = yield* Effect.try({
@@ -106,7 +107,7 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
             () => new InvalidModelList({ message: sourceText("error.provider.discoveryInvalid", { host }) }),
           ),
         );
-        return parseModelList(envelope.data);
+        return parseModelList(envelope.data, wanted);
       }).pipe(
         Effect.timeoutOrElse({
           duration: timeoutMs,
@@ -136,14 +137,14 @@ const readLimited = Effect.fn("ModelServerProbe.readLimited")(function* (respons
   return body.toString("utf8");
 });
 
-function parseModelList(entries: readonly unknown[]): DetectedModel[] {
+function parseModelList(entries: readonly unknown[], wanted: ReadonlySet<string> | undefined): DetectedModel[] {
   const seen = new Set<string>();
   const models: DetectedModel[] = [];
   for (const entry of entries) {
     if (models.length >= PROVIDER_DETECTION_LIMITS.models) break;
     if (!isDynamicRecord(entry) || !isString(entry.id)) continue;
     const id = entry.id.trim();
-    if (!id || id.length > INPUT_LIMITS.identifier || seen.has(id)) continue;
+    if (!id || id.length > INPUT_LIMITS.identifier || seen.has(id) || wanted?.has(id) === false) continue;
     seen.add(id);
     models.push({ id, ...modelDetails(entry) });
   }

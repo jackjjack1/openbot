@@ -9,9 +9,12 @@ import {
   discordEmbedTextLength,
 } from "@openbot/contracts/signal-protocol/discord-api";
 import { z } from "zod";
+import { ROUTINE_NO_UPDATE_MARKER } from "../agent/routine-quiet-runs";
 import { splitsSurrogatePair } from "../model-text-limit";
+import { isQuietLine, QUIET_ANSWER } from "./messaging-prompt";
 import type { ContextEntry, HistoryFilter, PostChange } from "./messaging-types";
 
+const QUIET_POST_REFUSED = `Nothing was posted. ${QUIET_ANSWER} and ${ROUTINE_NO_UPDATE_MARKER} are only for a final answer, and people must not see them. To post nothing, do not call openbot.messaging_post. To post only files, leave out text.`;
 const HISTORY_DEFAULT = 30;
 const HISTORY_LIMIT = 100;
 const HISTORY_MESSAGE_CHARACTERS = 16_000;
@@ -208,17 +211,10 @@ export function parseMessagingOutboundTool(tool: string, args: unknown): Messagi
     }
     case "messaging_post": {
       const parsed = postSchema.safeParse(args ?? {});
-      return parsed.success
-        ? {
-            tool,
-            connection: parsed.data.connection,
-            place: parsed.data.place,
-            replyTo: parsed.data.replyTo ?? null,
-            text: parsed.data.text ?? "",
-            files: parsed.data.files ?? [],
-            embeds: parsed.data.embeds ?? [],
-          }
-        : invalid(parsed.error, "unknown argument.");
+      if (!parsed.success) return invalid(parsed.error, "unknown argument.");
+      const { connection, place, replyTo = null, text = "", files = [], embeds = [] } = parsed.data;
+      if (isQuietLine(text)) return { error: QUIET_POST_REFUSED };
+      return { tool, connection, place, replyTo, text, files, embeds };
     }
     case "messaging_change_post": {
       const parsed = changePostSchema.safeParse(args ?? {});

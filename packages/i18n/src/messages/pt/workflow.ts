@@ -80,6 +80,7 @@ export const messages = {
   "workflow.node.result.title": "Resultado",
   "workflow.node.result.copy": "Copiar resultado",
   "workflow.node.result.empty": "Sem saída",
+  "workflow.node.result.inputShortened": "A entrada era longa demais. Esta etapa não a recebeu inteira.",
   "workflow.node.result.yes": "Sim",
   "workflow.node.result.no": "Não",
   "workflow.node.result.list": "Resultados",

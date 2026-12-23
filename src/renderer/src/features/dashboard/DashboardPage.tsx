@@ -1,9 +1,9 @@
+import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "@openbot/contracts/dashboard-page-document";
 import { agentAccessRank, type DashboardCard, type ServerSummary } from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { DASHBOARD_REFRESH_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import { type DashboardModelPicker, DashboardView } from "@openbot/ui/features/dashboard/DashboardView";
-import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "@openbot/ui/features/dashboard/dashboard-pages";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";

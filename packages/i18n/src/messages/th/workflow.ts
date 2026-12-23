@@ -79,6 +79,7 @@ export const messages = {
   "workflow.node.result.title": "ผลลัพธ์",
   "workflow.node.result.copy": "คัดลอกผลลัพธ์",
   "workflow.node.result.empty": "ไม่มีเอาต์พุต",
+  "workflow.node.result.inputShortened": "ข้อมูลนำเข้ายาวเกินไป ขั้นตอนนี้ได้รับไม่ครบ",
   "workflow.node.result.yes": "ใช่",
   "workflow.node.result.no": "ไม่",
   "workflow.node.result.list": "ผลลัพธ์",

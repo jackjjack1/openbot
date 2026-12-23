@@ -325,6 +325,11 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 
 		const result = await sock.executeUSyncQuery(query)
 
+		// OPENBOT PATCH: no answer is an error, not an empty device list, or the message leaves without these devices.
+		if (!result) {
+			throw new Boom('no_device_list', { statusCode: 408 })
+		}
+
 		if (result) {
 			// TODO: LID MAP this stuff (lid protocol will now return lid with devices)
 			const lidResults = result.list.filter(a => !!a.lid)
@@ -902,6 +907,11 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 					}
 
 					allRecipients.push(jid)
+				}
+
+				// OPENBOT PATCH: an answer with no device of the recipient stops the send, or nobody gets the message.
+				if (!participant && user !== mePnUser && user !== meLidUser && !otherRecipients.length) {
+					throw new Boom('no_device_list', { statusCode: 408 })
 				}
 
 				await assertSessions(allRecipients)

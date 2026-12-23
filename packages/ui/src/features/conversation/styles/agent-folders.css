@@ -186,6 +186,10 @@
   inset-inline-end: calc(var(--settings-panel-width, 360px) + var(--openbot-space-3));
 }
 
+.conversation-panel.side-panel-overlay[data-settings-panel] .agent-folders-chat-drop {
+  inset-inline-end: min(var(--settings-panel-width, 360px) + var(--openbot-space-3), 100% - 240px);
+}
+
 .agent-folders-chat-zone {
   display: flex;
   flex-direction: column;

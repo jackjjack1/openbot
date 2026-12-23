@@ -264,6 +264,7 @@ export function createTurnSteps(deps: {
   lines: () => TurnStepLines | undefined;
   activeTurnId: () => string | null | undefined;
   answerShown?: (messageId: string) => boolean;
+  pagePlaced?: (messageId: string) => boolean;
 }) {
   const seenAt = new Map<string, number>();
   const lists = new Map<string, AgentStep[]>();
@@ -292,6 +293,7 @@ export function createTurnSteps(deps: {
       if (message.kind === "thinking") thinking.set(turnId, message);
       else if (message.kind === "memory-changes") memory.set(turnId, message);
       else if (message.kind === "subagents") subagents.set(turnId, message);
+      else if (isTurnAnswer(message) && deps.pagePlaced?.(message.id)) continue;
       else if (isTurnAnswer(message) && !answers.has(turnId)) {
         answers.set(turnId, message.id);
         if (message.createdAt) answerTimes.set(turnId, message.createdAt);

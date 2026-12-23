@@ -101,6 +101,7 @@ async function callTaskTool(
   tool: string,
   input: DynamicRecord,
   requesterIds: readonly string[] = [],
+  turnId?: string,
 ) {
   call += 1;
   return toolValue(
@@ -108,7 +109,7 @@ async function callTaskTool(
       tasks.handleTool(
         {
           threadId,
-          turnId: `main-turn-${call}`,
+          turnId: turnId ?? `main-turn-${call}`,
           callId: `call-${call}`,
           namespace: "openbot",
           tool,
@@ -141,6 +142,18 @@ async function endTurn(agentId: string, threadId: string, turnId: string, status
   const started = reportWork.slice(before);
   await Promise.all(started);
   return started.length > 0;
+}
+
+function reportMessageId(turnId: string): string {
+  const queued = [
+    `${SHOWN_TASK_REPORT_KEY_PREFIX}${turnId}`,
+    `${SKIPPABLE_TASK_REPORT_KEY_PREFIX}${turnId}`,
+    `task-report:${turnId}`,
+  ]
+    .map((key) => mailbox.deliveryForKey(key))
+    .find((entry) => entry !== null);
+  assert.ok(queued, "The report waits for the agent.");
+  return queued.delivery.messageId;
 }
 
 function reportFor(turnId: string): { shown: string | null; queued: boolean } {
@@ -195,6 +208,11 @@ try {
     assert.equal(reported, true, "The first task turn reports.");
     assert.equal(result.shown, "FIRST ANSWER: the build passed.", "The main chat shows the first answer.");
     assert.equal(result.queued, true, "The report also wakes the agent.");
+    assert.equal(
+      tasks.reportBriefs(agent.id).turnOfReport(reportMessageId("task-turn-1")),
+      null,
+      "A report that comes before a waiting follow-up does not link to the turn of the follow-up.",
+    );
     const stillRunning = tasks.taskReport(started.taskId, "")?.stillRunning.map((entry) => entry.taskId);
     assert.deepEqual(stillRunning, [started.taskId], "The report says that the task still has the follow-up.");
     return { ...result, stillRunning };
@@ -220,6 +238,11 @@ try {
     assert.equal(reported, true, "The follow-up turn reports.");
     assert.equal(result.shown, "SECOND ANSWER: the release notes are ready.");
     assert.equal(result.queued, true, "The follow-up report also wakes the agent.");
+    assert.equal(
+      tasks.reportBriefs(agent.id).turnOfReport(reportMessageId("task-turn-3")),
+      "main-turn-2",
+      "The report links to the turn that sent the follow-up.",
+    );
     assert.deepEqual(
       shown.map((entry) => entry.text),
       ["FIRST ANSWER: the build passed.", "SECOND ANSWER: the release notes are ready."],
@@ -291,6 +314,63 @@ try {
     };
     assert.deepEqual(result, { requesters: ["member-1"], skippable: true });
     return result;
+  });
+
+  await step("After the user stops a task of a request, its other reports do not link to the request", async () => {
+    const receipt = await runCauseEffect(
+      mailbox.enqueue({
+        sender: { kind: "user" },
+        recipientAgentIds: [agent.id],
+        text: "Do both parts.",
+        replyToMessageId: null,
+      }),
+    );
+    const requestId = receipt.deliveries[0]?.id;
+    assert.ok(requestId);
+    await runTurn(requestId, "request-turn");
+    const startTask = async (title: string, turnId: string) => {
+      const value = await callTaskTool(agent.id, mainThread, "start_task", { title, brief: title }, [], turnId);
+      const task = threads.task(String(value.taskId));
+      const brief = mailbox.queuedTaskMessages(agent.id, String(value.taskId))[0];
+      assert.ok(task && brief);
+      await runTurn(brief.deliveryId, `${title}-turn`);
+      return { task, deliveryId: brief.deliveryId, turnId: `${title}-turn` };
+    };
+    type RunningTask = Awaited<ReturnType<typeof startTask>>;
+    const endTask = async ({ task, deliveryId, turnId }: RunningTask, status: "completed" | "interrupted") => {
+      answers.set(turnId, "TASK ANSWER");
+      await runCauseEffect(mailbox.markTerminal(deliveryId, status));
+      assert.equal(await endTurn(agent.id, task.threadId, turnId, status), true, "The task reports.");
+      return reportMessageId(turnId);
+    };
+    const linkedRequest = (messageId: string) =>
+      mailbox.userRequestThroughReport(agent.id, messageId, tasks.reportBriefs(agent.id))?.delivery.id ?? null;
+    const first = await startTask("part-1", "request-turn");
+    const second = await startTask("part-2", "request-turn");
+    await runCauseEffect(mailbox.markTerminal(requestId, "completed"));
+    const firstReport = await endTask(first, "completed");
+    assert.equal(linkedRequest(firstReport), requestId, "A report links to the request before any stop.");
+    const firstReportDelivery = mailbox.deliveryForKey(`${SKIPPABLE_TASK_REPORT_KEY_PREFIX}part-1-turn`);
+    assert.ok(firstReportDelivery);
+    await runTurn(firstReportDelivery.delivery.id, "report-turn");
+    const nested = await startTask("part-3", "report-turn");
+    const unneeded = await startTask("part-4", "report-turn");
+    await runCauseEffect(mailbox.markTerminal(firstReportDelivery.delivery.id, "completed"));
+    tasks.markStopped(unneeded.task.taskId, unneeded.turnId, false);
+    await runCauseEffect(mailbox.markTerminal(unneeded.deliveryId, "interrupted"));
+    assert.equal(linkedRequest(firstReport), requestId, "The link stays when the agent closes a task.");
+    tasks.stoppedByUser(nested.task);
+    tasks.markStopped(nested.task.taskId, nested.turnId, true);
+    const nestedReport = await endTask(nested, "interrupted");
+    tasks.close(nested.task);
+    const secondReport = await endTask(second, "completed");
+    const links = [nestedReport, secondReport].map(linkedRequest);
+    assert.deepEqual(
+      links,
+      [null, null],
+      "No report links to the request after the stop, also when the task is archived.",
+    );
+    return { requestId, links };
   });
 
   report.passed = true;

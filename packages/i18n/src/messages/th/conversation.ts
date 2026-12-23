@@ -112,6 +112,7 @@ export const messages = {
   "conversation.threads.branch.from": "แยกมาจาก {title}",
   "conversation.threads.branch.fromDeleted": "แยกมาจากเธรดที่ลบแล้ว",
   "conversation.threads.view.newPlaceholder": "เธรดใหม่กับ {name}",
+  "conversation.threads.view.restorePlaceholder": "ส่งข้อความเพื่อกู้คืนเธรดนี้",
   "conversation.threads.view.placeholder": "ส่งข้อความถึง {name} ในเธรดนี้",
   "conversation.threads.view.queued": "ข้อความที่รออยู่ในเธรดนี้",
   "conversation.threads.view.failed": "เธรดล้มเหลว",

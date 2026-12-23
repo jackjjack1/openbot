@@ -126,6 +126,7 @@ export const messages = {
   "extension.browser.action.screenshot": "จับภาพหน้าจอของหน้าเว็บ",
   "extension.browser.action.click": "คลิก {detail}",
   "extension.browser.action.type": "พิมพ์ใน {detail}",
+  "extension.browser.action.select": "เลือกตัวเลือกใน {detail}",
   "extension.browser.action.press": "กด {detail}",
   "extension.browser.action.scroll": "เลื่อนหน้าเว็บ",
   "extension.browser.action.waitFor": "รอหน้าเว็บ",

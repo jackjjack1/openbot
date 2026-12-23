@@ -31,7 +31,9 @@ import {
 } from "../database/database-rows";
 import type { OpenBotDatabase } from "../openbot-database";
 import { webhookReceiptCutoff } from "../webhook-route-store";
+import { isShortenedInput } from "./shortened-input";
 import { WorkflowQueueStore } from "./workflow-queue-store";
+import { AGENT_RUN_KEY_PREFIX, agentRunStarter, type WorkflowRunStarter } from "./workflow-run-starter";
 import { workflowTransaction } from "./workflow-transaction";
 
 export interface StoredWorkflowRun extends WorkflowRun {
@@ -242,6 +244,27 @@ export class WorkflowRunStore {
     if (run) return isOneOf(WORKFLOW_RUN_SOURCES, run.source) ? run.source : null;
     const alone = connection.prepare("SELECT 1 FROM workflow_steps WHERE step_id = ? AND run_id IS NULL").get(runId);
     return alone === undefined ? null : "manual";
+  }
+
+  starterOf(runId: string): WorkflowRunStarter | null {
+    const row = databaseRow(
+      this.#database.connection.prepare("SELECT idempotency_key FROM workflow_runs WHERE run_id = ?").get(runId),
+    );
+    return row ? agentRunStarter(requiredStringColumn(row, "idempotency_key")) : null;
+  }
+
+  openAgentRuns(): { starter: WorkflowRunStarter; awaitsApproval: boolean }[] {
+    return databaseRows(
+      this.#database.connection
+        .prepare(
+          `SELECT idempotency_key, status FROM workflow_runs
+           WHERE status IN (${OPEN_RUN_STATUS_SQL}) AND idempotency_key LIKE '${AGENT_RUN_KEY_PREFIX}%'`,
+        )
+        .all(),
+    ).flatMap((row) => {
+      const starter = agentRunStarter(requiredStringColumn(row, "idempotency_key"));
+      return starter ? [{ starter, awaitsApproval: row.status === "approval" }] : [];
+    });
   }
 
   openRuns(workflowId?: string): StoredWorkflowRun[] {
@@ -638,6 +661,7 @@ export function publicStep(step: StoredWorkflowStep): WorkflowStep {
     error: step.error,
     startedAt: step.startedAt,
     endedAt: step.endedAt,
+    ...(isShortenedInput(step.input) ? { inputShortened: true } : {}),
   };
 }
 

@@ -297,7 +297,7 @@
     }
   },
   "remoteDesktop": {
-    "recipeVersion": 19,
+    "recipeVersion": 20,
     "sunshine": {
       "sourceMode": "upstream-with-patch",
       "repository": "https://github.com/LizardByte/Sunshine.git",
@@ -313,7 +313,7 @@
       "licenseSha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "patch": {
         "path": "vendor/remote-desktop/patches/sunshine-v2026.516.143833-openbot.patch",
-        "sha256": "6ea8088f6590399b42eea8c14656e98b8dbfa1737e2310400c7e00c114155565"
+        "sha256": "4e1c374a3710f75160161b6134d8fa6c19a723ef444640d15c8fadb67c7672ba"
       },
       "overrides": [],
       "submodules": {
@@ -383,27 +383,27 @@
     "releaseArtifacts": {
       "darwin-arm64": {
         "asset": "remote-desktop-runtime-darwin-arm64.tar.gz",
-        "sha256": "995bd06aa8a73857a618bdf1515beb8070591295cc33512c1e63e3d6223544dc"
+        "sha256": "09c0428de88e3efe02b6c0eb8811f951917d73abc159b646c250a12a94cdf3b9"
       },
       "darwin-x64": {
         "asset": "remote-desktop-runtime-darwin-x64.tar.gz",
-        "sha256": "b02ea1e56f7969ab4bc66384103183ba1c965c72109a9cf4fac990a5ecba4c59"
+        "sha256": "607d0dc8fe299f987fae04e3b2a3fcd72540cd5b653be075da3034fa892be761"
       },
       "win32-x64": {
         "asset": "remote-desktop-runtime-win32-x64.tar.gz",
-        "sha256": "48066b8c3e60c412c0df0e3a52960a902c9fde67365a02ab1e106604bce593e4"
+        "sha256": "7a9864c5057599041555f174f5c796501ca89a9480427aa8f997b7d9488cf6c2"
       },
       "linux-x64": {
         "asset": "remote-desktop-runtime-linux-x64.tar.gz",
-        "sha256": "d00473ceb8d602f20087f041b854ad70c6776315e6626a3c7a09709425fbcfd6"
+        "sha256": "c8dee0c7eb7c9d4c08a6aef5a587dff79bee30fba4636485e8406439ed2f8215"
       }
     },
     "artifactRelease": {
-      "repository": "nightly-labs/openbot",
-      "tag": "remote-desktop-runtime-bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
-      "inputDigest": "bbb899936a79699677c324f1fbb6501bcb23c2a7e2609bfec77a02760aaabe74",
+      "repository": "openbot-hub/openbot",
+      "tag": "remote-desktop-runtime-333e12b70cda0fbeda9bbe768be655b1263a3edc927f7240fd7ff0712ff52757",
+      "inputDigest": "333e12b70cda0fbeda9bbe768be655b1263a3edc927f7240fd7ff0712ff52757",
       "manifestAsset": "remote-desktop-runtime-manifest.json",
-      "manifestSha256": "1138f436ee2d34bde0e9ab4e8f2b73b474f52063ec1e4a19927aa5a6dc2f325c"
+      "manifestSha256": "5ba6d4b0897db2022cf84ce1f4fedb8dd55462156c74a661d12ff73150f7e16b"
     }
   },
   "bun": {

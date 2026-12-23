@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
+import { chatPageLink } from "@openbot/contracts/chat-page-links";
 import {
   CHAT_BACKDROP_ITEM_TYPE,
   chatVisualItemType,
@@ -60,7 +61,7 @@ import {
   type ServerClaim,
   serverInstallItemType,
 } from "@openbot/contracts/hosted-servers";
-import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentApproval,
   AgentModelChoice,
@@ -121,7 +122,7 @@ import type { AgentTables } from "../agent-data/agent-tables";
 import type { AgentStore } from "../agent-store";
 import type { AgentTasks } from "../agent-tasks/agent-tasks";
 import type { AgentWaits } from "../agent-waits/agent-waits";
-import { attachmentCall, attachmentFailure } from "../attachment-effects";
+import { attachmentCall } from "../attachment-effects";
 import { repairBrowserToolInput } from "../browser-tool-input";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
@@ -519,6 +520,8 @@ const FEEDBACK_ERRORS = 5;
 const FEEDBACK_ERROR_AGE_MS = 60 * 60 * 1000;
 const FEEDBACK_ERROR_LENGTH = 280;
 const FEEDBACK_ERROR_THREADS = 200;
+const FEEDBACK_NEW_REPORT_MS = 60 * 60_000;
+const FEEDBACK_NEW_REPORT_RECHECK_MS = 2 * 60_000;
 const ROUTINE_RUN_TURNS = 200;
 
 interface RoutineRunTurn {
@@ -653,6 +656,7 @@ export interface OpenBotToolRouterHooks {
   storedActivity(): ReadonlyMap<string, number>;
   turnUnfinished(turnId: string): boolean;
   startedTask(turnId: string): void;
+  toolSucceeded(turnId: string, tool: string, args: unknown): void;
   requestNoUpdate(
     agentId: string,
     threadId: string,
@@ -666,6 +670,7 @@ export interface OpenBotToolRouterHooks {
   searchWeb(agentId: string, query: string): Effect.Effect<string, ToolOperationFailed>;
   providerVersion(provider: AgentProvider): string | null;
   mcpSignInRequested(agentId: string, threadId: string, server: string): void;
+  feedbackSent(agentId: string, threadId: string, issue: number): void;
 }
 
 export interface OpenBotToolRouterOptions {
@@ -736,6 +741,7 @@ export interface OpenBotToolRouterOptions {
   clientComputer?: ClientComputer | null | undefined;
   fromChrome?: ((deliveryId: string) => boolean) | undefined;
   sentHere?: ((deliveryId: string) => boolean) | undefined;
+  channelPeople?: ((deliveryId: string) => ReadonlySet<string> | undefined) | undefined;
   hooks: OpenBotToolRouterHooks;
 }
 
@@ -806,6 +812,7 @@ export class OpenBotToolRouter {
   readonly #clientComputer: ClientComputer | null;
   readonly #fromChrome: (deliveryId: string) => boolean;
   readonly #sentHere: (deliveryId: string) => boolean;
+  readonly #channelPeople: (deliveryId: string) => ReadonlySet<string> | undefined;
   readonly #attachments: AttachmentGateway;
   readonly #channels: ChannelService;
   readonly #messaging: MessagingThreads;
@@ -898,6 +905,7 @@ export class OpenBotToolRouter {
     this.#clientComputer = options.clientComputer ?? null;
     this.#fromChrome = options.fromChrome ?? (() => false);
     this.#sentHere = options.sentHere ?? (() => false);
+    this.#channelPeople = options.channelPeople ?? (() => undefined);
     this.#attachments = options.attachments;
     this.#channels = options.channels;
     this.#messaging = options.messaging;
@@ -1471,6 +1479,8 @@ export class OpenBotToolRouter {
               ),
               Effect.tap((result) =>
                 Effect.sync(() => {
+                  if (result.success)
+                    this.#hooks.toolSucceeded(toolRequest.params.turnId, tool, toolRequest.params.arguments);
                   client.respond(toolRequest.id, this.#observeTool(toolRequest.params, result));
                 }),
               ),
@@ -2054,6 +2064,7 @@ export class OpenBotToolRouter {
   readonly checkFeedback = Effect.fn("OpenBotToolRouter.checkFeedback")(function* (
     this: OpenBotToolRouter,
     snapshot: ConversationSnapshot,
+    sentIssue?: number,
   ) {
     const sender = this.#feedback;
     const { agentId, threadId } = snapshot;
@@ -2062,7 +2073,8 @@ export class OpenBotToolRouter {
     for (const message of snapshot.messages.slice(-100).reverse()) {
       const issue = feedbackSentIssue(message);
       if (!issue || issue.withdrawn || !message.turnId || now - Date.parse(message.createdAt) > 14 * 86400000) continue;
-      if ((this.#feedbackChecks.get(issue.number) ?? 0) > now) continue;
+      if (sentIssue === undefined ? (this.#feedbackChecks.get(issue.number) ?? 0) > now : issue.number !== sentIssue)
+        continue;
       this.#feedbackChecks.delete(issue.number);
       this.#feedbackChecks.set(issue.number, now + 6 * 3600000);
       if (this.#feedbackChecks.size > FEEDBACK_ERROR_THREADS) {
@@ -2074,6 +2086,8 @@ export class OpenBotToolRouter {
         this.#feedbackChecks.set(issue.number, now + 5 * 60000);
         return;
       }
+      if (check.status?.kind === "open" && now - Date.parse(message.createdAt) < FEEDBACK_NEW_REPORT_MS)
+        this.#feedbackChecks.set(issue.number, now + FEEDBACK_NEW_REPORT_RECHECK_MS);
       if (!sender.signedIn()) return;
       if (check.status)
         yield* this.#feedbackWithdrawal?.showStatus(agentId, threadId, issue.number, check.status) ?? Effect.void;
@@ -2292,19 +2306,16 @@ export class OpenBotToolRouter {
     }
     const issue = sent.success;
     const card = yield* Effect.result(
-      toolStep(() =>
-        this.#postSystemCard(
-          senderAgentId,
-          this.#conversation.publicThreadId(senderAgentId, params.threadId),
-          params.turnId,
-          {
-            itemType: feedbackSentItemType(issue.number),
-            text: sourceText("status.agent.feedbackSent", { title: feedback.title }),
-            eventType: "feedback.sent",
-            detail: {},
-          },
-        ),
-      ),
+      toolStep(() => {
+        const threadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
+        this.#postSystemCard(senderAgentId, threadId, params.turnId, {
+          itemType: feedbackSentItemType(issue.number),
+          text: sourceText("status.agent.feedbackSent", { title: feedback.title }),
+          eventType: "feedback.sent",
+          detail: {},
+        });
+        this.#hooks.feedbackSent(senderAgentId, threadId, issue.number);
+      }),
     );
     if (Result.isFailure(card))
       logger.warn("The feedback card could not be added.", { error: toLogValue(card.failure.cause) });
@@ -2825,14 +2836,9 @@ export class OpenBotToolRouter {
           Effect.acquireUseRelease(
             this.#attachments.openSources(senderAgentId, paths, { allowAnyReadablePath: false }),
             (sources) =>
-              Effect.forEach(sources, (source) =>
-                Effect.gen(function* () {
+              Effect.succeed(
+                sources.map((source) => {
                   const name = basename(source.path);
-                  const { size } = yield* attachmentCall(() => source.handle.stat());
-                  if (size > ATTACHMENT_LIMITS.fileBytes)
-                    return yield* attachmentFailure(
-                      new Error(`${name} is larger than ${ATTACHMENT_LIMITS.fileBytes} bytes.`),
-                    );
                   return { name, path: source.path, mimeType: attachmentMimeTypeForName(name) };
                 }),
               ),
@@ -3425,6 +3431,12 @@ export class OpenBotToolRouter {
               toToolOperationFailed,
             ),
         this.#turnMemberAccess(senderAgentId, params.turnId),
+        {
+          agentId: senderAgentId,
+          taskId: this.#tasks.taskForThread(executionThreadId),
+          turnId: params.turnId,
+          requesterIds: this.#memberRequesters(senderAgentId, params.turnId),
+        },
       );
       if (workflowResult) return workflowResult;
     }
@@ -3795,9 +3807,15 @@ export class OpenBotToolRouter {
     if (!parsed.success) return openBotToolFailure(profileToolErrorMessage(parsed.error));
     const args = parsed.data;
     const messageId = visualReplyMessageId(params.threadId, params.turnId, params.callId);
-    const shown = this.#remoteChatContent()
-      ? { status: "shown", messageId }
-      : { status: "shown", messageId, static: true, note: STATIC_PAGE_NOTE };
+    const servesExternalChat =
+      Boolean(this.#messaging.store.linkForThread(executionThreadId)) ||
+      this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId);
+    const shown = {
+      status: "shown",
+      messageId,
+      ...(servesExternalChat ? {} : { link: chatPageLink(args.title, messageId) }),
+      ...(this.#remoteChatContent() ? {} : { static: true, note: STATIC_PAGE_NOTE }),
+    };
     if (
       this.#conversation.ensureSnapshot(senderAgentId, executionThreadId).messages.some(({ id }) => id === messageId)
     ) {
@@ -4535,11 +4553,16 @@ export class OpenBotToolRouter {
     return member !== undefined && (this.#channels.hooks.remotePerson?.(member.id) ?? false);
   }
 
-  #turnRequesters(agentId: string, turnId: string): string[] {
+  #turnRequesters(
+    agentId: string,
+    turnId: string,
+    channelPeople: (deliveryId: string) => ReadonlySet<string> | undefined = () => undefined,
+  ): string[] {
     const ids = new Set<string>();
     for (const { delivery } of this.#mailbox.findDeliveriesByTurn(agentId, turnId)) {
       if (delivery.sender.kind !== "user") continue;
-      ids.add(this.#mailbox.senderMember(delivery.messageId)?.id ?? SIGNED_OUT_CHANNEL_MEMBER_ID);
+      const sender = this.#mailbox.senderMember(delivery.messageId)?.id ?? SIGNED_OUT_CHANNEL_MEMBER_ID;
+      for (const id of channelPeople(delivery.id) ?? [sender]) ids.add(id);
     }
     return [...ids];
   }
@@ -4561,7 +4584,7 @@ export class OpenBotToolRouter {
   #chromeRequesters(agentId: string, turnId: string): string[] {
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return deliveries.some(({ delivery }) => this.#fromChrome(delivery.id))
-      ? this.#turnRequesters(agentId, turnId)
+      ? this.#turnRequesters(agentId, turnId, this.#channelPeople)
       : [];
   }
 

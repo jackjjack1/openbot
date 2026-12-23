@@ -27,7 +27,7 @@ import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { attachmentCall } from "../attachment-effects";
 import type { FollowUps } from "../follow-ups/service";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
-import type { DeliveryContext } from "../mailbox-store";
+import type { DeliveryContext, WorkflowRunReport } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
 import { isCompactCommand, isSlashCommand } from "../slash-command";
 import { userComputerTurnNote } from "./client-computer-tools";
@@ -635,6 +635,27 @@ function taskReportFraming(
   ];
 }
 
+const WORKFLOW_RUN_NEXT = {
+  done: "Read its output one time with openbot.read_workflow_runs, then give the user the result now.",
+  failed:
+    "Read it one time with openbot.read_workflow_runs. Tell the user which step failed, why, and what they can do. Do not run the workflow again unless the user asks.",
+  stopped:
+    "It was stopped before it finished. Tell the user in one sentence. Do not run the workflow again unless the user asks.",
+} as const satisfies Record<WorkflowRunReport["status"], string>;
+
+function workflowRunReportPrompt(run: WorkflowRunReport, skippable: boolean): string {
+  return [
+    `Workflow report from OpenBot, not a message from the user: run ${run.number} of workflow ${JSON.stringify(run.title)} (workflowId ${run.workflowId}, runId ${run.runId}), which you started with openbot.run_workflow, ended. Status: ${run.status}.`,
+    WORKFLOW_RUN_NEXT[run.status],
+    ...(skippable
+      ? [
+          `When you already gave the user the result of this run, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
+        ]
+      : []),
+    USER_LANGUAGE_LINE,
+  ].join("\n");
+}
+
 export const TASK_REPORT_CUT_MARK = "[…]";
 
 const FROM_CHROME_NOTE =
@@ -698,6 +719,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       COLLABORATOR_SEPARATOR,
       displayText,
     ].join("\n");
+  } else if (context.workflowRunReport) {
+    text = workflowRunReportPrompt(context.workflowRunReport, sources.skippableTaskReport === true);
   } else if (
     delivery.sender.kind === "agent" &&
     delivery.sender.agentId === delivery.recipientAgentId &&
@@ -855,7 +878,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           ? `This is a ${runKind}. A later workflow step reads your answer: always write your full result as your final answer, also when it has nothing new, and do not call the ${ROUTINE_NO_UPDATE_TOOL} tool.`
           : sources.skippedRoutineRuns
             ? `This is a ${runKind}. Report the skipped runs also when the task has nothing new: do not call the ${ROUTINE_NO_UPDATE_TOOL} tool in this run.`
-            : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing.`,
+            : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing. Do not end this run with no text and no ${ROUTINE_NO_UPDATE_TOOL} call: the user then sees a failed run.`,
       ...(testRun || run?.source === "script" || sources.workflowStepFeedsWork
         ? []
         : [

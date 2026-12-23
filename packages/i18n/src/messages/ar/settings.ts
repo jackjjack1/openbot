@@ -1071,6 +1071,10 @@ export const messages = {
   "settings.voice.live.account": "الحساب",
   "settings.voice.live.accountAutomatic": "تلقائي",
   "settings.voice.live.accountDescription": "حساب ChatGPT الذي يستخدمه الصوت المباشر. اختر حسابًا تتضمن خطته الصوت.",
+  "settings.voice.live.model": "النموذج",
+  "settings.voice.live.modelAutomatic": "تلقائي",
+  "settings.voice.live.modelDescription":
+    "يُطبَّق على محادثتك الصوتية التالية. يُبقي «تلقائي» على النموذج القياسي. ويستخدم الخادم الذي يعمل بإصدار أقدم من OpenBot النموذج القياسي أيضًا.",
   "settings.voice.server.section": "خادم الصوت",
   "settings.voice.server.title": "خادم متوافق مع OpenAI",
   "settings.voice.server.notSetUp": "غير مُعدّ",
