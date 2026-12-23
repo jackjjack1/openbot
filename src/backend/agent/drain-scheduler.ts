@@ -1435,7 +1435,7 @@ export class DrainScheduler {
               ? { clientTurnId: randomUUID() }
               : {}),
             answerOptional:
-              (continuationMayEndEmpty && client.provider === "acp") ||
+              (continuationMayEndEmpty && (client.provider === "acp" || client.provider === "cursor")) ||
               (delivery.sender.kind === "agent" &&
                 delivery.expectsReply === false &&
                 (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery))),

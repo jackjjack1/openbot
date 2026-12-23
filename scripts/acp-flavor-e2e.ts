@@ -227,11 +227,13 @@ interface Report {
   noWorkNotices: { flavor: string; reply: string; status: string | null; cause: string | null; error: string | null }[];
   hermesReasoningBlocks: HermesBlockCase[];
   relayPlanContinuation: RelayPlanContinuation | null;
+  cursorPlanContinuation: RelayPlanContinuation | null;
 }
 
 const RELAY_AGENT_ID = "relay-agent";
 const RELAY_MODEL = `${RELAY_AGENT_ID}/relay`;
 const RELAY_REQUEST = "DISPATCH the report job";
+const CURSOR_VERSION = "2026.12.02-5c6ebdc";
 const SETTLED = ["completed", "failed", "interrupted", "cancelled"];
 
 const unusedBrowserCall = () => Effect.die(new Error("Not used by this check."));
@@ -256,24 +258,31 @@ const noBrowser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-async function runRelayPlanContinuation(root: string): Promise<RelayPlanContinuation> {
-  const executable = join(root, "relay", "bin", "relay");
+async function runRelayPlanContinuation(
+  parent: string,
+  provider: "acp" | "cursor",
+  model: string,
+): Promise<RelayPlanContinuation> {
+  const root = join(parent, `${provider}-relay`);
+  const executable = join(root, "bin", "relay");
   const log = join(root, "relay.jsonl");
-  const userData = join(root, "relay-user-data");
-  await installFakeAgent(executable, "acp-plan-relay", { FAKE_LOG: log });
-  const customAgents = new CustomAgentStore({ path: join(root, "relay-agents.json"), cipher: xorCipher });
+  const userData = join(root, "user-data");
+  await installFakeAgent(executable, "acp-plan-relay", { FAKE_LOG: log, FAKE_VERSION: CURSOR_VERSION });
+  process.env.OPENBOT_CURSOR_PATH = executable;
+  process.env.CURSOR_DATA_DIR = join(root, "cursor-data");
+  const customAgents = new CustomAgentStore({ path: join(root, "agents.json"), cipher: xorCipher });
   await runCauseEffect(customAgents.load());
   await runCauseEffect(
     customAgents.save({ id: RELAY_AGENT_ID, name: "Relay", command: executable, args: [], env: [], usagePrompt: null }),
   );
   const database = new OpenBotDatabase(userData);
-  const store = new AgentStore(userData, join(root, "relay-home"), database);
+  const store = new AgentStore(userData, join(root, "home"), database);
   const agents = new AgentService({
     store,
     mailbox: new MailboxStore(userData, store.sharedRoot, store.database),
     browser: noBrowser,
-    preferredProvider: "acp",
-    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "acp"),
+    preferredProvider: provider,
+    offProviders: AGENT_PROVIDERS.filter((other) => other !== provider),
     credentials: {
       apiKey: () => null,
       customProviders: () => [],
@@ -301,8 +310,8 @@ async function runRelayPlanContinuation(root: string): Promise<RelayPlanContinua
         avatarSeed: "relay",
         avatarHue: null,
         initialMessage: "ANSWER the first message",
-        provider: "acp",
-        model: RELAY_MODEL,
+        provider,
+        model,
       }),
     );
     await waitForProvider(
@@ -347,6 +356,7 @@ const report: Report = {
   hermesReasoningBlocks: [],
   noWorkNotices: [],
   relayPlanContinuation: null,
+  cursorPlanContinuation: null,
 };
 const clients: AgentClient[] = [];
 
@@ -577,16 +587,21 @@ try {
     }
   }
 
-  const relay = await runRelayPlanContinuation(root);
-  report.relayPlanContinuation = relay;
-  assert.equal(relay.status, "completed", "Relay plan: the request ends as completed.");
-  assert.equal(relay.prompts, 2, "Relay plan: the relay gets the request and one automatic continuation.");
-  assert.deepEqual(relay.errors, [], "Relay plan: the empty automatic continuation shows no error.");
-  assert.deepEqual(
-    relay.notes,
-    [sourceText("status.agent.planContinues", { current: 1, limit: 30 }), sourceText("status.agent.planStopped")],
-    "Relay plan: the chat shows the continuation and the plan stop, with no retry warning.",
-  );
+  report.relayPlanContinuation = await runRelayPlanContinuation(root, "acp", RELAY_MODEL);
+  report.cursorPlanContinuation = await runRelayPlanContinuation(root, "cursor", "relay");
+  for (const [name, plan] of [
+    ["Relay plan", report.relayPlanContinuation],
+    ["Cursor plan", report.cursorPlanContinuation],
+  ] as const) {
+    assert.equal(plan.status, "completed", `${name}: the request ends as completed.`);
+    assert.equal(plan.prompts, 2, `${name}: the agent gets the request and one automatic continuation.`);
+    assert.deepEqual(plan.errors, [], `${name}: the empty automatic continuation shows no error.`);
+    assert.deepEqual(
+      plan.notes,
+      [sourceText("status.agent.planContinues", { current: 1, limit: 30 }), sourceText("status.agent.planStopped")],
+      `${name}: the chat shows the continuation and the plan stop, with no retry warning.`,
+    );
+  }
 
   report.passed = true;
 } finally {
