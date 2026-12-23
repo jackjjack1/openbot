@@ -1839,7 +1839,7 @@ export class DrainScheduler {
           yield* this.#answerFailedRequest(delivery.id, delivery.recipientAgentId);
           const startReason = this.#startReason(recipient, error);
           const blockedBackups =
-            channelDelivery && (modelNotOffered || modelLimited || isPlanLimitDiagnostic(reason))
+            channelDelivery && (modelNotOffered || modelLimited)
               ? this.#hooks.blockedBackups(delivery.recipientAgentId)
               : null;
           if (this.#channels)

@@ -1490,9 +1490,23 @@ try {
         .map((turn) => turn.model);
       assert.deepEqual(ran, [BACKUP], "The backup runs the channel task.");
       assert.equal(agentOf(switcher.id).model, BACKUP, "The agent is on its backup model.");
+      failing([BACKUP]);
+      const held = await assign("channel work that holds the backup");
+      assert.equal(held.state, "failed", "The backup fails and is held.");
+      await runCauseEffect(service.updateAgent({ agentId: switcher.id, provider: "claude", model: PRIMARY }));
+      const beforeBlocked = turns().length;
+      const blocked = await assign("channel work with no ready backup");
+      assert.equal(blocked.state, "failed", "The channel task fails.");
+      assert.equal(
+        blocked.error,
+        sourceText("error.agent.backupModelsAtLimit"),
+        "The task says why no backup runs it.",
+      );
+      assert.equal(turns().length, beforeBlocked, "No model runs the task.");
+      failing([]);
       refuseModelSwitch([]);
       await restart();
-      return { ran, state: task.state };
+      return { ran, state: task.state, held: held.error, blocked: blocked.error };
     },
   );
 
