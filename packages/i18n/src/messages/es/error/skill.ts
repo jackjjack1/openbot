@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "Los paquetes de habilidades no pueden contener enlaces simbólicos.",
-  "error.skill.expandedTooLarge": "La habilidad descomprimida debe ocupar menos de 10 MB.",
+  "error.skill.expandedTooLarge": "La habilidad descomprimida debe ocupar menos de {limit} MB.",
   "error.skill.irregularEntry": "Los paquetes de habilidades solo pueden contener archivos y carpetas normales.",
-  "error.skill.packageTooLarge": "El paquete de habilidades debe ocupar menos de 10 MB.",
+  "error.skill.packageTooLarge": "El paquete de habilidades debe ocupar menos de {limit} MB.",
   "error.skill.missingSkillFile": "El paquete de habilidades debe contener SKILL.md en su raíz.",
   "error.skill.frontmatterMissing": "SKILL.md debe empezar con metadatos iniciales en YAML.",
   "error.skill.metadataInvalid": "Los metadatos de SKILL.md no son válidos.",

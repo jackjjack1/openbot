@@ -2,9 +2,9 @@ import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.skill", {
   "error.skill.symlinks": "Skill packages cannot contain symbolic links.",
-  "error.skill.expandedTooLarge": "The expanded skill must be under 10 MB.",
+  "error.skill.expandedTooLarge": "The expanded skill must be under {limit} MB.",
   "error.skill.irregularEntry": "Skill packages can contain only regular files and folders.",
-  "error.skill.packageTooLarge": "The skill package must be under 10 MB.",
+  "error.skill.packageTooLarge": "The skill package must be under {limit} MB.",
   "error.skill.missingSkillFile": "The skill package must contain SKILL.md at its root.",
   "error.skill.frontmatterMissing": "SKILL.md must begin with YAML frontmatter.",
   "error.skill.metadataInvalid": "SKILL.md metadata is invalid.",

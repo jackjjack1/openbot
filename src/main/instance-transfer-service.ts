@@ -130,7 +130,6 @@ import {
   LIBRARY_FOLDER,
   SERVER_FOLDER,
   SHARED_FOLDER,
-  SHARED_SKILL_BYTES,
   TRANSFER_ARCHIVED_MEMORIES,
   TRANSFER_CHANNELS,
   TRANSFER_SHARED_SKILLS,
@@ -159,7 +158,7 @@ import { parseAvatarImage } from "./ipc/avatar-inputs";
 import { parseHostIdentity } from "./ipc/server-inputs";
 import { OWNERSHIP_MARKER } from "./managed-skill-service";
 import { readPackFolders } from "./skill-marketplace-service";
-import { isUnsafeArchivePath, normalizedFiles } from "./skill-package";
+import { isUnsafeArchivePath, normalizedFiles, MAX_BYTES as SKILL_MAX_BYTES } from "./skill-package";
 import {
   type TransferZipEntry,
   TransferZipWriter,
@@ -917,7 +916,7 @@ export class InstanceTransferService {
           const read = yield* readEntriesEffect(
             archive,
             names.map((file) => `${folder}/${file}`),
-            SHARED_SKILL_BYTES,
+            SKILL_MAX_BYTES,
           );
           const packed: Record<string, Uint8Array> = {};
           for (const file of names) {

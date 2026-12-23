@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "Beceri paketleri sembolik bağlantılar içeremez.",
-  "error.skill.expandedTooLarge": "Açılmış beceri 10 MB altında olmalı.",
+  "error.skill.expandedTooLarge": "Açılmış beceri {limit} MB altında olmalı.",
   "error.skill.irregularEntry": "Beceri paketleri yalnızca normal dosya ve klasörler içerebilir.",
-  "error.skill.packageTooLarge": "Beceri paketi 10 MB altında olmalı.",
+  "error.skill.packageTooLarge": "Beceri paketi {limit} MB altında olmalı.",
   "error.skill.missingSkillFile": "Beceri paketinin kökünde SKILL.md bulunmalı.",
   "error.skill.frontmatterMissing": "SKILL.md, YAML ön bilgisiyle başlamalı.",
   "error.skill.metadataInvalid": "SKILL.md meta verileri geçerli değil.",

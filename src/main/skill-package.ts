@@ -5,16 +5,29 @@ import { SKILL_DESCRIPTION_MAX_LENGTH } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
-import { strFromU8, unzipSync, type Zippable, zipSync } from "fflate";
+import { strFromU8, type UnzipFileFilter, unzipSync, type Zippable, zipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
 import { causeHelpers } from "../backend/effect-boundary";
 
 export const SKILL_FRONTMATTER = /^---\s*\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u;
 
-export const MAX_BYTES = 10 * 1024 * 1024;
-const MAX_FILES = 200;
+const MEGABYTE = 1024 * 1024;
+export const MAX_BYTES = 50 * MEGABYTE;
+export const MAX_FILES = 1_000;
 export const FINDER_METADATA_FILE = ".DS_Store";
 const EXECUTABLE_ENTRY = { os: 3, attrs: 0o100755 * 0x10000 } as const;
+
+export function tooManyFilesText(): string {
+  return sourceText("error.skill.tooManyFiles", { limit: MAX_FILES });
+}
+
+export function expandedTooLargeText(): string {
+  return sourceText("error.skill.expandedTooLarge", { limit: MAX_BYTES / MEGABYTE });
+}
+
+function packageTooLargeText(): string {
+  return sourceText("error.skill.packageTooLarge", { limit: MAX_BYTES / MEGABYTE });
+}
 
 export function skillZippable(files: Record<string, Uint8Array>, executable: ReadonlySet<string>): Zippable {
   return Object.fromEntries(
@@ -34,6 +47,7 @@ export const archiveDirectory = Effect.fn("SkillPackage.archiveDirectory")(funct
   const files: Record<string, Uint8Array> = {};
   const executable = new Set<string>();
   let expandedSize = 0;
+  let fileCount = 0;
   function visit(directory: string): Effect.Effect<void, SkillArchiveFailure> {
     return Effect.gen(function* () {
       for (const entry of yield* archiveIO(() => readdir(directory, { withFileTypes: true }))) {
@@ -44,17 +58,15 @@ export const archiveDirectory = Effect.fn("SkillPackage.archiveDirectory")(funct
         if (entry.isDirectory()) {
           if (!isRuntimeCacheFolder(entry.name)) yield* visit(path);
         } else if (entry.isFile()) {
+          fileCount += 1;
+          if (fileCount > MAX_FILES) return yield* new SkillArchiveFailure({ cause: new Error(tooManyFilesText()) });
           const name = relative(root, path).replaceAll("\\", "/");
           const stats = yield* archiveIO(() => lstat(path));
           expandedSize += stats.size;
           if (stats.mode & 0o111) executable.add(name);
           if (expandedSize > MAX_BYTES)
-            return yield* new SkillArchiveFailure({ cause: new Error(sourceText("error.skill.expandedTooLarge")) });
+            return yield* new SkillArchiveFailure({ cause: new Error(expandedTooLargeText()) });
           files[name] = new Uint8Array(yield* archiveIO(() => readFile(path)));
-          if (Object.keys(files).length > MAX_FILES)
-            return yield* new SkillArchiveFailure({
-              cause: new Error(sourceText("error.skill.tooManyFiles", { limit: MAX_FILES })),
-            });
         } else return yield* new SkillArchiveFailure({ cause: new Error(sourceText("error.skill.irregularEntry")) });
       }
     });
@@ -64,8 +76,7 @@ export const archiveDirectory = Effect.fn("SkillPackage.archiveDirectory")(funct
     try: () => zipSync(skillZippable(files, executable), { level: 6 }),
     catch: (cause) => new SkillArchiveFailure({ cause }),
   });
-  if (bytes.byteLength > MAX_BYTES)
-    return yield* new SkillArchiveFailure({ cause: new Error(sourceText("error.skill.packageTooLarge")) });
+  if (bytes.byteLength > MAX_BYTES) return yield* new SkillArchiveFailure({ cause: new Error(packageTooLargeText()) });
   return bytes;
 });
 
@@ -77,12 +88,15 @@ interface SkillPackageInfo {
 }
 
 export function inspectSkillMarkdown(markdown: string): SkillPackageInfo {
-  return inspectArchive(zipSync({ "SKILL.md": new TextEncoder().encode(markdown) }));
+  return inspectSkillFile(new TextEncoder().encode(markdown), ["SKILL.md"]);
 }
 
 export function inspectArchive(bytes: Uint8Array): SkillPackageInfo {
-  const files = normalizedFiles(bytes);
-  const skillFile = files["SKILL.md"];
+  const { files, names } = readSkillArchive(bytes, (name) => name === "SKILL.md");
+  return inspectSkillFile(files["SKILL.md"], names);
+}
+
+export function inspectSkillFile(skillFile: Uint8Array | undefined, names: readonly string[]): SkillPackageInfo {
   if (!skillFile) throw new Error(sourceText("error.skill.missingSkillFile"));
   const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
   const match = text.match(SKILL_FRONTMATTER);
@@ -93,50 +107,65 @@ export function inspectArchive(bytes: Uint8Array): SkillPackageInfo {
   const description = isString(metadata.description) ? metadata.description.trim() : "";
   if (!name || name.length > 80 || !description || description.length > SKILL_DESCRIPTION_MAX_LENGTH)
     throw new Error(sourceText("error.skill.nameAndDescriptionRequired"));
-  return { name, description, slug: slugify(name), files: Object.keys(files).sort() };
+  return { name, description, slug: slugify(name), files: [...names].sort() };
 }
 
 export function normalizedFiles(bytes: Uint8Array): Record<string, Uint8Array> {
   return readSkillArchive(bytes).files;
 }
 
-export function readSkillArchive(bytes: Uint8Array): {
+interface SkillArchive {
+  names: string[];
   files: Record<string, Uint8Array>;
   executable: Set<string>;
-} {
-  if (!bytes.byteLength || bytes.byteLength > MAX_BYTES) throw new Error(sourceText("error.skill.packageTooLarge"));
-  let raw: Record<string, Uint8Array>;
+}
+
+export function readSkillArchive(bytes: Uint8Array, isWanted: (name: string) => boolean = () => true): SkillArchive {
+  if (!bytes.byteLength || bytes.byteLength > MAX_BYTES) throw new Error(packageTooLargeText());
+  const names = archiveFileNames(bytes);
+  const raw = unzipSkill(bytes, ({ name: rawName }) => {
+    const name = names.get(rawName);
+    return name !== undefined && isWanted(name);
+  });
+  const executableEntries = executableArchiveEntries(bytes);
+  const files: Record<string, Uint8Array> = {};
+  const executable = new Set<string>();
+  for (const [rawName, name] of names) {
+    const data = raw[rawName];
+    if (data) files[name] = data;
+    if (executableEntries.has(rawName)) executable.add(name);
+  }
+  return { names: [...new Set(names.values())], files, executable };
+}
+
+function archiveFileNames(bytes: Uint8Array): Map<string, string> {
+  const rawNames: string[] = [];
+  let expandedSize = 0;
+  unzipSkill(bytes, (file) => {
+    if (!file.name.endsWith("/")) rawNames.push(file.name);
+    expandedSize += file.compression === 0 ? file.size : file.originalSize;
+    return false;
+  });
+  if (!rawNames.length) throw new Error(sourceText("error.skill.fileCountInvalid"));
+  if (rawNames.length > MAX_FILES) throw new Error(tooManyFilesText());
+  if (expandedSize > MAX_BYTES) throw new Error(expandedTooLargeText());
+  const roots = new Set(rawNames.map((name) => name.replaceAll("\\", "/").split("/")[0]));
+  const wrapper = roots.size === 1 && rawNames.every((name) => name.includes("/")) ? [...roots][0] : null;
+  const names = new Map<string, string>();
+  for (const rawName of rawNames) {
+    const name = (wrapper ? rawName.slice(wrapper.length + 1) : rawName).replaceAll("\\", "/");
+    if (isUnsafeArchivePath(name)) throw new Error(sourceText("error.skill.unsafeFile", { name }));
+    names.set(rawName, name);
+  }
+  return names;
+}
+
+function unzipSkill(bytes: Uint8Array, filter: UnzipFileFilter): Record<string, Uint8Array> {
   try {
-    let expandedSize = 0;
-    let fileCount = 0;
-    raw = unzipSync(bytes, {
-      filter: (file) => {
-        fileCount += 1;
-        expandedSize += file.originalSize;
-        if (fileCount > MAX_FILES || expandedSize > MAX_BYTES) throw new Error("Archive limits exceeded.");
-        return true;
-      },
-    });
+    return unzipSync(bytes, { filter });
   } catch {
     throw new Error(sourceText("error.skill.zipInvalid"));
   }
-  const executableEntries = executableArchiveEntries(bytes);
-  const entries = Object.entries(raw).filter(([name]) => !name.endsWith("/"));
-  if (!entries.length || entries.length > MAX_FILES) throw new Error(sourceText("error.skill.fileCountInvalid"));
-  const roots = new Set(entries.map(([name]) => name.replaceAll("\\", "/").split("/")[0]));
-  const wrapper = roots.size === 1 && entries.every(([name]) => name.includes("/")) ? [...roots][0] : null;
-  const result: Record<string, Uint8Array> = {};
-  const executable = new Set<string>();
-  let size = 0;
-  for (const [rawName, data] of entries) {
-    const name = (wrapper ? rawName.slice((wrapper?.length ?? 0) + 1) : rawName).replaceAll("\\", "/");
-    if (isUnsafeArchivePath(name)) throw new Error(sourceText("error.skill.unsafeFile", { name }));
-    size += data.byteLength;
-    if (size > MAX_BYTES) throw new Error(sourceText("error.skill.expandedTooLarge"));
-    result[name] = data;
-    if (executableEntries.has(rawName)) executable.add(name);
-  }
-  return { files: result, executable };
 }
 
 function executableArchiveEntries(bytes: Uint8Array): Set<string> {

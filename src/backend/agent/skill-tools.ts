@@ -118,10 +118,13 @@ function skillToolSummary(skill: MarketplaceSkillDetail) {
   };
 }
 
+const LISTED_SKILL_FILES = 200;
+
 function skillToolDetail(skill: MarketplaceSkillDetail) {
   return {
     ...skillToolSummary(skill),
-    files: skill.files,
+    files: skill.files.slice(0, LISTED_SKILL_FILES),
+    ...(skill.files.length > LISTED_SKILL_FILES ? { moreFiles: skill.files.length - LISTED_SKILL_FILES } : {}),
     instructions: skill.instructions,
     ...(skill.examplePrompt ? { examplePrompt: skill.examplePrompt } : {}),
   };

@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "스킬 패키지에는 심볼릭 링크를 포함할 수 없어요.",
-  "error.skill.expandedTooLarge": "압축을 푼 스킬은 10MB보다 작아야 해요.",
+  "error.skill.expandedTooLarge": "압축을 푼 스킬은 {limit}MB보다 작아야 해요.",
   "error.skill.irregularEntry": "스킬 패키지에는 일반 파일과 폴더만 포함할 수 있어요.",
-  "error.skill.packageTooLarge": "스킬 패키지는 10MB보다 작아야 해요.",
+  "error.skill.packageTooLarge": "스킬 패키지는 {limit}MB보다 작아야 해요.",
   "error.skill.missingSkillFile": "스킬 패키지의 루트에 SKILL.md가 있어야 해요.",
   "error.skill.frontmatterMissing": "SKILL.md는 YAML 프런트매터로 시작해야 해요.",
   "error.skill.metadataInvalid": "SKILL.md 메타데이터가 올바르지 않아요.",

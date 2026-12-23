@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "لا يمكن أن تحتوي حزم المهارات على روابط رمزية.",
-  "error.skill.expandedTooLarge": "يجب أن يكون حجم المهارة بعد فك الضغط أقل من 10 MB.",
+  "error.skill.expandedTooLarge": "يجب أن يكون حجم المهارة بعد فك الضغط أقل من {limit} MB.",
   "error.skill.irregularEntry": "يمكن أن تحتوي حزم المهارات على ملفات ومجلدات عادية فقط.",
-  "error.skill.packageTooLarge": "يجب أن يكون حجم حزمة المهارة أقل من 10 MB.",
+  "error.skill.packageTooLarge": "يجب أن يكون حجم حزمة المهارة أقل من {limit} MB.",
   "error.skill.missingSkillFile": "يجب أن تحتوي حزمة المهارة على SKILL.md في جذرها.",
   "error.skill.frontmatterMissing": "يجب أن يبدأ SKILL.md بترويسة YAML (frontmatter).",
   "error.skill.metadataInvalid": "بيانات SKILL.md الوصفية غير صالحة.",

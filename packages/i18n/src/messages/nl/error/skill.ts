@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "Vaardigheidspakketten kunnen geen symbolische links bevatten.",
-  "error.skill.expandedTooLarge": "De uitgepakte vaardigheid moet kleiner zijn dan 10 MB.",
+  "error.skill.expandedTooLarge": "De uitgepakte vaardigheid moet kleiner zijn dan {limit} MB.",
   "error.skill.irregularEntry": "Vaardigheidspakketten kunnen alleen gewone bestanden en mappen bevatten.",
-  "error.skill.packageTooLarge": "Het vaardigheidspakket moet kleiner zijn dan 10 MB.",
+  "error.skill.packageTooLarge": "Het vaardigheidspakket moet kleiner zijn dan {limit} MB.",
   "error.skill.missingSkillFile": "Het vaardigheidspakket moet SKILL.md in de hoofdmap bevatten.",
   "error.skill.frontmatterMissing": "SKILL.md moet beginnen met YAML-frontmatter.",
   "error.skill.metadataInvalid": "De metadata van SKILL.md zijn ongeldig.",

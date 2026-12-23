@@ -21,20 +21,24 @@ import { zipSync } from "fflate";
 import { causeHelpers } from "../backend/effect-boundary";
 import { GITHUB_REQUEST_TIMEOUT_MS, type GitHubFetch } from "./github-device-flow";
 import {
+  expandedTooLargeText,
   inspectSkillMarkdown,
   isUnsafeArchivePath,
   MAX_BYTES,
+  MAX_FILES,
   SKILL_FRONTMATTER,
   skillZippable,
+  tooManyFilesText,
 } from "./skill-package";
 
 const API = "https://api.github.com";
 const RAW = "https://raw.githubusercontent.com";
-const MAX_FILES = 200;
+const PREVIEW_FILES = 200;
 const CONCURRENCY = 8;
 const REF_TRIES = 4;
 const MAX_PATH_LENGTH = 1024;
 const DOWNLOADS_KEPT = 8;
+const DOWNLOAD_BYTES_KEPT = 2 * MAX_BYTES;
 
 export class GithubSkillFailure extends Schema.TaggedError<GithubSkillFailure>()("GithubSkillFailure", {
   cause: Schema.Defect(),
@@ -93,6 +97,16 @@ interface Tree {
 
 export function githubSkillSource(fetchImpl: GitHubFetch) {
   const downloads = new Map<string, { detail: MarketplaceSkillDetail; bundle: Uint8Array }>();
+  function keepDownload(id: string, download: { detail: MarketplaceSkillDetail; bundle: Uint8Array }): void {
+    downloads.set(id, download);
+    let bytes = [...downloads.values()].reduce((total, { bundle }) => total + bundle.byteLength, 0);
+    for (const [oldId, { bundle }] of downloads) {
+      if (oldId === id || (downloads.size <= DOWNLOADS_KEPT && bytes <= DOWNLOAD_BYTES_KEPT)) return;
+      downloads.delete(oldId);
+      bytes -= bundle.byteLength;
+    }
+  }
+
   const request = (url: string) =>
     io((signal) =>
       fetchImpl(url, {
@@ -167,9 +181,8 @@ export function githubSkillSource(fetchImpl: GitHubFetch) {
 
   function packageProblem(own: TreeEntry[]): string | null {
     if (own.some((file) => file.link)) return sourceText("error.skill.symlinks");
-    if (own.length > MAX_FILES) return sourceText("error.skill.tooManyFiles", { limit: MAX_FILES });
-    if (own.reduce((total, file) => total + file.size, 0) > MAX_BYTES)
-      return sourceText("error.skill.expandedTooLarge");
+    if (own.length > MAX_FILES) return tooManyFilesText();
+    if (own.reduce((total, file) => total + file.size, 0) > MAX_BYTES) return expandedTooLargeText();
     return null;
   }
 
@@ -216,7 +229,7 @@ export function githubSkillSource(fetchImpl: GitHubFetch) {
       files: own
         .map((file) => file.path)
         .sort()
-        .slice(0, MAX_FILES),
+        .slice(0, PREVIEW_FILES),
     };
     return skill;
   });
@@ -302,8 +315,7 @@ export function githubSkillSource(fetchImpl: GitHubFetch) {
         bundleSha256: createHash("sha256").update(bundle).digest("hex"),
       };
       const result = { detail, bundle };
-      downloads.set(id, result);
-      if (downloads.size > DOWNLOADS_KEPT) downloads.delete(downloads.keys().next().value ?? id);
+      keepDownload(id, result);
       return result;
     }),
   };

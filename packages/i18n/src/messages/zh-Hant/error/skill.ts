@@ -4,9 +4,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "技能包裡不能帶符號連結。",
-  "error.skill.expandedTooLarge": "展開後的技能必須小於 10 MB。",
+  "error.skill.expandedTooLarge": "展開後的技能必須小於 {limit} MB。",
   "error.skill.irregularEntry": "技能包裡只能放常規檔案和資料夾。",
-  "error.skill.packageTooLarge": "技能包不能超過 10 MB。",
+  "error.skill.packageTooLarge": "技能包不能超過 {limit} MB。",
   "error.skill.missingSkillFile": "技能包的根目錄必須包含 SKILL.md。",
   "error.skill.frontmatterMissing": "SKILL.md 必須以 YAML 前置後設資料開頭。",
   "error.skill.metadataInvalid": "SKILL.md 中的後設資料不正確。",

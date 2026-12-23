@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "แพ็กเกจสกิลต้องไม่มีลิงก์สัญลักษณ์",
-  "error.skill.expandedTooLarge": "สกิลที่แตกไฟล์แล้วต้องมีขนาดไม่ถึง 10 MB",
+  "error.skill.expandedTooLarge": "สกิลที่แตกไฟล์แล้วต้องมีขนาดไม่ถึง {limit} MB",
   "error.skill.irregularEntry": "แพ็กเกจสกิลมีได้เฉพาะไฟล์และโฟลเดอร์ปกติ",
-  "error.skill.packageTooLarge": "แพ็กเกจสกิลต้องมีขนาดไม่ถึง 10 MB",
+  "error.skill.packageTooLarge": "แพ็กเกจสกิลต้องมีขนาดไม่ถึง {limit} MB",
   "error.skill.missingSkillFile": "แพ็กเกจสกิลต้องมี SKILL.md ที่รูท",
   "error.skill.frontmatterMissing": "SKILL.md ต้องเริ่มต้นด้วย YAML frontmatter",
   "error.skill.metadataInvalid": "เมทาดาทาของ SKILL.md ไม่ถูกต้อง",

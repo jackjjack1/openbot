@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "Pakiety umiejętności nie mogą zawierać dowiązań symbolicznych.",
-  "error.skill.expandedTooLarge": "Rozpakowana umiejętność musi mieć mniej niż 10 MB.",
+  "error.skill.expandedTooLarge": "Rozpakowana umiejętność musi mieć mniej niż {limit} MB.",
   "error.skill.irregularEntry": "Pakiety umiejętności mogą zawierać tylko zwykłe pliki i foldery.",
-  "error.skill.packageTooLarge": "Pakiet umiejętności musi mieć mniej niż 10 MB.",
+  "error.skill.packageTooLarge": "Pakiet umiejętności musi mieć mniej niż {limit} MB.",
   "error.skill.missingSkillFile": "Pakiet umiejętności musi zawierać plik SKILL.md w katalogu głównym.",
   "error.skill.frontmatterMissing": "SKILL.md musi zaczynać się od nagłówka YAML (frontmatter).",
   "error.skill.metadataInvalid": "Metadane SKILL.md są nieprawidłowe.",

@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "В пакетах навыков не может быть символических ссылок.",
-  "error.skill.expandedTooLarge": "Распакованный навык должен занимать меньше 10 МБ.",
+  "error.skill.expandedTooLarge": "Распакованный навык должен занимать меньше {limit} МБ.",
   "error.skill.irregularEntry": "В пакетах навыков могут быть только обычные файлы и папки.",
-  "error.skill.packageTooLarge": "Пакет навыка должен занимать меньше 10 МБ.",
+  "error.skill.packageTooLarge": "Пакет навыка должен занимать меньше {limit} МБ.",
   "error.skill.missingSkillFile": "В корне пакета навыка должен быть файл SKILL.md.",
   "error.skill.frontmatterMissing": "SKILL.md должен начинаться с YAML-заголовка.",
   "error.skill.metadataInvalid": "Метаданные SKILL.md недопустимы.",

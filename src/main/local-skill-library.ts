@@ -15,13 +15,15 @@ import { MANAGED_SKILL_SLUGS } from "./managed-skill-service";
 import {
   archiveDirectory,
   inspectArchive,
-  normalizedFiles,
+  inspectSkillFile,
   readSkillArchive,
   SKILL_FRONTMATTER,
   skillZippable,
 } from "./skill-package";
 
 const logger = createOpenBotLogger("local-skill-library");
+const LIST_CONCURRENCY = 4;
+const ICON_FILE = "assets/icon.png";
 
 export class LocalSkillLibrary {
   readonly #writes = Semaphore.makeUnsafe(1);
@@ -45,7 +47,7 @@ export class LocalSkillLibrary {
         if (revisions.some((name) => /^[1-9]\d*$/u.test(name))) published.push(entry.name);
       }
       const results = yield* Effect.forEach(published, (id) => Effect.result(this.get(id)), {
-        concurrency: "unbounded",
+        concurrency: LIST_CONCURRENCY,
       });
       const skills: MarketplaceSkillDetail[] = [];
       const unreadable: UnreadableLocalSkill[] = [];
@@ -128,15 +130,19 @@ export class LocalSkillLibrary {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<MarketplaceSkillDetail, LocalSkillFailure> {
       const revision = yield* this.revision(id, requested);
       const bytes = yield* this.bundle(id, revision);
-      const readable = yield* localSync(() => withQuotedFrontmatter(bytes));
-      const info = yield* localSync(() => inspectArchive(readable));
-      const files = yield* localSync(() => normalizedFiles(readable));
-      const text = new TextDecoder().decode(files["SKILL.md"]);
+      const { files, names } = yield* localSync(() =>
+        readSkillArchive(bytes, (name) => name === "SKILL.md" || name === ICON_FILE),
+      );
+      const savedSkillFile = files["SKILL.md"];
+      const skillFile =
+        savedSkillFile && (yield* localSync(() => quotedSkillMarkdown(savedSkillFile) ?? savedSkillFile));
+      const info = yield* localSync(() => inspectSkillFile(skillFile, names));
+      const text = new TextDecoder().decode(skillFile);
       const match = text.match(SKILL_FRONTMATTER);
       const metadata = yield* localSync(() => parseYaml(match?.[1] ?? ""));
       const example =
         isDynamicRecord(metadata) && isString(metadata["example-prompt"]) ? metadata["example-prompt"].trim() : "";
-      const icon = files["assets/icon.png"];
+      const icon = files[ICON_FILE];
       const iconUrl =
         icon && icon.byteLength <= 512 * 1024 && Buffer.from(icon.subarray(0, 8)).toString("hex") === "89504e470d0a1a0a"
           ? `data:image/png;base64,${Buffer.from(icon).toString("base64")}`
@@ -344,11 +350,11 @@ function parsesAsYaml(text: string): boolean {
 }
 
 export function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
+  const skillFile = readSkillArchive(bytes, (name) => name === "SKILL.md").files["SKILL.md"];
+  const quoted = skillFile && quotedSkillMarkdown(skillFile);
+  if (!quoted) return bytes;
   const { files, executable } = readSkillArchive(bytes);
-  const skillFile = files["SKILL.md"];
-  if (!skillFile) return bytes;
-  const quoted = quotedSkillMarkdown(skillFile);
-  return quoted ? zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 }) : bytes;
+  return zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 });
 }
 
 export function isLocalSkillId(id: string): boolean {

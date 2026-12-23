@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "Un pacchetto skill non può includere link simbolici.",
-  "error.skill.expandedTooLarge": "Una volta espansa, la skill deve occupare meno di 10 MB.",
+  "error.skill.expandedTooLarge": "Una volta espansa, la skill deve occupare meno di {limit} MB.",
   "error.skill.irregularEntry": "Un pacchetto skill ammette soltanto file e cartelle ordinari.",
-  "error.skill.packageTooLarge": "Il pacchetto della skill deve pesare meno di 10 MB.",
+  "error.skill.packageTooLarge": "Il pacchetto della skill deve pesare meno di {limit} MB.",
   "error.skill.missingSkillFile": "Il pacchetto skill deve contenere SKILL.md nella sua radice.",
   "error.skill.frontmatterMissing": "SKILL.md deve aprirsi con il frontmatter YAML.",
   "error.skill.metadataInvalid": "Metadati di SKILL.md non validi.",

@@ -3,9 +3,9 @@ import type { messages as source } from "../../en/error/skill";
 
 export const messages = {
   "error.skill.symlinks": "חבילות מיומנות אינן יכולות להכיל קישורים סמליים.",
-  "error.skill.expandedTooLarge": "המיומנות המורחבת חייבת להיות קטנה מ-10 MB.",
+  "error.skill.expandedTooLarge": "המיומנות המורחבת חייבת להיות קטנה מ-{limit} MB.",
   "error.skill.irregularEntry": "חבילות מיומנות יכולות להכיל רק קבצים ותיקיות רגילים.",
-  "error.skill.packageTooLarge": "חבילת המיומנות חייבת להיות קטנה מ-10 MB.",
+  "error.skill.packageTooLarge": "חבילת המיומנות חייבת להיות קטנה מ-{limit} MB.",
   "error.skill.missingSkillFile": "חבילת המיומנות חייבת להכיל SKILL.md בשורש שלה.",
   "error.skill.frontmatterMissing": "SKILL.md חייב להתחיל ב-YAML frontmatter.",
   "error.skill.metadataInvalid": "המטא-נתונים של SKILL.md אינם תקינים.",

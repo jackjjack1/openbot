@@ -28,7 +28,6 @@ export const SERVER_FOLDER = "server";
 export const LIBRARY_FOLDER = "library";
 const TRANSFER_MEMBERS = 1000;
 export const TRANSFER_SHARED_SKILLS = 1000;
-export const SHARED_SKILL_BYTES = 10 * 1024 * 1024;
 export const TRANSFER_CHANNELS = 1000;
 export const TRANSFER_ARCHIVED_MEMORIES = 50_000;
 const INSTANCE_TRANSFER_CHANNEL_FILES = 50_000;

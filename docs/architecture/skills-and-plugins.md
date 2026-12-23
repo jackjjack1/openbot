@@ -30,6 +30,12 @@ does not make links. `.openbot/skills-lock.json` in the workspace records the fi
 `.openbot/skills-disabled/` holds disabled skills. A bundled skill has an `.openbot-managed.json`
 marker.
 
+A skill has at most 1,000 files and 50 MB of expanded data (`src/main/skill-package.ts`). This
+applies to a skill from an agent, GitHub or a transfer. A skill that is published to the
+Marketplace keeps the limit of 200 files and 10 MB (`apps/auth-api/src/server/skill-marketplace.ts`):
+the account Worker expands it in 128 MB of memory, and older apps refuse a larger download. The
+GitHub preview lists the first 200 files, because the released Team API codec permits no more.
+
 `src/main/skill-folder-discovery.ts` lists all other skills in the seven workspace folders as
 `workspace` skills. The list is read-only: OpenBot never writes, moves or deletes these folders, and
 they do not count toward the agent's skill limit. A folder without `SKILL.md` is not a skill. A
