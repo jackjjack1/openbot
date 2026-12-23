@@ -736,7 +736,17 @@ and no capability or client change is needed. `application-services.ts` gives th
   Email page.
 - `email_send` writes new mail or a reply (`replyTo`, `replyAll`). A reply goes from the address of
   the mailbox that got the mail, to its sender, and `replyAll` adds the other people as Cc. The
-  default signature of the mailbox is added as text. `template` uses the design of a template, and
+  default signature of the mailbox is added as text. When there is none, or the library cannot be
+  read, the answer to the agent says so in `note`, and the card says it in the field "Signature". The
+  card leaves it out on a server with no signatures at all. A reply also has the message that it
+  answers below the signature (`emailQuote` in `packages/contracts/src/email-quote.ts`): an "Original
+  Message" line, its sender, date, recipients and subject, and its text with `>` before each line,
+  also the history that it had. The agent leaves it out with `quote: false`. OpenBot leaves it out
+  when a recipient is not in that message, so new people do not get the old mail. It cuts a long
+  original with `> […]`, so the text always fits on the card and the card shows all that goes out. The
+  Email page and workflows do not add the original. `splitEmailQuote` finds this block at the end of a
+  text, so the designs and the composers of the desktop, the web client and the phone keep it apart
+  from the signature. `template` uses the design of a template, and
   its subject and text when the agent gives none. With `draft` the mail goes to Drafts.
   Otherwise the agent gets no answer until a person presses Send on the confirm card in the chat.
   The send runs only on that press. The mailbox is a shared team inbox, so a member may press Send
@@ -795,7 +805,7 @@ The answers go through `redactMcpForAgent`, and the subject and text of a sent m
 - `scripts/email-agent-tools-e2e.ts` (`bun run test:email-agent-tools`) drives the agent email tools
   and the real `AttentionRegistry` against a mail service stand-in with two mailboxes: the merged
   paging, the quote trimming, the redaction, saved files, the moved ids, reply-all addresses, the
-  signature, the send card for a member, a refused send, draft mode, Email off, and the folders,
+  signature, the original message in a reply (also in the designs and in a changed draft), the send card for a member, a refused send, draft mode, Email off, and the folders,
   tags, rules, icons and order of `email_mailboxes` and `email_organize`, and the signatures and
   templates of `email_templates` with a template send. It writes
   `.openbot-build/email-agent-tools-e2e/report.json`.

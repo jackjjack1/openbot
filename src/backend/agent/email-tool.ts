@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { createWebAppEmailUrl, emailLinkFromParts } from "@openbot/contracts/email-links";
+import { emailQuote, emailQuoteWithin } from "@openbot/contracts/email-quote";
 import {
   canSendFromEmailAddress,
   EMAIL_FOLDER_ROLES,
@@ -109,6 +110,19 @@ const SEND_TEXT = 6_000;
 const SAVED_FILES = 10;
 const SAVED_BYTES = 50 * 1024 * 1024;
 const HANDLES = 4_000;
+const TEMPLATE_DRAFT_NOTE = "A draft keeps the text of the template but not its design.";
+const MISSING_NOTES = {
+  "no-signature": "No signature was added: this mailbox has no default signature.",
+  "signature-unread": "No signature was added: OpenBot could not read the signatures.",
+  "quote-new-people": "The original was left out: a recipient is not in the original email.",
+  "quote-too-long": "The original was left out: there is no room for it.",
+} as const satisfies Record<EmailMissingPart, string>;
+const MISSING_FIELDS = {
+  "no-signature": ["status.agent.emailSend.signature", sourceText("status.agent.emailSend.noSignature")],
+  "signature-unread": ["status.agent.emailSend.signature", sourceText("status.agent.emailSend.signatureUnread")],
+  "quote-new-people": ["status.agent.emailSend.original", sourceText("status.agent.emailSend.originalNewPeople")],
+  "quote-too-long": ["status.agent.emailSend.original", sourceText("status.agent.emailSend.originalTooLong")],
+} as const satisfies Record<EmailMissingPart, readonly [string, string]>;
 const CURSOR_CHARS = 2_000;
 const LIST_CONCURRENCY = 3;
 const LIST_ROUNDS = 8;
@@ -272,15 +286,16 @@ const templatesSchema = z.strictObject({
 const recipients = z.array(address.min(3)).max(EMAIL_LIMITS.sendRecipients);
 
 const sendSchema = z.strictObject({
-  replyTo: emailId.optional().describe("email id to reply to; omit for new mail"),
+  replyTo: emailId.optional().describe("email id"),
   replyAll: z.boolean().optional(),
   to: recipients.optional(),
   cc: recipients.optional(),
   subject: z.string().trim().max(EMAIL_LIMITS.subject).optional(),
-  text: z.string().trim().min(1).max(SEND_TEXT).optional().describe("plain text body, no signature"),
+  text: z.string().trim().min(1).max(SEND_TEXT).optional().describe("plain text, no signature"),
   template: libraryName.optional().describe("fills design, and subject and text you omit"),
-  mailbox: mailbox.optional().describe("mailbox or alias to send from"),
-  draft: z.boolean().optional().describe("save in Drafts instead of sending"),
+  mailbox: mailbox.optional().describe("mailbox or alias"),
+  draft: z.boolean().optional().describe("save in Drafts only"),
+  quote: z.boolean().optional().describe("false: no original"),
 });
 
 export const EMAIL_TOOL_DEFINITIONS = [
@@ -322,7 +337,7 @@ export const EMAIL_TOOL_DEFINITIONS = [
   {
     name: "email_send",
     description:
-      "Write new mail or a reply. The user sees the email and presses Send; with draft it goes to Drafts. The mailbox signature is added.",
+      "Write new mail or a reply. The user presses Send; a draft goes to Drafts. The default signature and a reply's original are added.",
     shape: sendSchema.shape,
   },
 ] as const;
@@ -360,11 +375,14 @@ export interface EmailSendCard {
   cc: string[];
   subject: string;
   text: string;
+  missing?: readonly EmailMissingPart[];
 }
+
+export type EmailMissingPart = "no-signature" | "signature-unread" | "quote-new-people" | "quote-too-long";
 
 type EmailSendPlan =
   | { kind: "result"; response: OpenBotToolResponse }
-  | { kind: "confirm"; card: EmailSendCard; letter: EmailSendInput };
+  | { kind: "confirm"; card: EmailSendCard; letter: EmailSendInput; note?: string };
 
 export interface EmailToolContext {
   workspacePath: () => string;
@@ -462,14 +480,22 @@ export class AgentEmailTools {
     );
   });
 
-  send(letter: EmailSendInput): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
+  send(
+    letter: EmailSendInput,
+    note?: string,
+  ): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
     const email = this.email();
     if (!email) return Effect.fail({ cause: new Error(sourceText(FAILURE_KEYS.missing)) });
     return email.send(letter).pipe(
       Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
       Effect.flatMap((result) =>
         result.ok
-          ? Effect.succeed({ status: "sent", from: letter.from, to: letter.to.join(", ") })
+          ? Effect.succeed({
+              status: "sent",
+              from: letter.from,
+              to: letter.to.join(", "),
+              ...(note ? { note } : {}),
+            })
           : Effect.fail({ cause: new Error(sourceText(FAILURE_KEYS[result.error])) }),
       ),
     );
@@ -484,10 +510,11 @@ export class AgentEmailTools {
   sendWithoutAsking(
     agentId: string,
     letter: EmailSendInput,
+    note?: string,
   ): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
     return this.sendsWithoutAsking(agentId).pipe(
       Effect.flatMap((allowed) =>
-        allowed ? this.send(letter) : Effect.fail({ cause: new Error(AUTOMATIC_SEND_OFF) }),
+        allowed ? this.send(letter, note) : Effect.fail({ cause: new Error(AUTOMATIC_SEND_OFF) }),
       ),
     );
   }
@@ -495,10 +522,11 @@ export class AgentEmailTools {
   sendAndStopAsking(
     agentId: string,
     letter: EmailSendInput,
+    note?: string,
   ): Effect.Effect<Readonly<Record<string, string>>, { readonly cause: unknown }> {
     const email = this.email();
     if (!email) return Effect.fail({ cause: new Error(sourceText(FAILURE_KEYS.missing)) });
-    return this.send(letter).pipe(
+    return this.send(letter, note).pipe(
       Effect.flatMap((sent) =>
         email.setSendsWithoutAsking(agentId, true).pipe(
           Effect.as({ ...sent, sendMode: "automatic" }),
@@ -779,6 +807,7 @@ export class AgentEmailTools {
       if (body === "") return fail("Give text.");
       let account: EmailAccount;
       let replyTo: EmailMessageRef | null = null;
+      let original: EmailMessage | null = null;
       let subject = input.subject ?? (input.replyTo ? "" : (template?.subject.trim() ?? ""));
       let from: string;
       const recipients = { to: to.valid, cc: cc.valid };
@@ -794,6 +823,7 @@ export class AgentEmailTools {
         const last = messages.at(-1);
         if (!last) return fail("This conversation has no message to reply to.");
         replyTo = last.ref;
+        original = last;
         if (subject === "") subject = replySubject(last.subject);
         from = emailReplyFrom(account, messages);
         if (recipients.to.length === 0)
@@ -818,7 +848,18 @@ export class AgentEmailTools {
       if (count === 0) return fail("Give to.");
       if (count > EMAIL_LIMITS.sendRecipients)
         return fail(`Send to at most ${EMAIL_LIMITS.sendRecipients} addresses in one email.`);
-      const text = withSignature(redactPostText(body), library ? signatureFor(library, account.id) : "");
+      const signature = library ? signatureFor(library, account.id) : "";
+      const signed = withSignature(redactPostText(body), signature);
+      const quoted =
+        original && input.quote !== false
+          ? quoteFor(original, account, [...recipients.to, ...recipients.cc], signed)
+          : null;
+      const text = `${signed}${quoted?.quote ?? ""}`;
+      const missing: EmailMissingPart[] = [
+        ...(signature.trim() === "" ? [library ? ("no-signature" as const) : ("signature-unread" as const)] : []),
+        ...(quoted?.missing ? [quoted.missing] : []),
+      ];
+      const note = missing.map((part) => MISSING_NOTES[part]).join(" ");
       const letter: EmailSendInput = {
         accountId: account.id,
         from,
@@ -847,7 +888,9 @@ export class AgentEmailTools {
             status: "draft",
             mailbox: account.address,
             next: "The draft is in the Drafts folder. The user can send it from the Email page.",
-            ...(template ? { note: "A draft keeps the text of the template but not its design." } : {}),
+            ...(template || note !== ""
+              ? { note: [template ? TEMPLATE_DRAFT_NOTE : "", note].filter(Boolean).join(" ") }
+              : {}),
           }),
         } satisfies EmailSendPlan;
       }
@@ -859,8 +902,10 @@ export class AgentEmailTools {
           cc: letter.cc,
           subject: letter.subject,
           text,
+          missing: library?.signatures.length === 0 ? missing.filter((part) => part !== "no-signature") : missing,
         },
         letter,
+        ...(note !== "" ? { note } : {}),
       } satisfies EmailSendPlan;
     });
   }
@@ -870,15 +915,37 @@ function turnKey(context: Pick<EmailToolContext, "agentId" | "turnId">): string 
   return `${context.agentId}\n${context.turnId}`;
 }
 
+function cardPreview(text: string): string {
+  const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
+  return `${fence}text\n${text}\n${fence}`;
+}
+
+function quoteFor(
+  original: EmailMessage,
+  account: EmailAccount,
+  recipients: readonly string[],
+  signed: string,
+): { quote: string; missing?: EmailMissingPart } {
+  const people = [original.from, ...(original.replyTo ?? []), ...original.to, ...original.cc];
+  const known = new Set(people.map((person) => person.address.trim().toLowerCase()));
+  const knows = (address: string) =>
+    known.has(address.trim().toLowerCase()) || canSendFromEmailAddress(account, address);
+  if (!recipients.every(knows)) return { quote: "", missing: "quote-new-people" };
+  const whole = redactPostText(emailQuote(original));
+  const over = cardPreview(`${signed}${whole}`).length - UI_BLOCK_LIMITS.preview;
+  const quote = emailQuoteWithin(whole, whole.length - Math.max(0, over));
+  return quote === null ? { quote: "", missing: "quote-too-long" } : { quote };
+}
+
 export function emailSendCardSpec(card: EmailSendCard, mode: EmailSendMode = "ask"): UiBlockSpec | null {
   const fields = [
     ["status.agent.gmailSend.from", card.from],
     ["status.agent.gmailSend.to", card.to.join(", ")],
     ["status.agent.gmailSend.cc", card.cc.join(", ")],
     ["status.agent.gmailSend.subject", card.subject || sourceText("status.agent.gmailSend.noSubject")],
+    ...(card.missing ?? []).map((part) => MISSING_FIELDS[part]),
   ] as const;
-  const fence = "`".repeat(Math.max(3, ...[...card.text.matchAll(/`+/gu)].map((run) => run[0].length + 1)));
-  const preview = `${fence}text\n${card.text}\n${fence}`;
+  const preview = cardPreview(card.text);
   if (preview.length > UI_BLOCK_LIMITS.preview) return null;
   if (fields.some(([, value]) => value.length > UI_BLOCK_LIMITS.text)) return null;
   return normalizeUiBlockSpec({

@@ -242,6 +242,13 @@ export const messages = {
   "status.agent.gmailSend.cancel": "Nicht senden",
   "status.agent.gmailSend.sendAlways": "Senden, nicht mehr fragen",
   "status.agent.gmailSend.automaticTitle": "Diese E-Mail wird gesendet",
+  "status.agent.emailSend.signature": "Signatur",
+  "status.agent.emailSend.noSignature": "Keine. Dieses Postfach hat keine Standardsignatur.",
+  "status.agent.emailSend.signatureUnread": "Keine. OpenBot konnte die Signaturen nicht lesen.",
+  "status.agent.emailSend.original": "Ursprüngliche Nachricht",
+  "status.agent.emailSend.originalNewPeople":
+    "Nicht enthalten. Ein Empfänger kommt in der ursprünglichen E-Mail nicht vor.",
+  "status.agent.emailSend.originalTooLong": "Nicht enthalten. Dafür ist kein Platz.",
   "status.agent.questionLateSkipped": "Ich habe diese Frage übersprungen.",
   "status.agent.channelAssignedTo": "{name} zugewiesen.",
   "status.agent.channelContinuedWith": "{name} setzt die laufende Arbeit fort.",

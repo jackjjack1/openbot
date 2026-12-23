@@ -1,3 +1,4 @@
+import { splitEmailQuote } from "@openbot/contracts/email-quote";
 import {
   EMAIL_TEMPLATE_DEFAULT_COLOR,
   type EmailSignatureCard,
@@ -43,6 +44,7 @@ interface Letter {
   greeting: string | null;
   paragraphs: string[][];
   signature: string[];
+  quote: string[];
 }
 
 interface Palette {
@@ -112,7 +114,10 @@ export function renderEmailDesign(input: EmailDesignInput): RenderedEmailDesign 
     .slice(0, PREHEADER_LENGTH);
   const { background, body } = DESIGNS[input.design](context);
   const marker = input.marker ? JSON.stringify(input.marker) : null;
-  return { preheader, html: shell({ title: input.subject, preheader, background, body, marker }) };
+  return {
+    preheader,
+    html: shell({ title: input.subject, preheader, background, body: body + quoteRow(letter.quote), marker }),
+  };
 }
 
 export function signatureCardText(card: Omit<EmailSignatureCard, "logo" | "color">): string {
@@ -178,7 +183,7 @@ export function renderSignatureCardEmail(input: SignatureCardEmailInput): string
 </head>
 <body style="margin:0;padding:${padding}px;background:${background};">
 <div dir="auto" style="font-family:${FONT_STACK};word-break:break-word;overflow-wrap:break-word;">
-${body}${renderSignatureCard(input.card)}
+${body}${renderSignatureCard(input.card)}${quoteBlock(letterFromText(input.text).quote)}
 </div>
 </body>
 </html>`;
@@ -214,16 +219,18 @@ export function readEmailDesignMarker(html: string): EmailTemplateStyle | null {
 }
 
 export function letterFromText(text: string): Letter {
-  const lines = text.replace(/\r\n?/gu, "\n").split("\n");
+  const { own, quote: quoted } = splitEmailQuote(text.replace(/\r\n?/gu, "\n"));
+  const quote = quoted === "" ? [] : trimBlankLines(quoted.split("\n"));
+  const lines = own.split("\n");
   const delimiter = lines.findLastIndex((line) => SIGNATURE_DELIMITER.test(line));
   const bodyLines = delimiter === -1 ? lines : lines.slice(0, delimiter);
   const signature = delimiter === -1 ? [] : trimBlankLines(lines.slice(delimiter + 1));
   const blocks = blocksFromLines(bodyLines);
   const [first, ...rest] = blocks;
   if (first && first.length === 1 && isGreeting(first[0] ?? "")) {
-    return { greeting: first[0] ?? null, paragraphs: rest, signature };
+    return { greeting: first[0] ?? null, paragraphs: rest, signature, quote };
   }
-  return { greeting: null, paragraphs: blocks, signature };
+  return { greeting: null, paragraphs: blocks, signature, quote };
 }
 
 function isGreeting(line: string): boolean {
@@ -445,6 +452,16 @@ function linkedText(value: string): string {
     from = match.index + found.length;
   }
   return html + escapeHtml(value.slice(from));
+}
+
+function quoteBlock(quote: readonly string[]): string {
+  if (quote.length === 0) return "";
+  const html = quote.map(escapeHtml).join("<br>");
+  return `<div class="gmail_quote" style="margin:24px 0 0;padding:0 0 0 12px;border-left:2px solid #d9d6dd;font-family:${FONT_STACK};font-size:13px;line-height:20px;color:${MUTED_TEXT};">${html}</div>`;
+}
+
+function quoteRow(quote: readonly string[]): string {
+  return quote.length === 0 ? "" : section("#ffffff", "0 48px 32px", quoteBlock(quote));
 }
 
 function spacer(height: number): string {

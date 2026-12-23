@@ -360,6 +360,12 @@ export const messages = defineMessages("status.agent", {
   "status.agent.gmailSend.cancel": "Don't send",
   "status.agent.gmailSend.sendAlways": "Send, don't ask again",
   "status.agent.gmailSend.automaticTitle": "Sending this email",
+  "status.agent.emailSend.signature": "Signature",
+  "status.agent.emailSend.noSignature": "None. This mailbox has no default signature.",
+  "status.agent.emailSend.signatureUnread": "None. OpenBot could not read the signatures.",
+  "status.agent.emailSend.original": "Original message",
+  "status.agent.emailSend.originalNewPeople": "Not included. A recipient is not in the original email.",
+  "status.agent.emailSend.originalTooLong": "Not included. There is no room for it.",
   "status.agent.importedChatTitle": "Imported chat",
   "status.agent.takeoverLateCompleted":
     "I finished the browser takeover in tab {tabId}. Take a fresh snapshot and continue.",

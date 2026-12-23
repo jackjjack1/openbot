@@ -1753,7 +1753,7 @@ export class OpenBotToolRouter {
       return openBotToolFailure(
         "The email is too long to show. Make the text or the list of recipients shorter, or save it as a draft.",
       );
-    const { letter } = plan;
+    const { letter, note } = plan;
     this.#attention.surfaceUiBlock(
       client,
       request,
@@ -1765,13 +1765,15 @@ export class OpenBotToolRouter {
           actionId: EMAIL_SEND_ACTION_ID,
           members: true,
           run: (responder) =>
-            responder?.automatic ? this.#email.sendWithoutAsking(agentId, letter) : this.#email.send(letter),
+            responder?.automatic
+              ? this.#email.sendWithoutAsking(agentId, letter, note)
+              : this.#email.send(letter, note),
           ...(automatic
             ? {}
             : {
                 alternative: {
                   actionId: EMAIL_SEND_ALWAYS_ACTION_ID,
-                  run: () => this.#email.sendAndStopAsking(agentId, letter),
+                  run: () => this.#email.sendAndStopAsking(agentId, letter, note),
                 },
               }),
         },

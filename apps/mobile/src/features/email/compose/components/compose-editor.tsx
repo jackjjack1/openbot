@@ -45,8 +45,10 @@ import {
   addressList,
   bodyBeforeSignature,
   defaultSignatureId,
+  endsWithSignature,
   isAddressList,
   recipientCount,
+  replacedSignature,
   resignedText,
   signatureTail,
   signatureText,
@@ -208,7 +210,7 @@ export function ComposeEditor({
     const current = textRef.current;
     const before = shownSignature.current;
     const resigned = resignedText(current, before, next, isBlank());
-    const updated = resigned ?? (force ? withSignature(bodyBeforeSignature(current).trimEnd(), next) : null);
+    const updated = resigned ?? (force ? replacedSignature(current, next) : null);
     filledText.current = filledText.current === null ? null : resignedText(filledText.current, before, next, true);
     blankText.current = withSignature("", next);
     shownSignature.current = next;
@@ -610,7 +612,7 @@ export function ComposeEditor({
   const previewStyle = templatesOn && template ? template.style : null;
   const logoUri = usePictureUri(serverId, host, previewStyle?.logo ?? null);
   const pictureUri = usePictureUri(serverId, host, previewStyle?.picture ?? null);
-  const signedCard = signedCardOf(signatureCards, signatureId, signatureTail(text, signature) !== "");
+  const signedCard = signedCardOf(signatureCards, signatureId, endsWithSignature(text, signature));
   const cardLogoUri = usePictureUri(serverId, host, signedCard?.logo ?? null);
   const previewCard = useMemo(
     () => (signedCard ? { card: signedCard, logoUri: cardLogoUri } : null),

@@ -87,6 +87,7 @@
     "./app-minimum-version": "./src/app-minimum-version.ts",
     "./marketplace-links": "./src/marketplace-links.ts",
     "./email-links": "./src/email-links.ts",
+    "./email-quote": "./src/email-quote.ts",
     "./plugin-links": "./src/plugin-links.ts",
     "./mcp-install-links": "./src/mcp-install-links.ts",
     "./release-version": "./src/release-version.ts",
