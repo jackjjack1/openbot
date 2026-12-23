@@ -957,6 +957,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
           ? ["--no-tools", ...(withExtensions ? dialogGuard : ["--no-extensions"]), "--no-mcp"]
           : [...dialogGuard, "--extension", extension.path]),
       );
+      // Groq's free tier caps requests at 7,000-8,000 tokens per minute, so keep the
+      // request small: no skills, no context files, no prompt templates, no built-in tools.
+      if (this.provider === "groq") args.push("--no-skills", "--no-context-files", "--no-prompt-templates", "--no-builtin-tools");
       if (!this.options.profileGeneration && process.platform === "win32")
         args.push(...(yield* piWindowsShellArguments(cwd, this.#environment())));
       args.push(...(yield* piInstructionArguments(extension.path, getString(params, "developerInstructions"))));
