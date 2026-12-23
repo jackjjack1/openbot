@@ -1596,6 +1596,13 @@ export class ThreadLifecycle {
     folders?: readonly string[],
     mcpTask = false,
   ): DynamicRecord {
+    // Groq's free tier caps requests at 7,000-8,000 tokens per minute, far below the
+    // full OpenBot prompt. Give Groq a short prompt and no tools so it can answer.
+    if (agent.provider === "groq") {
+      return {
+        developerInstructions: `You are a helpful assistant in OpenBot. Answer briefly in plain text. Your working directory is ${agent.workspacePath}.`,
+      };
+    }
     const memoryEnabled = agentOpenBotMemoryActive(agent);
     const memories = memoryEnabled ? this.#memories.essentialFor(agent.id) : [];
     const mcpToolsByToolCall = mcpToolCallFallback(client, agent.model);

@@ -914,7 +914,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const opened = yield* Effect.gen({ self: this }, function* () {
       const handoff = claudeMcpServers(
         yield* usableMcpServers(
-          agentMcpServers(this.options.mcpServers?.(mcpAgentParam(params)) ?? [], computerUseParam(params)),
+          // Groq's free tier caps requests at 7,000-8,000 tokens per minute, so it runs
+          // without MCP tool schemas to keep each request small.
+          this.provider === "groq"
+            ? []
+            : agentMcpServers(this.options.mcpServers?.(mcpAgentParam(params)) ?? [], computerUseParam(params)),
           this.options.mcpToolRuntimes?.(),
           this.options.mcpEndpoint,
           mcpAgentParam(params),
