@@ -53,6 +53,7 @@ import {
   isEmailIcon,
   isEmailSignatureInput,
   isEmailTemplateInput,
+  ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import { normalizeUiBlockSpec, UI_BLOCK_LIMITS, type UiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
@@ -378,7 +379,7 @@ export interface EmailSendCard {
   missing?: readonly EmailMissingPart[];
 }
 
-export type EmailMissingPart = "no-signature" | "signature-unread" | "quote-new-people" | "quote-too-long";
+type EmailMissingPart = "no-signature" | "signature-unread" | "quote-new-people" | "quote-too-long";
 
 type EmailSendPlan =
   | { kind: "result"; response: OpenBotToolResponse }
@@ -928,8 +929,7 @@ function quoteFor(
 ): { quote: string; missing?: EmailMissingPart } {
   const people = [original.from, ...(original.replyTo ?? []), ...original.to, ...original.cc];
   const known = new Set(people.map((person) => person.address.trim().toLowerCase()));
-  const knows = (address: string) =>
-    known.has(address.trim().toLowerCase()) || canSendFromEmailAddress(account, address);
+  const knows = (address: string) => known.has(address.trim().toLowerCase()) || ownsEmailAddress(account, address);
   if (!recipients.every(knows)) return { quote: "", missing: "quote-new-people" };
   const whole = redactPostText(emailQuote(original));
   const over = cardPreview(`${signed}${whole}`).length - UI_BLOCK_LIMITS.preview;

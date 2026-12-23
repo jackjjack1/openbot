@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseEmailLink } from "@openbot/contracts/email-links";
-import { splitEmailQuote } from "@openbot/contracts/email-quote";
+import { joinEmailQuote, splitEmailQuote } from "@openbot/contracts/email-quote";
 import {
   type ConversationSnapshot,
   EMAIL_TEMPLATE_DESIGNS,
@@ -954,6 +954,10 @@ try {
     );
     const own = await plan({ replyTo: orderId, text: "Copy to us.", cc: ["help@acme.test"] });
     assert.ok(own.kind === "confirm" && own.letter.text.includes(MARKER), "an own address counts as a new person");
+    Object.assign(SUPPORT, { catchAll: true });
+    const colleague = await plan({ replyTo: orderId, text: "Mia, please help.", cc: ["mia@acme.test"] });
+    Object.assign(SUPPORT, { catchAll: false });
+    assert.ok(colleague.kind === "confirm" && !colleague.letter.text.includes(MARKER), "a colleague got the old mail");
     return notes;
   });
 
@@ -984,6 +988,9 @@ try {
         assert.ok(!/[\uD800-\uDFFF]/u.test(result.letter.text), "the cut broke a character");
         lengths.push(spec.preview.length);
       }
+      long.message = { ...long.message, text: `> Start of it.\n${"A long line. ".repeat(3_000)}` };
+      const bottomPosted = await plan({ replyTo: longId, text: "Hi." });
+      assert.ok(bottomPosted.kind === "confirm" && bottomPosted.letter.text.includes(">> Start of it."));
       const server = await plan({ replyTo: await idOf("Cut mail"), text: "Hi." });
       assert.ok(server.kind === "confirm" && server.letter.text.endsWith("> Part one.\n> […]"));
       const signature = library.signatures.find((entry) => entry.id === "sig-1");
@@ -1084,6 +1091,17 @@ try {
       assert.equal(model.withoutSignature(text, signature), "Hello,\n\nIt ships today.");
       assert.equal(model.bodyBeforeSignature("Own mail\n-- \nMe"), "Own mail");
     }
+    const bare = quote.trimStart();
+    assert.equal(desktopText.replacedSignature(bare, "New"), `\n\n-- \nNew${quote}`);
+    assert.equal(mobileText.replacedBody(bare, "", "Dictated"), `Dictated${quote}`);
+    assert.equal(mobileText.replacedBody(text, signature, "Dictated"), `Dictated\n\n-- \n${signature}${quote}`);
+    assert.equal(joinEmailQuote("Own", bare), `Own${quote}`);
+    assert.equal(
+      desktopText.restoredDraftText(text, "New\n\n-- \nMe"),
+      `Hello,\n\nIt ships today.\n\nNew\n\n-- \nMe${quote}`,
+    );
+    assert.equal(desktopText.restoredDraftText(text, "Hello,\n\nIt ships today."), `Hello,\n\nIt ships today.${quote}`);
+    assert.equal(desktopText.restoredDraftText("Old", `New${quote}`), `Old\n\nNew${quote}`);
     const pasted = `See below\n\n${MARKER}\nFrom: a@b.test\n\nNot quoted\n\n-- \nMe`;
     assert.deepEqual(splitEmailQuote(pasted), { own: pasted, quote: "" });
     return { quote: quote.length };

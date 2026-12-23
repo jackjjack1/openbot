@@ -48,9 +48,9 @@ import {
   endsWithSignature,
   isAddressList,
   recipientCount,
+  replacedBody,
   replacedSignature,
   resignedText,
-  signatureTail,
   signatureText,
   validAddresses,
   withoutSignature,
@@ -198,7 +198,7 @@ export function ComposeEditor({
     setTextState(next);
   }, []);
   const setBody = useCallback(
-    (next: string) => setText(`${next}${signatureTail(textRef.current, signatureRef.current)}`),
+    (next: string) => setText(replacedBody(textRef.current, signatureRef.current, next)),
     [setText],
   );
   const isBlank = () => {

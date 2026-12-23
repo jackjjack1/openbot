@@ -1,4 +1,4 @@
-import { splitEmailQuote } from "@openbot/contracts/email-quote";
+import { joinEmailQuote, splitEmailQuote } from "@openbot/contracts/email-quote";
 import {
   type DraftAttachment,
   type EmailAccount,
@@ -654,7 +654,7 @@ export function resignedText(text: string, before: string, after: string, blank:
   if (before.trim() === "") return blank ? withSignature(text, after) : null;
   const { own, quote } = splitEmailQuote(text);
   const tail = signatureTail(own, before);
-  return tail === "" ? null : `${withSignature(own.slice(0, -tail.length), after)}${quote}`;
+  return tail === "" ? null : joinEmailQuote(withSignature(own.slice(0, -tail.length), after), quote);
 }
 
 export function signatureTail(text: string, signature: string): string {
@@ -668,7 +668,7 @@ export function withoutSignature(text: string, signature: string): string {
 }
 
 export function replacedSignature(text: string, signature: string): string {
-  return `${withSignature(bodyBeforeSignature(text).trimEnd(), signature)}${splitEmailQuote(text).quote}`;
+  return joinEmailQuote(withSignature(bodyBeforeSignature(text).trimEnd(), signature), splitEmailQuote(text).quote);
 }
 
 const SIGNATURE_LINE = /^--[ \t]*$/u;
@@ -684,8 +684,9 @@ export function restoredDraftText(restored: string, newer: string): string {
   const newerBody = bodyBeforeSignature(newer).trim();
   if (newerBody === "") return restored;
   const restoredBody = bodyBeforeSignature(restored).trimEnd();
-  if (restoredBody.trim() === "" || restoredBody.trim() === newerBody) return newer;
-  return `${restoredBody}\n\n${newer.trimStart()}`;
+  const quote = splitEmailQuote(newer).quote === "" ? splitEmailQuote(restored).quote : "";
+  if (restoredBody.trim() === "" || restoredBody.trim() === newerBody) return joinEmailQuote(newer, quote);
+  return joinEmailQuote(`${restoredBody}\n\n${newer.trimStart()}`, quote);
 }
 
 export function restoredDraftList<T>(restored: readonly T[], newer: readonly T[], id: (item: T) => string): T[] {

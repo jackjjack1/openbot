@@ -1,4 +1,4 @@
-import { splitEmailQuote } from "@openbot/contracts/email-quote";
+import { joinEmailQuote, splitEmailQuote } from "@openbot/contracts/email-quote";
 import {
   canSendFromEmailAddress,
   type DraftAttachment,
@@ -288,7 +288,7 @@ export function Composer(props: {
   const statusLabel = () => (props.draftStatus === "failed" ? t("email.compose.saveFailed") : "");
   const signedTail = () => signatureTail(text(), signature());
   const quote = () => splitEmailQuote(text()).quote;
-  const setOwnText = (next: string) => setText(next + untrack(quote));
+  const setOwnText = (next: string) => setText(joinEmailQuote(next, untrack(quote)));
   const signedCard = () => {
     const model = props.templateModel;
     const id = signatureId();
@@ -309,7 +309,7 @@ export function Composer(props: {
   };
   const editText = (next: string) => {
     const { own, quote: quoted } = splitEmailQuote(next);
-    setText(own + untrack(cardTail) + quoted);
+    setText(joinEmailQuote(own + untrack(cardTail), quoted));
   };
   const voiceTarget: EmailVoiceTarget = {
     text: () => untrack(body),
@@ -339,7 +339,7 @@ export function Composer(props: {
   const fullText = () => {
     if (suggestion.preview !== null) return suggestion.preview;
     const live = ownVoice()?.liveText ?? "";
-    return live.length > 0 ? appendVoiceTranscript(body(), live) + signedTail() + quote() : text();
+    return live.length > 0 ? joinEmailQuote(appendVoiceTranscript(body(), live) + signedTail(), quote()) : text();
   };
   const shownText = () => withoutCardTail(fullText());
   const toggleVoice = () => {

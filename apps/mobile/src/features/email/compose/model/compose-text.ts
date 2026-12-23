@@ -1,4 +1,4 @@
-import { splitEmailQuote } from "@openbot/contracts/email-quote";
+import { joinEmailQuote, splitEmailQuote } from "@openbot/contracts/email-quote";
 import { type EmailTemplateLibrary, isEmailAddress } from "@openbot/contracts/ipc";
 
 export function addressList(text: string): string[] {
@@ -44,7 +44,7 @@ export function endsWithSignature(text: string, signature: string): boolean {
   return signature.trim() !== "" && splitEmailQuote(text).own.endsWith(withSignature("", signature));
 }
 
-export function signatureTail(text: string, signature: string): string {
+function signatureTail(text: string, signature: string): string {
   const { quote } = splitEmailQuote(text);
   return endsWithSignature(text, signature) ? `${withSignature("", signature)}${quote}` : quote;
 }
@@ -53,14 +53,19 @@ export function withoutSignature(text: string, signature: string): string {
   return text.slice(0, text.length - signatureTail(text, signature).length);
 }
 
+export function replacedBody(text: string, signature: string, body: string): string {
+  const signed = endsWithSignature(text, signature) ? withSignature(body, signature) : body;
+  return joinEmailQuote(signed, splitEmailQuote(text).quote);
+}
+
 export function resignedText(text: string, before: string, after: string, blank: boolean): string | null {
   if (before.trim() === "") return blank ? withSignature(text, after) : null;
   if (!endsWithSignature(text, before)) return null;
-  return `${withSignature(withoutSignature(text, before), after)}${splitEmailQuote(text).quote}`;
+  return joinEmailQuote(withSignature(withoutSignature(text, before), after), splitEmailQuote(text).quote);
 }
 
 export function replacedSignature(text: string, signature: string): string {
-  return `${withSignature(bodyBeforeSignature(text).trimEnd(), signature)}${splitEmailQuote(text).quote}`;
+  return joinEmailQuote(withSignature(bodyBeforeSignature(text).trimEnd(), signature), splitEmailQuote(text).quote);
 }
 
 const SIGNATURE_LINE = /^--[ \t]*$/u;

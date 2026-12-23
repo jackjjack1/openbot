@@ -53,7 +53,7 @@ export function emailQuoteWithin(quote: string, room: number): string | null {
     .slice(0, Math.max(0, room - CUT_MARK.length))
     .replace(/[\uD800-\uDBFF]$/u, "")
     .trimEnd();
-  return kept.includes("\n\n> ") ? `${kept}${CUT_MARK}` : null;
+  return kept.includes("\n\n>") ? `${kept}${CUT_MARK}` : null;
 }
 
 function isQuoteBlock(block: string): boolean {
@@ -68,4 +68,8 @@ export function splitEmailQuote(text: string): { own: string; quote: string } {
   if (start === -1 || !startsLine || !isQuoteBlock(text.slice(start))) return { own: text, quote: "" };
   const own = text.slice(0, start).replace(/\n+$/u, "");
   return { own, quote: text.slice(own.length) };
+}
+
+export function joinEmailQuote(own: string, quote: string): string {
+  return own === "" || quote === "" || quote.startsWith("\n") ? `${own}${quote}` : `${own}\n\n${quote}`;
 }
