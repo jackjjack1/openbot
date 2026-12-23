@@ -154,7 +154,7 @@ function ConnectorSuggestion({
   const { t } = useText();
   const canManage = useMobileWorkspaceSelector((workspace) => workspace.canManageConnectors(serverId));
   const access = useServerAccess(serverId);
-  const rows = useConnectorRowState(serverId);
+  const rows = useConnectorRowState(serverId, connector === "whatsapp" ? "whatsapp" : null);
   const row = rows.rows.find((item) => item.id === connector);
   const loading = rows.loading.includes(connector);
   const name = t(CONNECTOR_TITLE_KEYS[connector]);

@@ -42,7 +42,7 @@ export interface BillingPlan {
 }
 
 export const BILLING_PLANS: readonly BillingPlan[] = [
-  { id: "starter", storageGb: 25, memberLimit: 1, siteLimit: 3, relativeSpeed: 1 },
+  { id: "starter", storageGb: 25, memberLimit: 1, siteLimit: 5, relativeSpeed: 1 },
   { id: "standard", storageGb: 75, memberLimit: 5, siteLimit: 10, relativeSpeed: 2 },
   { id: "pro", storageGb: 150, memberLimit: 25, siteLimit: 50, relativeSpeed: 4 },
 ];

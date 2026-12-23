@@ -3,6 +3,8 @@ import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Fiber, Option, Schema } from "effect";
 import { type BrowserOperationError, browserFailure, browserSync } from "../browser-effects";
 import { cancelMeetRequest, changeMeetRequest, reviseInOneBreath } from "./meet-correction";
+import { leadingMarks, withoutGreeting } from "./meet-greeting";
+import { afterSpokenName } from "./meet-name";
 
 export interface MeetRequest {
   question: MeetEntry;
@@ -38,18 +40,27 @@ export interface MeetEntry {
   text: string;
 }
 
-function addressedTo(text: string, name: string) {
-  const spoken = text.replace(/^[\s"'“”]+/u, "");
-  const greeting = /^(?:hey|hi|hello|okay|ok)[\s,!.]+/iu;
-  const request = spoken.replace(greeting, "");
+function afterName(text: string, name: string) {
+  if (!name || text.slice(0, name.length).toLowerCase() !== name.toLowerCase()) return;
+  const tail = text.slice(name.length);
+  if (!tail || leadingMarks.test(tail)) return tail.replace(leadingMarks, "");
+}
+
+function requestAfterName(text: string, name: string, greeted: boolean, participants: Iterable<string>) {
   const names = ["openbot", "open bot", name.trim()];
-  if (greeting.test(spoken)) names.push("openpot", "open pot");
+  if (greeted) names.push("openpot", "open pot");
   for (const candidate of names) {
-    if (!candidate || request.slice(0, candidate.length).toLowerCase() !== candidate.toLowerCase()) continue;
-    const tail = request.slice(candidate.length);
-    if (!tail || /^[\s,.:;!?—-]/u.test(tail)) return tail.replace(/^[\s,.:;!?—-]+/u, "");
+    const request = afterName(text, candidate);
+    if (request !== undefined) return request;
   }
-  return undefined;
+  return afterSpokenName(text, name, greeted, participants);
+}
+
+function addressedTo(text: string, name: string, participants: Iterable<string>) {
+  const spoken = text.replace(/^[\s"'“”¡¿]+/u, "");
+  const greeted = withoutGreeting(spoken);
+  const request = greeted === undefined ? undefined : requestAfterName(greeted, name, true, participants);
+  return request ?? requestAfterName(spoken, name, false, participants);
 }
 
 export function meetingContext(history: MeetEntry[], question: MeetEntry) {
@@ -114,14 +125,14 @@ export class MeetDiscussion {
   readonly messages = new Set<string>();
   readonly sent = new Set<string>();
   readonly ambiguousNames = new Set<string>();
+  readonly participants = new Set<string>();
 }
 
 function mentioned(text: string, name: string) {
   if (!text.startsWith("@")) return;
   for (const alias of [name.trim(), "OpenBot"]) {
-    if (!alias || text.slice(1, alias.length + 1).toLowerCase() !== alias.toLowerCase()) continue;
-    const tail = text.slice(1 + alias.length);
-    if (/^[\s,.:;!?—-]/u.test(tail)) return tail.replace(/^[\s,.:;!?—-]+/u, "");
+    const request = afterName(text.slice(1), alias);
+    if (request !== undefined && text.length > alias.length + 1) return request;
   }
 }
 
@@ -140,6 +151,10 @@ export class MeetChatReplies {
 
   observeNames(names: readonly string[]) {
     for (const name of names) this.#discussion.ambiguousNames.add(this.#port.clean(name).trim().toLowerCase());
+  }
+
+  observeParticipants(names: readonly string[]) {
+    for (const name of names) this.#discussion.participants.add(name);
   }
 
   readonly chat = Effect.fn("MeetChatReplies.chat")(function* (
@@ -214,7 +229,7 @@ export class MeetChatReplies {
   queueSpeech(segment: string, speaker: string) {
     const line = this.recordSpeech(segment, speaker);
     if (!line) return;
-    const request = addressedTo(line.text, this.#port.name);
+    const request = addressedTo(line.text, this.#port.name, this.#discussion.participants);
     const followUp =
       this.#caller &&
       this.#caller.until > Date.now() &&

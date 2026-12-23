@@ -692,6 +692,40 @@ try {
     fromForm.text,
   );
 
+  const saveOwnKey = (name: string, key: string) =>
+    runCauseEffect(vault.items.saveApiKey({ name, key }, { id: lead.id, name: lead.name }, true));
+  await saveOwnKey("FORM_TOKEN", "e2e-own-key-35833-d4");
+  const removedOverShared = await callFromChat("remove an own key over a shared key", lead.id, "remove_api_key", {
+    name: "FORM_TOKEN",
+  });
+  pass(
+    "Removing an own key says that a Vault key with the same name remains (#35833)",
+    removedOverShared.success &&
+      removedOverShared.text.includes('"status":"removed"') &&
+      removedOverShared.text.includes("Server settings > Vault") &&
+      !removedOverShared.text.includes(formKey) &&
+      vaultKey("FORM_TOKEN") === formKey,
+    removedOverShared.text,
+  );
+  const removedShared = await callFromChat("remove a shared key", lead.id, "remove_api_key", { name: "FORM_TOKEN" });
+  pass(
+    "An agent cannot remove a Vault key that other agents use",
+    !removedShared.success &&
+      removedShared.text.includes("Server settings > Vault") &&
+      vaultKey("FORM_TOKEN") === formKey,
+    removedShared.text,
+  );
+  await saveOwnKey("OWN_TOKEN", "e2e-own-key-35833-e5");
+  const removedOwn = await callFromChat("remove an own key", lead.id, "remove_api_key", { name: "OWN_TOKEN" });
+  pass(
+    "Removing the only key with a name gives no note about the Vault",
+    removedOwn.success &&
+      removedOwn.text.includes('"status":"removed"') &&
+      !removedOwn.text.includes("Vault") &&
+      vaultKey("OWN_TOKEN") === undefined,
+    removedOwn.text,
+  );
+
   const beforeRun = toolLogs().length;
   const countBeforeRun = channelCount();
   const runner = agents.createRoutine({

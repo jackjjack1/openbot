@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "Pendientes",
   "followUps.history": "Historial",
   "followUps.data": "Datos de proactividad",
-  "followUps.how": "Cómo funciona la proactividad",
   "followUps.topicSettings": "Temas",
   "followUps.topics": "Elige qué temas pueden retomar tus agentes en todos tus servidores.",
   "followUps.silent": "Tus agentes guardan los temas pendientes sin enviar avisos.",

@@ -33,6 +33,7 @@ import {
   type EmailTag,
   type EmailTemplate,
   type EmailThreadSummary,
+  emailSentRecipient,
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -726,12 +727,18 @@ export function mockEmail(
     );
     const latest = [...inFolder].sort((left, right) => Date.parse(right.at) - Date.parse(left.at))[0] ?? first;
     const sender = [...thread].reverse().find((message) => !message.outgoing) ?? latest;
+    const account = latest && findAccount(latest.accountId);
+    const sentRecipient =
+      account && latest && findFolder(account.id, folderPath)?.role === "sent"
+        ? emailSentRecipient(account, latest.to)
+        : undefined;
     return {
       id: `${first?.accountId}:${first?.threadId}`,
       accountId: first?.accountId ?? "",
       folderPath,
       subject: latest?.subject ?? "",
       from: sender?.from ?? { name: "", address: "" },
+      ...(sentRecipient ? { sentRecipient } : {}),
       preview: preview(latest?.text ?? ""),
       at: latest?.at ?? new Date(0).toISOString(),
       unread: thread.some((message) => message.unread),

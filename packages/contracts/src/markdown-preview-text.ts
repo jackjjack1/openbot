@@ -134,7 +134,11 @@ function listLines(token: Tokens.List, depth: number): string[] {
     const marker = token.ordered ? `${start + index}.` : "•";
     const indent = "  ".repeat(depth);
     const nested = item.tokens.filter(isList);
-    const text = inlineText(item.tokens.filter((child) => !isList(child)))
+    const text = item.tokens
+      .filter((child) => !isList(child))
+      .map((child) => plainText(child))
+      .filter(Boolean)
+      .join(" ")
       .replace(/\n+/gu, " ")
       .trim();
     return [`${indent}${marker} ${text}`, ...nested.flatMap((list) => listLines(list, depth + 1))];

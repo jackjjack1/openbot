@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   CustomProviderHarness,
   CustomProviderHeader,
@@ -8,6 +10,7 @@ import type {
   CustomProviderReasoningEffort,
   CustomProviderSummary,
   SaveCustomProviderInput,
+  UnreadableCustomProvider,
   UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import {
@@ -20,7 +23,7 @@ import {
   sameCustomProviderOrigin,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { replaceSecretValueGroup } from "@openbot/logging";
+import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
 import { Effect, Schema, Semaphore } from "effect";
 import { z } from "zod";
 import { withoutByteOrderMark, writeFileAtomically } from "../backend/atomic-json-file";
@@ -58,7 +61,11 @@ const entrySchema = z.object({
   harness: z.enum(CUSTOM_PROVIDER_HARNESSES).optional().catch(undefined),
 });
 
-const fileSchema = z.object({ version: z.literal(1), providers: z.array(entrySchema) });
+const fileSchema = z.object({ version: z.literal(1), providers: z.array(z.unknown()) });
+const labelSchema = z.object({
+  id: z.string().optional().catch(undefined),
+  name: z.string().optional().catch(undefined),
+});
 const secretSchema = z.object({ apiKey: z.string().nullish(), headers: z.array(headerSchema).optional() });
 
 type StoredEntry = z.infer<typeof entrySchema>;
@@ -74,6 +81,13 @@ interface Entry {
   readonly secret: ProviderSecret | null;
 }
 
+interface UnreadableEntry {
+  readonly key: string;
+  readonly id: string | null;
+  readonly name: string | null;
+  readonly raw: unknown;
+}
+
 function registerProviderSecrets(entries: readonly Entry[]): void {
   const providers = entries.flatMap(({ stored, secret }) =>
     secret ? [{ id: stored.id, name: stored.name, ...secret }] : [],
@@ -86,12 +100,14 @@ const NO_SECURE_STORAGE_MESSAGE = sourceText("error.provider.endpointNoSecureSto
 const DUPLICATE_MESSAGE = sourceText("error.provider.endpointDuplicate");
 const NOT_SAVED_MESSAGE = sourceText("error.provider.endpointNotSaved");
 const KEY_FOR_NEW_ADDRESS_MESSAGE = sourceText("error.provider.endpointKeyForNewAddress");
-const SECRET_UNREADABLE_MESSAGE = sourceText("error.provider.endpointSecretUnreadable");
+
+const logger = createOpenBotLogger("custom-provider-store");
 
 export class CustomProviderStore {
   readonly #path: string;
   readonly #cipher: CustomProviderCipher;
   #entries: Entry[] = [];
+  #unreadable: UnreadableEntry[] = [];
   #readOnly = false;
   #writes = Semaphore.makeUnsafe(1);
 
@@ -114,15 +130,39 @@ export class CustomProviderStore {
       if (!file) {
         this.#readOnly = true;
         this.#entries = [];
+        this.#unreadable = [];
+        logger.warn("The saved custom providers cannot be read. OpenBot keeps the file and does not change it.");
         return;
       }
       this.#readOnly = false;
-      const entries = yield* Effect.forEach(file.providers, (stored) =>
+      const { readable, unreadable } = sortEntries(file.providers);
+      const entries = yield* Effect.forEach(readable, (stored) =>
         this.#openSecret(stored.secret).pipe(Effect.map((secret) => ({ stored, secret }))),
       );
       registerProviderSecrets(entries);
       this.#entries = entries;
+      this.#unreadable = unreadable;
     });
+  }
+
+  listUnreadable(): UnreadableCustomProvider[] {
+    return this.#unreadable.map(({ key, name }) => ({ key, name }));
+  }
+
+  removeUnreadable(key: string): Effect.Effect<UnreadableCustomProvider[], CustomProviderFailure> {
+    return this.#writes.withPermit(
+      Effect.gen({ self: this }, function* () {
+        const remaining = yield* providerSync(() => {
+          if (this.#readOnly) throw new Error(READ_ONLY_MESSAGE);
+          const kept = this.#unreadable.filter((entry) => entry.key !== key);
+          if (kept.length === this.#unreadable.length) throw new Error(NOT_SAVED_MESSAGE);
+          return kept;
+        });
+        yield* this.#persist(this.#entries, remaining);
+        this.#unreadable = remaining;
+        return this.listUnreadable();
+      }).pipe(Effect.uninterruptible),
+    );
   }
 
   list(): CustomProviderSummary[] {
@@ -151,7 +191,11 @@ export class CustomProviderStore {
 
   save(input: SaveCustomProviderInput): Effect.Effect<CustomProviderSummary[], CustomProviderFailure> {
     return this.#mutate(() => {
-      if (this.#entries.some((entry) => entry.stored.id === input.id)) throw new Error(DUPLICATE_MESSAGE);
+      if (
+        this.#entries.some((entry) => entry.stored.id === input.id) ||
+        this.#unreadable.some((entry) => entry.id === input.id)
+      )
+        throw new Error(DUPLICATE_MESSAGE);
       const secret: ProviderSecret | null =
         input.apiKey || input.headers.length > 0 ? { apiKey: input.apiKey || null, headers: input.headers } : null;
       if (secret && !this.#cipher.canPersist()) throw new Error(NO_SECURE_STORAGE_MESSAGE);
@@ -222,9 +266,6 @@ export class CustomProviderStore {
     const keepKey = input.apiKey === undefined;
     const keepHeaders = input.headers === undefined || keepsSavedHeaders(input.headers, saved);
     const unreadable = Boolean(current.stored.secret) && !current.secret;
-    if (keepKey !== keepHeaders && unreadable) {
-      throw new Error(SECRET_UNREADABLE_MESSAGE);
-    }
     const headers = keepHeaders ? saved : mergeHeaders(input.headers ?? [], saved);
     const keptSecret =
       (keepKey && Boolean(current.secret?.apiKey)) ||
@@ -252,7 +293,7 @@ export class CustomProviderStore {
           return build();
         });
         if (entries) {
-          yield* this.#persist(entries);
+          yield* this.#persist(entries, this.#unreadable);
           registerProviderSecrets(entries);
           this.#entries = entries;
         }
@@ -272,10 +313,13 @@ export class CustomProviderStore {
     }).pipe(Effect.catch(() => Effect.succeed(null)));
   });
 
-  #persist = Effect.fn("CustomProviderStore.persist")(function* (this: CustomProviderStore, entries: readonly Entry[]) {
-    const content = yield* providerSync(
-      () => `${JSON.stringify({ version: 1, providers: entries.map((entry) => entry.stored) })}\n`,
-    );
+  #persist = Effect.fn("CustomProviderStore.persist")(function* (
+    this: CustomProviderStore,
+    entries: readonly Entry[],
+    unreadable: readonly UnreadableEntry[],
+  ) {
+    const providers = [...entries.map((entry) => entry.stored), ...unreadable.map((entry) => entry.raw)];
+    const content = yield* providerSync(() => `${JSON.stringify({ version: 1, providers })}\n`);
     yield* writeFileAtomically(this.#path, content, { createDirectory: true }).pipe(
       Effect.mapError(({ cause }) => new CustomProviderFailure({ cause })),
     );
@@ -319,6 +363,29 @@ function mergeHeaders(
     if (value === undefined) throw new Error(sourceText("error.provider.headerValueMissing", { name: header.name }));
     return { name: header.name, value };
   });
+}
+
+function sortEntries(providers: readonly unknown[]): { readable: StoredEntry[]; unreadable: UnreadableEntry[] } {
+  const readable: StoredEntry[] = [];
+  const unreadable: UnreadableEntry[] = [];
+  for (const [index, raw] of providers.entries()) {
+    const parsed = entrySchema.safeParse(raw);
+    if (parsed.success) {
+      readable.push(parsed.data);
+      continue;
+    }
+    const label = labelSchema.safeParse(raw).data;
+    unreadable.push({ key: randomUUID(), id: label?.id ?? null, name: shownName(label?.name, label?.id), raw });
+    logger.warn("A saved custom provider cannot be read. OpenBot keeps it in the file and does not use it.", {
+      position: index + 1,
+      fields: [...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))],
+    });
+  }
+  return { readable, unreadable };
+}
+
+function shownName(...labels: readonly (string | undefined)[]): string | null {
+  return labels.find((label) => label?.trim() && label.length <= INPUT_LIMITS.agentName) ?? null;
 }
 
 function parseProviderFile(contents: string): ProviderFile | null {

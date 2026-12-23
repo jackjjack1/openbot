@@ -220,7 +220,8 @@ export class DynamicIslandCoordinator {
           const key = dynamicIslandMessageKey(event.agentId, event.messageId);
           const rawBody = (runtime.rawMessageBodies.get(key) ?? existing.body) + event.delta;
           runtime.rawMessageBodies.set(key, rawBody);
-          existing.body = cleanAgentMessageText(rawBody);
+          const updated = { ...existing, body: cleanAgentMessageText(rawBody) };
+          runtime.liveMessages[event.agentId] = messages.map((message) => (message === existing ? updated : message));
         }
         return;
       }

@@ -13,7 +13,13 @@ export type {
   McpSignInState,
   McpTestResult,
 } from "@openbot/contracts/ipc";
-export { isMcpHeaderName, mcpConfigErrors, mcpConfigIsValid, normalizeMcpConfig } from "@openbot/contracts/ipc";
+export {
+  hasMcpCredentialHeader,
+  isMcpHeaderName,
+  mcpConfigErrors,
+  mcpConfigIsValid,
+  normalizeMcpConfig,
+} from "@openbot/contracts/ipc";
 
 export type McpStatusVariant = "success-light" | "destructive-light" | "warning-light" | "secondary";
 
@@ -37,6 +43,7 @@ const FAILURE_KINDS: Partial<Record<string, McpFailureKind>> = {
   "error.backend.mcpRegistrationUnavailable": "sign-in-app",
   "error.backend.mcpSignInNotAccepted": "refused",
   "error.backend.mcpSignInAccountRefused": "refused",
+  "error.backend.mcpSignInUnsavedAccountRefused": "refused",
   "error.backend.mcpServerHttpCredentials": "refused",
   "error.backend.mcpServerBearerKey": "refused",
   "error.backend.mcpRegistrationRefused": "refused",
@@ -49,8 +56,11 @@ const FAILURE_KINDS: Partial<Record<string, McpFailureKind>> = {
   "error.backend.mcpSignInResponseTimedOut": "timeout",
   "error.backend.mcpServerExited": "startup",
   "error.backend.mcpServerExitedWithOutput": "startup",
+  "error.backend.mcpServerExitedWithCode": "startup",
+  "error.backend.mcpServerExitedSilentlyWithCode": "startup",
   "error.backend.mcpServerDownloadFailed": "startup",
   "error.backend.mcpCommandNotFound": "startup",
+  "error.backend.mcpPaperDesktopMissing": "startup",
   "error.backend.mcpRemoteBridge": "startup",
   "error.backend.mcpServerUnreachable": "unreachable",
   "error.backend.mcpServerBlocksNetwork": "unreachable",

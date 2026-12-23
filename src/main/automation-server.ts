@@ -30,8 +30,13 @@ import { createOpenBotLogger, type LogValue, registerSecretValue, toLogValue } f
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
 import { AgentSettingsRefused } from "../backend/agent/agent-settings-refused";
-import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../backend/agent/inactive-attention-request";
 import {
+  ForbiddenAttentionAnswer,
+  InactiveAttentionRequest,
+  UnlistedPromptAnswer,
+} from "../backend/agent/inactive-attention-request";
+import {
+  type HiddenModels,
   type ModelRequest,
   type ProviderStatusRow,
   requestedRuntime,
@@ -97,6 +102,7 @@ export interface AutomationServerOptions {
   agentDefaults: () => AgentDefaults;
   agentModels: (choice: Pick<AgentModelChoice, "provider" | "providerAccountId">) => AgentModelOption[];
   poolModel: (provider: AgentModelOption["provider"], model: string) => AgentModelOption | undefined;
+  hiddenModels?: HiddenModels;
   providerStatuses: () => readonly ProviderStatusRow[];
   listRoutines: (agentId: string) => readonly Routine[];
   createRoutine: (input: CreateRoutineInput) => Routine;
@@ -257,7 +263,8 @@ export class AutomationServer {
         error instanceof AgentInstructionsRefusedError
       )
         return send(response, 409, { error: error.message });
-      if (error instanceof RoutineInputError) return send(response, 400, { error: error.message });
+      if (error instanceof RoutineInputError || error instanceof UnlistedPromptAnswer)
+        return send(response, 400, { error: error.message });
       logger.warn("An automation request failed.", error);
       if (!response.headersSent) send(response, 500, { error: "internal error" });
     }
@@ -354,6 +361,7 @@ export class AutomationServer {
         runtime,
         requestModels(agent, { ...runtime, providerAccountId }, this.#options),
         statuses,
+        this.#options.hiddenModels,
       );
       requireRunnableChange(agent, requested, statuses);
       const input: UpdateAgentInput = {
@@ -403,7 +411,13 @@ export class AutomationServer {
     const runtime = runtimeRequest(value);
     const { title, operationId } = value;
     const statuses = this.#options.providerStatuses();
-    const requested = requestedRuntime(parent, runtime, requestModels(parent, runtime, this.#options), statuses);
+    const requested = requestedRuntime(
+      parent,
+      runtime,
+      requestModels(parent, runtime, this.#options),
+      statuses,
+      this.#options.hiddenModels,
+    );
     requireRunnableChange(parent, requested, statuses);
     const input: AutomationTeammateInput = {
       parentId: parent.id,

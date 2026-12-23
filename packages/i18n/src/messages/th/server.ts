@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "คำขอและคำตอบจะผ่าน OpenBot โดย OpenBot ไม่จัดเก็บข้อมูลเหล่านี้",
   "server.connection.planEnded": "แพ็กเกจของ {name} สิ้นสุดแล้ว",
   "server.connection.wakeFailed": "เริ่ม {name} ไม่สำเร็จ",
   "server.connection.startTimeout": "{name} เริ่มไม่ทันเวลา",
@@ -536,9 +537,11 @@ export const messages = {
     "นำเซิร์ฟเวอร์นี้ออกจากบริการบัญชีสำหรับสมาชิกทุกคน ใช้เมื่อคอมพิวเตอร์ของเซิร์ฟเวอร์ไม่พร้อมใช้งานแล้ว",
   "server.settings.removeConfirmTitle": "นำ {name} ออกไหม",
   "server.settings.removeConfirmDescription":
-    "การดำเนินการนี้จะนำเซิร์ฟเวอร์ออกจากบริการบัญชีสำหรับสมาชิกทุกคนและยุติการเข้าถึงระยะไกล ไฟล์และแชทบนคอมพิวเตอร์ของเซิร์ฟเวอร์จะยังอยู่ครบ หากต้องการใช้อีกครั้ง ให้ลงทะเบียนจากคอมพิวเตอร์เครื่องนั้น",
+    "การดำเนินการนี้จะนำเซิร์ฟเวอร์ออกจากบัญชีของคุณบนอุปกรณ์ทุกเครื่องและสำหรับสมาชิกทุกคน และยุติการเข้าถึงระยะไกล ไฟล์และแชทบนคอมพิวเตอร์ของเซิร์ฟเวอร์จะยังอยู่ครบ หากต้องการใช้อีกครั้ง ให้เปิด “เผยแพร่เซิร์ฟเวอร์นี้” ใน การตั้งค่าเซิร์ฟเวอร์ > สมาชิก ในแอป OpenBot บนคอมพิวเตอร์เครื่องนั้น หากคอมพิวเตอร์เครื่องนั้นไม่มีหน้าต่าง OpenBot ให้เรียกใช้ openbot mobile-connect บนเครื่องนั้น สมาชิกคนอื่นต้องได้รับคำเชิญใหม่",
   "server.settings.removing": "กำลังนำออก…",
   "server.settings.removedTitle": "นำ {name} ออกแล้ว",
+  "server.settings.removedDescription":
+    "หากต้องการใช้อีกครั้ง ให้เปิด “เผยแพร่เซิร์ฟเวอร์นี้” ใน การตั้งค่าเซิร์ฟเวอร์ > สมาชิก ในแอป OpenBot บนคอมพิวเตอร์ของเซิร์ฟเวอร์ หากคอมพิวเตอร์เครื่องนั้นไม่มีหน้าต่าง OpenBot ให้เรียกใช้ openbot mobile-connect บนเครื่องนั้น",
   "server.settings.leaveTitle": "ออกจากเซิร์ฟเวอร์",
   "server.settings.leaveDescription": "นำเซิร์ฟเวอร์นี้ออกจากรายการเซิร์ฟเวอร์ของคุณ เซิร์ฟเวอร์และสมาชิกคนอื่นจะยังคงอยู่",
   "server.settings.leaveConfirmTitle": "ออกจาก {name} ไหม",

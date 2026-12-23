@@ -15,6 +15,7 @@ const FEED_DAYS = 30;
 
 export function localRoutineCalendarSource(service: AgentService): RoutineCalendarSource<never> {
   return {
+    batch: (owners, range) => service.routineCalendarRows(owners, range),
     owners: () =>
       Effect.sync(() => {
         const archived = service.channels.store.archivedIds();
@@ -55,7 +56,7 @@ export function localRoutineFeedDocument(service: AgentService, translate: AppTr
     }
     const local = localRoutineCalendarSource(service);
     const source: RoutineCalendarSource<never> = {
-      ...local,
+      runs: local.runs,
       owners: () =>
         agentId === null ? local.owners() : Effect.succeed([{ kind: "agent", agentId } satisfies RoutineCalendarOwner]),
       routines: (owner) => local.routines(owner).pipe(Effect.map((routines) => routines.filter((r) => r.active))),

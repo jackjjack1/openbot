@@ -17,6 +17,7 @@ export class LaunchedProcessFailure extends Schema.TaggedError<LaunchedProcessFa
 export interface LaunchedProcessOutputOptions extends ProcessLaunchOptions {
   readonly timeoutMs?: number | undefined;
   readonly maxBuffer?: number | undefined;
+  readonly keepStdinOpen?: boolean | undefined;
 }
 
 export interface LaunchedProcessOutput {
@@ -92,6 +93,7 @@ export function launchedProcessOutput(
       return;
     }
     const release = () => {
+      if (options.keepStdinOpen) child.stdin.end();
       child.releaseOutput?.();
       releaseProcessOutput(child);
     };
@@ -147,7 +149,7 @@ export function launchedProcessOutput(
       drainTimer = setTimeout(endDrain, PROCESS_OUTPUT_DRAIN_MS);
     });
     child.stdin.on("error", () => {});
-    child.stdin.end();
+    if (!options.keepStdinOpen) child.stdin.end();
     if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
       timer = setTimeout(() => {
         if (exit) return endDrain();

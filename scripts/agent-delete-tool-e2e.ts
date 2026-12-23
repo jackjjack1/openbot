@@ -7,6 +7,7 @@ import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { parseCreateAgent } from "../src/main/ipc/agent-inputs";
 import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-delete-tool-e2e");
@@ -15,13 +16,14 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const heldLog = join(root, "held-releases.jsonl");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
-const { AgentService } = await import("../src/backend/agent-service");
+const { AgentLifecycleFailed, AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
@@ -30,6 +32,7 @@ const { SidebarLayoutStore } = await import("../src/backend/sidebar-layout-store
 const { LibraryFoldersStore } = await import("../src/backend/library-folders-store");
 
 const CALL_MARK = "DELETE-CALL";
+const HOLD_MARK = "HOLD-RELEASE";
 const PERSON = { id: "local", name: "Alex" };
 const MEMBER = { id: "member-remote", name: "Sam" };
 const REFUSAL = "Only a person's message";
@@ -41,6 +44,8 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 const LOG = ${JSON.stringify(fakeLog)};
+const HELD_LOG = ${JSON.stringify(heldLog)};
+const heldThreads = new Set();
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -69,13 +74,16 @@ const answer = (message) => {
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
-    case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
+    case "thread/unsubscribe":
+      if (heldThreads.has(params.threadId)) return appendFileSync(HELD_LOG, JSON.stringify({ threadId: params.threadId, at: Date.now() }) + "\\n");
+      return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const turnId = "turn-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      if (text.includes(${JSON.stringify(HOLD_MARK)})) heldThreads.add(params.threadId);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const calls = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([\\s\\S]*?)ARGS>>/g)] : [];
@@ -265,6 +273,17 @@ async function callFromRoutine(name: string, agentId: string, agentIds: string[]
   return result;
 }
 
+function heldReleases(): { threadId: string; at: number }[] {
+  try {
+    return readFileSync(heldLog, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+}
+
 const exists = (agentId: string) => agents.listAgents().some((agent) => agent.id === agentId);
 
 try {
@@ -294,6 +313,53 @@ try {
   const editorB = await profile("Editor B");
   const keeper = await profile("Keeper");
   const twinB = await profile("Editor B");
+  const setup = parseCreateAgent({
+    setupGuide: true,
+    name: "OpenBot",
+    description: "Research",
+    avatarSeed: "openbot:face:243",
+    avatarHue: null,
+    initialMessage: "Welcome.",
+  });
+  const failed = await Effect.runPromise(
+    Effect.result(
+      agents.createAgent(
+        setup,
+        () => Effect.fail(new AgentLifecycleFailed({ operation: "setup", cause: new Error("Cannot finish setup.") })),
+        undefined,
+        PERSON,
+        true,
+      ),
+    ),
+  );
+  pass(
+    "An unfinished setup leaves no protected agent",
+    failed._tag === "Failure" && !agents.listAgents().some((agent) => agent.setupGuide),
+  );
+  const guide = await runCauseEffect(agents.createAgent(setup, undefined, undefined, PERSON, true));
+  await idle(guide.id);
+  assert.equal(guide.title, "");
+  assert.equal(guide.setupGuide, true);
+  const messages = mailbox.conversationMessages(guide.id);
+  const before = store.get(guide.id);
+  await assert.rejects(runCauseEffect(store.deleteAgent(guide.id)), {
+    message: sourceText("error.agent.setupGuideProtected"),
+  });
+  await assert.rejects(runCauseEffect(agents.deleteAgent(guide.id)), {
+    message: sourceText("error.agent.setupGuideProtected"),
+  });
+  assert.deepEqual(store.get(guide.id), before);
+  assert.deepEqual(mailbox.conversationMessages(guide.id), messages);
+  const protectedCall = await callFromChat("delete the setup agent", chief.id, [editorA.id, guide.id]);
+  pass(
+    "A request that includes the setup agent deletes nothing and shows no approval card",
+    !protectedCall.success &&
+      protectedCall.text.includes(sourceText("error.agent.setupGuideProtected")) &&
+      exists(guide.id) &&
+      exists(editorA.id) &&
+      approvals.length === 0,
+    protectedCall.text,
+  );
   const ids = new Set(agents.listAgents().map((agent) => agent.id));
   const folderContext = { agentIds: ids, fileAgent: () => undefined };
   await runCauseEffect(
@@ -341,7 +407,8 @@ try {
   const declined = await declinedCall;
   pass(
     "A deletion waits for the owner's card, which names the agents, also with Full access",
-    declinedCard.reason === sourceText("status.agent.deleteAgents", { agents: `Editor A, Editor B (${editorB.id})` }),
+    declinedCard.reason ===
+      sourceText("status.agent.deleteAgentsWithProviderHistory", { agents: `Editor A, Editor B (${editorB.id})` }),
     String(declinedCard.reason),
   );
   pass(
@@ -381,6 +448,31 @@ try {
     !folders.some((folder) => folder.agentId === editorA.id) &&
       folders.some((folder) => folder.id === "folder-k" && folder.agentId === keeper.id),
     JSON.stringify(folders),
+  );
+
+  const held = await profile("Held Release");
+  await runCauseEffect(agents.sendMessage({ agentId: held.id, text: `${HOLD_MARK} Hello.` }, PERSON));
+  await idle(held.id);
+  const heldTask = await runCauseEffect(agents.startTask({ agentId: held.id, text: `${HOLD_MARK} Task.` }, PERSON));
+  await waitFor("the held task to end", () =>
+    agents.listTasks(held.id).tasks.some((task) => task.id === heldTask.id && task.state === "idle"),
+  );
+  const deleteStarted = Date.now();
+  await runCauseEffect(agents.deleteAgent(held.id));
+  const deleteMs = Date.now() - deleteStarted;
+  pass(
+    "The provider did not answer the session release of the deleted agent and of its task",
+    new Set(
+      heldReleases()
+        .filter((entry) => entry.at >= deleteStarted)
+        .map((entry) => entry.threadId),
+    ).size >= 2,
+    JSON.stringify(heldReleases()),
+  );
+  pass(
+    "A delete ends before the provider request limit when the provider does not release the sessions",
+    !exists(held.id) && deleteMs < 25_000,
+    `${deleteMs} ms`,
   );
 
   report.passed = true;

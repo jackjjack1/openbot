@@ -1,3 +1,4 @@
+import { HOSTED_SITE_RELEASE_ON_FAILURE_HEADER } from "@openbot/contracts/hosted-sites";
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { runApiResponse } from "../../../../../server/effect-runtime";
@@ -21,7 +22,12 @@ export const Route = createFileRoute("/v1/sites/uploads/$uploadId/activate")({
             const user = yield* requestUser(request);
             if (!user) return apiError(401, "unauthorized", "Sign in is required.");
             return json(
-              yield* requestHostedSiteService().activate(user.id, params.uploadId, requireIdempotencyKey(request)),
+              yield* requestHostedSiteService().activate(
+                user.id,
+                params.uploadId,
+                requireIdempotencyKey(request),
+                request.headers.get(HOSTED_SITE_RELEASE_ON_FAILURE_HEADER),
+              ),
             );
           }),
           hostedSiteErrorResponse,

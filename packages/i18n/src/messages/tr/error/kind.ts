@@ -5,6 +5,8 @@ export const messages = {
   "error.kind.network": "Bağlanılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
   "error.kind.timeout": "İstek çok uzun sürdü. Tekrar denemeden önce işlemin tamamlanıp tamamlanmadığını kontrol edin.",
   "error.kind.storage": "Depolama alanı yetersiz. OpenBot'u çalıştıran bilgisayarda yer açıp tekrar deneyin.",
+  "error.kind.databaseBusy":
+    "Veritabanı meşgul olduğu için OpenBot kaydedemedi. Biraz bekleyip tekrar deneyin. OpenBot'u çalıştıran bilgisayardaki başka bir program buna neden olabilir.",
   "error.kind.filePermission":
     "OpenBot'un bu işlemi tamamlama izni yok. Dosya veya klasör izinlerini kontrol edip tekrar deneyin.",
   "error.kind.notFound":

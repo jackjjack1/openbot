@@ -140,7 +140,8 @@ job, the credit code, your network address, or the server ID.
 Each event has your account ID and only fixed values: the action, whether it is a server plan or a
 license, the plan, the number of license users, the billing period, the currency, the amount that
 Stripe reports, the place in the app where the plans were opened, the server size, the start reason,
-how long a start took, and an error code. It has
+how long a start took, and an error code. When you cancel a renewal and choose a reason, the event has that reason and if you
+wrote a comment, but not the text of the comment. It has
 no email, name, Stripe ID or server ID, except the payment history event below. The desktop analytics setting does not stop these events,
 because the account service sends them and not your computer.
 When you pay for a plan or a license (it starts, each payment succeeds, it changes, or its renewal
@@ -162,8 +163,8 @@ address, session, route, or message content.
 The account service also records a return from Checkout without payment and later payment
 recovery. Verified paid invoices for servers, licenses and OpenBot credits produce a revenue event in USD, with the original amount,
 currency, and dated exchange rate. Refunds and disputes produce an event with the same USD amount,
-currency, and dated exchange rate. Daily totals contain recurring revenue, overdue recurring
-revenue, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
+currency, and dated exchange rate. Daily totals contain recurring revenue divided into plans
+that renew, scheduled cancellations, overdue payments and trials, paid accounts, paid servers, scheduled cancellations, and license recurring revenue,
 accounts and users. These totals have no account ID.
 The service stores payment facts and a delivery ledger in D1 to prevent duplicate revenue events.
 It does not send server identifiers or Checkout return tokens to OpenPanel. It sends Stripe
@@ -171,8 +172,8 @@ identifiers only in the payment history event: for each payment, failed payment,
 plan change, and once for each plan and license, this event has your account ID, the Stripe
 subscription ID, the Stripe invoice, refund or dispute ID, the plan or the number of license users,
 the billing period, the currency, the amount and its USD amount, the subscription status, the end of
-the paid period, whether the renewal is cancelled, and the reason that a payment failed or a plan
-ended. It has no email, name, card data or server ID.
+the paid period, whether the renewal is cancelled, the reason that a payment failed or a plan
+ended, and whether the plan ended before its first payment. It has no email, name, card data or server ID.
 An account deletion clears its profile reference and stops pending account event delivery.
 You can delete your account in Settings > Profile when it pays for no plan, license or hosted server
 and owns no server that has other members. The deletion happens 30 days later, and you can cancel it
@@ -317,7 +318,11 @@ actions and resources that each app or peer can use. The agents can be any agent
 also agents with Full access, Computer Use or added folders. Such an agent can act on this computer
 for the app as it does for you. The listener runs on loopback. If you
 configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
-credentials, responses and files. Only use a proxy that you trust. When you accept an invitation,
+credentials, responses and files. Only use a proxy that you trust. On an OpenBot Cloud server, a key
+can use a public HTTPS address of OpenBot instead. This is off until the owner or an admin selects it for
+a key. The requests, the key, the replies and the files then pass through OpenBot Signal, which can read
+them in transit. Signal does not store or log them. The account service stores only the random ID of the
+address and its server. When you accept an invitation,
 the host contacts the address in the link and saves a disabled MCP connection with a bearer token.
 
 The receiving host saves private token and grant files in your OpenBot profile. Apps running as
@@ -536,8 +541,10 @@ box shows and starts clear, and only the anonymous events that "Install ID" desc
 ticks it. A device is in that group when its region (of the system on desktop, of the browser language on
 web and in the extension, of the phone on mobile) is one of these countries, or its time zone is any
 `Europe/` time zone or a time zone of these countries and territories. When the region and the time zone are both unknown or not tied to a place (such as `UTC`), the
-device is not in that group. Everywhere else, the box does not show at setup or at web sign-in, and linking analytics to the account is
-on by default. The check runs on the device and sends nothing. Desktop users can turn it off
+device is not in that group. Everywhere else, linking analytics to the account is on by default.
+The desktop AI plan screen shows the box in both cases. You can select or clear it before you continue.
+Outside that group, the box stays hidden at phone setup, in the Chrome extension and at web sign-in.
+The region check runs on the device and sends nothing. Desktop users can also turn it off
 under **Settings → General → Permissions → Link analytics to my account**. The preference is stored
 locally and applies to UI analytics and to lifecycle analytics emitted by the local host: when it is
 off, both send only the anonymous events that "Install ID" describes. Website analytics does not use the desktop preference.
@@ -870,6 +877,13 @@ folder; the web client keeps the agent pictures in the Cache storage of openbot.
 The copies stay on that computer or in that browser. They are deleted when you sign out, when
 another account signs in, when the server leaves your list, and when the server ends your access.
 
+The desktop app and the web client also keep one drawing of your last OpenBot window for the start
+animation (`openbot:startup-window` in the local storage of the app or of openbot.run in your browser).
+The drawing has the positions and sizes of the panels, text lines and icons, the ID of the open server,
+and small copies of the agent and server pictures. It has no text of your chats and no names. It stays
+on that computer or in that browser. A new drawing replaces it when you use OpenBot. It is deleted when
+you sign out, when its server leaves your list, and, in the web client, when that server ends your access.
+
 Account avatar URLs are public, long-lived resources. A person who has the complete URL can request
 the avatar without an account session.
 
@@ -1132,8 +1146,22 @@ an image, the phone requests the link from its website and reads only the respon
 link is an image, the phone downloads it and attaches it in place of the link. It stops a download
 after 10 MB, and a larger image stays a link.
 
-Mobile dictation and voice conversations listen only after you press the microphone. They use the
-recognizer chosen under **Speech recognition** in **Settings → Voice**:
+If you select OpenBot as your Android digital assistant, the assistant button or gesture opens
+a panel over your current app. OpenBot does not listen for a wake word. You can start a voice
+conversation in the panel. If you turn on **Start voice automatically**, the same button or
+gesture can start the microphone for the agent you selected. Changing that agent turns this
+setting off. Closing the panel ends a voice conversation that you started in the panel.
+
+**Offer a screenshot** is off by default. If you turn it on and allow screen access in Android,
+Android can give OpenBot a screenshot and app data each time you open the panel. Android
+requires app data access for a screenshot. OpenBot ignores the separate app data and does
+not send it to the agent. An unsent screenshot stays in memory until you close the panel
+or remove the preview. If you attach the screenshot and press Send, OpenBot adds it to
+the chat outbox. The same rules as for other chat attachments then apply. Signing out turns
+off **Offer a screenshot**.
+
+Mobile dictation and voice conversations use the recognizer you select under
+**Speech recognition** in **Settings → Voice**:
 
 - Phone recognizer, the default. It is described below.
 - Parakeet v3. When you press Download, the phone downloads the pinned Parakeet TDT 0.6B v3 model
@@ -1338,7 +1366,10 @@ payment page is in another country than the one you gave, the account service se
 the ID of that payment page and the two countries, through a Discord webhook, to check the VAT. When you delete a hosted server, the account service
 tells Stripe to cancel its plan. When you manage billing,
 the account service sends Stripe your Stripe customer ID, and the subscription ID of the plan you
-change or cancel, to open the Stripe Customer Portal (`billing.stripe.com`). Stripe keeps the
+change or cancel, to open the Stripe Customer Portal (`billing.stripe.com`). When you cancel a renewal, OpenBot or the
+Customer Portal asks for the reason. The answer is optional. When you give a reason or a comment in OpenBot, the account
+service sends it to Stripe, which keeps it on the subscription. It removes known key and token formats from the comment
+first. Stripe keeps the
 customer, invoices and payment records under its own policy, also after the subscription ends.
 Billing is off, and Stripe receives nothing, when the account service has no Stripe key.
 
@@ -1348,7 +1379,9 @@ message to a private Discord channel of the OpenBot team, through a Discord webh
 your account email, the plan or the license tier and its number of users, the billing period, the
 currency, and the list amount or the amount of the payment. For a custom server, messages about the
 subscription also include the full server ID, location, hardware, and storage. Other purchase
-messages omit the server ID. No message includes card data or a Stripe ID. Discord keeps the
+messages omit the server ID. When you give a reason or a comment for the cancel, in OpenBot or in the Customer Portal, the
+message has them, or a second message has them when Stripe sends them later. The account service removes known key and token
+formats from the comment. No message includes card data or a Stripe ID. Discord keeps the
 message under its own policy.
 
 When your hosted server plan ends and the OpenBot team stores the data of the server in its archive,
@@ -1541,6 +1574,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   stays on the computer that runs OpenBot.
 - `~/.claude` is owned by Claude CLI and contains its login and session data. OpenBot does not copy
   or manage Claude credentials.
+- When you delete an agent, OpenBot also deletes the history that its providers keep of the agent's
+  chats on the computer that runs OpenBot: the Claude transcripts in `~/.claude/projects`, the Pi
+  session files in `~/.pi/agent/sessions`, and the sessions of OpenCode and the other ACP providers.
+  It deletes only the sessions that it recorded for that agent. Codex chats stay archived in Codex,
+  and a session that a provider cannot delete at that time stays. When you delete the agent from an
+  older app that is connected to a server, the server keeps this history, as that app says.
 - The MCP sign-ins are kept in `~/Library/Application Support/OpenBot`, encrypted by the operating
   system's secret storage in the same way as provider API keys. One record per server address holds
   the client registration and the access and refresh tokens. Removing the server in settings, or
@@ -2204,13 +2243,9 @@ Network traffic can also occur when:
   open the copy only during a call that you make. GitHub still checks your token and your access on
   each call, and the copy is used only when GitHub says that the answer did not change. Agents reach the GitHub MCP server through a local server on `127.0.0.1`, which adds
   the right token to each call;
-- the user approves a bug report or a feature idea that an agent wrote. Before the card, OpenBot
-  sends the title to the central account service (`api.openbot.run`) with the account session, and the
-  service searches GitHub for similar titles in issues from the OpenBot GitHub App. It checks open
-  issues and issues marked complete in the last 30 days. The service does not store or log the title. The
-  agent can then propose a comment on an open issue. OpenBot shows the title and
+- the user approves a bug report or a feature idea that an agent wrote. OpenBot shows the title and
   the agent's text first (what happened and the steps, or what the user wants and why). It then sends the text to the central account
-  service with the account session: that text, the agent's choice of the form's
+  service (`api.openbot.run`) with the account session: that text, the agent's choice of the form's
   area, severity, frequency or occurrence count and whether the feature worked before, or the request type, when known,
   where the user saw the problem, the OpenBot version, the operating system and processor architecture, whether
   the agent runs in the desktop app, on a server or on a hosted server, and the agent's provider, CLI
@@ -2224,7 +2259,7 @@ Network traffic can also occur when:
   which the phone adds when the user sends the report there (see
   [bug reports about the phone app](#bug-reports-about-the-phone-app)); the service refuses such a
   report without them. The service opens it as a public
-  issue, or a comment on the issue that the agent chose, in the
+  issue, or as a comment on an open issue that the same account sent, in the
   `openbot-hub/openbot` repository on GitHub, as the OpenBot GitHub App, so the issue does not show
   the account. The service does not store or log the text. It adds a hidden owner mark to the end of
   the text: a random value and a keyed hash of that value and the account ID. The mark does not name
@@ -2232,7 +2267,8 @@ Network traffic can also occur when:
   chat, OpenBot can send the issue number with the account session to check for a question.
   It checks recent reports for up to 14 days. The service verifies the owner mark on the issue
   or a comment. For a request from a GitHub organization member or owner, it returns only a
-  comment ID and a question category. OpenBot shows a standard question in the chat. Each
+  comment ID and a question category. It also returns whether the issue is open, a duplicate or done,
+  with the number of the original issue or the release. OpenBot shows a standard question in the chat. Each
   reply to GitHub needs separate approval. When the user removes the report (Fix or remove on the
   thank-you card, or the agent's `withdraw_feedback` after the user approves), OpenBot sends the issue
   number with the account session. The service checks the mark, then deletes a comment, or moves an
@@ -2724,14 +2760,15 @@ as a shared team inbox.
   instruction that you write go to the model provider that you chose in the composer gear menu (or to
   the default provider of the computer that runs OpenBot), with a request to write replies. Nothing
   goes before you press the button.
-- **Sender pictures.** When a sender's address is the email of a server member, the mail list shows
+- **Mail pictures.** The mail list uses the sender's address. In Sent, it uses the displayed
+  recipient's address when available. If the address belongs to a server member, the list can show
   that member's OpenBot avatar. While "Load remote content in chats" is on, the device that shows the
-  list also asks the main site of a sender's domain for its icon (`/apple-touch-icon.png`, then
-  `/favicon.ico`), with no referrer, so that site can learn that someone on that network shows mail
-  from it. For `news.example.com` it asks `example.com` only, so a sender cannot give each recipient
+  list can also ask the main site of that domain for its icon (`/apple-touch-icon.png`, then
+  `/favicon.ico`), with no referrer. The site can learn that someone on that network shows mail
+  to or from its domain. For `news.example.com` it asks `example.com` only, so a sender cannot give each recipient
   a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
-  the list shows initials only.
+  the list does not request site icons.
 - **Pictures in HTML mail.** OpenBot shows HTML mail with no scripts and does not load its remote
   pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
   message does the device that shows it load that message's pictures from the sender's servers, over
@@ -2751,6 +2788,30 @@ as a shared team inbox.
   an owner or admin adds and the mail that an agent reads, OpenBot sends no mail content to its
   account service, to Signal, to a provider or to analytics. On a joined server, the mail goes from
   the server to the member's app over the encrypted Team API connection.
+
+## Agent suggestions during desktop setup
+
+When you connect ChatGPT, Claude or Gemini during desktop setup, OpenBot automatically checks
+the local history of Codex, Claude Code or Gemini for that provider. It uses this history to
+suggest three agents. The files can include work from other sign-ins under the same computer
+account. OpenBot does not request online chat history.
+
+OpenBot uses up to 100 recent, distinct user prompts to identify common tasks and tools.
+It does this in memory. It does not import, save or send the prompts for this check.
+Only task categories, counts and recognized tool names go to the setup screen.
+All three boxes start clear. You can skip the suggestions. When you finish setup, OpenBot saves
+only the profiles you select on the workspace host. Their descriptions and instructions can
+include the tool names you saw. As with other agents, the provider can receive the instructions.
+
+OpenBot also saves the name and the first tasks that you enter during setup. They go
+in the instructions of your OpenBot agent on the workspace host. The provider of that agent can
+receive them. You can edit or remove them in the agent settings.
+
+Until you finish setup, OpenBot keeps your answers in the local storage of the app on this computer,
+so a restart does not delete them. After setup, it keeps the answers for the first questions in your
+chat there. It deletes them when you answer the notification question after your first message, or
+when you select Skip. If setup prepared a weekly routine, it keeps them until you save the routine or
+select Skip.
 
 ## Agent access
 
@@ -2953,6 +3014,14 @@ from the Keychain item `cursor-access-token`, else from the CLI's `auth.json`. O
 token only to Cursor (`api2.cursor.sh`, or `CURSOR_API_ENDPOINT` when you set it for the CLI), in
 the same usage request that the CLI sends. The request contains no conversation, file, or model
 data. OpenBot does not store, log, or send the token or the usage to its maintainer.
+
+An OpenCode account after the first is an OpenCode Go key that you type under Providers › OpenCode ›
+Add account. OpenBot keeps the key encrypted on the OpenBot computer, in the same file as the other
+provider API keys, and deletes it when you remove the account. For a joined server, the key goes to
+that server's host over the encrypted Team channel and is kept there. To check the key and to read
+the Go quota of that account, OpenBot sends it to `opencode.ai/zen/go/v1/usage`, as for the saved
+OpenCode Go key. The OpenCode processes of the agents on that account get the key in their OpenCode
+configuration. OpenBot does not log the key or send it to its maintainer.
 
 A Cursor account after the first is a Cursor API key that you type under Providers › Cursor › Add
 account. OpenBot keeps the key encrypted on the OpenBot computer, in the same file as the other
@@ -3338,9 +3407,11 @@ happened, such as "Finished working.". The host seals the notification with keys
 secret, as it seals a Live Activity update, and sends it to the OpenBot account service with the
 account session of the phone. The account service sends nothing when that session has ended, when
 the device signed out, or when the membership was removed. Otherwise it sends the notification to
-Apple with "OpenBot" as its only text. The account service receives only the push token, the session
-ID, the sealed bytes, the sound name, and the time. Apple receives the same values without the
-session ID. They cannot read the agent name or the text. The account service stores nothing from these requests and does not log them. Apple can
+Apple with "OpenBot" as its title and a fixed sentence in the language of the app, such as "You
+have a new notification. Open OpenBot to see it.", as its text. The account service receives only
+the push token, the session ID, the sealed bytes, that sentence, the sound name, and the time. Apple
+receives the same values without the session ID. They cannot read the agent name or the text. The
+sentence shows the language of the app to them. The account service stores nothing from these requests and does not log them. Apple can
 keep its own delivery logs under its own policy.
 
 On iPhone, the notification extension uses keys in the App Group to open each notification.
@@ -3357,10 +3428,14 @@ Sign-out and session expiry delete the previews. Removing a server deletes its p
 
 If the extension cannot open the notification, iOS shows the app name and a message that the
 app supplied, such as "You have a new notification. Open OpenBot to see it." Apple, the account
-service and a host without the phone's keys cannot supply their own message. A host with the
-keys can send text only under its own server name. To show the fixed message before the first
-unlock after a restart, the extension keeps a copy without file protection. That copy contains
-only the fixed message. Sign-out deletes it.
+service and a host without the phone's keys cannot supply their own message. The phone shows the
+message that came with the notification only in two cases: it has lost both its keys and that
+message, or iOS stops the extension before it changes the notification. A host can send a
+notification only to a phone that gave it a push token. The phone gives the token only together
+with its keys, so such a host can already show its own text with the keys. A host with the keys can
+send text only under its own server name. To show the fixed message before the first unlock after a
+restart, the extension keeps a copy without file protection. That copy contains only the fixed
+message. Sign-out deletes it.
 
 The phone records the time and reason for each failure, for example a locked keys file. It
 also records the number of server keys. The app moves these details into the local support

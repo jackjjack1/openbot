@@ -6,6 +6,10 @@ import type {
   ConversationSnapshot,
   TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
+import {
+  type AgentThreadBranchLink,
+  withAgentThreadBranches,
+} from "@openbot/contracts/team-protocol/agent-thread-branches-v1";
 import type { QueryClient } from "@tanstack/react-query";
 import { type QueryScope, queryKeys } from "./query-keys";
 
@@ -73,6 +77,10 @@ function queueTaskDelta(queryClient: QueryClient, scope: QueryScope, serverId: s
   requestAnimationFrame(flushTaskDeltas);
 }
 
+function hasAddedTasks(before: AgentTasksSnapshot, after: AgentTasksSnapshot): boolean {
+  return after.tasks.some((task) => !before.tasks.some((entry) => entry.id === task.id));
+}
+
 function withStoredBranches(snapshot: AgentTasksSnapshot, stored: AgentTasksSnapshot | undefined): AgentTasksSnapshot {
   if (!stored?.tasks.some((task) => task.branch)) return snapshot;
   const links = new Map(stored.tasks.flatMap((task) => (task.branch ? [[task.id, task.branch] as const] : [])));
@@ -136,8 +144,8 @@ export function applyTaskEvent(
     queryClient.setQueryData(key, withStoredBranches(event.snapshot, stored));
     if (!stored || reviewKey(stored) !== reviewKey(event.snapshot))
       void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
-    if (stored && event.snapshot.tasks.some((task) => !stored.tasks.some((entry) => entry.id === task.id)))
-      void queryClient.invalidateQueries({ queryKey: key, exact: true });
+    if (stored && hasAddedTasks(stored, event.snapshot))
+      void queryClient.invalidateQueries({ queryKey: key, exact: true }, { cancelRefetch: false });
     if (!stored || unreadKey(stored) !== unreadKey(event.snapshot)) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.agentThreadReads(scope, serverId, event.snapshot.agentId),
@@ -152,6 +160,28 @@ export function applyTaskEvent(
     );
   } else if (event.type === "agent-task-conversation-delta") {
     queueTaskDelta(queryClient, scope, serverId, event);
+  }
+}
+
+export async function loadNewestAgentTasks(
+  queryClient: QueryClient,
+  queryKey: ReturnType<typeof queryKeys.agentTasks>,
+  load: () => Promise<AgentTasksSnapshot>,
+  loadBranches?: () => Promise<AgentThreadBranchLink[]>,
+): Promise<AgentTasksSnapshot> {
+  const before = queryClient.getQueryState(queryKey)?.dataUpdateCount;
+  const fetched = await load();
+  const latest = () => {
+    const stored = queryClient.getQueryState<AgentTasksSnapshot>(queryKey);
+    return stored?.data && stored.dataUpdateCount !== before ? stored.data : fetched;
+  };
+  if (!loadBranches) return latest();
+  let listed = latest();
+  for (;;) {
+    const links = await loadBranches();
+    const current = latest();
+    if (current === listed || !hasAddedTasks(listed, current)) return withAgentThreadBranches(current, links);
+    listed = current;
   }
 }
 

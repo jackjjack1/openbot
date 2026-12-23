@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createEffect, createMemo, createSignal, Show } from "solid-js";
 
-const CLOSE_FALLBACK_MS = 400;
+const CLOSE_FALLBACK_MS = 600;
 
 export function ComposerStackCard<T>(props: {
   when: T | false | null | undefined;

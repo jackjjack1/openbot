@@ -654,6 +654,7 @@ function showCard(card: EmailSendCard, letter: EmailSendInput, members: boolean,
       blockId: `block-${id}`,
       spec,
       confirmed: {
+        sendsEmail: true,
         actionId: EMAIL_SEND_ACTION_ID,
         ...(members ? { members: true as const } : {}),
         run: (responder) => (responder?.automatic ? tools.sendWithoutAsking(AGENT, letter) : tools.send(letter)),

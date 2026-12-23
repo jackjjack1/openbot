@@ -18,10 +18,12 @@ import { savePresenceAck } from "./extension-storage";
 const HEARTBEAT_MS = 30_000;
 const PRESENCE_GAP_MS = 5_000;
 const REPEAT_PRESENCE_MS = 20_000;
+const STOP_WAIT_MS = 1_000;
 
 export interface ClientBrowserLink {
   handleEvent: (event: RemoteTeamEvent) => void;
   refresh: () => void;
+  stop: () => Promise<void>;
   dispose: () => void;
 }
 
@@ -125,6 +127,19 @@ export function createClientBrowserLink(options: {
   chrome.runtime.onMessage.addListener(changed);
   sync();
 
+  function dispose(): void {
+    disposed = true;
+    stopHeartbeat();
+    clearTimeout(trailing);
+    chrome.runtime.onMessage.removeListener(changed);
+  }
+
+  async function endSharing(): Promise<void> {
+    if (!shared) return;
+    shared = false;
+    await options.request("POST", CLIENT_BROWSER_ROUTES.presence, () => undefined, { sharing: false, tabs: [] });
+  }
+
   return {
     handleEvent(event) {
       if (!supported || disposed || event.type !== CLIENT_BROWSER_EVENT) return;
@@ -135,11 +150,11 @@ export function createClientBrowserLink(options: {
       lastPostedAt = 0;
       sync();
     },
-    dispose() {
-      disposed = true;
-      stopHeartbeat();
-      clearTimeout(trailing);
-      chrome.runtime.onMessage.removeListener(changed);
+    async stop() {
+      dispose();
+      const ended = sending.then(endSharing).catch(() => undefined);
+      await Promise.race([ended, new Promise((resolve) => setTimeout(resolve, STOP_WAIT_MS))]);
     },
+    dispose,
   };
 }

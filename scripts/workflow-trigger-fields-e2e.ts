@@ -288,6 +288,7 @@ try {
       authorId: "u-2",
       authorName: "ben",
       text: "deploy is done",
+      direct: false,
       receivedAt: RECEIVED_AT,
     }),
   );
@@ -311,6 +312,7 @@ try {
     workflows.receiveSlack({
       connectionId: "slack-1",
       workspaceName: "Acme",
+      linked: false,
       channelId: "c-2",
       channelName: "ops",
       messageId: "m-3",

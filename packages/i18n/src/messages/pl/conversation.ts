@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Wyślij wiadomość prywatną",
   "conversation.header.settings": "Pokaż ustawienia agenta",
   "conversation.header.mainChat": "Otwórz główny czat",
+  "conversation.newChat.mainChatStarted": "W czacie głównym rozpoczęto nowy czat. Ten wątek poboczny się nie zmienił.",
   "conversation.header.resumeRemote": "Wznów zdalne sterowanie",
   "conversation.header.openRemote": "Otwórz zdalne sterowanie",
   "conversation.header.publish": "Opublikuj agenta",
@@ -51,6 +52,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Modele będą dostępne po połączeniu CLI agenta.",
   "conversation.header.modelNextTurn": "Po tej turze",
   "conversation.header.modelNextTurnDetail": "{running} kończy tę turę. {next} zacznie od następnej.",
+  "conversation.header.modelAfterThreads": "Po bocznych wątkach",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} zacznie, gdy boczne wątki się skończą. Do tego czasu nowe wiadomości czekają.",
+  "conversation.header.modelKeepRunning": "Zostaw {running}",
   "conversation.sidePanel.label": "Panel boczny",
   "conversation.sidePanel.open": "Otwórz panel boczny",
   "conversation.sidePanel.close": "Zamknij panel boczny",

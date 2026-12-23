@@ -79,6 +79,7 @@ export const messages = {
   "workflow.node.place.choose": "Elegir canal",
   "workflow.node.result.title": "Resultado",
   "workflow.node.result.copy": "Copiar resultado",
+  "workflow.node.result.empty": "Sin salida",
   "workflow.node.result.yes": "Sí",
   "workflow.node.result.no": "No",
   "workflow.node.result.list": "Resultados",
@@ -368,6 +369,9 @@ export const messages = {
   "workflow.telegram.event.mention": "Mención a OpenBot",
   "workflow.telegram.text": "El texto contiene",
   "workflow.telegram.anyText": "Cualquier texto",
+  "workflow.telegram.directChat": "Chat directo",
+  "workflow.telegram.directChatText": "Un mensaje con este texto lo inicia",
+  "workflow.telegram.directChatNoText": "Añade texto para iniciarlo en un chat directo",
   "workflow.telegram.on": "En",
   "workflow.telegram.sameMessage": "Mismo mensaje",
   "workflow.telegram.action": "Acción",
@@ -421,6 +425,8 @@ export const messages = {
   "workflow.github.alert.missing": "OpenBot no puede ver {repository} en GitHub.",
   "workflow.github.alert.readOnly": "OpenBot no puede cambiar incidencias ni pull requests en {repository}.",
   "workflow.github.alert.eventsOff": "GitHub aún no envía eventos de {repository}.",
+  "workflow.github.alert.notReceiving":
+    "OpenBot no recibe eventos de {repository} ahora. Los eventos nuevos no inician ejecuciones hasta que se vuelva a conectar.",
   "workflow.github.alert.noEvent":
     "El activador no es un evento de GitHub. Elige un repositorio y toma el número de la entrada.",
   "workflow.github.alert.pullRequestOnly":

@@ -1,6 +1,7 @@
 import type { InstalledSkill } from "@openbot/contracts/ipc";
-import type { MobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
-import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
+import { type QueryScope, queryKeys } from "../../workspace/model/query-keys";
+
+type LoadAgentSkills = (agentId: string, serverId: string, manage?: boolean) => Promise<InstalledSkill[] | null>;
 
 function userAssignedSkills(skills: InstalledSkill[]): InstalledSkill[] {
   return skills
@@ -16,7 +17,7 @@ export function agentSkillsQuery(
   serverId: string,
   agentId: string,
   manage: boolean,
-  loadAgentSkills: MobileWorkspaceActions["loadAgentSkills"],
+  loadAgentSkills: LoadAgentSkills,
 ) {
   return {
     queryKey: queryKeys.agentSkills(scope, serverId, agentId, manage),
@@ -25,4 +26,13 @@ export function agentSkillsQuery(
       return installed && userAssignedSkills(installed);
     },
   };
+}
+
+export function chatSkillsQuery(
+  scope: QueryScope,
+  serverId: string,
+  agentId: string,
+  loadAgentSkills: LoadAgentSkills,
+) {
+  return agentSkillsQuery(scope, serverId, agentId, false, loadAgentSkills);
 }

@@ -49,6 +49,8 @@ const RESET_OUTCOME_KEYS = {
   alreadyRedeemed: "mobile.server.providers.resetUsageAlreadyRedeemed",
 } as const satisfies Record<ProviderUsageResetOutcome, string>;
 
+const isSavedClaudeKey = (account: ProviderAccountStatus) => account.id === CLAUDE_API_KEY_ACCOUNT_ID;
+
 export function ServerProviderAccountScreen() {
   const { t } = useText();
   const params = useLocalSearchParams<{ serverId: string; provider: string; accountId: string }>();
@@ -107,7 +109,9 @@ export function ServerProviderAccountScreen() {
       primarySignIn={primarySignIn}
       signOut={
         account.id === DEFAULT_PROVIDER_ACCOUNT_ID &&
-        account.state === "connected" &&
+        (account.state === "connected" ||
+          account.state === "error" ||
+          (account.state === "signed-out" && list.some(isSavedClaudeKey))) &&
         admin.signOut &&
         rows.some((row) => row.id === provider && providerSignOutOffered(row))
           ? admin.signOut
@@ -402,7 +406,12 @@ function AccountPage({
             onPress={() =>
               showConfirmSheet(
                 t("mobile.server.providers.disconnectTitle", { name }),
-                t("mobile.server.providers.disconnectBody", { provider: agentProviderName(provider) }),
+                t(
+                  list.some(isSavedClaudeKey)
+                    ? "mobile.server.providers.disconnectUsesKeyBody"
+                    : "mobile.server.providers.disconnectBody",
+                  { provider: agentProviderName(provider) },
+                ),
                 [
                   { text: t("common.cancel"), style: "cancel" },
                   {

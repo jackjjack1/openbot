@@ -1,4 +1,5 @@
 import { sameSignInAddress, withOwnMcpAccount } from "@openbot/contracts/mcp-accounts";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import {
   Button,
   Field,
@@ -44,6 +45,7 @@ import {
 export interface McpServerFormProps {
   tools: McpServerTools;
   id: string | null;
+  draft?: McpInstallServer | undefined;
   onClose: (saved: McpServerConfig | null) => void;
 }
 
@@ -71,8 +73,11 @@ export function McpServerForm(props: McpServerFormProps) {
     const stored = props.id === null ? undefined : props.tools.servers().find((candidate) => candidate.id === props.id);
     return stored ? mcpConfigDraft(stored) : emptyMcpConfig();
   });
+  const linked = untrack(() =>
+    props.id === null && props.draft ? { name: props.draft.name, url: props.draft.url } : undefined,
+  );
   const [state, setState] = createStore<McpFormState>({
-    draft: start,
+    draft: linked ? { ...start, transport: "http", name: linked.name, url: linked.url } : start,
     baseline: mcpConfigDraft(start),
     touched: false,
     saving: false,

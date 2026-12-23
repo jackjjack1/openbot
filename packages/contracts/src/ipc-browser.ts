@@ -424,6 +424,8 @@ export interface BrowserVisibilityInput {
   visible: boolean;
   bounds?: BrowserBounds | undefined;
   target?: BrowserViewTarget;
+  focus?: boolean;
+  offersUserControl?: boolean;
 }
 
 export type BrowserLiveViewInput =

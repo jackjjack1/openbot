@@ -33,6 +33,7 @@ const ALIVE_STATUSES: ReadonlySet<string> = new Set([
   "verification_required",
   "reset_password",
 ]);
+const OWNER_ACTION_STATUSES: ReadonlySet<string> = new Set(["pending_payment", "verification_required"]);
 const FREE_SQL =
   "p.removed_at IS NULL AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)";
 const COUNTED_LOCATIONS = poolLocations("eur");
@@ -55,6 +56,7 @@ interface ContaboPoolRefillResult {
   prepared: number;
   failed: number;
   dead: string[];
+  waitingForOwner: string[];
 }
 
 interface FreeRow {
@@ -125,6 +127,7 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
       .all<FreeRow>(),
   )).results;
   const dead: string[] = [];
+  const waitingForOwner: string[] = [];
   const counted = new Map<string, number>();
   for (const row of freeRows) {
     const ready = row.assign_token_hash !== null && (row.seen_at ?? 0) > now - POOL_SEEN_WITHIN_MS;
@@ -136,10 +139,16 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
     if (managed && !ALIVE_STATUSES.has(status ?? "")) dead.push(`${row.host_id} (${status ?? "missing"})`);
     if (ready || (preparing && ALIVE_STATUSES.has(status ?? ""))) {
       counted.set(row.product, (counted.get(row.product) ?? 0) + 1);
+      if (managed && OWNER_ACTION_STATUSES.has(status ?? "")) waitingForOwner.push(`${row.host_id} (${status})`);
     }
   }
   if (dead.length > 0 && new Date(now).getUTCMinutes() < 5) {
     yield* alert(`🔴 **Pool** Contabo machines that are not alive and not counted · ${dead.join(", ")}`);
+  }
+  if (waitingForOwner.length > 0 && new Date(now).getUTCMinutes() < 5) {
+    yield* alert(
+      `🔴 **Pool** Contabo machines wait for the account owner and are counted, so no machine is bought · pay or verify at Contabo · ${waitingForOwner.join(", ")}`,
+    );
   }
 
   let order: { imageId: string; keys: ContaboOperatorKeys } | null = null;
@@ -236,7 +245,7 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
       );
     }
   }
-  return { adopted, ordered, prepared, failed, dead } satisfies ContaboPoolRefillResult;
+  return { adopted, ordered, prepared, failed, dead, waitingForOwner } satisfies ContaboPoolRefillResult;
 });
 
 function poolMachine(instance: ContaboInstance) {

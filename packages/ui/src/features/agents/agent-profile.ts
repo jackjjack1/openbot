@@ -1,3 +1,4 @@
+import { NEW_AGENT_PREVIEW } from "@openbot/contracts/agent-welcome";
 import type { ClientAgentSummary } from "@openbot/contracts/ipc";
 import { markdownImageNames, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
@@ -7,6 +8,7 @@ import { currentText } from "../../text";
 export function toAgentProfile(stored: ClientAgentSummary): AgentProfile {
   return {
     id: stored.id,
+    ...(stored.setupGuide ? { setupGuide: true } : {}),
     name: stored.name,
     title: stored.title,
     description: stored.description,
@@ -44,12 +46,12 @@ export function toAgentProfile(stored: ClientAgentSummary): AgentProfile {
     ...(stored.marketplaceSource === undefined ? {} : { marketplaceSource: stored.marketplaceSource }),
     updatedAt: stored.updatedAt,
     time: stored.updatedAt ? formatTime(stored.updatedAt) : currentText().t("chat.day.now"),
-    preview: cleanPreview(stored.preview),
+    preview: cleanPreview(stored.preview) || stored.description.trim() || currentText().t("app.agent.noMessages"),
   };
 }
 
 function cleanPreview(preview: string): string {
-  if (!preview.trim()) return currentText().t("app.agent.noMessages");
+  if (!preview.trim() || preview === NEW_AGENT_PREVIEW) return "";
   const text = cleanAgentMessageText(preview);
   const cleaned = markdownPreviewText(text)
     .replace(/\binbox\s+at\s+zero\b[:,]?\s*/gi, "")

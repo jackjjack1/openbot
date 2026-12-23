@@ -42,7 +42,7 @@ Residual per table set, at today's users, after all switches and cuts (q/min):
 | Billing tables that stay on the main D1 | 73 | 68 | `billing_subscriptions`, `billing_customers`, `licenses`, `referral_*` |
 | Remote auth events | 1,050 | 53 | `remote_auth_events` |
 | Watch and mobile sessions | 335 | 50 | `watch_sessions`, `mobile_auth_sessions` |
-| Analytics counters | 15 | 15 | `account_active_days`, `feedback_daily_counts` |
+| Analytics counters | 15 | 15 | `account_active_days`, `account_activity_sent_days`, `feedback_daily_counts` |
 | Credit tables (A2, billing D1) | 594 | 0 | 13 tables in `BILLING_D1_TABLES` |
 
 The core set is about 880 q/min. That is 77% of the 1,150 q/min budget. A table split cannot move

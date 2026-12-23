@@ -1,14 +1,23 @@
+import assert from "node:assert/strict";
 import { appendFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { translateFor } from "@openbot/i18n";
 import { Effect } from "effect";
-import { app, BrowserWindow, screen } from "electron";
-import { keepOverlayOnAllHyprlandWorkspaces, watchHyprlandWorkAreas } from "../src/main/linux-hyprland-overlay";
+import { app, screen } from "electron";
+import { watchHyprlandWorkAreas } from "../src/main/linux-hyprland-overlay";
 import {
   keepAboveAppsXWayland,
   restartOnXWaylandForAboveApps,
   takeXWaylandRestartMarker,
 } from "../src/main/linux-wayland-output";
+import {
+  createAgentDockWindow,
+  createDynamicIslandWindow,
+  createScreenAskWindow,
+  createSelectionSpeechWindow,
+} from "../src/main/main-window";
+import { readX11Titles } from "./linux-x11-title-reader";
 
 const reportFile = process.env.OPENBOT_E2E_REPORT ?? "";
 
@@ -51,27 +60,33 @@ function watchWorkAreas(): void {
 
 async function showOverlay(): Promise<void> {
   await app.whenReady();
-  const window = new BrowserWindow({
-    x: 100,
-    y: 100,
-    width: 320,
-    height: 240,
-    show: false,
-    transparent: true,
-    frame: false,
-    type: "splash",
-  });
-  keepOverlayOnAllHyprlandWorkspaces(window, process.env);
-  await window.loadURL("about:blank");
-  window.showInactive();
-  const bounds = window.getBounds();
-  process.stdout.write(`@@shown ${JSON.stringify({ pid: process.pid, width: bounds.width, height: bounds.height })}\n`);
+  const bounds = { x: 100, y: 100, width: 320, height: 240 };
+  const translate = translateFor("en");
+  const windows = [
+    createDynamicIslandWindow(bounds, translate),
+    createAgentDockWindow(bounds, translate),
+    createScreenAskWindow(bounds, translate),
+    createSelectionSpeechWindow(bounds, translate),
+    createAgentDockWindow(bounds, translateFor("ar")),
+    createAgentDockWindow(bounds, translateFor("he")),
+  ] as const;
+  assert.equal(new Set(windows.map((window) => window.getTitle())).size, windows.length);
+  for (const window of windows) {
+    const title = window.getTitle();
+    await window.loadURL("data:text/html,<title>OpenBot</title>");
+    window.showInactive();
+    assert.equal(window.getTitle(), title);
+  }
+  const titles = readX11Titles(windows.map((window) => window.getNativeWindowHandle().readUInt32LE(0)));
+  const { width, height } = windows[0].getBounds();
+  windows[0].setSize(width + 80, height + 40);
+  process.stdout.write(`@@shown ${JSON.stringify({ pid: process.pid, width, height, titles })}\n`);
   const input = createInterface({ input: process.stdin });
   input.on("line", (line) => {
     if (line === "watch") watchWorkAreas();
   });
   input.on("close", () => {
-    window.destroy();
+    for (const window of windows) window.destroy();
     app.exit(0);
   });
 }

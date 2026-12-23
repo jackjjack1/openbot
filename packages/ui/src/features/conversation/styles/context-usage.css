@@ -237,26 +237,46 @@
   --notice-surface: var(--openbot-success-soft);
 }
 
-.context-compaction-notice[data-leaving] {
-  animation: context-compaction-notice-out var(--openbot-duration-toast-exit) var(--openbot-ease-in-out) forwards;
+.context-compaction-notice {
+  transition:
+    background-color var(--openbot-duration-overlay) var(--openbot-ease-out),
+    box-shadow var(--openbot-duration-overlay) var(--openbot-ease-out);
 }
 
-@keyframes context-compaction-notice-out {
-  to {
-    opacity: 0;
-    transform: translateY(100%);
+@media (prefers-reduced-motion: no-preference) {
+  .context-compaction-notice[data-tone="success"] .composer-notice-icon {
+    animation: context-compaction-check-in var(--openbot-duration-toast-enter) var(--openbot-ease-out) both;
+  }
+
+  .context-compaction-notice[data-tone="success"] .composer-notice-icon path {
+    stroke-dasharray: 9;
+    animation: context-compaction-check-draw var(--openbot-duration-toast-enter) var(--openbot-ease-out)
+      var(--openbot-duration-fast) both;
+  }
+
+  .context-compaction-notice[data-tone="success"] .context-compaction-notice-copy {
+    animation: context-compaction-copy-in var(--openbot-duration-toast-enter) var(--openbot-ease-out) both;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .context-compaction-notice[data-leaving] {
-    animation: context-compaction-notice-fade 1ms forwards;
+@keyframes context-compaction-check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
   }
 }
 
-@keyframes context-compaction-notice-fade {
-  to {
+@keyframes context-compaction-check-draw {
+  from {
+    stroke-dashoffset: 9;
+  }
+}
+
+@keyframes context-compaction-copy-in {
+  from {
     opacity: 0;
+    filter: blur(2px);
+    transform: translateY(4px);
   }
 }
 

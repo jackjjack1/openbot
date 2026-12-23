@@ -78,6 +78,7 @@ export const messages = defineMessages("workflow", {
   "workflow.node.place.choose": "Choose channel",
   "workflow.node.result.title": "Result",
   "workflow.node.result.copy": "Copy result",
+  "workflow.node.result.empty": "No output",
   "workflow.node.result.yes": "Yes",
   "workflow.node.result.no": "No",
   "workflow.node.result.list": "Results",
@@ -366,6 +367,9 @@ export const messages = defineMessages("workflow", {
   "workflow.telegram.event.mention": "OpenBot mentioned",
   "workflow.telegram.text": "Text contains",
   "workflow.telegram.anyText": "Any text",
+  "workflow.telegram.directChat": "Direct chat",
+  "workflow.telegram.directChatText": "A message with this text starts it",
+  "workflow.telegram.directChatNoText": "Add text to start it in a direct chat",
   "workflow.telegram.on": "On",
   "workflow.telegram.sameMessage": "Same message",
   "workflow.telegram.action": "Action",
@@ -421,6 +425,8 @@ export const messages = defineMessages("workflow", {
   "workflow.github.alert.missing": "OpenBot cannot see {repository} on GitHub.",
   "workflow.github.alert.readOnly": "OpenBot cannot change issues and pull requests in {repository}.",
   "workflow.github.alert.eventsOff": "GitHub does not send events from {repository} yet.",
+  "workflow.github.alert.notReceiving":
+    "OpenBot does not get events from {repository} now. New events do not start runs until it connects again.",
   "workflow.github.alert.noEvent":
     "The trigger is not a GitHub event. Choose a repository, and take the number from the input.",
   "workflow.github.alert.pullRequestOnly": "{action} works only on pull requests. The trigger starts on issues.",

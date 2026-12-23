@@ -4,6 +4,7 @@ import { observedD1Session } from "./observed-d1";
 import type { AuthUser } from "./types";
 
 const SESSION_CACHE_TTL_MS = 10 * 60_000;
+const SESSION_ENTRY_KEPT_MS = 60 * 60_000;
 const SESSION_CHANGES_POLL_MS = 30_000;
 const SESSION_CHANGES_WINDOW_MS = 15 * 60_000;
 export const SESSION_CHANGES_STALE_MS = 120_000;
@@ -72,9 +73,12 @@ interface ChangeRow {
   changed_at: number;
 }
 
+export type SessionMiss = "absent" | "changed" | "under20m" | "under30m" | "under45m" | "under60m" | "over60m";
+
 export interface SessionLookup {
   cached: CachedSession | null;
   mark: number | null;
+  miss?: SessionMiss;
 }
 
 export type SessionCacheSubject = `session:${string}` | `user:${string}`;
@@ -304,6 +308,16 @@ function entryValid(entry: CacheEntry, list: ChangeList, now: number): boolean {
   return !changedSince(list, entry.sessionId, entry.user.id, entry.changeMark, entry.readAt);
 }
 
+function missReason(entry: CacheEntry | null, list: ChangeList, now: number): SessionMiss {
+  if (!entry || now >= entry.expiresAt) return "absent";
+  if (changedSince(list, entry.sessionId, entry.user.id, entry.changeMark, entry.readAt)) return "changed";
+  const minutes = (now - entry.readAt) / 60_000;
+  if (minutes < 20) return "under20m";
+  if (minutes < 30) return "under30m";
+  if (minutes < 45) return "under45m";
+  return minutes < 60 ? "under60m" : "over60m";
+}
+
 function answerFresh(entry: CacheEntry | null, now: number): entry is CacheEntry {
   if (!entry || now - entry.readAt > SESSION_ANSWER_MAX_AGE_MS || now >= entry.expiresAt) return false;
   return !subjects(entry.sessionId, entry.user.id).some((subject) => {
@@ -330,6 +344,15 @@ function remember(key: SessionCacheKey, entry: CacheEntry) {
   const oldest = memo.keys().next();
   if (!oldest.done) memo.delete(oldest.value);
 }
+
+const keepEntry = Effect.fn("SessionCache.keepEntry")(function* (key: SessionCacheKey, entry: CacheEntry, now: number) {
+  remember(key, entry);
+  const cache = yield* openCache();
+  if (!cache) return;
+  const request = yield* entryRequest(key);
+  const keptMs = Math.min(entry.readAt + SESSION_ENTRY_KEPT_MS, entry.expiresAt) - now;
+  yield* Effect.tryPromise(() => cache.put(request, cacheResponse(entry, keptMs)));
+});
 
 export class SessionCache {
   readonly #database: D1Database;
@@ -395,13 +418,15 @@ export class SessionCache {
     function* (this: SessionCache, key: SessionCacheKey, now: number) {
       const list = yield* this.#changes(now);
       if (!list) return { cached: null, mark: null } satisfies SessionLookup;
-      const remembered = memo.get(key);
+      const remembered = memo.get(key) ?? null;
       if (remembered && entryValid(remembered, list, now)) {
         return { cached: remembered, mark: list.mark } satisfies SessionLookup;
       }
       if (remembered) memo.delete(key);
       const cache = yield* openCache();
-      if (!cache) return { cached: null, mark: list.mark } satisfies SessionLookup;
+      if (!cache) {
+        return { cached: null, mark: list.mark, miss: missReason(remembered, list, now) } satisfies SessionLookup;
+      }
       const request = yield* entryRequest(key);
       const response = yield* Effect.tryPromise(() => cache.match(request)).pipe(Effect.orElseSucceed(() => undefined));
       const shared = yield* readJson<CacheEntry>(response);
@@ -409,7 +434,11 @@ export class SessionCache {
         remember(key, shared);
         return { cached: shared, mark: list.mark } satisfies SessionLookup;
       }
-      return { cached: null, mark: list.mark } satisfies SessionLookup;
+      return {
+        cached: null,
+        mark: list.mark,
+        miss: missReason(shared ?? remembered, list, now),
+      } satisfies SessionLookup;
     },
     Effect.orElseSucceed((): SessionLookup => ({ cached: null, mark: null })),
   ).bind(this);
@@ -454,14 +483,28 @@ export class SessionCache {
     function* (this: SessionCache, key: SessionCacheKey, session: CachedSession, mark: number, now: number) {
       const cachedUntil = Math.min(now + SESSION_CACHE_TTL_MS, session.expiresAt);
       if (cachedUntil <= now) return;
-      const entry: CacheEntry = { ...session, cachedUntil, readAt: now, changeMark: mark };
-      remember(key, entry);
-      const cache = yield* openCache();
-      if (!cache) return;
-      const request = yield* entryRequest(key);
-      yield* Effect.tryPromise(() => cache.put(request, cacheResponse(entry, cachedUntil - now)));
+      yield* keepEntry(key, { ...session, cachedUntil, readAt: now, changeMark: mark }, now);
     },
     (operation) => Effect.ignore(operation),
+  ).bind(this);
+
+  readonly linked = Effect.fn("SessionCache.linked")(
+    function* (
+      this: SessionCache,
+      token: { readonly tokenHash: string; readonly sessionId: string; readonly userId: string },
+      now: number,
+    ) {
+      const list = yield* this.#changes(now);
+      const cache = yield* openCache();
+      if (!list || !cache) return null;
+      const request = yield* entryRequest(`session:${token.sessionId}`);
+      const entry = yield* readJson<CacheEntry>(yield* Effect.tryPromise(() => cache.match(request)));
+      if (!entry || !entryValid(entry, list, now)) return null;
+      if (entry.tokenHash !== token.tokenHash || entry.user.id !== token.userId) return null;
+      yield* keepEntry(`token:${token.tokenHash}`, entry, now).pipe(Effect.ignore);
+      return entry;
+    },
+    Effect.orElseSucceed(() => null),
   ).bind(this);
 
   readonly forget = Effect.fn("SessionCache.forget")(
@@ -471,15 +514,23 @@ export class SessionCache {
       now: number,
     ) {
       noteLocalChanges(changed.subjects, now);
-      const keys = changed.keys ?? [];
+      const sessions = changed.subjects.filter((subject): subject is `session:${string}` =>
+        subject.startsWith("session:"),
+      );
+      const keys = [...new Set<SessionCacheKey>([...(changed.keys ?? []), ...sessions])];
       for (const key of keys) memo.delete(key);
       const cache = yield* openCache();
       if (!cache) return;
       yield* Effect.tryPromise(() => cache.delete(changesRequest())).pipe(Effect.ignore);
-      for (const key of keys) {
-        const request = yield* entryRequest(key);
-        yield* Effect.tryPromise(() => cache.delete(request)).pipe(Effect.ignore);
-      }
+      yield* Effect.forEach(
+        keys,
+        (key) =>
+          entryRequest(key).pipe(
+            Effect.flatMap((request) => Effect.tryPromise(() => cache.delete(request))),
+            Effect.ignore,
+          ),
+        { concurrency: 6, discard: true },
+      );
     },
     (operation) => Effect.ignore(operation),
   ).bind(this);

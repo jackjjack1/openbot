@@ -37,7 +37,7 @@ continue without the user.
    | Surface | Story location | Stylesheet |
    | --- | --- | --- |
    | Desktop renderer, shared UI | `src/renderer/stories/` | Global; `.storybook/preview.tsx` loads it |
-   | Public web (`apps/auth-api`) | Beside the page, in `apps/auth-api/src/components/<area>/`. For a new page, use `landing/` | Import `apps/auth-api/src/styles.css` in the story, as `DiscordConnectPage.stories.tsx` does |
+   | Public web (`apps/auth-api`) | Beside the page, in `apps/auth-api/src/components/<area>/`. For a new page, use `landing/` | Import `apps/auth-api/src/styles.css` in the story, as `MessagingConnectPage.stories.tsx` does |
 
    A pricing page, landing page, or article is public web. A dialog, panel,
    sidebar, or settings screen is desktop.

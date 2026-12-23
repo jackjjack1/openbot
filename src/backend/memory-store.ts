@@ -96,8 +96,8 @@ export class MemoryStore {
     return this.tables.limit();
   }
 
-  createManual(ownerId: string, text: string): MemoryEntry {
-    return this.save(ownerId, { text, origin: "manual", sourceTurnId: null });
+  createManual(ownerId: string, text: string, site?: string): MemoryEntry {
+    return this.save(ownerId, { text, origin: "manual", sourceTurnId: null, ...(site ? { site } : {}) });
   }
 
   duplicate(sourceOwnerId: string, targetOwnerId: string): MemoryEntry[] {

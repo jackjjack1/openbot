@@ -230,6 +230,10 @@ const STRIPED_FLAGS: Partial<Record<SiteLocale, FlagBand[]>> = {
     ["#fff", 1],
     ["#ef4135", 1],
   ]),
+  id: stripedFlag("horizontal", [
+    ["#e70011", 1],
+    ["#fff", 1],
+  ]),
   it: stripedFlag("vertical", [
     ["#009246", 1],
     ["#fff", 1],

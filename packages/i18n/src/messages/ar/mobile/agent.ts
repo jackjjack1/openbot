@@ -169,8 +169,7 @@ export const messages = {
   "mobile.agent.info.skillsUnsupported": "لا يدعم هذا المضيف المهارات. حدّث OpenBot على المضيف.",
   "mobile.agent.info.noSkills": "لا مهارات بعد.",
   "mobile.agent.info.skillsManaged": "تُدار مهارات هذا الوكيل على المضيف.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "استخدم + لإنشاء مهارة مع هذا الوكيل. أضف مهارات المتجر في OpenBot على حاسوب أو في تطبيق الويب.",
+  "mobile.agent.info.skillsAddInMarketplace": "استخدم + لإنشاء مهارة مع هذا الوكيل. أضف المهارات الأخرى من المتجر.",
   "mobile.agent.info.filesUnsupported": "لا يدعم هذا المضيف إدارة الملفات. حدّث OpenBot على المضيف.",
   "mobile.agent.info.memoryGone": "لم تعد هذه الذكرى متاحة.",
   "mobile.agent.info.routineGone": "لم تعد هذه المهمة الدورية متاحة.",
@@ -225,6 +224,8 @@ export const messages = {
   "mobile.agent.trigger.monthlyDescription": "كل شهر في يوم محدد",
   "mobile.agent.trigger.yearlyDescription": "كل سنة في تاريخ محدد",
   "mobile.agent.trigger.customDescription": "وفق جدول cron",
+  "mobile.agent.trigger.interval": "فاصل زمني",
+  "mobile.agent.trigger.intervalDescription": "على فترات زمنية ثابتة",
   "mobile.agent.trigger.webhookDescription": "عندما يتلقى هذا الـ webhook طلبًا",
   "mobile.agent.record.eventType": "نوع الحدث",
   "mobile.agent.record.eventTypePlaceholder": "build.completed",
@@ -314,6 +315,11 @@ export const messages = {
   "mobile.agent.record.lateMonthDay": "تُتخطى الأشهر التي ليس فيها اليوم {day}.",
   "mobile.agent.record.cronHint":
     "خمسة حقول: الدقيقة، والساعة، ويوم الشهر، والشهر، ويوم الأسبوع. مثلًا، يعمل 0 9 * * 1-5 في الساعة 9:00 في أيام العمل.",
+  "mobile.agent.record.intervalMinutes": "كل {amount} دقيقة",
+  "mobile.agent.record.intervalHours": "كل {amount} ساعة",
+  "mobile.agent.record.intervalDays": "كل {amount} يوم",
+  "mobile.agent.record.intervalFirstRun": "التشغيل الأول: {start}",
+  "mobile.agent.record.intervalStarted": "البداية: {start}",
   "mobile.agent.record.problem.invalidDate": "لا يحتوي هذا الشهر على هذا اليوم.",
   "mobile.agent.record.problem.cronRequired": "أدخل تعبير cron.",
   "mobile.agent.record.problem.cronTooLong": "تعبير cron طويل جدًا.",
@@ -397,6 +403,9 @@ export const messages = {
   "mobile.agent.runtime.usageLimit": "تم بلوغ حد الاستخدام",
   "mobile.agent.runtime.usageLimitWindow": "حد {window}",
   "mobile.agent.runtime.usageLimitResets": "{limit} · يُعاد التعيين {time}",
+  "mobile.agent.runtime.pendingWait":
+    "يبدأ هذا النموذج عندما ينتهي العمل الحالي للوكيل، وكذلك في السلاسل الجانبية. حتى ذلك الحين، تنتظر الرسائل الجديدة.",
+  "mobile.agent.runtime.keepCurrent": "الإبقاء على النموذج الحالي",
   "mobile.agent.access.title": "الوصول",
   "mobile.agent.access.label": "وصول الوكيل",
   "mobile.agent.access.workspace": "مساحة العمل فقط",
@@ -437,7 +446,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "عندما يبلغ {model} حد استخدامه قبل أن يبدأ {name} الكتابة، يسألك {name} عن النموذج الذي يستخدمه.",
   "mobile.agent.backupModels.introAutomatic":
-    "عندما يبلغ {model} حد الاستخدام أو حد الإنفاق، ينتقل {name} إلى أول نموذج متاح في الترتيب. وينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد قبل أن يبدأ {name} بالكتابة.",
+    "عندما يبلغ {model} حد الاستخدام أو حد الإنفاق، ينتقل {name} إلى أول نموذج متاح في الترتيب. وقد ينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد.",
   "mobile.agent.backupModels.ask": "السؤال قبل التبديل",
   "mobile.agent.backupModels.order": "الترتيب",
   "mobile.agent.backupModels.empty": "لم يُحدَّد ترتيب. يعرض {name} كل نموذج متاح.",
@@ -546,7 +555,8 @@ export const messages = {
   "mobile.agent.newChat.failedBody": "تعذّر على المضيف بدء دردشة جديدة.",
   "mobile.agent.newChat.unsupported": "لا يستطيع هذا المضيف بدء دردشة جديدة من جهاز بعيد.",
   "mobile.agent.agentNewChat.title": "الوكيل يبدأ دردشات جديدة",
-  "mobile.agent.agentNewChat.footer": "اسمح للوكيل ببدء دردشة جديدة عندما تطول دردشته. يحفظ ملاحظات أولًا.",
+  "mobile.agent.agentNewChat.footer":
+    "اسمح للوكيل ببدء دردشة جديدة عندما تطول دردشته. يحفظ ملاحظات أولًا. يمكن للوكلاء الآخرين أيضًا بدء دردشة جديدة له.",
   "mobile.agent.tables.title": "الجداول",
   "mobile.agent.tables.loading": "جارٍ تحميل الجداول…",
   "mobile.agent.tables.failed": "تعذّر تحميل الجداول.",
@@ -844,6 +854,7 @@ export const messages = {
   "mobile.agent.folders.inShared": "{folder} في المجلد المشترك، لذا يمكن لـ {agent} تغييره بالفعل",
   "mobile.agent.folders.inFolder": "{folder} في {parent}، وهو مضاف بالفعل",
   "mobile.agent.folders.protected": "لا يمكنك إضافة {folder}: يحتوي على بيانات OpenBot أو ملفات وكلاء آخرين",
+  "mobile.agent.folders.wholeDrive": "{folder} قرص كامل. أضف مجلدًا بداخله",
   "mobile.agent.folders.missing": "{folder} ليس مجلدًا على حاسوب المضيف",
   "mobile.agent.folders.limit": {
     zero: "لا يمكنك إضافة مجلدات",

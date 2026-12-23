@@ -1,5 +1,10 @@
 import { CHANNEL_CHATS_CAPABILITY, type RoutineCalendarOwner } from "@openbot/contracts/ipc";
 import {
+  decodeRoutineCalendarPage,
+  ROUTINE_CALENDAR_PAGE_ROUTE,
+  ROUTINE_CALENDAR_PAGES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
+import {
   decodeRoutineCalendarResponse,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
@@ -11,7 +16,11 @@ import {
 } from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { runTeamEffect } from "@openbot/team-client";
-import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
+import {
+  buildRoutineCalendar,
+  type RoutineCalendarSource,
+  readCalendarRecords,
+} from "@openbot/team-client/routine-calendar";
 import { type TeamApiRequest, TeamRequestError, teamAgentRoutinesApi } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import { type ScheduleSource, scheduleChange } from "../schedule/schedule-port";
@@ -71,6 +80,19 @@ export function webScheduleSource(
           )) ?? [])
         : [],
     calendar: async (input, serverId) => {
+      if (workspace.state.capabilities.includes(ROUTINE_CALENDAR_PAGES_CAPABILITY)) {
+        return runTeamEffect(
+          readCalendarRecords(input, (cursor) =>
+            call(() =>
+              hostRequest(serverId)("POST", ROUTINE_CALENDAR_PAGE_ROUTE, decodeRoutineCalendarPage, {
+                ...input,
+                kind: "records",
+                ...(cursor ? { cursor } : {}),
+              }),
+            ),
+          ).pipe(Effect.mapError((error) => error.cause)),
+        );
+      }
       const fromHost = workspace.state.capabilities.includes(ROUTINE_CALENDAR_CAPABILITY)
         ? await hostRequest(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {
             from: input.from,

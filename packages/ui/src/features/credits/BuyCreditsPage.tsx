@@ -36,7 +36,18 @@ import {
   TriangleAlert,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, Match, Show, Switch, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  onCleanup,
+  onSettled,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import { RollingPrice } from "../../rolling-price";
 import { useText } from "../../text";
 import type { BillingDetailsCalls } from "../billing/BillingDetailsFields";
@@ -237,9 +248,60 @@ function BalanceAfter(props: { target: CreditTarget; stop: CreditStop }) {
   );
 }
 
+const ACTIVE_STOP_SCALE = 1.12;
+
+function crowdedStops(trackWidth: number, widths: readonly number[], active: number): ReadonlySet<number> {
+  const last = widths.length - 1;
+  const crowded = new Set(widths.keys());
+  const shown: { start: number; end: number }[] = [];
+  for (const index of [active, 0, last, ...widths.keys()]) {
+    const width = widths[index];
+    if (width === undefined || !crowded.has(index)) continue;
+    const center = (index / Math.max(1, last)) * trackWidth;
+    const half = (width * (index === active ? ACTIVE_STOP_SCALE : 1)) / 2;
+    const start = center - half;
+    const end = center + half;
+    if (shown.some((other) => start < other.end && other.start < end)) continue;
+    shown.push({ start, end });
+    crowded.delete(index);
+  }
+  return crowded;
+}
+
+function sameStops(previous: ReadonlySet<number>, next: ReadonlySet<number>): boolean {
+  return previous.size === next.size && [...next].every((index) => previous.has(index));
+}
+
 function StopSlider(props: { index: number; currency: BillingCurrency; onChange: (index: number) => void }) {
   const { t } = useText();
   const credit = useCreditFormat();
+  const [crowded, setCrowded] = createSignal<ReadonlySet<number>>(new Set(), { equals: sameStops });
+  const labels = createMemo(() => creditStops(props.currency).map((stop) => credit.short(stop.credits)));
+  let track: HTMLDivElement | undefined;
+  const layoutWidth = (element: HTMLElement) => Number.parseFloat(getComputedStyle(element).width);
+  const measure = () => {
+    if (!track || track.clientWidth === 0) return;
+    const widths = [...track.querySelectorAll<HTMLElement>(".credit-stop-label")].map(layoutWidth);
+    setCrowded(
+      crowdedStops(
+        layoutWidth(track),
+        widths,
+        untrack(() => props.index),
+      ),
+    );
+  };
+  const observer = new ResizeObserver(measure);
+  onCleanup(() => observer.disconnect());
+  onSettled(() => {
+    if (track) observer.observe(track);
+    if (document.fonts?.status === "loading") void document.fonts.ready.then(measure);
+  });
+  createEffect(
+    () => [labels(), props.index] as const,
+    () => {
+      measure();
+    },
+  );
   return (
     <div
       class="credit-slider"
@@ -247,9 +309,11 @@ function StopSlider(props: { index: number; currency: BillingCurrency; onChange:
         "--credit-pos": position(props.index),
         "--credit-plus-at": position(CREDIT_TIER_START_INDEX.plus),
         "--credit-max-at": position(CREDIT_TIER_START_INDEX.max),
+        "--credit-stop-active-scale": ACTIVE_STOP_SCALE,
+        "--credit-stop-step": position(1),
       }}
     >
-      <div class="credit-stops" aria-hidden="true">
+      <div class="credit-stops" aria-hidden="true" ref={(element) => (track = element)}>
         <For each={creditStops(props.currency)}>
           {(stop, index) => (
             <Button
@@ -260,10 +324,11 @@ function StopSlider(props: { index: number; currency: BillingCurrency; onChange:
               data-tier={creditTier(stop)}
               data-active={index() === props.index ? "" : undefined}
               data-passed={index() < props.index ? "" : undefined}
+              data-crowded={crowded().has(index()) ? "" : undefined}
               style={{ left: position(index()) }}
               onClick={() => props.onChange(index())}
             >
-              {credit.short(stop.credits)}
+              <span class="credit-stop-label">{credit.short(stop.credits)}</span>
             </Button>
           )}
         </For>

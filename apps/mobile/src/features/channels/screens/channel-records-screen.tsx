@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { MemoryEditor, RoutineEditor } from "@/features/agents/components/agent-record-editor";
-import { useEventRoutines } from "@/features/agents/components/use-event-routines";
+import { routineQueryOptions, useEventRoutines } from "@/features/agents/components/use-event-routines";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChannels } from "@/features/channels/components/use-channels";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -34,7 +34,7 @@ export function ChannelRecordsScreen({ section }: { section: "memories" | "memor
     queryFn: () => store.memories(serverId, channelId),
   });
   const routines = useQuery({
-    ...options,
+    ...routineQueryOptions,
     enabled: available && !memorySection,
     queryKey: queryKeys.channelInfo(queryScope, serverId, channelId, "routines"),
     queryFn: () => store.routines(serverId, channelId),
@@ -45,9 +45,12 @@ export function ChannelRecordsScreen({ section }: { section: "memories" | "memor
     available && !memorySection,
     [...queryKeys.channelInfo(queryScope, serverId, channelId, "routines"), "events"],
   );
-  const onceRoutinesEnabled = available && section === "routine" && Boolean(recordId);
+  const releasedRoutine = routines.data?.find((item) => item.id === recordId);
+  const eventRoutine = eventRoutines.data?.find((item) => item.id === recordId);
+  const onceRoutinesEnabled =
+    available && section === "routine" && Boolean(recordId) && !releasedRoutine && !eventRoutine;
   const onceRoutines = useQuery({
-    ...options,
+    ...routineQueryOptions,
     enabled: onceRoutinesEnabled,
     queryKey: [...queryKeys.channelInfo(queryScope, serverId, channelId, "routines"), "once"],
     queryFn: () => store.onceRoutines(serverId, channelId),
@@ -55,15 +58,12 @@ export function ChannelRecordsScreen({ section }: { section: "memories" | "memor
   const query = memorySection ? memories : routines;
   const target = { id: channelId, serverId };
   const memory = memories.data?.find((item) => item.id === recordId);
-  const releasedRoutine = routines.data?.find((item) => item.id === recordId);
-  const eventRoutine = eventRoutines.data?.find((item) => item.id === recordId);
-  const onceNeeded = onceRoutinesEnabled && !releasedRoutine && !eventRoutine;
   const routine =
     releasedRoutine ?? (onceRoutinesEnabled ? onceRoutines.data?.find((item) => item.id === recordId) : undefined);
   const recordsPending =
-    query.isPending || (eventsEnabled && eventRoutines.isPending) || (onceNeeded && onceRoutines.isPending);
+    query.isPending || (eventsEnabled && eventRoutines.isPending) || (onceRoutinesEnabled && onceRoutines.isPending);
   const recordsError = query.isError || (eventsEnabled && eventRoutines.isError);
-  const onceFailed = onceNeeded && onceRoutines.isError && !routine;
+  const onceFailed = onceRoutinesEnabled && onceRoutines.isError && !routine;
   const allRoutines = [...(routines.data ?? []), ...webhookRoutines];
   return (
     <SettingsContent>

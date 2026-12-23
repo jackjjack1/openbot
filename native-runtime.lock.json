@@ -241,33 +241,33 @@
   },
   "cuaDriver": {
     "repository": "https://github.com/trycua/cua",
-    "tag": "cua-driver-rs-v0.73.7",
-    "version": "0.73.7",
+    "tag": "cua-driver-rs-v0.78.0",
+    "version": "0.78.0",
     "license": "MIT",
     "licenseSha256": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
     "artifacts": {
       "darwin-arm64": {
-        "asset": "cua-driver-rs-0.73.7-darwin-universal-binary.tar.gz",
-        "assetSha256": "5a20e20d1decb87a411edbc9bacc5da3496761abd09033a50fba56fe5876c9b9",
-        "downloadBytes": 45072107,
+        "asset": "cua-driver-rs-0.78.0-darwin-universal-binary.tar.gz",
+        "assetSha256": "efafb502ad8ce6925eedf49ce375eb626673ca2716e9d69fedb8f2c164a24d26",
+        "downloadBytes": 46341402,
         "files": {
-          "cua-driver": "3bca0ed6c628c17e58d0d4fdb14b9a73defdc573994da4aac02513b80e773b05"
+          "cua-driver": "f493c311b4f4c4a82635865ce8831d5c550eb04591264559f2a6aa28c4ec390a"
         }
       },
       "darwin-x64": {
-        "asset": "cua-driver-rs-0.73.7-darwin-universal-binary.tar.gz",
-        "assetSha256": "5a20e20d1decb87a411edbc9bacc5da3496761abd09033a50fba56fe5876c9b9",
-        "downloadBytes": 45072107,
+        "asset": "cua-driver-rs-0.78.0-darwin-universal-binary.tar.gz",
+        "assetSha256": "efafb502ad8ce6925eedf49ce375eb626673ca2716e9d69fedb8f2c164a24d26",
+        "downloadBytes": 46341402,
         "files": {
-          "cua-driver": "3bca0ed6c628c17e58d0d4fdb14b9a73defdc573994da4aac02513b80e773b05"
+          "cua-driver": "f493c311b4f4c4a82635865ce8831d5c550eb04591264559f2a6aa28c4ec390a"
         }
       },
       "linux-x64": {
-        "asset": "cua-driver-rs-0.73.7-linux-x86_64-binary.tar.gz",
-        "assetSha256": "dd1fe766084961b7b13117b87321d7fc501ace870eb2d50330ef94921ba1081e",
-        "downloadBytes": 30943130,
+        "asset": "cua-driver-rs-0.78.0-linux-x86_64-binary.tar.gz",
+        "assetSha256": "c8ae7c3c0214aac1e62a3359b42dde22d3592e1ba0befa24258f3fe21ca37888",
+        "downloadBytes": 31586561,
         "files": {
-          "cua-driver": "e27a60e854946d242adb176f249929ba142d81dfbfeb434aee0248927b50cd25",
+          "cua-driver": "951a1546233be3fefd01f4711ba7705ac195648c48e807c73b337d311864d934",
           "wayland-helper/install.sh": "1f36c163562d8d7a3a711e69625adc33895a511a1ca0f2bb8f516c3aca0906fb",
           "wayland-helper/README.md": "d103e815bd456130fc13f59b1d1a936fe46638d5bf610b5854c8c9f2a100559f",
           "wayland-helper/winrects@cua/metadata.json": "6714ce491a37d8762511ff2c56fb21ec3948b83a03f211e5356574c85aacbfde",
@@ -275,11 +275,11 @@
         }
       },
       "linux-arm64": {
-        "asset": "cua-driver-rs-0.73.7-linux-arm64-binary.tar.gz",
-        "assetSha256": "78fb9aa5808d9957a5d2fa1f6d65bd490ca1a724806760a71d38c51afd26d680",
-        "downloadBytes": 28835422,
+        "asset": "cua-driver-rs-0.78.0-linux-arm64-binary.tar.gz",
+        "assetSha256": "0b9a591bda3c0cc1747c5690110e4aafd774deb9fa77dcdefbac6b7a9b1cbb6d",
+        "downloadBytes": 29434678,
         "files": {
-          "cua-driver": "9e296f0996c66161cf81fd17ef55050de02f7447de01401c0f4a878d501680df",
+          "cua-driver": "52ed40aaee35637e316f68ce5c4b9debf5ccaebe2a0302869ddd6c65de533ee6",
           "wayland-helper/install.sh": "1f36c163562d8d7a3a711e69625adc33895a511a1ca0f2bb8f516c3aca0906fb",
           "wayland-helper/README.md": "d103e815bd456130fc13f59b1d1a936fe46638d5bf610b5854c8c9f2a100559f",
           "wayland-helper/winrects@cua/metadata.json": "6714ce491a37d8762511ff2c56fb21ec3948b83a03f211e5356574c85aacbfde",
@@ -287,11 +287,11 @@
         }
       },
       "win32-x64": {
-        "asset": "cua-driver-rs-0.73.7-windows-x86_64-binary.zip",
-        "assetSha256": "6c631eabe1504c613d16567a2df245c441a7f37f11ca7818416e5085f9b2d8c3",
-        "downloadBytes": 33202254,
+        "asset": "cua-driver-rs-0.78.0-windows-x86_64-binary.zip",
+        "assetSha256": "905f6b643f97ce0398e5193cf16018a88119ad081eb2a47c357488cb95b8a540",
+        "downloadBytes": 33925631,
         "files": {
-          "cua-driver.exe": "343d6e7667e2851e3c914c43bbdc9589220c9369e686665595c49f868e185042"
+          "cua-driver.exe": "c9bd3b0d9530a8145b4189c57aae84a8ce39d1544d398b6e7a67c52302d20e2a"
         }
       }
     }
@@ -409,58 +409,59 @@
   "bun": {
     "registry": "https://registry.npmjs.org",
     "repository": "https://github.com/oven-sh/bun",
-    "version": "1.4.5",
-    "tag": "bun-v1.4.5",
+    "version": "1.5.0",
+    "tag": "bun-v1.5.0",
     "license": "MIT",
-    "licenseSha256": "362fe32c954ec829240bd7429c53d705eef08c6bfa45ffc2d02005f857cba4dd",
+    "licenseSha256": "16f24303cf09bbea532339982d76693e126fc8baa86238279419fa86926eb1ff",
     "artifacts": {
       "darwin-arm64": {
         "package": "@oven/bun-darwin-aarch64",
-        "asset": "bun-darwin-aarch64-1.4.5.tgz",
-        "assetSha256": "88c398ee13212e8b189119a2bddc7d240ae4f1252c1d0ae2ac1fd44c921fdcb1",
-        "binarySha256": "e2984124f1514e1e6bbda20adedbf07a02c443c6a5828853a15c7c7abf78e19f",
-        "downloadBytes": 41036588,
-        "installedBytes": 190000000,
+        "asset": "bun-darwin-aarch64-1.5.0.tgz",
+        "assetSha256": "e3d35bfaf0357970b42e86afecd4d7fce02a9be7e3b3434de5de71fec75f2f9e",
+        "binarySha256": "1a41a4c12c8d5ea97ae760da50fdd914a8c912214ac12581026530f75f3a3a00",
+        "downloadBytes": 69942965,
+        "installedBytes": 300000000,
         "executable": "bun"
       },
       "darwin-x64": {
         "package": "@oven/bun-darwin-x64-baseline",
-        "asset": "bun-darwin-x64-baseline-1.4.5.tgz",
-        "assetSha256": "477144886f6cb00238da93e805b225cc85a8933a1d6da895234794dd28aab6b1",
-        "binarySha256": "88f97645b270aef20f9f9442f1658461cab3e7128e658af4615144e3396f084a",
-        "downloadBytes": 43925447,
-        "installedBytes": 210000000,
+        "asset": "bun-darwin-x64-baseline-1.5.0.tgz",
+        "assetSha256": "5cd7b0d3286699928dc1e57211121776c3ea03156df9571ba7f2728db22bb135",
+        "binarySha256": "c446966a6e02f8c630c70668432c847c5a2e1638d0495bcd29ba48db4debba5d",
+        "downloadBytes": 73485434,
+        "installedBytes": 320000000,
         "executable": "bun"
       },
       "linux-x64": {
         "package": "@oven/bun-linux-x64-baseline",
-        "asset": "bun-linux-x64-baseline-1.4.5.tgz",
-        "assetSha256": "c18ff4130882eaa8209f0b3e66a202abd1e07a137f38a254d0b7431bc6a03827",
-        "binarySha256": "f05d28a3862f4b84395c7fa32480b835dd47482e80b7e7a49a115227f0c06083",
-        "downloadBytes": 51946584,
-        "installedBytes": 230000000,
+        "asset": "bun-linux-x64-baseline-1.5.0.tgz",
+        "assetSha256": "a0b31e75f53d4793fbdf76a8a3f9a7aba03a00e1857b0829e0f1f566df34973e",
+        "binarySha256": "323303f7f3d43ff465f76d452a6a3a4a95c1493f76a4441b3f819f9a4e197f63",
+        "downloadBytes": 80756487,
+        "installedBytes": 340000000,
         "executable": "bun"
       },
       "linux-arm64": {
         "package": "@oven/bun-linux-aarch64",
-        "asset": "bun-linux-aarch64-1.4.5.tgz",
-        "assetSha256": "c3cd56594c9d5d025df87f77c68ad4699a49b52551f0f3232be6f727533fe08c",
-        "binarySha256": "04778f1f42399a69d086853e9c7af4acf574b2f21a43d0dc673853d8b84a2923",
-        "downloadBytes": 52595012,
-        "installedBytes": 230000000,
+        "asset": "bun-linux-aarch64-1.5.0.tgz",
+        "assetSha256": "ede5afe3192cab3d7cfcb808735136e214ee831e062695aeabec5c056aed9a28",
+        "binarySha256": "7f88e16aa5cf5a683d25b6896d10f1c9bd3d3c060055f668c309904da4d04a29",
+        "downloadBytes": 78587166,
+        "installedBytes": 300000000,
         "executable": "bun"
       },
       "win32-x64": {
         "package": "@oven/bun-windows-x64-baseline",
-        "asset": "bun-windows-x64-baseline-1.4.5.tgz",
-        "assetSha256": "a1ff85b3016f55d7bf28cc12284fc7d445f3e2601211a898d7c6b33e07b2e0e8",
-        "binarySha256": "e06ad0864463c68892ae71a2a64af7eae1585cac5dd9b80bc042f45605587cb1",
-        "downloadBytes": 55298167,
-        "installedBytes": 250000000,
+        "asset": "bun-windows-x64-baseline-1.5.0.tgz",
+        "assetSha256": "ecdaed787540f1a5a0de97f00c6b020ffccbd1df645adc0d0c3a03b88cbceeee",
+        "binarySha256": "19c7f6a954e07af88d7bd7dbdbef6fc8f77a361a2dbd0d11d96f45cb45d0734e",
+        "downloadBytes": 82875909,
+        "installedBytes": 350000000,
         "executable": "bun.exe"
       }
     }
   },
+
   "antigravity": {
     "version": "1.5.4",
     "license": "Proprietary",

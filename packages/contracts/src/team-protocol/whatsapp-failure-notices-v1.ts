@@ -17,6 +17,7 @@ const noticeFields = {
     "es",
     "fr",
     "he",
+    "id",
     "it",
     "ja",
     "ko",

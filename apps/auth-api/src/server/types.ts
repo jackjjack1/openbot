@@ -11,6 +11,7 @@ import type { HostCopySink } from "./host-copy-sink-object";
 import { hostD1Main } from "./host-d1";
 import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
+import { observedObjectBindings } from "./observed-objects";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
 import type { TruthCounterSink } from "./truth-counter-sink-object";
 
@@ -48,6 +49,7 @@ export interface WorkerBindings {
   LIVE_ACTIVITY_RATE_LIMITER?: RateLimit;
   FEEDBACK_RATE_LIMITER?: RateLimit;
   WATCH_TICKET_RATE_LIMITER?: RateLimit;
+  EXTENSION_TICKET_RATE_LIMITER?: RateLimit;
   AUTH_IP_RATE_LIMITER?: RateLimit;
   AUTH_TICKET_IP_RATE_LIMITER?: RateLimit;
   CONTACT_IP_RATE_LIMITER?: RateLimit;
@@ -248,7 +250,7 @@ export function requireWorkerBindings(value: unknown): WorkerBindings {
   }
   const known = observedBindings.get(value);
   if (known) return known;
-  const observed = { ...value, DB: hostD1Main({ ...value, DB: observedD1(value.DB) }) };
+  const observed = observedObjectBindings({ ...value, DB: hostD1Main({ ...value, DB: observedD1(value.DB) }) });
   observedBindings.set(value, observed);
   return observed;
 }
@@ -343,7 +345,7 @@ export interface EmailChallengeRecord {
   deliveryState: EmailChallengeDeliveryState;
 }
 
-export type SessionReads = "replica" | "primary" | "strict";
+export type SessionReads = "replica" | "primary" | "fresh" | "strict";
 
 export interface AuthRepository {
   listAccountSessions(

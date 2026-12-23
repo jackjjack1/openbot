@@ -124,7 +124,6 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     const request = takeover();
     if (request?.secret) return { kind: "secret", request };
     if (request) return { kind: "activity", control: "request" };
-    if (adapterProps.tab?.userControl) return { kind: "activity", control: "user" };
     const approvalCard = approval();
     if (approvalCard) return approvalCard;
     const asked = question();
@@ -132,10 +131,11 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     if (asked) {
       const id = `prompt:${asked.prompt.requestId}`;
       const body = asked.prompt.questions.map((entry) => entry.question).join("\n\n");
-      return dismissedReplies().has(id)
-        ? null
-        : { kind: "reply", id, body, question: true, answerInChat: asked.first === undefined };
+      if (!dismissedReplies().has(id))
+        return { kind: "reply", id, body, question: true, answerInChat: asked.first === undefined };
     }
+    if (adapterProps.tab?.userControl) return { kind: "activity", control: "user" };
+    if (asked) return null;
     const session = control();
     if (session?.phase === "acting") {
       return { kind: "activity", control: "agent", label: t(browserActionLabel(session)) };

@@ -313,6 +313,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot มองไม่เห็น {repository} บน GitHub",
   "mobile.workflow.github.alert.readOnly": "OpenBot ไม่สามารถเปลี่ยน issue และ pull request ใน {repository} ได้",
   "mobile.workflow.github.alert.eventsOff": "GitHub ยังไม่ส่งเหตุการณ์จาก {repository}",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot ไม่ได้รับเหตุการณ์จาก {repository} ในขณะนี้ เหตุการณ์ใหม่จะไม่เริ่มการรันจนกว่าจะเชื่อมต่อได้อีกครั้ง",
   "mobile.workflow.github.alert.noEvent": "ทริกเกอร์ไม่ใช่เหตุการณ์ GitHub เลือกรีโพสิทอรี และใช้หมายเลขจากอินพุต",
   "mobile.workflow.github.alert.pullRequestOnly": "{action} ใช้ได้กับ pull request เท่านั้น ทริกเกอร์เริ่มจาก issue",
   "mobile.workflow.github.runLastEvent": "รันด้วยเหตุการณ์ล่าสุด",
@@ -405,6 +407,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "มีการกล่าวถึง OpenBot",
   "mobile.workflow.telegram.text": "ข้อความมีคำว่า",
   "mobile.workflow.telegram.anyText": "ข้อความใดก็ได้",
+  "mobile.workflow.telegram.directChatText": "ในแชทส่วนตัวกับบอท ข้อความที่มีข้อความนี้จะเริ่มเวิร์กโฟลว์",
+  "mobile.workflow.telegram.directChatNoText": "หากต้องการเริ่มเวิร์กโฟลว์จากแชทส่วนตัวกับบอท ให้เพิ่มข้อความด้านบน",
   "mobile.workflow.telegram.on": "บน",
   "mobile.workflow.telegram.sameMessage": "ข้อความเดียวกัน",
   "mobile.workflow.telegram.action": "การดำเนินการ",

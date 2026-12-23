@@ -378,7 +378,6 @@ function OwnerChangeDialog(props: {
   submitLabel: string;
   canSave: boolean;
   sign: boolean;
-  focusSearch?: boolean | undefined;
   actions: NearWalletActions;
   run: ReturnType<typeof createNearRun>;
   onClose: () => void;
@@ -420,7 +419,6 @@ function OwnerChangeDialog(props: {
   return (
     <NearWalletDialog
       title={props.title}
-      focusSearch={props.focusSearch}
       busy={props.run.busy() && !props.sign}
       onClose={props.onClose}
       onSubmit={props.onSave}

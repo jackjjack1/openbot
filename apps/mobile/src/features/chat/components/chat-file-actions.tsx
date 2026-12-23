@@ -20,6 +20,7 @@ import { mediaFile, messageFileCopy, writeMediaFile } from "./use-media-file";
 export interface OpenMessageFile {
   code: (text: string) => (() => void) | null;
   link: (href: string) => (() => void) | null;
+  image: (href: string) => (() => void) | null;
 }
 
 export const ChatFileActionsContext = createContext<OpenMessageFile | undefined>(undefined);
@@ -77,6 +78,19 @@ async function localMessageFile(
   return { uri: copy.uri, name: data.name, mimeType, size: copy.size };
 }
 
+async function foundMessageFile(
+  serverId: string,
+  targets: readonly (MessageFileTarget | null)[],
+  findWorkspacePath: WorkspaceActions["findWorkspacePath"],
+): Promise<MessageFileTarget | null> {
+  for (const target of targets) {
+    if (target?.kind !== "workspace") continue;
+    const path = await findWorkspacePath(serverId, target.agentId, target.path).catch(() => null);
+    if (path !== null) return { ...target, path };
+  }
+  return null;
+}
+
 async function localAttachment(
   serverId: string,
   attachment: AttachmentSummary,
@@ -100,7 +114,7 @@ async function localAttachment(
 }
 
 export function useMessageFileOpener(serverId: string) {
-  const { downloadMessageFile, downloadAttachment } = useMobileWorkspaceActions();
+  const { downloadMessageFile, downloadAttachment, findWorkspacePath } = useMobileWorkspaceActions();
   const remoteContent = useRemoteChatContent(serverId);
   const { t, format, sourceText } = useText();
   const [image, setImage] = useState<LocalFile | null>(null);
@@ -119,9 +133,12 @@ export function useMessageFileOpener(serverId: string) {
       try {
         const file = attachment
           ? await localAttachment(serverId, attachment, downloadAttachment)
-          : await localMessageFile(serverId, target, written, downloadMessageFile).catch((error: unknown) => {
-              if (!missingFileAttachment || !refusedFor(error, MISSING_FILE_REFUSALS)) throw error;
-              return localAttachment(serverId, missingFileAttachment, downloadAttachment);
+          : await localMessageFile(serverId, target, written, downloadMessageFile).catch(async (error: unknown) => {
+              if (!refusedFor(error, MISSING_FILE_REFUSALS)) throw error;
+              if (missingFileAttachment) return localAttachment(serverId, missingFileAttachment, downloadAttachment);
+              const found = await foundMessageFile(serverId, [target, written], findWorkspacePath);
+              if (!found) throw error;
+              return localMessageFile(serverId, found, null, downloadMessageFile);
             });
         const kind = attachmentPreviewKind(file);
         if (file.mimeType.startsWith("image/")) setImage(file);
@@ -137,7 +154,7 @@ export function useMessageFileOpener(serverId: string) {
         opening.current = false;
       }
     },
-    [downloadMessageFile, downloadAttachment, serverId, sourceText, t, remoteContent],
+    [downloadMessageFile, downloadAttachment, findWorkspacePath, serverId, sourceText, t, remoteContent],
   );
 
   const sheet = (

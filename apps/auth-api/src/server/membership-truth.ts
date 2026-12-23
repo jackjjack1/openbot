@@ -4,7 +4,7 @@ import type { HostState } from "./host-state-object";
 import type { HostTruthMembersAnswer, HostTruthMembershipAnswer } from "./host-truth-object";
 import { primaryD1 } from "./observed-d1";
 import { locationTruthAnswerCache, type TruthAnswerCache } from "./truth-answer-cache";
-import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, type TruthCounterBindings, truthCounterSink } from "./truth-counters";
+import { countTruthLater, type TruthCounterBindings } from "./truth-counters";
 
 type MembershipTruthMode = "compare" | "read";
 
@@ -69,7 +69,6 @@ interface PrimaryMembership {
 const MEMBERSHIP_ANSWER_MAX_AGE_MS = 60_000;
 const NEW_ROW_MS = 60_000;
 const OBJECT_CALL_LIMIT = "2 seconds";
-const COUNT_FLUSH_MS = 300_000;
 
 const UNAVAILABLE: MembershipTruthAnswer = { state: "unavailable" };
 
@@ -86,26 +85,9 @@ const decodeCached = Schema.decodeUnknownOption(
 
 const sharedCache = locationTruthAnswerCache();
 
-const pendingCounts: { readonly counts: Map<string, number>; flushedAt: number | null } = {
-  counts: new Map<string, number>(),
-  flushedAt: null,
-};
-
 function membershipTruthMode(value: string | undefined): MembershipTruthMode | null {
   const mode = value?.trim();
   return mode === "compare" || mode === "read" ? mode : null;
-}
-
-function flushCounts(bindings: TruthCounterBindings, database: D1Database, now: number): Effect.Effect<void> {
-  if (pendingCounts.counts.size === 0) return Effect.void;
-  const counts = Object.fromEntries(pendingCounts.counts);
-  pendingCounts.counts.clear();
-  pendingCounts.flushedAt = now;
-  return sendTruthCounts(bindings, database, "host", now, counts).pipe(
-    Effect.flatMap((counted) =>
-      counted ? Effect.void : Effect.sync(() => console.error("Membership truth counters could not be written.")),
-    ),
-  );
 }
 
 function countLater(
@@ -114,17 +96,7 @@ function countLater(
   now: number,
   kind: string,
 ): Effect.Effect<void> {
-  pendingCounts.flushedAt ??= now;
-  pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  const flushMs = truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : COUNT_FLUSH_MS;
-  return now - pendingCounts.flushedAt >= flushMs ? flushCounts(bindings, database, now) : Effect.void;
-}
-
-export function flushMembershipTruthCounts(
-  bindings: Pick<MembershipTruthBindings, "DB" | "TRUTH_COUNTERS" | "TRUTH_COUNTER_SINK">,
-  now: number,
-): Effect.Effect<void> {
-  return flushCounts(bindings, bindings.DB, now);
+  return countTruthLater(bindings, database, "host", now, [kind]);
 }
 
 function objectCall<Answer>(call: () => Promise<Answer>): Effect.Effect<ObjectReply<Answer>> {

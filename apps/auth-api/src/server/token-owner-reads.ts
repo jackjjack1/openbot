@@ -13,6 +13,7 @@ interface TokenOwnerReadsBindings {
 interface SessionAnswers {
   readonly source: SessionTruth["source"];
   readonly answer: (input: Parameters<SessionTruth["answer"]>[0]) => Effect.Effect<object | null, object>;
+  readonly count: SessionTruth["count"];
 }
 
 interface TokenRow {
@@ -60,6 +61,7 @@ const objectOwner = Effect.fn("TokenOwnerReads.objectOwner")(function* (
 ) {
   const owner = yield* sessionTokenOwner(database, "auth", tokenHash, sharing);
   if (!owner) return { tokenHash, userId: null };
+  truth.count("answer.owner", now);
   const valid = yield* truth.answer({
     userId: owner.userId,
     sessionId: owner.sessionId,

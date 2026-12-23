@@ -104,21 +104,13 @@ function previousShownMessageId(db: DatabaseSync, threadId: string, messageId: s
 
 function scrubDeletedMessageEvents(db: DatabaseSync, threadId: string, messageId: string): void {
   const needle = JSON.stringify(messageId).slice(1, -1);
-  const rows = databaseRows(
-    db
-      .prepare(
-        `SELECT sequence, payload_json FROM orchestration_events
-         WHERE aggregate_type = 'thread' AND aggregate_id = ? AND instr(payload_json, ?) > 0`,
-      )
-      .all(threadId, needle),
+  scrubMessages(
+    db,
+    "orchestration_events",
+    "aggregate_type = 'thread' AND aggregate_id = ? AND instr(payload_json, ?) > 0",
+    [threadId, needle],
+    (value) => isDynamicRecord(value) && isString(value.id) && value.id === messageId,
   );
-  const update = db.prepare("UPDATE orchestration_events SET payload_json = ? WHERE sequence = ?");
-  const isDeleted = (value: unknown) => isDynamicRecord(value) && isString(value.id) && value.id === messageId;
-  for (const row of rows) {
-    const payload = databaseRow(JSON.parse(requiredStringColumn(row, "payload_json")));
-    const scrubbed = payload ? scrubbedPayload(payload, isDeleted) : null;
-    if (scrubbed) update.run(JSON.stringify(scrubbed), requiredNumberColumn(row, "sequence"));
-  }
 }
 
 export function recordDeletedThreadHistory(db: DatabaseSync, threadId: string, deletedAt: string): void {
@@ -129,31 +121,34 @@ export function recordDeletedThreadHistory(db: DatabaseSync, threadId: string, d
   unpinThreadHistory(db, threadId);
   db.prepare("UPDATE projection_thread_reads SET through_message_id = NULL WHERE thread_id = ?").run(threadId);
   db.prepare("UPDATE projection_thread_read_baselines SET through_message_id = NULL WHERE thread_id = ?").run(threadId);
-  scrubAllMessages(db, "orchestration_events", "aggregate_type = 'thread' AND aggregate_id = ?", threadId);
-  scrubAllMessages(db, "projection_thread_activities", "thread_id = ?", threadId);
+  const holdsMessages = `(instr(payload_json, 'Message') > 0 OR instr(payload_json, '"snapshot"') > 0)`;
+  const isMessage = (value: unknown) => isDynamicRecord(value) && isString(value.id);
+  scrubMessages(
+    db,
+    "orchestration_events",
+    `aggregate_type = 'thread' AND aggregate_id = ? AND ${holdsMessages}`,
+    [threadId],
+    isMessage,
+  );
+  scrubMessages(db, "projection_thread_activities", `thread_id = ? AND ${holdsMessages}`, [threadId], isMessage);
 }
 
-function scrubAllMessages(
+function scrubMessages(
   db: DatabaseSync,
   table: "orchestration_events" | "projection_thread_activities",
   where: string,
-  threadId: string,
+  parameters: readonly string[],
+  isDeleted: (value: unknown) => boolean,
 ): void {
   const rowIds = databaseRows(
-    db
-      .prepare(
-        `SELECT rowid AS row_key FROM ${table}
-         WHERE ${where} AND (instr(payload_json, 'Message') > 0 OR instr(payload_json, '"snapshot"') > 0)`,
-      )
-      .all(threadId),
+    db.prepare(`SELECT rowid AS row_key FROM ${table} WHERE ${where}`).all(...parameters),
   ).map((row) => requiredNumberColumn(row, "row_key"));
   const read = db.prepare(`SELECT payload_json FROM ${table} WHERE rowid = ?`);
   const update = db.prepare(`UPDATE ${table} SET payload_json = ? WHERE rowid = ?`);
-  const isMessage = (value: unknown) => isDynamicRecord(value) && isString(value.id);
   for (const rowKey of rowIds) {
     const row = databaseRow(read.get(rowKey));
     const payload = row ? databaseRow(JSON.parse(requiredStringColumn(row, "payload_json"))) : null;
-    const scrubbed = payload ? scrubbedPayload(payload, isMessage) : null;
+    const scrubbed = payload ? scrubbedPayload(payload, isDeleted) : null;
     if (scrubbed) update.run(JSON.stringify(scrubbed), rowKey);
   }
 }

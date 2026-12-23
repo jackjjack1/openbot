@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import { isDynamicRecord, type DynamicRecord as RpcRecord } from "@openbot/contracts/runtime-values";
 
 const sessionFile = join(process.env.FAKE_DIR ?? process.cwd(), `pi-${process.pid}.jsonl`);
+const QUEUE_THAT_REFUSES_CLEAR = "hold and refuse the clear";
 let streaming = false;
 let queue: string[] = [];
 
@@ -59,12 +60,15 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
   },
   clear_queue: (command) => {
     log({ event: "clear_queue", steering: queue.join(", ") });
+    if (queue.includes(QUEUE_THAT_REFUSES_CLEAR)) return refuse(command, "Pi refused to clear the queue.");
     answer(command, { steering: queue, followUp: [] });
     queue = [];
   },
   abort: (command) => {
     log({ event: "abort" });
     answer(command);
+    queue = [];
+    if (streaming) settle("aborted");
   },
 };
 

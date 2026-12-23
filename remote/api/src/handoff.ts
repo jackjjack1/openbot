@@ -171,7 +171,8 @@ export class SignalHandoff {
     isOld: () => this.#role === "new",
     forwarded: (request) => this.#forwarded(request),
     address: (request) => (this.#forwarded(request) ? request.headers.get(ADDRESS_HEADER) : null),
-    forward: (request, body, remoteAddress) => this.#forward(request, body, remoteAddress),
+    forward: (request, body, remoteAddress, timeoutMilliseconds) =>
+      this.#forward(request, body, remoteAddress, timeoutMilliseconds),
     authEvent: (body) => this.#post("/handoff/auth-event", body, SYNC_TIMEOUT_MILLISECONDS).then(okAnswer),
     discordCall: (contentType, body) => this.#discordCall(contentType, body),
   };
@@ -318,6 +319,7 @@ export class SignalHandoff {
     request: Request,
     body: Uint8Array<ArrayBuffer>,
     remoteAddress: string | undefined,
+    timeoutMilliseconds = FORWARD_TIMEOUT_MILLISECONDS,
   ): Promise<Response | null> {
     if (this.#role === null) return null;
     const url = new URL(request.url);
@@ -329,7 +331,7 @@ export class SignalHandoff {
     }
     headers.set(TARGET_HEADER, `${url.pathname}${url.search}`);
     if (remoteAddress) headers.set(ADDRESS_HEADER, remoteAddress);
-    const answer = await this.#request("/handoff/forward", body, FORWARD_TIMEOUT_MILLISECONDS, headers);
+    const answer = await this.#request("/handoff/forward", body, timeoutMilliseconds, headers);
     if (typeof answer === "string") return null;
     if (answer.headers.get(HANDOFF_NOT_HELD_HEADER) === HANDOFF_NOT_HELD) {
       await answer.body?.cancel();

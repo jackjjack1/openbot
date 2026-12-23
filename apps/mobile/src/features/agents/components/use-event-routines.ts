@@ -5,14 +5,14 @@ import {
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
 
+export const routineQueryOptions = { staleTime: 15_000, gcTime: 0, retry: false } as const;
+
 export function useEventRoutines(owner: EventRoutineOwner, serverId: string, enabled: boolean, queryKey: QueryKey) {
   const workspace = useMobileWorkspaceActions();
   const eventsEnabled = useMobileWorkspaceSelector((current) => enabled && current.canManageEvents(serverId));
   const eventRoutines = useQuery({
     enabled: eventsEnabled,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
+    ...routineQueryOptions,
     queryKey,
     queryFn: () => workspace.listEventRoutines(owner, serverId),
   });

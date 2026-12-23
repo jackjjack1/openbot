@@ -15,10 +15,14 @@ import { BROWSER_EGRESS_CHANNEL } from "@openbot/contracts/team-protocol/browser
 import { TEAM_PROTOCOL_V2_CHANNELS } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import {
+  expectRemoteDescription,
+  queueEarlyIceCandidate,
+  takeEarlyIceCandidates,
+} from "@openbot/team-client/ice-candidates";
+import {
   type IceCandidateTally,
   iceCandidateRoute,
   isPrivateHostCandidate,
-  onlyPrivateHostCandidates,
   tallyIceCandidates,
 } from "@openbot/team-client/ice-diagnostics";
 import {
@@ -159,9 +163,7 @@ const SIGNAL_HOLD_SPREAD_MS = 5_000;
 export const CLIENT_RECONFIRM_MS = SIGNAL_CLIENT_RECONNECT_GRACE_MS + 60_000;
 
 const peers = new Map<string, PeerState>();
-const remoteCandidateLines = new WeakMap<RTCPeerConnection, string[]>();
-const MAX_CANDIDATES_BEFORE_OFFER = 64;
-const candidatesBeforeOffer = new WeakMap<RTCPeerConnection, RTCIceCandidateInit[]>();
+const remoteCandidateCounts = new WeakMap<RTCPeerConnection, { count: number; privateOnly: boolean }>();
 const connectedPeers = new WeakSet<RTCPeerConnection>();
 const reportedIceFailures = new WeakSet<RTCPeerConnection>();
 let signalRetryAt = 0;
@@ -694,7 +696,8 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
     message.type === "telegram-delivery" ||
     message.type === "telegram-call-result" ||
     message.type === "queued-delivery" ||
-    message.type === "watch-delivery"
+    message.type === "watch-delivery" ||
+    message.type === "mcp-delivery"
   )
     return;
   if (message.type === "host-waiting") {
@@ -799,7 +802,6 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
         bundlePolicy: "max-bundle",
         iceTransportPolicy: client.iceTransportPolicy,
       });
-      post({ type: "ice-servers", peerId: client.id, iceServers: usableIceServers(client) });
     }
     if (state.peerConnection)
       state.peerConnection.setConfiguration({
@@ -867,7 +869,8 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
     }
     if (client.connectionId !== message.connectionId) {
       if (!client.transport) closeRelay(client);
-      if (client.peerConnection) candidatesBeforeOffer.delete(client.peerConnection);
+      if (client.peerConnection && !client.peerConnection.remoteDescription)
+        expectRemoteDescription(client.peerConnection);
     }
     client.connectionId = message.connectionId;
     if (!client.transport) client.relayPending = message.teamRelay === true;
@@ -943,19 +946,11 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       dropConnection(state);
       return;
     }
-    await connection.setRemoteDescription({
+    const applied = await applyRemoteDescription(state, connection, {
       type: "offer",
       sdp: state.privateNetwork ? privateNetworkSdp(message.sdp) : message.sdp,
     });
-    if (state.closed || state.peerConnection !== connection) return;
-    const pending = candidatesBeforeOffer.get(connection);
-    if (pending) {
-      candidatesBeforeOffer.delete(connection);
-      for (const candidate of pending) {
-        await connection.addIceCandidate(candidate);
-        if (state.closed || state.peerConnection !== connection) return;
-      }
-    }
+    if (!applied) return;
     const answer = await connection.createAnswer();
     if (state.closed || state.peerConnection !== connection) return;
     await connection.setLocalDescription(answer);
@@ -968,12 +963,14 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       sdp: state.privateNetwork ? privateNetworkSdp(requiredDescriptionSdp(answer)) : requiredDescriptionSdp(answer),
     });
   } else if (message.type === "answer") {
-    const previousFingerprint = sdpFingerprint(state.peerConnection?.remoteDescription?.sdp);
+    const connection = state.peerConnection;
+    if (!connection) return;
+    const previousFingerprint = sdpFingerprint(connection.remoteDescription?.sdp);
     if (previousFingerprint && sdpFingerprint(message.sdp) !== previousFingerprint) {
       dropConnection(state);
       return;
     }
-    await state.peerConnection?.setRemoteDescription({ type: "answer", sdp: message.sdp });
+    if (!(await applyRemoteDescription(state, connection, { type: "answer", sdp: message.sdp }))) return;
     countRemoteCandidates(state, sdpCandidateLines(message.sdp));
   } else if (message.type === "ice-candidate") {
     countRemoteCandidates(state, [message.candidate]);
@@ -985,17 +982,25 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       sdpMid: message.sdpMid,
       sdpMLineIndex: message.sdpMLineIndex,
     };
-    if (state.role === "host" && !connection.remoteDescription) {
-      const pending = candidatesBeforeOffer.get(connection) ?? [];
-      if (pending.length >= MAX_CANDIDATES_BEFORE_OFFER) return;
-      pending.push(candidate);
-      candidatesBeforeOffer.set(connection, pending);
-      return;
-    }
+    if (queueEarlyIceCandidate(connection, candidate)) return;
     await connection.addIceCandidate(candidate);
   } else {
     await restartIce(state);
   }
+}
+
+async function applyRemoteDescription(
+  state: PeerState,
+  connection: RTCPeerConnection,
+  description: RTCSessionDescriptionInit,
+): Promise<boolean> {
+  await connection.setRemoteDescription(description);
+  if (state.closed || state.peerConnection !== connection) return false;
+  for (const candidate of takeEarlyIceCandidates(connection)) {
+    await connection.addIceCandidate(candidate);
+    if (state.closed || state.peerConnection !== connection) return false;
+  }
+  return true;
 }
 
 function scheduleRelay(state: PeerState, connectionId: string): void {
@@ -1132,16 +1137,12 @@ function sdpCandidateLines(sdp: string): string[] {
 function countRemoteCandidates(state: PeerState, added: string[]): void {
   const connection = state.peerConnection;
   if (!connection || state.role !== "client") return;
-  const previous = remoteCandidateLines.get(connection);
-  const lines = [...(previous ?? []), ...added];
-  remoteCandidateLines.set(connection, lines);
-  const privateOnly = onlyPrivateHostCandidates(lines);
-  if (
-    previous === undefined ||
-    (previous.length === 0 && lines.length > 0) ||
-    onlyPrivateHostCandidates(previous) !== privateOnly
-  )
-    post({ type: "remote-candidates", peerId: state.id, candidates: lines.length, privateOnly });
+  const previous = remoteCandidateCounts.get(connection);
+  const count = (previous?.count ?? 0) + added.length;
+  const privateOnly = count > 0 && (!previous?.count || previous.privateOnly) && added.every(isPrivateHostCandidate);
+  remoteCandidateCounts.set(connection, { count, privateOnly });
+  if (!previous || (previous.count === 0 && count > 0) || previous.privateOnly !== privateOnly)
+    post({ type: "remote-candidates", peerId: state.id, candidates: count, privateOnly });
 }
 
 async function sendClientOffer(state: PeerState, connectionId: string): Promise<void> {
@@ -1183,6 +1184,7 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
     iceTransportPolicy: state.iceTransportPolicy,
   });
   state.peerConnection = connection;
+  expectRemoteDescription(connection);
   state.iceRestarts = 0;
   state.rpcAwaiting = 0;
   connection.onicecandidate = (event) => {
@@ -1413,12 +1415,13 @@ async function restartIce(state: PeerState): Promise<void> {
   const connection = state.peerConnection;
   if (!connection || !state.connectionId || state.role !== "client") return;
   if (++state.iceRestarts > maximumIceRestarts) return dropConnection(state);
-  remoteCandidateLines.delete(connection);
+  remoteCandidateCounts.delete(connection);
   reportedIceFailures.delete(connection);
   connection.restartIce();
   const offer = await connection.createOffer({ iceRestart: true });
   await connection.setLocalDescription(offer);
   if (state.peerConnection !== connection) return;
+  expectRemoteDescription(connection);
   sendSignal(state, {
     type: "offer",
     version: SIGNAL_PROTOCOL_VERSION,

@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { BILLING_CURRENCIES, BILLING_INTERVALS, BILLING_PLAN_IDS } from "@openbot/contracts/billing";
@@ -17,10 +16,9 @@ import {
   stripeSubscriptionId,
 } from "../src/server/billing-history";
 import { salesAnalyticsTrackPayload, validateEvent } from "../src/server/sales-analytics-delivery";
+import { type OperatorTarget, query } from "./operator-d1";
 
-const AUTH_API_ROOT = resolve(import.meta.dirname, "..");
-const REPOSITORY_ROOT = resolve(AUTH_API_ROOT, "..", "..");
-const WRANGLER = join(REPOSITORY_ROOT, "node_modules", ".bin", "wrangler");
+const REPOSITORY_ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const STATE_DIRECTORY = join(REPOSITORY_ROOT, ".openbot-build", "billing-history-backfill");
 const OPENPANEL_API_URL = process.env.OPENPANEL_API_URL?.trim() || "https://analytics.openbot.run/api";
 const PAGE_SIZE = 500;
@@ -28,10 +26,8 @@ const MAX_RETRIES = 5;
 const INITIAL_RETRY_DELAY_MS = 500;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-type Target = "local" | "test" | "production";
-
 interface Options {
-  target: Target;
+  target: OperatorTarget;
   persistTo: string | null;
   apply: boolean;
 }
@@ -44,7 +40,7 @@ interface Candidate {
 }
 
 interface Summary {
-  target: Target;
+  target: OperatorTarget;
   apply: boolean;
   payments: Record<string, number>;
   paymentsWithSubscription: number;
@@ -87,36 +83,6 @@ function readOptions(args: string[]): Options {
   if (options.persistTo !== null && options.target !== "local") usage();
   if (options.apply && options.target !== "production") usage();
   return options;
-}
-
-function wranglerArgs(options: Options): string[] {
-  const database = options.target === "test" ? "openbot-auth-test" : "openbot-auth";
-  const mode = options.target === "local" ? ["--local"] : ["--remote"];
-  const environment = options.target === "test" ? ["--env", "test"] : [];
-  const persist = options.persistTo ? ["--persist-to", options.persistTo] : [];
-  return ["d1", "execute", database, ...mode, ...environment, ...persist];
-}
-
-function runWrangler(args: string[]): Promise<string> {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(WRANGLER, args, { cwd: AUTH_API_ROOT, stdio: ["ignore", "pipe", "inherit"] });
-    let output = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      output += chunk.toString("utf8");
-    });
-    child.once("error", reject);
-    child.once("exit", (code) =>
-      code === 0 ? resolvePromise(output) : reject(new Error(`wrangler failed with exit code ${code ?? "unknown"}.`)),
-    );
-  });
-}
-
-async function query(options: Options, statement: string): Promise<DynamicRecord[]> {
-  const output = await runWrangler([...wranglerArgs(options), "--json", "--command", statement]);
-  const parsed = JSON.parse(output.slice(output.indexOf("[")));
-  const first = Array.isArray(parsed) ? parsed[0] : null;
-  if (!isDynamicRecord(first) || !Array.isArray(first.results)) throw new Error("wrangler returned no results.");
-  return first.results.filter(isDynamicRecord);
 }
 
 function sql(value: string): string {

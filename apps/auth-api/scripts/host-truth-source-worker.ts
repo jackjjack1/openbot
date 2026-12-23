@@ -6,6 +6,7 @@ import {
   AUTH_EVENT_STORED_HEADER,
 } from "@openbot/contracts/signal-protocol/auth-events";
 import { Effect } from "effect";
+import { decodeJwt } from "jose";
 import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
 import { withAccountLiveCredits } from "../src/server/account-live";
 import { ACTIVITY_COPY_GAP_MS } from "../src/server/activity-truth";
@@ -208,26 +209,27 @@ Object.defineProperty(OldHostState.prototype, "readTruthHostSessions", { value: 
 
 const MISSING_JOINED_READ = 'The RPC receiver does not implement the method "readTruthHostSessions".';
 const objectCalls: string[] = [];
+const accountCalls: string[] = [];
 const countedNamespaces = new Map<string, DurableObjectNamespace<SourceHostState>>();
 
 interface StubMethods {
   readonly [method: string]: unknown;
 }
 
-function countedStub<T extends StubMethods>(stub: T, hidden: boolean): T {
+function countedStub<T extends StubMethods>(stub: T, hidden: boolean, calls = objectCalls): T {
   return new Proxy(stub, {
     get(target, property) {
       if (typeof property !== "string") return undefined;
       if (hidden && property === "readTruthHostSessions") {
         return () => {
-          objectCalls.push(property);
+          calls.push(property);
           return Promise.reject(new TypeError(MISSING_JOINED_READ));
         };
       }
       const value = target[property];
       if (property === "then" || typeof value !== "function") return value;
       return (...args: unknown[]) => {
-        objectCalls.push(property);
+        calls.push(property);
         return Function.prototype.apply.call(value, target, args);
       };
     },
@@ -237,14 +239,15 @@ function countedStub<T extends StubMethods>(stub: T, hidden: boolean): T {
 function countedNamespace<T extends Rpc.DurableObjectBranded | undefined>(
   namespace: DurableObjectNamespace<T>,
   hidden: boolean,
+  calls = objectCalls,
 ): DurableObjectNamespace<T> {
   return {
     newUniqueId: (options) => namespace.newUniqueId(options),
     idFromName: (name) => namespace.idFromName(name),
     idFromString: (id) => namespace.idFromString(id),
-    get: (id, options) => countedStub(namespace.get(id, options), hidden),
-    getByName: (name, options) => countedStub(namespace.getByName(name, options), hidden),
-    jurisdiction: (jurisdiction) => countedNamespace(namespace.jurisdiction(jurisdiction), hidden),
+    get: (id, options) => countedStub(namespace.get(id, options), hidden, calls),
+    getByName: (name, options) => countedStub(namespace.getByName(name, options), hidden, calls),
+    jurisdiction: (jurisdiction) => countedNamespace(namespace.jurisdiction(jurisdiction), hidden, calls),
   };
 }
 
@@ -350,6 +353,7 @@ export type ProbeRequest =
   | { op: "host"; hostId: string; token: string }
   | { op: "credential"; hostId: string; token: string }
   | { op: "host-ticket"; hostId: string; token: string }
+  | { op: "peer-ticket"; hostId: string; token: string; targetHostId: string; bookmark: boolean }
   | { op: "revoke-host"; hostId: string; token: string }
   | { op: "object"; hostId: string }
   | { op: "flush"; hostId: string }
@@ -358,6 +362,7 @@ export type ProbeRequest =
   | { op: "use-source"; hostId: string; source: HostTruthSource }
   | { op: "d1-sessions"; hostId: string }
   | { op: "revoke-sign-in"; userId: string }
+  | { op: "expire-sign-in"; userId: string; expiresAt: number }
   | { op: "remove-member"; hostId: string; membershipId: string }
   | { op: "delete-host"; hostId: string }
   | { op: "d1-events"; hostId: string }
@@ -421,6 +426,7 @@ export interface ProbeOptions {
   laggingReplica?: "on";
   joined?: "hidden";
   localCache?: "on";
+  absenceCache?: "on";
   cuts?: string;
 }
 
@@ -688,6 +694,25 @@ async function run(
       const result = await outcome(plane.issueHostTicket(request.hostId, request.token));
       return result.ok ? { ok: true } : result;
     }
+    case "peer-ticket": {
+      const bookmark = request.bookmark ? await probeBookmark(env) : null;
+      const peerRequest = new Request("http://probe.test/peer-ticket", {
+        method: bookmark ? "GET" : "POST",
+        headers: bookmark ? { [ACCOUNT_BOOKMARK_HEADER]: bookmark } : {},
+      });
+      const response = await withD1RequestSession(peerRequest, context.bindings.DB, async () => {
+        const result = await outcome(
+          plane.issuePeerTicket(request.hostId, request.token, {
+            targetHostId: request.targetHostId,
+            clientPublicKey: "probe-client-public-key",
+          }),
+        );
+        if (!result.ok) return Response.json(result);
+        const ticket = result.value.sessionTicket?.ticket;
+        return Response.json({ ok: true, ...(ticket ? { authEpoch: Number(decodeJwt(ticket).authEpoch) } : {}) });
+      });
+      return await response.json<Awaited<ReturnType<typeof outcome>> & { authEpoch?: number }>();
+    }
     case "revoke-host": {
       const result = await outcome(
         plane.revokeHostCredential(probeUser("owner"), { hostId: request.hostId, machineToken: request.token }),
@@ -742,6 +767,12 @@ async function run(
       await env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ?")
         .bind(Date.now(), request.userId)
         .run();
+      return { ok: true };
+    case "expire-sign-in":
+      await env.DB.prepare("UPDATE auth_sessions SET expires_at = ? WHERE user_id = ?")
+        .bind(request.expiresAt, request.userId)
+        .run();
+      await Effect.runPromise(syncSessionTruthUsers(context.bindings, [request.userId]));
       return { ok: true };
     case "remove-member": {
       const result = await outcome(
@@ -881,6 +912,7 @@ export default {
   async fetch(request: Request, env: ProbeEnv): Promise<Response> {
     const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
     objectCalls.splice(0);
+    accountCalls.splice(0);
     const calls: D1Call[] = [];
     const count: D1Count = { rowsRead: 0 };
     const race = body.request.op === "register" ? (body.request.race ?? []) : [];
@@ -911,7 +943,7 @@ export default {
       HOST_TRUTH_MODE: "read",
       HOST_TRUTH_SOURCE: body.options.source,
       HOST_TRUTH_SAMPLE: "1000000",
-      ACCOUNT_LIVE: env.ACCOUNT_LIVE,
+      ACCOUNT_LIVE: countedNamespace(env.ACCOUNT_LIVE, false, accountCalls),
       SESSION_TRUTH_MODE: "read",
       SESSION_TRUTH_COMPARE_SAMPLE: "1000000",
       TICKET_TRUTH_MODE: "read",
@@ -925,6 +957,7 @@ export default {
       ...(body.options.memberships ? { MEMBERSHIP_TRUTH_MODE: body.options.memberships } : {}),
       ...(body.options.hostListCopy ? { HOST_LIST_COPY_MODE: body.options.hostListCopy } : {}),
       ...(body.options.localCache ? { TRUTH_LOCAL_CACHE: body.options.localCache } : {}),
+      ...(body.options.absenceCache ? { HOSTED_SERVER_D1_CUTS: body.options.absenceCache } : {}),
       ...webhook,
     };
     const plane = new RemoteControlPlane(bindings, {
@@ -952,6 +985,7 @@ export default {
       backgroundD1: calls,
       signal: signalCalls,
       objectCalls: objectCalls.splice(0),
+      accountCalls: accountCalls.splice(0),
     });
   },
 };

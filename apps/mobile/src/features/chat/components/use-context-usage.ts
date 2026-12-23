@@ -4,6 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { ContextCompactionState } from "@/features/chat/model/chat-messages";
 import {
   type ContextUsageView,
+  compactsAutomatically,
   contextMeterLevel,
   contextUsageView,
   usedShare,
@@ -65,6 +66,7 @@ export function useComposerContextMeter(chat: ContextChat): ComposerContextMeter
       share,
       level: contextMeterLevel(usage),
       compacting: usage.compacting,
+      compactsAutomatically: compactsAutomatically(usage),
       sizeUnknown: usage.sizeUnknown,
       label: usage.compacting
         ? t("mobile.chat.context.labelCompacting")

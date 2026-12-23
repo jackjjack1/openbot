@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentSummary, AttachmentSummary, McpServerConfig, QueueDelivery } from "@openbot/contracts/ipc";
+import type { McpLinkIssue } from "@openbot/contracts/openbot-mcp";
 import { containsSecret, redactText, toLogValue } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import { type McpTaskGrant, permitsMcpTasks } from "../backend/agent/mcp-task-ac
 import { type AgentService, userSendKey } from "../backend/agent-service";
 import type { MailboxStore } from "../backend/mailbox-store";
 import { McpOperationError, mcpCall, mcpSync } from "../backend/mcp-effects";
+import type { McpPublicAddressOptions } from "./mcp-public-address";
 import { digest, type McpAccess } from "./openbot-mcp-access";
 import { type McpActionHost, registerMcpActions } from "./openbot-mcp-actions";
 
@@ -23,12 +25,13 @@ const actionError = z.enum([
   "write_failed",
 ]);
 const id = z.string().min(1).max(INPUT_LIMITS.identifier);
+const fileNamePattern = String.raw`^[^/\\\x00-\x1f\x7f-\x9f]+$`;
 const file = z.strictObject({
   name: z
     .string()
     .min(1)
     .max(INPUT_LIMITS.attachmentName)
-    .regex(/^[^/\\\p{Cc}]+$/u)
+    .regex(new RegExp(fileNamePattern))
     .refine((name) => name !== "." && name !== ".."),
   mimeType: z.enum(["text/plain", "text/csv", "application/pdf", "image/png", "image/jpeg", "image/webp"]),
   data: z.base64().min(4),
@@ -81,10 +84,12 @@ export interface OpenBotMcpOptions {
   resources?: () => { id: string; name: string; action: string }[];
   cli?: string;
   publicOrigin?: string | undefined;
+  publicAddress?: McpPublicAddressOptions;
   savePeer?: AgentService["saveMcpServer"];
   removeServer?: AgentService["removeMcpServer"];
   listServers?: () => McpServerConfig[];
   hostId?: () => string | null;
+  checkLink?: (own: string, peer: string) => Effect.Effect<McpLinkIssue | null>;
   linkRequest?: (hostId: string, body: string) => Effect.Effect<McpLinkResponse, unknown>;
 }
 

@@ -99,7 +99,6 @@ export function OnePasswordConnectorPanel(props: OnePasswordConnectorPanelProps)
       onRetry={props.onRetry}
       failure={failure()}
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
       danger={
         <VaultDangerZone

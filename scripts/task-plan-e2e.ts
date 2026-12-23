@@ -18,6 +18,7 @@ interface Report {
   };
   planInProgress?: { expanded: boolean; done: number; total: number };
   awaitingStates?: string[];
+  longSubtaskList?: { rows: number; openRowFirst: boolean; listHeight: number; lastRowReached: boolean };
   stacks?: Record<string, ComposerStack>;
   passed: boolean;
 }
@@ -182,11 +183,32 @@ try {
   assert.equal(await block.getAttribute("aria-expanded"), "false");
   await page.getByText(t("chat.awaiting.working", { name: "Sales Outbound" })).waitFor();
   await openStory(page, "conversation-awaiting-replies--one-failed");
-  assert.match(
-    (await page.getByRole("listitem").first().textContent()) ?? "",
-    new RegExp(t("chat.awaiting.state.failed")),
-  );
+  const oneFailed = page.getByRole("listitem");
+  assert.match((await oneFailed.first().textContent()) ?? "", new RegExp(t("chat.awaiting.state.working")));
+  assert.match((await oneFailed.last().textContent()) ?? "", new RegExp(t("chat.awaiting.state.failed")));
   report.awaitingStates = ["replied", "working", "asked", "failed"];
+
+  await openStory(page, "conversation-channel--long-subtask-list");
+  await page.locator(".composer-wrap .awaiting-replies").waitFor();
+  await composerStack(page);
+  const subtasks = header(page, t("chat.awaiting.subtasks"));
+  const subtaskPanel = page.locator(`[id="${await subtasks.getAttribute("aria-controls")}"]`);
+  const subtaskRows = subtaskPanel.getByRole("listitem");
+  assert.equal(await subtaskRows.count(), 25);
+  assert.match((await subtaskRows.first().textContent()) ?? "", /Write the final launch post/u);
+  await subtaskRows.first().getByRole("button").click();
+  const subtaskList = await subtaskPanel.getByRole("list").boundingBox();
+  const lastSubtask = subtaskRows.last();
+  const lastBefore = await lastSubtask.boundingBox();
+  assert.ok(subtaskList && lastBefore && lastBefore.y > subtaskList.y + subtaskList.height);
+  await page.screenshot({ path: resolve(OUT, "channel-long-subtask-list.png") });
+  await subtaskRows.first().hover();
+  await page.mouse.wheel(0, 3000);
+  await page.waitForFunction(
+    ([list, row]) => row.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom + 1,
+    [await subtaskPanel.getByRole("list").elementHandle(), await lastSubtask.elementHandle()] as const,
+  );
+  report.longSubtaskList = { rows: 25, openRowFirst: true, listHeight: subtaskList.height, lastRowReached: true };
 
   report.stacks = {};
   for (const id of [

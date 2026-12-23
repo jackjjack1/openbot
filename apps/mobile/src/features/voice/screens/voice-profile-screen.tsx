@@ -42,6 +42,11 @@ function joinChunks(chunks: readonly Uint8Array[]): Uint8Array {
   return joined;
 }
 
+function recordedMs(chunks: readonly Uint8Array[]): number {
+  const bytes = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+  return (bytes / SAMPLE_BYTES_PER_SECOND) * 1_000;
+}
+
 async function storePhoneProfile(embedding: number[]): Promise<void> {
   await saveVoiceProfile(embedding);
   await saveVoiceSettings({ onlyMyVoice: true });
@@ -60,17 +65,19 @@ export function useVoiceRecording(
   const chunks = useRef<Uint8Array[]>([]);
   const stopper = useRef<((keep: boolean) => void) | null>(null);
   const busy = useRef(false);
+  const closed = useRef(false);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
       stopper.current?.(false);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const save = async (pcm: Uint8Array) => {
     const { t } = currentText();
-    if ((pcm.byteLength / SAMPLE_BYTES_PER_SECOND) * 1_000 < SHORTEST_RECORDING_MS) {
+    if (recordedMs([pcm]) < SHORTEST_RECORDING_MS) {
       onError({ text: t("mobile.settings.voice.profile.tooShort") });
       setRecording({ phase: "idle" });
       busy.current = false;
@@ -100,7 +107,14 @@ export function useVoiceRecording(
     if (!native || !startCapture || busy.current) return;
     busy.current = true;
     onError(null);
-    const permission = await speechRecognition?.requestMicrophonePermissionsAsync();
+    const permission = await speechRecognition?.requestMicrophonePermissionsAsync().catch((cause: unknown) => {
+      busy.current = false;
+      throw cause;
+    });
+    if (closed.current) {
+      busy.current = false;
+      return;
+    }
     if (!permission?.granted) {
       busy.current = false;
       showPermissionSheet("microphone");
@@ -109,6 +123,19 @@ export function useVoiceRecording(
     chunks.current = [];
     const startedAt = Date.now();
     const audio = native.addListener("onCaptureAudio", ({ pcm }) => chunks.current.push(base64ToBytes(pcm)));
+    const ended = native.addListener("onCaptureEnd", ({ error }) => {
+      if (stopper.current !== finish) return;
+      if (!error || recordedMs(chunks.current) >= SHORTEST_RECORDING_MS) {
+        stop();
+        return;
+      }
+      stopper.current = null;
+      close();
+      busy.current = false;
+      setRecording({ phase: "idle" });
+      onError({ text: currentText().t("mobile.settings.voice.profile.failed"), cause: new Error(error) });
+      void haptics.notification("error");
+    });
     const ticker = setInterval(() => {
       const elapsed = Date.now() - startedAt;
       if (elapsed >= LONGEST_RECORDING_MS) stop();
@@ -117,20 +144,22 @@ export function useVoiceRecording(
     const close = () => {
       clearInterval(ticker);
       audio.remove();
+      ended.remove();
       native.cancelCapture?.();
       native.setConversation?.(false, false);
     };
-    stopper.current = (keep) => {
+    const finish = (keep: boolean) => {
       close();
       if (keep) void save(joinChunks(chunks.current));
       else busy.current = false;
     };
+    stopper.current = finish;
     setRecording({ phase: "recording", seconds: 0 });
     void haptics.impact("light");
     native.setVoiceProfile?.(null, 0);
     native.setConversation?.(true, isIOS || useVoiceSettings.getState().interruptions);
     try {
-      await startCapture("stream");
+      await (isIOS ? startCapture("stream", undefined, true) : startCapture("stream"));
     } catch (cause) {
       stopper.current = null;
       close();

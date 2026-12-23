@@ -170,21 +170,15 @@ export interface OpenBotToolResponse {
   contentItems: Array<{ type: "inputText"; text: string }>;
 }
 
-const ROUTINE_LIST_INSTRUCTION_PREVIEW = 1_000;
+const ROUTINE_LIST_INSTRUCTION_LIMIT = 1_000;
 
-export const ROUTINE_LIST_TRUNCATION_NOTE =
-  "A routine with instructionTruncated shows only the start of its instruction. Before you change that instruction, call list_routines with its routineId to get the full text: instruction in update_routine replaces the full saved text.";
+export const ROUTINE_LIST_OMITTED_NOTE =
+  "A routine with instructionLength and no instruction has a long instruction. To read or change it, call list_routines with its routineId: instruction in update_routine replaces the full saved text.";
 
 export function routineListInstruction(instruction: string) {
-  if (instruction.length <= ROUTINE_LIST_INSTRUCTION_PREVIEW) return { instruction };
-  const end = /[\uD800-\uDBFF]/.test(instruction.charAt(ROUTINE_LIST_INSTRUCTION_PREVIEW - 1))
-    ? ROUTINE_LIST_INSTRUCTION_PREVIEW - 1
-    : ROUTINE_LIST_INSTRUCTION_PREVIEW;
-  return {
-    instruction: instruction.slice(0, end),
-    instructionTruncated: true,
-    instructionLength: instruction.length,
-  } as const;
+  return instruction.length <= ROUTINE_LIST_INSTRUCTION_LIMIT
+    ? { instruction }
+    : { instructionLength: instruction.length };
 }
 
 export function openBotToolResult(value: unknown): OpenBotToolResponse {
@@ -194,7 +188,10 @@ export function openBotToolResult(value: unknown): OpenBotToolResponse {
   };
 }
 
-export function openBotToolFailure(message: string, details?: Readonly<Record<string, number>>): OpenBotToolResponse {
+export function openBotToolFailure(
+  message: string,
+  details?: Readonly<Record<string, number | boolean>>,
+): OpenBotToolResponse {
   return {
     success: false,
     contentItems: [{ type: "inputText", text: JSON.stringify({ ...details, error: message }) }],

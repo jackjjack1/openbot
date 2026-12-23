@@ -12,7 +12,7 @@ import { errorReference } from "@openbot/user-errors";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
@@ -23,9 +23,11 @@ import {
   connectionKind,
   maskedWhatsAppNumber,
   telegramOrchestrator,
+  WHATSAPP_RECONNECT_OFFER_MS,
   whatsappAttentionCount,
   whatsappNumberName,
   whatsappPhoneNumber,
+  whatsappReconnectingIds,
   whatsappStatus,
 } from "@/features/servers/model/connectors";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
@@ -45,6 +47,39 @@ import { MessagingStatusRows } from "./messaging-status-rows";
 
 const AVATAR_SIZE = 32;
 const ICON_SIZE = 20;
+
+function useReconnectOffers(connections: readonly MessagingConnection[]) {
+  const reconnecting = whatsappReconnectingIds(connections);
+  const ready = connections.length > 0;
+  const watching = useRef(false);
+  const [since, setSince] = useState<ReadonlyMap<string, number>>(new Map());
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const at = watching.current ? Date.now() : 0;
+    if (ready) watching.current = true;
+    setSince(
+      (earlier) => new Map(reconnecting ? reconnecting.split(" ").map((id) => [id, earlier.get(id) ?? at]) : []),
+    );
+    if (at) setNow(at);
+  }, [reconnecting, ready]);
+  useEffect(() => {
+    const waits = [...since.values()].map((at) => at + WHATSAPP_RECONNECT_OFFER_MS - now).filter((wait) => wait > 0);
+    if (waits.length === 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(...waits));
+    return () => clearTimeout(timer);
+  }, [since, now]);
+  return {
+    offers: (workspaceId: string) => {
+      const at = since.get(workspaceId);
+      return at !== undefined && now - at >= WHATSAPP_RECONNECT_OFFER_MS;
+    },
+    restart: (workspaceId: string) => {
+      const at = Date.now();
+      setNow(at);
+      setSince((earlier) => new Map(earlier).set(workspaceId, at));
+    },
+  };
+}
 
 interface DeniedRequest {
   serverId: string;
@@ -68,6 +103,8 @@ function numberNote({ t, format }: MobileText, connection: MessagingConnection, 
       return t("mobile.server.connectors.whatsapp.helpKeysUnreadable");
     case "error":
       return t("mobile.server.connectors.whatsapp.helpError");
+    case "reconnecting":
+      return t("mobile.server.connectors.whatsapp.helpReconnecting");
     default:
       return account?.ownNumber === false
         ? t("mobile.server.connectors.whatsapp.dedicatedNote")
@@ -155,6 +192,7 @@ export function WhatsAppConnectorPage({
   const [denied, setDenied] = useState<DeniedRequest | null>(null);
   const reference = query.isError ? errorReference(query.error) : null;
   const overview = reference === "http/401" || reference === "http/403" ? undefined : query.data;
+  const reconnectOffers = useReconnectOffers(overview?.connections ?? []);
   if (!overview) return <ConnectorLoading query={query} />;
   const { connections, accounts } = overview;
   const serverId = server.id;
@@ -417,13 +455,17 @@ export function WhatsAppConnectorPage({
                   </Typography.Paragraph>
                 </SettingsRow>
               </SettingsGroupRow>
-            ) : kind === "attention" ? (
+            ) : kind === "attention" ||
+              (connection.state === "reconnecting" && reconnectOffers.offers(connection.workspaceId)) ? (
               <SettingsGroupRow>
                 <SettingsRow
                   disclosure={false}
                   disabled={action.busy}
                   accessibilityLabel={rowLabel(t("mobile.server.connectors.reconnect"), name)}
-                  onPress={() => run(() => reconnectWhatsAppNumber({ workspaceId: connection.workspaceId }, serverId))}
+                  onPress={() => {
+                    if (connection.state === "reconnecting") reconnectOffers.restart(connection.workspaceId);
+                    run(() => reconnectWhatsAppNumber({ workspaceId: connection.workspaceId }, serverId));
+                  }}
                 >
                   <Typography.Paragraph className="text-accent">
                     {t("mobile.server.connectors.reconnect")}

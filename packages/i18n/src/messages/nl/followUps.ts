@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "Openstaand",
   "followUps.history": "Geschiedenis",
   "followUps.data": "Proactiviteitsgegevens",
-  "followUps.how": "Hoe proactiviteit werkt",
   "followUps.topicSettings": "Onderwerpen",
   "followUps.topics": "Kies voor al je servers waar je agents op terugkomen.",
   "followUps.silent": "Je agents bewaren openstaande zaken zonder meldingen te sturen.",

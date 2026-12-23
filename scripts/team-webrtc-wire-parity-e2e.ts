@@ -771,12 +771,56 @@ function frameDeflateCases(): Record<string, boolean> {
   return results;
 }
 
+function completes(run: () => boolean): boolean {
+  try {
+    return run();
+  } catch {
+    return false;
+  }
+}
+
+function fragmentPauseCases(): Record<string, boolean> {
+  const text = realisticJson(2_000);
+  const frames = encodeTeamWebRtcPayload(text, 64 * 1024, 21);
+  const pause = 10 * 60_000;
+  const limitReached = /Too many WebRTC payloads/u;
+  const chunk = new Uint8Array(1024);
+  const decodes = (decoder: TeamWebRtcPayloadDecoder, arrivesAt: (index: number) => number) => {
+    let result: string | ArrayBuffer | undefined;
+    frames.forEach((frame, index) => {
+      result = decoder.push(frame, arrivesAt(index));
+    });
+    return result === text;
+  };
+  const decodesAfterHalves = (count: number, total: number, now: number) => {
+    const decoder = new TeamWebRtcPayloadDecoder();
+    for (let id = 101; id <= 100 + count; id += 1) decoder.push(chunkFrame(id, total, 0, 2, chunk), 0);
+    return decodes(decoder, () => now);
+  };
+  const large = 2 * 1024 * 1024;
+  return {
+    "a payload completes after long pauses between its fragments":
+      frames.length > 2 && completes(() => decodes(new TeamWebRtcPayloadDecoder(), (index) => index * pause)),
+    "a new payload replaces abandoned ones at the count limit": completes(() => decodesAfterHalves(16, 4096, pause)),
+    "a new payload replaces abandoned ones at the size limit": completes(() => decodesAfterHalves(4, large, pause)),
+    "the count limit holds for recent payloads": rejects(() => decodesAfterHalves(16, 4096, 1_000), limitReached),
+    "the size limit holds for recent payloads": rejects(() => decodesAfterHalves(4, large, 1_000), limitReached),
+  };
+}
+
+function failedCases(results: Record<string, boolean>): string[] {
+  return Object.entries(results)
+    .filter(([, passed]) => !passed)
+    .map(([name]) => name);
+}
+
 mkdirSync(OUT, { recursive: true });
 const frameDeflate = frameDeflateCases();
-const frameDeflateFailures = Object.entries(frameDeflate)
-  .filter(([, passed]) => !passed)
-  .map(([name]) => name);
+const frameDeflateFailures = failedCases(frameDeflate);
 writeFileSync(join(OUT, "frame-deflate.json"), `${JSON.stringify(frameDeflate, null, 2)}\n`);
+const fragmentPause = fragmentPauseCases();
+const fragmentPauseFailures = failedCases(fragmentPause);
+writeFileSync(join(OUT, "fragment-pause.json"), `${JSON.stringify(fragmentPause, null, 2)}\n`);
 const after = await runCorpus(join(ROOT, "packages/contracts/src"));
 writeFileSync(join(OUT, "after.json"), `${JSON.stringify(after, null, 2)}\n`);
 const bodyless = bodylessMismatches(after);
@@ -827,6 +871,8 @@ const report = {
   inlineAuthMismatches: inlineAuth,
   frameDeflateCases: Object.keys(frameDeflate).length,
   frameDeflateFailures,
+  fragmentPauseCases: Object.keys(fragmentPause).length,
+  fragmentPauseFailures,
   before,
 };
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
@@ -837,6 +883,7 @@ if (
   sync.length > 0 ||
   inlineAuth.length > 0 ||
   frameDeflateFailures.length > 0 ||
+  fragmentPauseFailures.length > 0 ||
   (before && (before.mismatches.length > 0 || before.legacyInlineAuthMismatches.length > 0))
 )
   process.exit(1);

@@ -15,6 +15,7 @@
     "./account-live": "./src/account-live.ts",
     "./account-live-presence": "./src/account-live-presence.ts",
     "./account-access-token": "./src/account-access-token.ts",
+    "./ice-candidates": "./src/ice-candidates.ts",
     "./ice-diagnostics": "./src/ice-diagnostics.ts",
     "./team-relay": "./src/team-relay.ts",
     "./remote-peer": "./src/remote-peer.ts",

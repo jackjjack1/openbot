@@ -1,13 +1,25 @@
 import { AMBIENT_MOTION_PAUSED_ATTRIBUTE, AmbientMotion } from "@openbot/ui/ambient-motion";
+import { createRecentInput, type RecentInputEvent } from "@openbot/ui/recent-input";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { usePlatform } from "./platform";
+
+const WINDOW_REST_MS = 60_000;
+const WINDOW_INPUT_EVENTS: readonly RecentInputEvent[] = ["pointermove", "pointerdown", "keydown", "wheel"];
 
 export function WindowAmbientMotion(props: { children: JSX.Element }): JSX.Element {
   const platform = usePlatform();
   if (platform.landingPreview) return props.children;
   const [pointerOn, setPointerOn] = createSignal(false);
-  const allowed = createMemo(() => platform.appFocused() || pointerOn());
+  const inUse = createRecentInput({
+    area: () => document.documentElement,
+    events: WINDOW_INPUT_EVENTS,
+    inUseAtStart: true,
+    inputOutsideAreaStops: false,
+    restMs: WINDOW_REST_MS,
+    windowFocusStarts: true,
+  });
+  const allowed = createMemo(() => inUse() && (platform.appFocused() || pointerOn()));
 
   onSettled(() => {
     const move = () => setPointerOn(true);

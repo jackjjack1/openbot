@@ -73,6 +73,14 @@ export function allowsContact(rules: WhatsAppSenderRules, number: string): boole
   return whatsAppNumberForms(number).some((form) => rules.contacts.has(form));
 }
 
+export function contactName(rules: WhatsAppSenderRules, number: string): string | null {
+  for (const form of whatsAppNumberForms(number)) {
+    const name = rules.contacts.get(form);
+    if (name) return name;
+  }
+  return null;
+}
+
 export class WhatsAppPairingRequests {
   readonly #requests = new Map<string, WhatsAppPairingRequest[]>();
   readonly #now: () => number;

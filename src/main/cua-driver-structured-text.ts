@@ -1,4 +1,5 @@
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { withBrowserSetupHint } from "./cua-driver-browser-setup";
 
 const STRUCTURED_TEXT_LABEL = "structuredContent as JSON, copied by OpenBot for clients that show only text:";
 
@@ -14,7 +15,8 @@ const BASE64_TEXT = /^[A-Za-z0-9+/]+={0,2}$/u;
 export function rewriteCallAnswer(parsed: DynamicRecord): string | null {
   if (parsed.ok === false) return refusalWithMessage(parsed);
   if (parsed.ok !== true) return null;
-  const copied = withStructuredText(parsed.result);
+  const hinted = withBrowserSetupHint(parsed.result);
+  const copied = withStructuredText(hinted ?? parsed.result) ?? hinted;
   const result = withErrorReason(copied ?? parsed.result) ?? copied;
   return result ? JSON.stringify({ ...parsed, result }) : null;
 }

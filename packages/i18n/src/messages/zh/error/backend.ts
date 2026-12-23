@@ -80,6 +80,16 @@ export const messages = {
     "该模型已满载。提供方会在几分钟后重试。要立即继续，请停止本轮并选择其他模型。",
   "error.backend.providerRetrying":
     "提供方已 {attempts} 次未能完成这个请求，正在重试。如果智能体没有继续，请停止本轮。",
+  "error.backend.providerRetryingNetwork":
+    "服务商已 {attempts} 次未能完成该请求，正在重试。上一次，与服务商的连接失败。如果助手没有继续，请停止本轮。",
+  "error.backend.providerRetryingTimeout":
+    "服务商已 {attempts} 次未能完成该请求，正在重试。上一次，服务商没有及时响应。如果助手没有继续，请停止本轮。",
+  "error.backend.providerRetryingRateLimited":
+    "服务商已 {attempts} 次未能完成该请求，正在重试。服务商目前限制请求次数，因此可能需要几分钟。要立即继续，请停止本轮并选择其他模型。",
+  "error.backend.providerRetryingServerError":
+    "服务商已 {attempts} 次未能完成该请求，正在重试。上一次，服务商的服务器繁忙或出错。如果助手没有继续，请停止本轮。",
+  "error.backend.providerRetryingSignIn":
+    "服务商已 {attempts} 次未能完成该请求，正在重试。上一次，服务商没有接受登录。如果助手没有继续，请停止本轮。",
   "error.backend.providerRetryingLargeContext":
     "提供方已 {attempts} 次未能完成这个请求，正在重试。这个聊天占用模型上下文窗口的 {percent}%。如果智能体没有继续，请停止本轮：OpenBot 会在下一条消息前压缩聊天。",
   "error.backend.sharedDataUnavailable": "暂时无法使用共享数据。",
@@ -106,6 +116,7 @@ export const messages = {
   "error.backend.channelLeadRequired": "选择一位可用的频道负责人，或把该任务分配给某位成员。",
   "error.backend.channelRoutingTooLong": "该请求超出了路由上下文上限。请选择一位成员，或发送更短的请求。",
   "error.backend.channelTaskMemberRequired": "为该任务选择一位成员。",
+  "error.backend.channelPromptBlocked": "Codex 在任务开始前阻止了请求。请修改请求或重新分派任务。",
   "error.backend.channelTaskStopped": "已停止。请继续或重新分派该任务。",
   "error.backend.channelSteerUnconfirmed":
     "智能体没有确认收到你的新消息。请查看它的最后一条回复，然后继续或重新分派该任务。",
@@ -122,6 +133,8 @@ export const messages = {
   "error.backend.channelLeadBilling": "频道主责的账户没有余额，或其套餐不包含此模型。请检查套餐，或选择一位成员。",
   "error.backend.channelLeadUsageLimit": "频道主责的模型已达到使用上限。请选择一位成员，或为主责选择其他模型。",
   "error.backend.channelLeadBlocked": "频道主责的提供方拦截了此请求。请修改请求，或选择一位成员。",
+  "error.backend.channelLeadSafetyBlocked":
+    "频道主责的模型因其安全规则拦截了此请求。此频道中较早的消息也可能导致这种情况。要继续，请将此任务重新分配给一位成员。或者选择“取消任务”，在频道设置中开始新对话，然后换一种说法重新发送请求。",
   "error.backend.channelLeadNoAnswer": "频道主责的模型没有给出回答。请重试，或选择一位成员。",
   "error.backend.channelLeadProviderError": "频道主责的提供方出现错误。请几分钟后重试，或选择一位成员。",
   "error.backend.channelLeadStopped": "频道主责的模型在回答前停止了。请重试，或选择一位成员。",
@@ -231,6 +244,7 @@ export const messages = {
   "error.backend.interruptSharedWork":
     "该助手的这一轮在处理你的消息，同时也在处理来自用户或其他助手的消息。只有用户可以在该助手的聊天中用“停止助手”停止它。",
   "error.backend.interruptStarting": "该助手仍在启动一轮。请在该轮开始后重试。",
+  "error.backend.interruptStartingCancelled": "已取消你在队列中的请求。该轮仍在启动。要停止该轮，请在启动后重试。",
   "error.backend.interruptNoSession": "OpenBot 无法中断该助手，因为它的服务商会话不可用。",
   "error.backend.memoryTextRequired": "需要记忆文本。",
   "error.backend.memoryTextTooLong": "记忆文本太长。",
@@ -248,6 +262,8 @@ export const messages = {
   "error.backend.agentWaitNoRequest": "等待需要一条消息才能继续。这一轮没有消息。",
   "error.backend.agentWaitOwnChatOnly": "请在自己的对话或侧边线程中开启等待。频道或消息对话无法等待。",
   "error.backend.agentWaitNoteRequired": "请写一条简短的备注，说明该等待的用途。",
+  "error.backend.agentWaitUnknownFields":
+    "{fields} 不是 openbot.await_event 的字段。只填写 note，需要时再填写 routineId。OpenBot 会创建 waitId，并在结果中返回。",
   "error.backend.agentWaitRoutineGone": "该助手没有这个 ID 的自动化任务。",
   "error.backend.agentWaitNoRoutine":
     "只有你的某个自动化任务的运行才能唤醒等待，而你没有自动化任务。请先用 openbot.create_routine 创建一个，再开启等待。",
@@ -271,6 +287,8 @@ export const messages = {
     "服务器未接受此次登录。请重新登录。如果问题仍然存在，请确认你的账号与此应用位于同一站点或区域。",
   "error.backend.mcpSignInAccountRefused":
     "服务器拒绝了你登录所用的账号。请确认该账号可以使用此服务。要使用其他账号，请先退出登录，再重新登录。",
+  "error.backend.mcpSignInUnsavedAccountRefused":
+    "服务器拒绝了此账号。请确认该账号有访问权限，或在浏览器中切换账号后重试。",
   "error.backend.mcpSignInClientRefused":
     "完成登录时，登录服务器未接受 OpenBot。请重新登录，OpenBot 会重新向服务器注册。",
   "error.backend.googleSignInNeedsAccount": "请先登录你的 OpenBot 账户。OpenBot 需要它来完成 Google 登录。",
@@ -280,14 +298,18 @@ export const messages = {
   "error.backend.googleAppsLimitReached":
     "{service} 已停止：此服务器已用完本月 Google 应用的积分上限。所有者或管理员可以在“服务器设置 > Google 应用”中更改上限。",
   "error.backend.googleAppsNoCredits":
-    "{service} 已停止：此服务器的积分不足，无法继续调用 Google 应用。所有者或管理员可以在“服务器设置 > Google 应用”中购买积分。",
+    "{service} 已停止：此服务器已用完本月 Google 应用的免费调用，且积分不足，无法继续调用。新的免费调用将于下个月开始。所有者或管理员可以在“服务器设置 > Google 应用”中购买积分。",
   "error.backend.googleAppsCreditsUnavailable": "OpenBot 现在无法获取 {service} 调用所需的积分。请稍后重试。",
   "error.backend.googleAppsMonthlyLimit": "此服务器本月已没有付费的 Google 应用调用。请添加积分，然后重试。",
+  "error.backend.googleCalendarWithheld":
+    "Google 拒绝了此请求：Google 的数据保护规则保护了其中的一个或多个日历或活动。OpenBot 无法更改此规则。要读取活动，请只使用主日历或缩短时间范围后重试。",
   "error.backend.mcpSignInAppRefused":
     "登录服务器未接受该服务器的登录应用。请检查登录应用的客户端 ID 和客户端密钥，然后重新登录。",
   "error.backend.mcpSignInAppSecretMissing":
     "登录服务器需要客户端密钥。请在该服务器的登录应用中输入客户端密钥，然后重新登录。",
   "error.backend.mcpCommandNotFound": "找不到命令：{command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot 找不到 Paper。请在运行 OpenBot 的计算机上安装 Paper Desktop。启动 Paper Desktop，打开一个文件，然后重新连接。也可以连接 Paper Cloud 应用，它无需 Paper Desktop 即可使用。",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
   "error.backend.mcpRegistrationRefused":
@@ -303,6 +325,8 @@ export const messages = {
   "error.backend.mcpSignInNotWebPage": "登录地址指向的不是网页。",
   "error.backend.mcpSignInRequired": "该服务器要求你登录。选择“登录”，在浏览器中继续。",
   "error.backend.mcpSignInOnHost": "此服务器要求登录。请在主机电脑上的 OpenBot 中登录。",
+  "error.backend.mcpSignInRenewalUnreached":
+    "OpenBot 暂时无法续期此服务器的登录，因为它的登录服务没有响应。你仍处于登录状态。请过几分钟再试。",
   "error.backend.mcpSignInNeedsHttps": "该服务器要求登录，而 OpenBot 只通过 https 登录。请把 URL 改为 {url}。",
   "error.backend.mcpSignInOtherAddress": "此服务器只能在 {url} 登录。请将 URL 改为此地址，然后重新登录。",
   "error.backend.mcpSignInCancelled": "已取消登录。",
@@ -314,6 +338,9 @@ export const messages = {
     "登录服务器发送了 OpenBot 无法读取的响应。如果该服务为你提供了 API 密钥或令牌，请将其添加到该服务器的设置中，然后重新测试连接。",
   "error.backend.mcpServerExited": "该服务器在响应之前就停止了。请在终端中运行该命令，查看它的错误。",
   "error.backend.mcpServerExitedWithOutput": "服务器在响应之前就停止了。它输出了：{detail}",
+  "error.backend.mcpServerExitedWithCode": "服务器以退出代码 {code} 在响应之前就停止了。它输出了：{detail}",
+  "error.backend.mcpServerExitedSilentlyWithCode":
+    "服务器以退出代码 {code} 在响应之前就停止了，并且没有输出错误文本。OpenBot 启动它时使用的环境变量比终端少，也不在终端所在的文件夹中启动。如果它需要某个变量（例如 API 密钥），请在“环境变量传递”中添加该变量名：服务器会从运行 OpenBot 的电脑获取其值。如果它从某个文件夹读取文件，请将“工作文件夹”设为该文件夹：这样只有 Claude 和 Codex 智能体能使用此服务器。",
   "error.backend.mcpServerDownloadFailed": "服务器没有启动，因为下载失败。请检查网络连接，然后重试。",
   "error.backend.mcpServerFailedToStart": "服务器没有启动：{reason}",
   "error.backend.mcpServerProgramMissing":
@@ -328,6 +355,8 @@ export const messages = {
   "error.backend.mcpServerStoppedDuringCall": "MCP 服务器在响应此次调用前停止了。",
   "error.backend.mcpToolSchemaRefused":
     "它的工具 {tool} 使用了这个提供方无法读取的输入格式。其他提供方的智能体仍会获得这个服务器。",
+  "error.backend.mcpServerToolFormatRefusedByModel":
+    "某个 OpenCode 智能体的模型无法读取 {name} 中工具 {tool} 的输入格式，因此该智能体在那个聊天中不使用 {name}。要使用 {name}，请选择其他模型并开始新聊天。",
   "error.backend.mcpServerSignInForProvider":
     "{provider} 无法使用 MCP 服务器 {name}，因为该服务器要求登录。请在 市场、应用 中打开 {name} 并选择“登录”。",
   "error.backend.mcpServerKeyForProvider":
@@ -348,6 +377,10 @@ export const messages = {
     "{provider} 无法启动 Computer Use，所以智能体现在无法使用其他应用。请开始新的聊天再试一次。如果再次失败，请重启 OpenBot，并在 设置、Computer Use 中检查设置。",
   "error.backend.mcpOAuthProxyUnavailable": "OpenBot 无法为该服务器启动本地登录连接。请重启 OpenBot 后重试。",
   "error.backend.mcpOAuthSignInNeeded": "该 MCP 服务器的登录已结束。用户必须在 OpenBot 中重新登录。",
+  "error.backend.mcpOAuthRenewalFailed":
+    "OpenBot 暂时无法续期此 MCP 服务器的登录。登录信息已保留，下一次请求会重试。如果此错误持续出现，用户可以在 OpenBot 中退出该服务器的登录，然后重新登录。",
+  "error.backend.mcpOAuthScopeUnavailable":
+    "该 MCP 服务器处理这个请求需要的访问权限超出了 OpenBot Google 登录能提供的范围。登录会为其他工具保留，重新登录也无法获得该权限。用户可以在该应用本身中完成这个操作，例如在其网页上，或在 OpenBot 中为该服务器保存自己的登录应用。",
   "error.backend.mcpServerUnreachable": "OpenBot 无法连接该服务器。请检查 URL 和你的网络。",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot 不信任该服务器的安全证书。请确认运行 OpenBot 的电脑信任此证书。如果你是在 OpenBot 启动后才信任它的，请在那台电脑上退出 OpenBot，然后重新打开。",
@@ -425,6 +458,7 @@ export const messages = {
   "error.backend.steerQueuedOnly": "只有排队中的消息可以引导。",
   "error.backend.promptInactive": "此提示已失效。",
   "error.backend.promptAnswerMismatch": "提示的回答与当前有效的问题不匹配。",
+  "error.backend.promptChoiceOnly": "该问题只接受列出的选项。用其中一个选项来回答。",
   "error.backend.uiBlockAnswerInvalid": "该回答不适用于助手的这个区块。",
   "error.backend.uiBlockActionNotAllowed": "只有服务器所有者或管理员可以选择此操作。",
   "error.backend.approvalInactive": "该批准已不再有效。",
@@ -493,6 +527,8 @@ export const messages = {
   "error.backend.browserViewProtected": "认证期间，浏览器视图受到保护。",
   "error.backend.browserPreviewPageChanged": "预览期间浏览器页面发生了变化。请重试。",
   "error.backend.browserInputProtected": "认证期间，浏览器输入受到保护。",
+  "error.backend.browserScreenshotViewportCut":
+    "截图无法显示完整的模拟视口，因为浏览器视图在截取时改变了大小。重新截图。",
   "error.backend.mcpServerHttpCredentials": "该服务器返回了 {status}。请检查 API 密钥或其他凭据。",
   "error.backend.mcpServerHttpUrl": "该服务器返回了 {status}。请检查 URL。链接可能有误、已过期或已被删除。",
   "error.backend.mcpServerTemporaryFailure": "{host} 当前出现问题。请几分钟后再试。",

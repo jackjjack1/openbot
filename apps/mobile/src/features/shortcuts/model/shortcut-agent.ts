@@ -4,43 +4,55 @@ import { create } from "zustand";
 import { accountScope } from "@/shared/lib/account-scope";
 import type { ShortcutTarget } from "./shortcut-target";
 
+type AgentChoice = ShortcutTarget & { startVoice?: boolean };
+
 export const useShortcutAgent = create<{
   account: string | null;
-  target: ShortcutTarget | null;
+  target: AgentChoice | null;
   saving: boolean;
   failed: boolean;
 }>(() => ({ account: null, target: null, saving: false, failed: false }));
 
-function accountKey(apiUrl: string, userId: string): string {
+export function shortcutAccountKey(apiUrl: string, userId: string): string {
   return `openbot.shortcut-agent.v1.${accountScope(apiUrl, userId)}`;
 }
 
+let loading: string | null = null;
+
+export function resetShortcutAgent(): void {
+  loading = null;
+  useShortcutAgent.setState({ account: null, target: null, saving: false, failed: false });
+}
+
 export async function loadShortcutAgent(apiUrl: string, userId: string): Promise<void> {
-  const account = accountKey(apiUrl, userId);
-  if (useShortcutAgent.getState().account === account) return;
-  let target: ShortcutTarget | null = null;
+  const account = shortcutAccountKey(apiUrl, userId);
+  if (useShortcutAgent.getState().account === account || loading === account) return;
+  resetShortcutAgent();
+  loading = account;
+  let target: AgentChoice | null = null;
   try {
     const value = JSON.parse((await SecureStore.getItemAsync(account)) ?? "null");
     if (isDynamicRecord(value) && isString(value.serverId) && isString(value.agentId))
-      target = { serverId: value.serverId, agentId: value.agentId };
+      target = { serverId: value.serverId, agentId: value.agentId, startVoice: value.startVoice === true };
   } catch {}
-  if (useShortcutAgent.getState().account !== account) useShortcutAgent.setState({ account, target, failed: false });
+  if (loading !== account) return;
+  loading = null;
+  useShortcutAgent.setState({ account, target, failed: false });
 }
 
-export async function saveShortcutAgent(apiUrl: string, userId: string, target: ShortcutTarget | null): Promise<void> {
-  const account = accountKey(apiUrl, userId);
+export async function saveShortcutAgent(apiUrl: string, userId: string, target: AgentChoice | null): Promise<void> {
+  const account = shortcutAccountKey(apiUrl, userId);
   const previous = useShortcutAgent.getState();
-  const before = previous.account === account ? previous.target : null;
+  if (previous.account !== account || previous.saving) return;
+  const before = previous.target;
   useShortcutAgent.setState({ account, target, saving: true, failed: false });
   try {
     if (target) await SecureStore.setItemAsync(account, JSON.stringify(target));
     else await SecureStore.deleteItemAsync(account);
-    useShortcutAgent.setState({ saving: false });
+    if (useShortcutAgent.getState().account === account) useShortcutAgent.setState({ saving: false });
   } catch (error) {
     if (useShortcutAgent.getState().account === account) {
       useShortcutAgent.setState({ target: before, saving: false, failed: true });
-    } else {
-      useShortcutAgent.setState({ saving: false });
     }
     throw error;
   }

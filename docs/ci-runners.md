@@ -92,8 +92,8 @@ Macs.
 - **Skip what already passed.** In a pull request from a branch of this repository that Dependabot
   did not open, `detect` computes a key for each job: the lane flags and a hash of all files except
   Markdown in the head commit of the pull request (`HEAD^2` of the merge commit; `check` uses its
-  whole tree). The lane path rules are not used for this, because a job runs files outside its
-  lane (Signal E2E runs `apps/auth-api/scripts`). Pull requests from forks cannot save or use these
+  whole tree). The jobs of the `browser`, `provider`, `remote` and `schema` lanes hash only the files of
+  their lane, so a change to other files does not run them again. Pull requests from forks cannot save or use these
   entries. The key does not use the merge
   commit: `main` changes many times each hour, so a merge-commit key almost never repeats. Thus a
   skipped job does not test the newest `main` again; each push to `main` runs all jobs. A job that

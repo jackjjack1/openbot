@@ -1,6 +1,6 @@
 import type { HostPhase } from "@openbot/contracts/ipc";
-import { Deferred, Effect } from "effect";
-import { runCauseEffect } from "../backend/effect-boundary";
+import { Effect } from "effect";
+import { HostedServerTicker } from "./hosted-server-ticker";
 import type { RemoteWorkflowError } from "./remote-service-effects";
 
 const CHECK_INTERVAL_MS = 5_000;
@@ -14,52 +14,19 @@ export interface HostedServerStartRetryOptions {
   now?: () => number;
 }
 
-export class HostedServerStartRetry {
+export class HostedServerStartRetry extends HostedServerTicker {
   readonly #options: HostedServerStartRetryOptions;
   readonly #now: () => number;
-  #timer: ReturnType<typeof setInterval> | null = null;
-  #pending: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   #startFailures = 0;
   #nextStartAt = 0;
 
   constructor(options: HostedServerStartRetryOptions) {
+    super(CHECK_INTERVAL_MS, (error) => options.onError("The server start retry failed.", error));
     this.#options = options;
     this.#now = options.now ?? Date.now;
   }
 
-  start(): void {
-    if (this.#timer) return;
-    this.#timer = setInterval(() => {
-      void runCauseEffect(this.tick()).catch((error) => this.#options.onError("The server start retry failed.", error));
-    }, CHECK_INTERVAL_MS);
-    this.#timer.unref();
-  }
-
-  stop(): Effect.Effect<void> {
-    return Effect.suspend(() => {
-      if (this.#timer) clearInterval(this.#timer);
-      this.#timer = null;
-      return this.#pending ? Deferred.await(this.#pending).pipe(Effect.catch(() => Effect.void)) : Effect.void;
-    });
-  }
-
-  tick(): Effect.Effect<void, RemoteWorkflowError> {
-    return Effect.suspend(() => {
-      if (this.#pending) return Deferred.await(this.#pending);
-      const pending = Deferred.makeUnsafe<void, RemoteWorkflowError>();
-      this.#pending = pending;
-      return this.#tickEffect().pipe(
-        Effect.onExit((exit) =>
-          Effect.gen({ self: this }, function* () {
-            this.#pending = null;
-            yield* Deferred.done(pending, exit);
-          }),
-        ),
-      );
-    }).pipe(Effect.uninterruptible);
-  }
-
-  readonly #tickEffect = Effect.fn("HostedServerStartRetry.tick")(function* (this: HostedServerStartRetry) {
+  protected readonly runTick = Effect.fn("HostedServerStartRetry.tick")(function* (this: HostedServerStartRetry) {
     const now = this.#now();
     const phase = this.#options.hostPhase();
     if (phase === "online") {

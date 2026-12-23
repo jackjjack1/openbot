@@ -94,6 +94,7 @@ export interface OpenAttachmentInput {
   attachmentId: string;
   action: "open" | "reveal" | "download";
   size?: number;
+  name?: string;
 }
 
 export interface AttachmentDownloadProgress {
@@ -172,6 +173,16 @@ export function isWorkspaceDirectory(value: unknown): value is WorkspaceDirector
 }
 
 export const decodeWorkspaceDirectory = guardedDecoder(isWorkspaceDirectory, "workspace directory");
+
+export interface FoundWorkspacePath {
+  path: string | null;
+}
+
+export const decodeFoundWorkspacePath = guardedDecoder(
+  (value: unknown): value is FoundWorkspacePath =>
+    isDynamicRecord(value) && isNullableBoundedString(value.path, INPUT_LIMITS.path),
+  "found workspace path",
+);
 
 export const SPREADSHEET_CELL_LIMITS = {
   input: 32_767,

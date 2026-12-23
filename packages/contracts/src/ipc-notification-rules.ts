@@ -77,10 +77,6 @@ export interface RemoveNotificationExceptionInput {
 
 export const ALL_NOTIFICATION_DEVICES: NotificationDevices = { computer: true, phone: true };
 
-export function isNotificationKind(value: unknown): value is NotificationKind {
-  return typeof value === "string" && NOTIFICATION_KINDS.some((kind) => kind === value);
-}
-
 export function knownNotificationKinds(value: unknown): NotificationKind[] | null {
   if (!Array.isArray(value) || value.length > 64) return null;
   return NOTIFICATION_KINDS.filter((kind) => value.includes(kind));

@@ -1,0 +1,500 @@
+.setup-scene .scene-balloon {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  isolation: isolate;
+  pointer-events: none;
+  --scene-size: min(100cqw, 108cqh);
+  --scene-ink: var(--openbot-logo-eye);
+  --scene-lilac: var(--openbot-logo-production);
+  --scene-cream: var(--openbot-felt-cream);
+  --scene-sky: var(--openbot-onboarding-desktop-mist);
+  --scene-blue: var(--openbot-onboarding-desktop-indigo);
+  --scene-light: var(--openbot-credit-card-light);
+  --flight-pine: color-mix(in srgb, var(--scene-ink), var(--scene-blue) 19%);
+  --flight-front: color-mix(in srgb, var(--flight-dusk), var(--flight-pine) 47%);
+  --flight-dusk: color-mix(in srgb, var(--openbot-felt-plum-bottom), var(--scene-blue) 28%);
+  --flight-mid: color-mix(in srgb, var(--flight-dusk), var(--scene-lilac) 37%);
+  --flight-violet: color-mix(in srgb, var(--scene-blue), var(--openbot-felt-plum-top) 41%);
+  --flight-rose: color-mix(in srgb, var(--scene-lilac), var(--openbot-provider-claude) 48%);
+  --flight-peach: color-mix(in srgb, var(--scene-cream), var(--openbot-felt-amber-top) 39%);
+  --flight-heather: color-mix(in srgb, var(--flight-mid) 62%, var(--flight-rose));
+  --flight-coral: color-mix(in srgb, var(--openbot-provider-claude), var(--openbot-felt-raspberry-top) 36%);
+  --flight-void: color-mix(in srgb, var(--flight-pine), var(--scene-ink) 49%);
+  --flight-deep: color-mix(in srgb, var(--flight-void), var(--scene-blue) 37%);
+  --flight-turquoise: color-mix(in srgb, var(--openbot-file-teal), var(--scene-sky) 30%);
+  --flight-patch: var(--flight-dusk);
+  --day: clamp(0, var(--stage) / 2, 1);
+  --sunset: clamp(0, (var(--stage) - 3) / 3, 1);
+  --night: clamp(0, (var(--stage) - 5.6) / 2.7, 1);
+  --arrived: clamp(0, var(--stage) - 10, 1);
+  --flight-pan: 1350ms cubic-bezier(0.33, 0, 0.12, 1);
+  --flight-fade: 1150ms ease;
+  --flight-rise: 1130ms cubic-bezier(0.22, 0.08, 0.12, 1);
+  --balloon-width: min(45cqw, 37cqh);
+  background:
+    radial-gradient(ellipse at 75% 59%, var(--flight-peach) 0%, transparent 36%),
+    linear-gradient(var(--flight-pine), var(--flight-violet) 24%, var(--flight-rose) 46%, var(--flight-peach) 61%);
+}
+
+.setup-scene .scene-grain {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: soft-light;
+  opacity: 0.22;
+}
+
+.setup-scene .flight-daylight,
+.setup-scene .flight-sunset,
+.setup-scene .flight-night,
+.setup-scene .flight-crew {
+  position: absolute;
+  inset: 0;
+}
+
+.setup-scene .flight-daylight {
+  background:
+    radial-gradient(ellipse at 74% 44%, var(--flight-peach), transparent 33%),
+    linear-gradient(
+      var(--scene-blue),
+      var(--openbot-onboarding-desktop-blue) 26%,
+      var(--scene-sky) 54%,
+      var(--flight-peach) 72%
+    );
+  opacity: var(--day);
+}
+
+.setup-scene .flight-sunset {
+  background:
+    radial-gradient(ellipse at 73% 58%, var(--flight-peach), transparent 44%),
+    linear-gradient(
+      var(--flight-dusk),
+      var(--scene-blue) 17%,
+      var(--scene-lilac) 37%,
+      var(--flight-coral) 60%,
+      var(--flight-peach) 75%
+    );
+  opacity: var(--sunset);
+}
+
+.setup-scene .flight-night {
+  background:
+    linear-gradient(
+      146deg,
+      transparent 35%,
+      color-mix(in srgb, var(--scene-lilac) 17%, transparent) 49%,
+      transparent 63%
+    ),
+    radial-gradient(ellipse at 75% 94%, var(--openbot-credit-basic), transparent 53%),
+    linear-gradient(var(--flight-void), var(--flight-deep) 53%, var(--flight-violet) 74%, var(--scene-lilac));
+  opacity: var(--night);
+}
+
+.setup-scene .scene-balloon > svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  color: var(--scene-cream);
+}
+
+.setup-scene .flight-stars {
+  top: 0;
+  height: 50%;
+  opacity: calc(1 - var(--day));
+  transform: translateY(calc(5cqh * var(--stage)));
+}
+
+.setup-scene .flight-sun {
+  position: absolute;
+  left: 75%;
+  top: 58%;
+  translate: -50% -50%;
+  width: calc(0.165 * var(--scene-size));
+  aspect-ratio: 1;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--scene-light);
+  transform: translate(
+      calc(clamp(0, min(var(--stage), 5 - var(--stage)), 2) * 4cqw),
+      calc(max(-10cqh * var(--stage), (var(--stage) - 6) * 10cqh))
+    )
+    scale(calc(1 + 0.6 * var(--sunset)));
+  opacity: clamp(0, 7.6 - var(--stage), 1);
+}
+
+.setup-scene .flight-sun::after {
+  content: "";
+  position: absolute;
+  inset: -150%;
+  background: radial-gradient(closest-side, var(--scene-cream), transparent);
+  opacity: 0.35;
+}
+
+.setup-scene .flight-clouds {
+  height: 66%;
+  top: 0;
+  opacity: calc(0.9 - var(--night));
+  transform: translateY(calc(4cqh * var(--stage)));
+}
+.setup-scene .flight-wisps {
+  opacity: 0.42;
+}
+.setup-scene .flight-cloudbank {
+  opacity: 0.65;
+}
+
+.setup-scene .flight-birds {
+  color: var(--flight-dusk);
+  transform: translate(calc(min(9% * var(--stage), (2 - var(--stage)) * 50%)), calc(max(-22% * var(--stage), -44%)));
+}
+
+.setup-scene .flight-valley {
+  bottom: 0;
+  height: 52%;
+  transform: translateY(calc(min(58cqh, 11cqh * var(--stage))));
+}
+
+.setup-scene .flight-summits {
+  bottom: 0;
+  height: 55%;
+  transform: translateY(calc(clamp(0cqh, (var(--stage) - 1.3) * 8cqh, 58cqh)));
+  opacity: clamp(0, var(--stage) * 0.53, 1);
+}
+
+.setup-scene .flight-sea {
+  bottom: 0;
+  height: 49%;
+  transform: translateY(
+    clamp(0cqh, max((5 - var(--stage)) * 15cqh, (var(--stage) - 6) * 10cqh, (var(--stage) - 7) * 24cqh), 55cqh)
+  );
+}
+
+.setup-scene .flight-sea stop:first-child {
+  stop-color: color-mix(in srgb, var(--flight-peach), var(--scene-lilac) calc(var(--night) * 90%));
+}
+
+.setup-scene .flight-sea .flight-cloud-shade stop:first-child {
+  stop-color: color-mix(in srgb, var(--flight-heather), var(--flight-deep) calc(var(--night) * 80%));
+}
+
+.setup-scene .flight-sea .flight-cloud-edge stop:nth-child(2) {
+  stop-color: color-mix(in srgb, var(--flight-rose), var(--scene-blue) calc(var(--night) * 85%));
+}
+
+.setup-scene .flight-cloud-back {
+  transform: translateX(calc(clamp(-1, var(--stage) - 5, 1) * -5%));
+}
+.setup-scene .flight-cloud-front {
+  transform: translate(calc(clamp(-1, var(--stage) - 5, 1) * 4%), calc(clamp(-1, var(--stage) - 6, 1) * 6%));
+}
+
+.setup-scene .flight-crew-balloon {
+  --crew-size: calc(0.17 * var(--scene-size));
+  position: absolute;
+  left: 3%;
+  top: 50%;
+  width: var(--crew-size);
+  aspect-ratio: 360 / 460;
+  opacity: 0;
+  translate: 0 60cqh;
+  rotate: -4deg;
+}
+.setup-scene .flight-crew-balloon:nth-child(2) {
+  --crew-size: calc(0.2 * var(--scene-size));
+  left: 64%;
+  top: 37%;
+  rotate: 3deg;
+}
+.setup-scene .flight-crew-balloon:nth-child(3) {
+  --crew-size: calc(0.15 * var(--scene-size));
+  left: 43%;
+  top: 62%;
+  rotate: -2deg;
+}
+.setup-scene .flight-crew-balloon[data-joined] {
+  opacity: 1;
+  translate: 0 0;
+}
+.setup-scene .flight-crew-balloon svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.setup-scene .flight-crew-balloon .flight-crew-face {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: calc(0.42 * var(--crew-size));
+  height: calc(0.42 * var(--crew-size));
+  translate: -50% 0;
+}
+
+.setup-scene .flight-starlight {
+  top: 0;
+  height: 100%;
+  opacity: var(--night);
+  transform: translateY(calc(min(0, var(--stage) - 10) * 3%));
+}
+
+.setup-scene .scene-balloon .flight-moon {
+  left: 13%;
+  top: 12%;
+  width: calc(0.12 * var(--scene-size));
+  opacity: min(var(--night), 10 - var(--stage));
+  transform: translateY(calc((8 - var(--stage)) * 6cqh)) rotate(10deg);
+}
+.setup-scene .flight-aurora {
+  top: 0;
+  height: 85%;
+  opacity: clamp(0, (var(--stage) - 6.8) * 0.61, 0.95);
+  filter: blur(calc(var(--scene-size) * 0.008));
+  transform: translateY(calc(clamp(-1, var(--stage) - 9, 2) * 11%));
+}
+.setup-scene .flight-orbit {
+  height: 42%;
+  bottom: 0;
+  overflow: visible;
+  transform: translateY(calc(clamp(0, 11 - var(--stage), 3) * 9cqh));
+  opacity: clamp(0, var(--stage) - 8, 1);
+}
+
+.setup-scene .flight-halo {
+  filter: blur(calc(0.04 * var(--scene-size)));
+}
+.setup-scene .flight-return {
+  opacity: var(--arrived);
+  transform: translateY(calc((1 - var(--arrived)) * 10%));
+}
+
+.setup-scene .scene-balloon .flight-chart {
+  color: var(--scene-cream);
+  width: calc(0.27 * var(--scene-size));
+  left: 76%;
+  top: 24%;
+  translate: -50% -50%;
+  opacity: clamp(0, var(--stage) - 8.5, 1);
+  transform: translateY(calc(clamp(0, 11 - var(--stage), 3) * -4cqh)) rotate(-9deg);
+}
+.setup-scene .flight-chart polyline {
+  opacity: 0.83;
+  stroke-dasharray: 1;
+  stroke-dashoffset: clamp(0, 10 - var(--stage), 1);
+}
+.setup-scene .flight-chart g {
+  opacity: calc(0.7 + 0.3 * var(--arrived));
+}
+.setup-scene .flight-ascent {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+  transform: translate(var(--flight-x), var(--flight-y)) scale(var(--flight-scale));
+}
+.setup-scene .flight-pennant {
+  --flag-type: clamp(var(--openbot-text-xs), calc(0.048 * var(--balloon-width)), var(--openbot-text-2xl));
+  --basket-offset: 12.5%;
+  position: absolute;
+  top: 87%;
+  right: calc(50% + var(--basket-offset));
+  translate: 0 -50%;
+  transform-origin: right center;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 4.7em;
+  max-width: min(13em, calc(32.5cqw - var(--basket-offset)));
+  padding: 0.74em 0.72em 0.74em 1.48em;
+  color: var(--scene-light);
+  font-size: var(--flag-type);
+  font-weight: var(--openbot-weight-bold);
+  line-height: 1.2;
+  text-align: center;
+}
+.setup-scene .flight-pennant svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.setup-scene .flight-pennant bdi {
+  position: relative;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-wrap: balance;
+  text-overflow: ellipsis;
+}
+@container (max-height: 300px) {
+  .setup-scene .flight-pennant {
+    scale: 0.9;
+  }
+}
+.setup-scene [data-focus="research"] {
+  --flight-patch: var(--flight-deep);
+}
+.setup-scene [data-focus="email"] {
+  --flight-patch: var(--openbot-felt-raspberry-bottom);
+}
+.setup-scene [data-focus="writing"] {
+  --flight-patch: var(--openbot-felt-plum-top);
+}
+.setup-scene [data-focus="shop"] {
+  --flight-patch: var(--openbot-felt-plum-top);
+}
+.setup-scene [data-focus="social"] {
+  --flight-patch: var(--openbot-felt-raspberry-bottom);
+}
+.setup-scene [data-focus="sales"] {
+  --flight-patch: var(--flight-deep);
+}
+.setup-scene [data-focus="coding"] {
+  --flight-patch: color-mix(in srgb, var(--scene-blue), var(--flight-dusk) 36%);
+}
+.setup-scene .flight-lantern {
+  opacity: var(--night);
+}
+
+.setup-scene .flight-lift {
+  opacity: 0;
+}
+
+.setup-scene .flight-airship {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--balloon-width);
+  translate: -50% -45%;
+  rotate: -5deg;
+}
+
+.setup-scene .flight-airship > svg:first-child {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.setup-scene .flight-airship .flight-face {
+  --app-logo-background: transparent;
+  --app-logo-eye: var(--flight-pine);
+  position: absolute;
+  width: 65%;
+  top: 5.2%;
+  left: 20%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .setup-scene .scene-balloon > :where(svg, div):not(.scene-grain),
+  .setup-scene .flight-cloud-back,
+  .setup-scene .flight-cloud-front,
+  .setup-scene .flight-pennant,
+  .setup-scene .flight-lantern,
+  .setup-scene .flight-return,
+  .setup-scene .flight-chart g,
+  .setup-scene .flight-birds {
+    transition:
+      transform var(--flight-pan),
+      opacity var(--flight-fade);
+  }
+  .setup-scene .scene-balloon > .flight-ascent {
+    transition: transform var(--flight-rise);
+  }
+  .setup-scene .flight-chart polyline {
+    transition: stroke-dashoffset 2200ms var(--openbot-ease-out);
+  }
+  .setup-scene .flight-sea stop {
+    transition: stop-color var(--flight-fade);
+  }
+  .setup-scene .flight-lift {
+    animation: flight-ignite 830ms ease-out both;
+  }
+  .setup-scene .flight-curtain {
+    animation: flight-wind 10s ease-in-out infinite alternate;
+  }
+  .setup-scene .flight-twinkle {
+    animation: flight-glint 2.2s ease-in-out infinite alternate;
+  }
+  .setup-scene .flight-pennant {
+    animation: flight-flag 2.9s ease-in-out infinite alternate;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .setup-scene .flight-crew-balloon {
+    transition:
+      translate 900ms var(--openbot-ease-out),
+      opacity var(--openbot-duration-zoom) ease-out;
+    animation: flight-sway 5s ease-in-out infinite alternate-reverse;
+  }
+  .setup-scene .flight-airship {
+    transform-origin: 50% 33%;
+    animation: flight-sway 7s ease-in-out infinite alternate;
+  }
+
+  .setup-scene .flight-wisps {
+    animation: flight-wind 23s ease-in-out infinite alternate;
+  }
+
+  .setup-scene .flight-cloudbank {
+    animation: flight-wind 34s ease-in-out infinite alternate-reverse;
+  }
+
+  .setup-scene .flight-burner {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: flight-heat 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes flight-sway {
+  from {
+    transform: translate(-2%, 1%) rotate(-1.5deg);
+  }
+  to {
+    transform: translate(2%, -3%) rotate(7deg);
+  }
+}
+
+@keyframes flight-wind {
+  from {
+    transform: translateX(-6%);
+  }
+  to {
+    transform: translateX(7%);
+  }
+}
+
+@keyframes flight-heat {
+  from {
+    transform: scale(0.86, 0.7);
+  }
+  to {
+    transform: scale(1, 1.12);
+  }
+}
+
+@keyframes flight-glint {
+  from {
+    opacity: 0.36;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes flight-ignite {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.88;
+  }
+}
+@keyframes flight-flag {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}

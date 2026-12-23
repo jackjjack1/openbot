@@ -118,6 +118,47 @@ export function RoutineRunCard(props: RoutineCardProps) {
   return <RunGroup group={group()} menu={menu} />;
 }
 
+export interface LegacyRoutineRunCardProps {
+  run: RoutineRunMarkerModel;
+  failure?: ((runId: string) => string | undefined) | undefined;
+  onToggleMessages?: (() => void) | undefined;
+  onOpenThread?: (() => void) | undefined;
+  onOpenRoutine?: RoutineCardProps["onOpenRoutine"];
+}
+
+function legacyRunRow(props: LegacyRoutineRunCardProps, { t, sourceText }: ReturnType<typeof useText>): RunRow {
+  const { run } = props;
+  const stateLabel = t(STATUS[run.status]);
+  const failure = run.status === "failed" ? props.failure?.(run.runId) : undefined;
+  const startedAt = run.previousTransitions?.[0]?.timestamp ?? run.timestamp;
+  const finishedAt = startedAt === run.timestamp ? undefined : run.timestamp;
+  const toggle = props.onToggleMessages;
+  return {
+    id: run.runId,
+    title: run.routineName,
+    status: ICON[run.status],
+    stateLabel,
+    startedAt,
+    endedAt: runningRoutine(run) ? null : finishedAt,
+    text: failure ? sourceText(failure) : stateLabel,
+    expanded: toggle ? run.expanded === true : undefined,
+    description: !toggle && props.onOpenThread ? t("chat.marker.openRoutineThread") : undefined,
+    onOpen: toggle ?? props.onOpenThread,
+  };
+}
+
+export function LegacyRoutineRunCard(props: LegacyRoutineRunCardProps) {
+  const text = useText();
+  const group = createMemo((): RunGroupModel => ({ kind: "routines", rows: [legacyRunRow(props, text)] }));
+  const controls = () => ({ onOpenThread: props.onToggleMessages ? props.onOpenThread : undefined });
+  return (
+    <RunGroup
+      group={group()}
+      menu={() => <RoutineMenu run={props.run} controls={controls()} openSettings={props.onOpenRoutine} />}
+    />
+  );
+}
+
 export function RoutineMenu(props: {
   run: RoutineRunMarkerModel;
   controls: RoutineRunCardControls | undefined;

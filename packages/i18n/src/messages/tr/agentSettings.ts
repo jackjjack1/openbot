@@ -45,6 +45,7 @@ export const messages = {
   "agentSettings.folders.inFolder": "{folder} klasörü, zaten eklenmiş olan {parent} klasörünün içinde",
   "agentSettings.folders.protected":
     "{folder} klasörü eklenemez: OpenBot verilerini veya diğer ajanların dosyalarını içeriyor",
+  "agentSettings.folders.wholeDrive": "{folder} bir sürücünün tamamı. İçindeki bir klasörü ekle",
   "agentSettings.folders.missing": "{folder} bu bilgisayarda bir klasör değil",
   "agentSettings.folders.limit": {
     one: "En fazla {count} klasör ekleyebilirsiniz",
@@ -86,7 +87,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "{model}, {name} yazmaya başlamadan önce kullanım sınırına ulaşırsa {name} hangi modelin kullanılacağını size sorar.",
   "agentSettings.backupModels.introAutomatic":
-    "{model} kullanım veya harcama sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {name} yazmaya başlamadan önce {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapar.",
+    "{model} kullanım veya harcama sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapabilir.",
   "agentSettings.backupModels.ask": "Değiştirmeden önce sor",
   "agentSettings.backupModels.order": "Sıra",
   "agentSettings.backupModels.listLabel": "Yedek modeller, sırayla",
@@ -191,11 +192,11 @@ export const messages = {
     "Bu seçim yalnızca sizin için geçerlidir ve tüm cihazlarınızda uygulanır. Sunucu sessize alınmışsa veya “Hiçbir şey” seçiliyse bu ajan da sessiz kalır.",
   "agentSettings.newChat.title": "Yeni sohbet",
   "agentSettings.newChat.description":
-    "Ajan sıfırdan başlar ve gerektiğinde bu sohbette arama yapabilir. Yapılandırması kalır.",
+    "Ajan ana sohbette sıfırdan başlar ve gerektiğinde eski mesajlarda arama yapabilir. Yan konular ve yapılandırması kalır.",
   "agentSettings.newChat.button": "Başla",
   "agentSettings.newChat.confirmTitle": "{name} ile yeni sohbet başlatılsın mı?",
   "agentSettings.newChat.confirmDescription":
-    "Ajan sıfırdan başlar ve gerektiğinde bu sohbete yine bakabilir. Mesajlar bir ayırıcının üstünde görünmeye devam eder. Talimatlar, model, araçlar, anılar, çalışma alanı ve tarayıcı değişmez.",
+    "Ajan ana sohbette sıfırdan başlar ve gerektiğinde eski mesajlara yine bakabilir. Mesajlar bir ayırıcının üstünde görünmeye devam eder. Yan konular, talimatlar, model, araçlar, anılar, çalışma alanı ve tarayıcı değişmez.",
   "agentSettings.newChat.confirm": "Yeni sohbete başla",
   "agentSettings.newChat.failed": "Yeni sohbet başlatılamadı.",
   "agentSettings.newChat.busy":
@@ -251,7 +252,7 @@ export const messages = {
     "Ana makinedeki betiklerin mesaj göndermesine, rutin çalıştırmasına, soruları yanıtlamasına ve onayları kabul veya reddetmesine izin ver",
   "agentSettings.agentNewChat.title": "Ajan yeni sohbetler başlatır",
   "agentSettings.agentNewChat.description":
-    "Sohbeti uzadığında ajanın yeni bir sohbet başlatmasına izin verir. Önce notlarını kaydeder.",
+    "Sohbeti uzadığında ajanın yeni bir sohbet başlatmasına izin verir. Önce notlarını kaydeder. Diğer ajanlar da onun için yeni bir sohbet başlatabilir.",
   "agentSettings.quickAcknowledgement.title": "Uzun görevlerden önce planı göster",
   "agentSettings.quickAcknowledgement.description": "Uzun bir görevden önce ajan planını gösterir.",
   "agentSettings.emailSendWithoutAsking.title": "E-postaları sormadan gönder",

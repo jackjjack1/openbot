@@ -153,6 +153,7 @@ export function decodeAgentSummary(value: unknown): ClientAgentSummary {
     avatarHue: candidate.avatarHue,
     avatarUrl: candidate.avatarUrl,
     ...(marketplaceSource === undefined ? {} : { marketplaceSource }),
+    ...(candidate.setupGuide ? { setupGuide: true } : {}),
     ...(candidate.pendingRuntime === undefined ? {} : { pendingRuntime: candidate.pendingRuntime }),
   };
 }

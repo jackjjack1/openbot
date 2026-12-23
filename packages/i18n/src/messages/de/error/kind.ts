@@ -7,6 +7,8 @@ export const messages = {
     "Die Anfrage hat zu lange gedauert. Prüfe, ob die Aktion abgeschlossen wurde, bevor du es erneut versuchst.",
   "error.kind.storage":
     "Es ist nicht genug Speicherplatz vorhanden. Gib auf dem Computer, auf dem OpenBot läuft, Speicherplatz frei und versuche es erneut.",
+  "error.kind.databaseBusy":
+    "OpenBot konnte nicht speichern, weil seine Datenbank gerade belegt ist. Warte einen Moment und versuche es erneut. Ein anderes Programm auf dem Computer, auf dem OpenBot läuft, kann die Ursache sein.",
   "error.kind.filePermission":
     "OpenBot hat keine Berechtigung, diese Aktion abzuschließen. Prüfe die Datei- oder Ordnerberechtigungen und versuche es erneut.",
   "error.kind.notFound":

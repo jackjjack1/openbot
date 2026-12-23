@@ -315,6 +315,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot 在 GitHub 上看不到 {repository}。",
   "mobile.workflow.github.alert.readOnly": "OpenBot 無法更改 {repository} 中的議題和拉取請求。",
   "mobile.workflow.github.alert.eventsOff": "GitHub 尚未傳送來自 {repository} 的事件。",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot 目前收不到來自 {repository} 的事件。重新連線之前，新事件不會啟動執行。",
   "mobile.workflow.github.alert.noEvent": "該觸發器不是 GitHub 事件。選擇一個儲存庫，並從輸入中取得編號。",
   "mobile.workflow.github.alert.pullRequestOnly": "{action} 僅適用於拉取請求。該觸發器在議題上啟動。",
   "mobile.workflow.github.runLastEvent": "用最近的事件執行",
@@ -407,6 +409,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "提及 OpenBot",
   "mobile.workflow.telegram.text": "文字包含",
   "mobile.workflow.telegram.anyText": "任意文字",
+  "mobile.workflow.telegram.directChatText": "在與機器人的私訊中，包含此文字的訊息會啟動工作流。",
+  "mobile.workflow.telegram.directChatNoText": "要從與機器人的私訊啟動工作流，請在上方新增文字。",
   "mobile.workflow.telegram.on": "作用於",
   "mobile.workflow.telegram.sameMessage": "同一條訊息",
   "mobile.workflow.telegram.action": "操作",

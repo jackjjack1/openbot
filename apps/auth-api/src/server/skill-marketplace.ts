@@ -509,17 +509,27 @@ export class SkillMarketplace {
         }).pipe(Effect.result);
         if (Result.isFailure(operationResult)) {
           const error = operationResult.failure;
-          yield* marketplaceCall(() =>
-            Promise.allSettled([
-              bindings.SKILLS.delete(bundleKey),
-              ...(iconKey ? [bindings.SKILLS.delete(iconKey)] : []),
+          const cleanup = yield* marketplaceCall(() =>
+            bindings.DB.batch<{ id: string }>([
+              bindings.DB.prepare("DELETE FROM marketplace_skill_versions WHERE id = ? AND status = 'pending'").bind(
+                versionId,
+              ),
+              bindings.DB.prepare("SELECT id FROM marketplace_skill_versions WHERE id = ?").bind(versionId),
+              ...(input.skillId
+                ? []
+                : [
+                    bindings.DB.prepare(
+                      "DELETE FROM marketplace_skills WHERE id = ? AND approved_version_id IS NULL",
+                    ).bind(skillId),
+                  ]),
             ]),
-          );
-          if (!input.skillId) {
+          ).pipe(Effect.result);
+          if (Result.isSuccess(cleanup) && cleanup.success[1]?.results?.length === 0) {
             yield* marketplaceCall(() =>
-              bindings.DB.prepare("DELETE FROM marketplace_skills WHERE id = ? AND approved_version_id IS NULL")
-                .bind(skillId)
-                .run(),
+              Promise.allSettled([
+                bindings.SKILLS.delete(bundleKey),
+                ...(iconKey ? [bindings.SKILLS.delete(iconKey)] : []),
+              ]),
             );
           }
           return yield* Effect.fail(marketplaceError(error));
@@ -673,30 +683,33 @@ export class SkillMarketplace {
           );
         }
         const reviewed = yield* marketplaceCall(() =>
-          bindings.DB.prepare(
-            "UPDATE marketplace_skill_versions SET status = ?, rejection_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
-          )
-            .bind(
+          bindings.DB.batch<{ id: string }>([
+            bindings.DB.prepare(
+              "UPDATE marketplace_skill_versions SET status = ?, rejection_note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
+            ).bind(
               action === "approve" ? "approved" : "rejected",
               action === "reject" ? rejectionNote?.trim() : null,
               now,
               versionId,
-            )
-            .first<{ id: string }>(),
+            ),
+            ...(action === "approve"
+              ? [
+                  bindings.DB.prepare(
+                    `UPDATE marketplace_skills SET approved_version_id = ?1, updated_at = ?2
+           WHERE id = ?3 AND EXISTS (
+             SELECT 1 FROM marketplace_skill_versions WHERE id = ?1 AND status = 'approved' AND reviewed_at = ?2
+           )`,
+                  ).bind(versionId, now, row.skill_id),
+                ]
+              : []),
+          ]),
         );
-        if (!reviewed)
+        if (!reviewed[0]?.results?.[0])
           return yield* Effect.fail(
             marketplaceError(
               new SkillMarketplaceError(409, "already_reviewed", "The submission was already reviewed."),
             ),
           );
-        if (action === "approve") {
-          yield* marketplaceCall(() =>
-            bindings.DB.prepare("UPDATE marketplace_skills SET approved_version_id = ?, updated_at = ? WHERE id = ?")
-              .bind(versionId, now, row.skill_id)
-              .run(),
-          );
-        }
       }),
     )().pipe(
       Effect.provide(MarketplaceStorage.layer(this.bindings)),

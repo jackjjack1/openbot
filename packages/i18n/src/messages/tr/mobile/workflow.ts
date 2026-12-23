@@ -330,6 +330,8 @@ export const messages = {
   "mobile.workflow.github.alert.readOnly":
     "OpenBot, {repository} deposundaki sorunları ve çekme isteklerini değiştiremez.",
   "mobile.workflow.github.alert.eventsOff": "GitHub henüz {repository} deposundan olay göndermiyor.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot şu anda {repository} deposundan olay almıyor. Yeniden bağlanana kadar yeni olaylar çalıştırma başlatmaz.",
   "mobile.workflow.github.alert.noEvent":
     "Tetikleyici bir GitHub olayı değil. Bir depo seçin ve numarayı girdiden alın.",
   "mobile.workflow.github.alert.pullRequestOnly":
@@ -426,6 +428,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot anıldı",
   "mobile.workflow.telegram.text": "Metin içerir",
   "mobile.workflow.telegram.anyText": "Herhangi bir metin",
+  "mobile.workflow.telegram.directChatText": "Botla özel sohbette bu metni içeren bir mesaj iş akışını başlatır.",
+  "mobile.workflow.telegram.directChatNoText": "İş akışını botla özel sohbetten başlatmak için yukarıya metin ekleyin.",
   "mobile.workflow.telegram.on": "Hedef",
   "mobile.workflow.telegram.sameMessage": "Aynı mesaj",
   "mobile.workflow.telegram.action": "Eylem",

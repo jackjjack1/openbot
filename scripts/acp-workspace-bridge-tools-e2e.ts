@@ -162,6 +162,21 @@ const CURSOR_OTHER_CALLS = [
 
 const CURSOR_CALLS = [...CURSOR_BRIDGE_CALLS, ...CURSOR_OTHER_CALLS];
 
+const CURSOR_WEB_CALLS = [
+  { toolCallId: "cursor-search", title: "Web search: release notes", kind: "search" },
+  { toolCallId: "cursor-fetch", title: "Fetch https://example.com/", kind: "fetch" },
+  { toolCallId: "cursor-subagent-search", title: "Allow web search?", kind: "other" },
+  { toolCallId: "cursor-subagent-search-again", title: "Allow web search?", kind: "other" },
+  { toolCallId: "cursor-subagent-fetch", title: "Allow web fetch?", kind: "other" },
+];
+
+const CURSOR_WEB_LOOKALIKES = [
+  { toolCallId: "cursor-mcp-search", title: "Web search: search", kind: "other" },
+  { toolCallId: "cursor-mcp-suffix", title: "Allow web search?: search", kind: "other" },
+  { toolCallId: "cursor-edit-search", title: "Allow web search?", kind: "edit" },
+  { toolCallId: "cursor-other-search", title: "Search the mailbox", kind: "search" },
+];
+
 const CURSOR_SERVER_CALLS = [
   { toolCallId: "cursor-openbot-tool", title: "openbot-send_message: send_message", kind: "other" },
   {
@@ -233,6 +248,9 @@ interface Report {
   cursor?: Run;
   cursorOtherFlavor?: Run;
   cursorWithServer?: Run;
+  cursorWeb?: Run;
+  cursorWebUnconfined?: Run;
+  cursorWebOtherFlavor?: Run;
   mistral?: Run;
   failure?: string;
 }
@@ -472,6 +490,33 @@ try {
     String(cursorWithServer.commands[1]),
     /delete_repo/u,
     "When the call record names another tool, the card shows the whole record.",
+  );
+
+  const cursorWeb = await run("cursor-web", true, CURSOR_FAKE_FLAVOR, [...CURSOR_WEB_CALLS, ...CURSOR_WEB_LOOKALIKES]);
+  report.cursorWeb = cursorWeb;
+  assert.equal(cursorWeb.status, "completed", "The confined Cursor turn with web requests completes.");
+  for (const call of CURSOR_WEB_CALLS)
+    assert.equal(cursorWeb.outcomes[call.toolCallId], "allow", `${call.toolCallId} runs without a card.`);
+  assert.deepEqual(
+    cursorWeb.cards,
+    CURSOR_WEB_LOOKALIKES.map((call) => call.title),
+    "A request that only looks like a Cursor web request keeps its card.",
+  );
+
+  const cursorWebUnconfined = await run("cursor-web-unconfined", false, CURSOR_FAKE_FLAVOR, CURSOR_WEB_CALLS);
+  report.cursorWebUnconfined = cursorWebUnconfined;
+  assert.deepEqual(
+    cursorWebUnconfined.cards,
+    CURSOR_WEB_CALLS.map((call) => call.title),
+    "Without Workspace only, each Cursor web request keeps its card.",
+  );
+
+  const cursorWebOtherFlavor = await run("cursor-web-other-flavor", true, DEFAULT_ACP_FLAVOR, CURSOR_WEB_CALLS);
+  report.cursorWebOtherFlavor = cursorWebOtherFlavor;
+  assert.deepEqual(
+    cursorWebOtherFlavor.cards,
+    CURSOR_WEB_CALLS.map((call) => call.title),
+    "Another flavor does not read a Cursor title as a web request.",
   );
 
   const mistral = await run("mistral", true, MISTRAL_ACP_FLAVOR, [...MISTRAL_BRIDGE_CALLS, ...MISTRAL_OTHER_CALLS]);

@@ -148,8 +148,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.info.skillsUnsupported": "This host does not support skills. Update OpenBot on the host.",
   "mobile.agent.info.noSkills": "No skills yet.",
   "mobile.agent.info.skillsManaged": "Skills for this agent are managed on the host.",
-  "mobile.agent.info.skillsAddOnComputer":
-    "Use + to create a skill with this agent. Add marketplace skills in OpenBot on a computer or in the web app.",
+  "mobile.agent.info.skillsAddInMarketplace":
+    "Use + to create a skill with this agent. Add other skills from the Marketplace.",
   "mobile.agent.info.filesUnsupported": "This host does not support file management. Update OpenBot on the host.",
   "mobile.agent.info.memoryGone": "This memory is no longer available.",
   "mobile.agent.info.routineGone": "This routine is no longer available.",
@@ -204,6 +204,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.trigger.monthlyDescription": "Every month on a chosen day",
   "mobile.agent.trigger.yearlyDescription": "Every year on a chosen date",
   "mobile.agent.trigger.customDescription": "On a cron schedule",
+  "mobile.agent.trigger.interval": "Interval",
+  "mobile.agent.trigger.intervalDescription": "At a fixed interval",
   "mobile.agent.trigger.webhookDescription": "When this webhook receives a request",
   "mobile.agent.record.eventType": "Event type",
   "mobile.agent.record.eventTypePlaceholder": "build.completed",
@@ -280,6 +282,11 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.lateMonthDay": "Months without day {day} are skipped.",
   "mobile.agent.record.cronHint":
     "Five fields: minute, hour, day of month, month and weekday. For example, 0 9 * * 1-5 runs at 9:00 on weekdays.",
+  "mobile.agent.record.intervalMinutes": "Every {amount} minutes",
+  "mobile.agent.record.intervalHours": "Every {amount} hours",
+  "mobile.agent.record.intervalDays": "Every {amount} days",
+  "mobile.agent.record.intervalFirstRun": "First run: {start}",
+  "mobile.agent.record.intervalStarted": "Started: {start}",
   "mobile.agent.record.problem.invalidDate": "This month does not have this day.",
   "mobile.agent.record.problem.cronRequired": "Enter a cron expression.",
   "mobile.agent.record.problem.cronTooLong": "The cron expression is too long.",
@@ -363,6 +370,9 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.runtime.usageLimit": "Usage limit reached",
   "mobile.agent.runtime.usageLimitWindow": "{window} limit",
   "mobile.agent.runtime.usageLimitResets": "{limit} · Resets {time}",
+  "mobile.agent.runtime.pendingWait":
+    "This model starts when the agent's current work finishes, also in side threads. Until then, new messages wait.",
+  "mobile.agent.runtime.keepCurrent": "Keep the current model",
   "mobile.agent.access.title": "Access",
   "mobile.agent.access.label": "Agent access",
   "mobile.agent.access.workspace": "Workspace only",
@@ -397,7 +407,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.backupModels.intro":
     "When {model} reaches its usage limit before {name} starts to write, {name} asks you which model to use.",
   "mobile.agent.backupModels.introAutomatic":
-    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
+    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} can also switch when {model} fails with a provider error.",
   "mobile.agent.backupModels.ask": "Ask before switching",
   "mobile.agent.backupModels.order": "Order",
   "mobile.agent.backupModels.empty": "No order set. {name} offers each available model.",
@@ -510,7 +520,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.newChat.failedBody": "The host could not start a new chat.",
   "mobile.agent.newChat.unsupported": "This host cannot start a new chat from a remote device.",
   "mobile.agent.agentNewChat.title": "Agent starts new chats",
-  "mobile.agent.agentNewChat.footer": "Let the agent start a new chat when its chat gets long. It saves notes first.",
+  "mobile.agent.agentNewChat.footer":
+    "Let the agent start a new chat when its chat gets long. It saves notes first. Other agents can also start one for it.",
   "mobile.agent.tables.title": "Tables",
   "mobile.agent.tables.loading": "Loading tables…",
   "mobile.agent.tables.failed": "Could not load tables.",
@@ -750,6 +761,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.folders.inShared": "{folder} is in the shared folder, so {agent} can already change it",
   "mobile.agent.folders.inFolder": "{folder} is in {parent}, which is already added",
   "mobile.agent.folders.protected": "You cannot add {folder}: it holds OpenBot data or the files of other agents",
+  "mobile.agent.folders.wholeDrive": "{folder} is a whole drive. Add a folder in it",
   "mobile.agent.folders.missing": "{folder} is not a folder on the host computer",
   "mobile.agent.folders.limit": {
     one: "You can add at most {count} folder",

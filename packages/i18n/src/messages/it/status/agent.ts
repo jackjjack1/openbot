@@ -5,17 +5,35 @@ export const messages = {
   "status.agent.followUpsFailedTitle": "Correggi i controlli di {pull}",
   "status.agent.followUpsFailedReason": "Un controllo GitHub non è riuscito sull’ultimo commit.",
   "status.agent.mcpToolApproval": "Usa l’app {app}: {tool}",
+  "status.agent.mcpConsentAllowOnce": "Consenti una volta",
+  "status.agent.mcpConsentAllowOnceDetail": "Consenti questa richiesta di {name}.",
+  "status.agent.mcpConsentAllowAlways": "Consenti sempre",
+  "status.agent.mcpConsentAllowAlwaysDetail": "Ricorda questo accesso per le prossime richieste di {name}.",
+  "status.agent.mcpConsentDecline": "Non consentire",
+  "status.agent.mcpConsentDeclineDetail": "L'accesso resta bloccato.",
   "status.agent.claudeWriteOutside":
     "Scrivi {path}, fuori dal workspace dell’agente, dalla cartella condivisa e dalle cartelle temporanee.",
   "status.agent.contextCleared": "Contesto cancellato. Qui inizia una nuova chat.",
   "status.agent.instructionsChanged": "Ha aggiornato le sue istruzioni",
   "status.agent.modelSwitchedForLimit": "Limite di utilizzo raggiunto. Passato a {model}.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "Limite di utilizzo raggiunto dopo l’inizio del lavoro. Il lavoro è continuato su {model}, il primo modello disponibile nell’ordine dei modelli di riserva.",
   "status.agent.modelReturnedAfterLimit": "Limite di utilizzo terminato. Tornato a {model}.",
   "status.agent.modelTriedAfterLimit":
     "Tornato a {model} per riprovare. Il provider non indica se il limite di utilizzo è terminato.",
   "status.agent.routineSkippedRunOpen": "Saltata: l'ultima esecuzione non era finita",
+  "status.agent.routineSkippedRunQueued": "Saltata: l'ultima esecuzione è ancora in coda",
+  "status.agent.routineSkippedRunWaitsOtherWork":
+    "Saltata: l'ultima esecuzione attende che finisca altro lavoro dell'agente",
+  "status.agent.routineSkippedRunWaitsUsageLimit":
+    "Saltata: l'ultima esecuzione attende la fine del limite di utilizzo",
+  "status.agent.routineSkippedRunWaitsSignIn": "Saltata: l'ultima esecuzione attende un accesso al provider",
+  "status.agent.routineSkippedRunWaitsComputer":
+    "Saltata: l'ultima esecuzione attende capacità libera sul computer che esegue OpenBot",
+  "status.agent.routineSkippedRunWaitsProvider": "Saltata: l'ultima esecuzione attende l'avvio del provider",
   "status.agent.routineSkippedUsageLimit": "Saltata: limite di utilizzo raggiunto",
   "status.agent.modelSwitchedForError": "Errore del provider. Passato a {model}.",
+  "status.agent.modelSwitchedForNoAnswer": "{previous} ha terminato il turno senza risposta. Passato a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} non ha più crediti. Passaggio a {model}. Per usarlo di nuovo, aggiungi crediti e poi selezionalo.",
   "status.agent.modelSwitchedForNoLicense":
@@ -51,6 +69,13 @@ export const messages = {
     "Acquisizione della finestra {name} e invio dell'immagine al modello dell'agente.",
   "status.agent.screenCaptureRegion":
     "Acquisizione dell'area dello schermo a {x}, {y}, {width} × {height} punti e invio dell'immagine al modello dell'agente.",
+  "status.agent.vaultCardPayment":
+    "Paga {amount} a {site} con la carta salvata {card}: {item}. Dopo la tua approvazione, gli agenti possono usare questa carta su questo sito entro i limiti della carta. Rimuovi il sito in Impostazioni server > Vault.",
+  "status.agent.vaultCardFillNoAmount":
+    "Compila la carta salvata {card} su {site}. La pagina non mostra alcun importo. Dopo la tua approvazione, gli agenti possono usare questa carta su questo sito entro i limiti della carta. Rimuovi il sito in Impostazioni server > Vault.",
+  "status.agent.vaultCardUsed": "Carta {card} compilata su {site} per {amount}: {item}",
+  "status.agent.solveSecurityCheck":
+    "Consenti a questo agente di risolvere i controlli di sicurezza (CAPTCHA) di {site}. Dopo l'approvazione, lo farà anche nelle attività e nelle routine successive. Per interrompere, elimina la memoria di {site} nelle impostazioni dell'agente. Rifiuta per risolvere tu questo controllo.",
   "status.agent.reportProblem":
     "Diventerà una issue pubblica su GitHub, con la versione dell'app e il tuo sistema. Il tuo nome non viene mostrato.",
   "status.agent.reportPhoneProblem":
@@ -58,6 +83,10 @@ export const messages = {
   "status.agent.sendIdea": "Diventa una issue pubblica su GitHub. Il tuo nome non viene mostrato.",
   "status.agent.feedbackRecentErrors": "Errori recenti nella chat:",
   "status.agent.feedbackSameAs": "Si aggiunge alla issue #{issue}",
+  "status.agent.feedbackKnown": "Inviato al team di OpenBot: {title}\nGià segnalato",
+  "status.agent.feedbackKnownIssue": "Inviato al team di OpenBot: {title}\nGià seguito nella issue #{issue}",
+  "status.agent.feedbackDone": "Inviato al team di OpenBot: {title}\nFatto",
+  "status.agent.feedbackDoneVersion": "Inviato al team di OpenBot: {title}\nFatto in OpenBot {version}",
   "status.agent.feedbackSent": "Inviato al team di OpenBot: {title}",
   "status.agent.feedbackWithdrawn": "Rimosso da GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "Rimuovi la segnalazione #{issue} da GitHub",
@@ -83,6 +112,8 @@ export const messages = {
   "status.agent.workflowDelete":
     "Elimina il flusso di lavoro {title} con le sue esecuzioni e versioni. I suoi passaggi aperti si fermano.",
   "status.agent.deleteAgents": "Elimina {agents} con le loro chat e i loro file. Non puoi annullare l'operazione.",
+  "status.agent.deleteAgentsWithProviderHistory":
+    "Elimina {agents} con le loro chat, i loro file e la cronologia del provider. Codex archivia soltanto le sue chat e parte della cronologia del provider può restare. Non puoi annullare l'operazione.",
   "status.agent.nearSignatureReceived": "OpenBot ha ricevuto la firma. Puoi chiudere questa scheda.",
   "status.agent.nearSignatureUnknown": "OpenBot non sta aspettando questa firma. Avviala di nuovo in OpenBot.",
   "status.agent.nearPayment": "Pagamento di {amount} {symbol} a {recipient} dal wallet crypto, per {domain}: {reason}",
@@ -104,6 +135,14 @@ export const messages = {
   "status.agent.nearSummaryUnfreeze": "Gli agenti possono di nuovo pagare da questo wallet, entro le tue regole.",
   "status.agent.screenCaptureProgress": "Richiesta di acquisizione dello schermo…",
   "status.agent.screenCaptureReviewing": "Analisi dell'acquisizione dello schermo…",
+  "status.agent.meetSearchNotConnected":
+    "Non ho potuto cercare sul web. La ricerca web nelle chiamate richiede ChatGPT. Connettilo o attivalo in Impostazioni server → Provider.",
+  "status.agent.meetSearchUsageLimit":
+    "Non ho potuto cercare sul web. L'account ChatGPT ha raggiunto il suo limite di utilizzo. Chiedimelo di nuovo dopo il ripristino del limite.",
+  "status.agent.meetSearchBusy":
+    "Non ho potuto cercare sul web. Sono in corso troppe ricerche. Chiedimelo di nuovo tra un minuto.",
+  "status.agent.meetSearchFailed":
+    "La ricerca web non è terminata. Chiedimelo di nuovo. Se non riesce ancora, controlla ChatGPT in Impostazioni server → Provider.",
   "status.agent.browserOpening": "Apertura di una pagina web…",
   "status.agent.browserReading": "Lettura della pagina web…",
   "status.agent.browserClicking": "Clic sulla pagina web…",
@@ -156,6 +195,7 @@ export const messages = {
     "Memorie: {saved} salvate, {updated} aggiornate, {forgotten} dimenticate, {notChanged} non modificate perché un altro thread le ha modificate prima.",
   "status.agent.mcpToolCall": "Eseguire lo strumento {tool} del server MCP {name}.",
   "status.agent.uiBlockClosedByMessage": "Chiuso da un nuovo messaggio",
+  "status.agent.emailClosedByMessage": "L'email non è stata inviata. Chiuso da un nuovo messaggio.",
   "status.agent.apiKeyScope.label": "Salva per",
   "status.agent.apiKeyScope.vault": "Tutti gli agenti (Vault)",
   "status.agent.apiKeyScope.agent": "Solo questo agente",
@@ -193,9 +233,14 @@ export const messages = {
   "status.agent.gmailSend.noSubject": "(nessun oggetto)",
   "status.agent.gmailSend.bodyCut": "L'email è più lunga. Apri la bozza in Gmail per leggerla tutta.",
   "status.agent.outlookSend.bodyCut": "L'email è più lunga. Apri la bozza in Outlook per leggerla tutta.",
+  "status.agent.gmailSend.redirectedLinks":
+    "Gmail ha cambiato i link qui sotto in link di reindirizzamento di Google. Il destinatario riceve i link di reindirizzamento. Per inviare i link originali, non inviare questa email e correggi la bozza in Gmail.",
   "status.agent.gmailSend.textVersion": "Le app di posta che mostrano solo testo semplice mostrano questa versione:",
   "status.agent.gmailSend.send": "Invia email",
   "status.agent.gmailSend.cancel": "Non inviare",
   "status.agent.gmailSend.sendAlways": "Invia, non chiedere più",
   "status.agent.gmailSend.automaticTitle": "Invio di questa email",
+  "status.agent.questionLateSkipped": "Ho ignorato questa domanda.",
+  "status.agent.channelAssignedTo": "Assegnato a {name}.",
+  "status.agent.channelContinuedWith": "{name} continua il lavoro esistente.",
 } as const satisfies PartialTranslation<typeof source>;

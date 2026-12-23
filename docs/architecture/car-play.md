@@ -87,6 +87,15 @@ Auto shows the app on other phones only when its developer settings allow unknow
 code is in `apps/mobile/modules/car-play/android` (Expo module `OpenBotAndroidAuto`), and the same
 JavaScript as CarPlay gives the data: `car-play-native.ts` picks the native module by platform.
 
+Google Play refuses a production release with this category. So the `production` EAS profile sets
+`OPENBOT_ANDROID_AUTO=0`, and `plugins/with-car-play.js` then removes `OpenBotCarAppService` and the
+car meta-data (`com.google.android.gms.car.application`, `androidx.car.app.minCarApiLevel`) from the
+merged manifest. The Kotlin code stays in the binary, and `AndroidAutoModule.available()` tells
+JavaScript that no `CarAppService` exists, so the app hides the Android Auto settings. The
+`production-android-auto` profile (`android_auto` input of `Release Android to Google Play`) keeps
+Android Auto, for the internal and closed testing tracks only. Both profiles give the same runtime
+version, so one over-the-air update reaches both. Development and preview builds keep Android Auto.
+
 | Part | Template |
 | --- | --- |
 | Home | `TabTemplate` with Agents, Channels and Workflows (`ListTemplate` in each tab) |

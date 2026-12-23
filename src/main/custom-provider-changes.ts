@@ -5,6 +5,7 @@ import {
   type CustomProviderSummary,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   type SaveCustomProviderInput,
+  type UnreadableCustomProvider,
   type UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import type { CustomProviderModelSettingKey } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
@@ -23,7 +24,10 @@ export interface CustomProviderChangeDependencies {
     | "reloadCustomProviderConfig"
     | "startHarnessForMovedAgents"
   >;
-  customProviders: Pick<CustomProviderStore, "list" | "save" | "checkUpdate" | "update" | "remove">;
+  customProviders: Pick<
+    CustomProviderStore,
+    "list" | "save" | "checkUpdate" | "update" | "remove" | "listUnreadable" | "removeUnreadable"
+  >;
   providerRuntimes: Pick<ProviderRuntimeManager, "startCustomProviderHarness">;
   refreshModelReasoning?: () => Effect.Effect<boolean>;
 }
@@ -42,6 +46,8 @@ export interface CustomProviderChanges {
     kept: ReadonlyMap<string, readonly CustomProviderModelSettingKey[]>,
   ): Effect.Effect<CustomProviderResult, ProviderRuntimeFailure>;
   remove(id: string): Effect.Effect<CustomProviderResult, ProviderRuntimeFailure>;
+  listUnreadable(): UnreadableCustomProvider[];
+  removeUnreadable(key: string): Effect.Effect<UnreadableCustomProvider[], ProviderRuntimeFailure>;
 }
 
 export function createCustomProviderChanges({
@@ -167,6 +173,8 @@ export function createCustomProviderChanges({
           };
         })().pipe(Effect.uninterruptible),
       ),
+    listUnreadable: () => customProviders.listUnreadable(),
+    removeUnreadable: (key) => serialize(() => customProviders.removeUnreadable(key).pipe(toProviderRuntimeFailure)),
   };
 }
 
@@ -201,5 +209,12 @@ export function withKeptModelSettings(
 
 export type PeerCustomProviderChanges = Pick<
   CustomProviderChanges,
-  "list" | "save" | "peerUpdate" | "peerHarnessUpdate" | "peerModelSettingsUpdate" | "remove"
+  | "list"
+  | "save"
+  | "peerUpdate"
+  | "peerHarnessUpdate"
+  | "peerModelSettingsUpdate"
+  | "remove"
+  | "listUnreadable"
+  | "removeUnreadable"
 >;

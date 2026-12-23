@@ -17,6 +17,7 @@ import {
   decodeProviderRuntimeSnapshot,
   decodeProviderRuntimeSnapshotV8,
   decodeSignInRelayFlow,
+  decodeUnreadableCustomProviders,
   type McpTestResult,
   type PasteProviderRelaySignInInput,
   type ProviderRelaySignInStatus,
@@ -44,6 +45,10 @@ import {
   decodeCustomProviderModelSettingsResult,
   decodeCustomProviderModelSettingsSummaries,
 } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import {
+  CUSTOM_PROVIDER_UNREADABLE_CAPABILITY,
+  CUSTOM_PROVIDER_UNREADABLE_ROUTES,
+} from "@openbot/contracts/team-protocol/custom-provider-unreadable-v1";
 import {
   decodeLiveVoiceAccount,
   LIVE_VOICE_ACCOUNT_CAPABILITY,
@@ -139,6 +144,7 @@ import { type SignInRelayClient, signInRelayRemote } from "../sign-in-relay-clie
 import { parseProviderId, parseSetup } from "./app-inputs";
 import {
   parseDeleteCustomProvider,
+  parseRemoveUnreadableCustomProvider,
   parseSaveCustomProvider,
   parseUpdateCustomProvider,
 } from "./custom-provider-inputs";
@@ -758,6 +764,18 @@ export function providerAdminIpcHandlers({
             input,
             sendsModelSettings(serverId) ? decodeCustomProviderModelSettingsResult : decodeCustomProviderResult,
           ),
+      }),
+      listUnreadableCustomProviders: scopedQueryHandler({
+        local: () => customProviders.listUnreadable(),
+        remote: async (serverId) =>
+          remoteServers.supportsCapability(serverId, CUSTOM_PROVIDER_UNREADABLE_CAPABILITY)
+            ? remote(serverId, CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableList, {}, decodeUnreadableCustomProviders)
+            : [],
+      }),
+      removeUnreadableCustomProvider: scopedHandler(parseRemoveUnreadableCustomProvider, {
+        local: ({ key }) => runCauseEffect(customProviders.removeUnreadable(key)),
+        remote: (input, serverId) =>
+          remote(serverId, CUSTOM_PROVIDER_UNREADABLE_ROUTES.unreadableRemove, input, decodeUnreadableCustomProviders),
       }),
     },
   };

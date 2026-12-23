@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { decodeFoundWorkspacePath } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import {
@@ -12,6 +13,11 @@ import {
 } from "@openbot/contracts/team-protocol";
 import { teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V7 } from "@openbot/contracts/team-protocol/v7";
+import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import {
+  WORKSPACE_PATH_FIND_CAPABILITY,
+  WORKSPACE_PATH_FIND_ROUTE,
+} from "@openbot/contracts/team-protocol/workspace-path-find-v1";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -188,6 +194,23 @@ async function call(path: string, token: string): Promise<{ status: number; text
   return { status: response.status, text: await response.text() };
 }
 
+async function findPath(agentId: string, path: string, token: string): Promise<string | null> {
+  const response = await fetch(`http://127.0.0.1:${port}${WORKSPACE_PATH_FIND_ROUTE}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V10),
+      [TEAM_APP_VERSION_HEADER]: HOST_VERSION,
+      [TEAM_CAPABILITIES_HEADER]: WORKSPACE_PATH_FIND_CAPABILITY,
+    },
+    body: JSON.stringify({ agentId, path }),
+  });
+  const text = await response.text();
+  assert.equal(response.status, 200, `The find request returned ${response.status}: ${text}`);
+  return decodeFoundWorkspacePath(JSON.parse(text)).path;
+}
+
 async function login(credentials: { username: string; password: string }): Promise<string> {
   const response = await fetch(`http://127.0.0.1:${port}${TEAM_API_ROUTES.auth.login}`, {
     method: "POST",
@@ -289,6 +312,69 @@ try {
     member.status === 404 && !member.text.includes(OUTSIDE_TEXT.trim()),
     { status: member.status },
   );
+
+  const find = (path: string, token: string) => findPath(created.id, path, token);
+  const workspaceFiles: Record<string, string> = {
+    "drafts/october/storyboard.md": "# storyboard\n",
+    "one/twice.md": "# one\n",
+    "two/twice.md": "# two\n",
+    ".private/hidden.md": "# hidden\n",
+  };
+  for (const [path, content] of Object.entries(workspaceFiles)) {
+    mkdirSync(dirname(join(created.workspacePath, path)), { recursive: true });
+    writeFileSync(join(created.workspacePath, path), content);
+  }
+  mkdirSync(join(created.workspacePath, "links"));
+  symlinkSync(outsideFile, join(created.workspacePath, "links", "linked.txt"));
+  for (const [reader, token] of [
+    ["the owner", ownerToken],
+    ["a member", memberToken],
+  ] as const) {
+    const plain = await call(query({ path: "storyboard.md" }), token);
+    check(`Team API: a read of ${reader} does not search the subfolders`, plain.status === 404, {
+      status: plain.status,
+    });
+    const byName = await find("storyboard.md", token);
+    check(
+      `Team API: ${reader} finds a file in a subfolder of the workspace by its name`,
+      byName === "./drafts/october/storyboard.md",
+      byName,
+    );
+    const byEnd = await find("october/storyboard.md", token);
+    check(`Team API: ${reader} finds it by the end of its path`, byEnd === byName, byEnd);
+    const opened = await call(query({ path: String(byName), [WORKSPACE_FILE_EXACT_PATH_QUERY]: "1" }), token);
+    check(
+      `Team API: ${reader} opens the found path`,
+      opened.status === 200 && opened.text === workspaceFiles["drafts/october/storyboard.md"],
+      { status: opened.status },
+    );
+    for (const [reason, path] of [
+      ["two files have the name", "twice.md"],
+      ["the file is in a hidden folder", "hidden.md"],
+      ["a link leaves the workspace", "linked.txt"],
+      ["the path is absolute", join(created.workspacePath, "storyboard.md")],
+      ["the path leaves the workspace", "../storyboard.md"],
+      ["the path is the workspace", "."],
+    ] as const) {
+      const found = await find(path, token);
+      check(`Team API: ${reader} finds nothing when ${reason}`, found === null, found);
+    }
+  }
+
+  const openFile = join(created.workspacePath, "open.csv");
+  const sameName = join(created.workspacePath, "archive", "open.csv");
+  mkdirSync(dirname(sameName), { recursive: true });
+  writeFileSync(openFile, "current\n");
+  writeFileSync(sameName, "archived\n");
+  await rm(openFile);
+  const refreshed = await call(query({ path: "open.csv" }), ownerToken);
+  check(
+    "Team API: a refresh of a deleted file does not read a file of the same name in a subfolder",
+    refreshed.status === 404,
+    { status: refreshed.status },
+  );
+  const localRefresh = await outcome(() => runCauseEffect(agents.resolveLocalWorkspaceFile(created.id, "open.csv")));
+  check("this computer: a refresh of a deleted file gives the same result", !localRefresh.ok, localRefresh);
 
   report.passed = report.checks.every((item) => item.passed);
 } catch (error) {

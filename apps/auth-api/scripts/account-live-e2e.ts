@@ -485,7 +485,11 @@ try {
   await probe({ op: "profile", userId: "dave" });
   await daveAgain.next();
   const firstChangeRows = await rowsWritten("dave");
-  check("first change writes 3 rows: the table once and the version", firstChangeRows === 3, firstChangeRows);
+  check(
+    "first change writes 6 rows: two tables once, the version and the change time",
+    firstChangeRows === 6,
+    firstChangeRows,
+  );
   await probe({ op: "profile", userId: "dave" });
   await daveAgain.next();
   const secondChangeRows = await rowsWritten("dave");

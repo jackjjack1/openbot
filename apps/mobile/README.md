@@ -44,6 +44,15 @@ screen swipe back of a chat waits for a gesture handler pan in the top screen to
 starts anywhere in the chat, and a swipe to the right on a message bubble still replies. Without
 the patch, no rule sets which of the two recognizers gets the swipe. Remove the patch when a
 release sets this failure requirement.
+The same patch tells UIKit to check the allowed orientations when the phone stays upright during
+a screen change. This lets the user open the agent browser in portrait and then turn the phone.
+Remove this part when the library refreshes the allowed orientations even if the current
+orientation is already allowed.
+
+The patch also sets `prefersEdgeAttachedInCompactHeight` on iPhone form sheets that allow
+landscape. This keeps the browser tabs and help sheets attached to the bottom when the phone
+turns sideways. Remove this part when the native stack exposes this UIKit option.
+
 If a row or pinned avatar is tapped during the native return transition, the app retains that
 tap until the list is focused and `transitionEnd` fires. It then invokes the original Link
 handler once, without a fixed delay.
@@ -331,7 +340,68 @@ chat on screen is not marked as read. A refresh sends no connection analytics.
   and continue. Wait before you open the app: a run with the app in the foreground does nothing.
   On Android, `adb shell cmd jobscheduler run -f run.openbot.mobile <job id>` starts the job.
 
+## Android digital assistant
+
+In OpenBot, go to Settings > Digital assistant. Tap the picture to select an agent. Tap
+Set as default assistant and select OpenBot in Android. To change the default again, tap
+Open Android settings and select another assistant or None.
+
+Use the Android assistant button or gesture to open a panel over the current app. The
+button and gesture depend on the phone and its navigation settings. The bar uses your
+agent’s color in light and dark mode. Type a message or tap the waveform to start
+a voice conversation. If the server is offline, the panel queues messages in the same
+outbox as the chat. Tap Open chat for the full conversation. To return to the previous
+app, press Back or tap outside the panel. Closing the panel ends a call that you started
+there. Turn off Show over other apps to open the full chat directly.
+
+Offer a screenshot is off by default. To use it, turn it on and allow screen access in
+the Android digital assistant settings. Android requires **Use screen and app data** for
+screenshots. OpenBot ignores the separate app data. When you open the panel, Android
+can supply one image of the previous screen. Tap **Ask about this screen** to attach the
+image. If the panel already shows a reply, tap the attachment icon.
+Tap the preview to enlarge it. Remove it or tap Send to share it in the chat. A voice call
+does not send the image. Protected apps can block capture. Turning off the panel or signing
+out turns off Offer a screenshot.
+
+Start voice automatically is off by default. It applies to the selected agent on this phone.
+Changing the agent turns it off. A voice start needs an unlocked phone, an unlocked app,
+an online server and permission to chat. An existing call takes priority. OpenBot does not
+listen for a wake word. The first call waits for microphone access. If you select Immediately
+in App lock, you must unlock OpenBot after you leave it, even if you open the panel at once.
+
+Android binds the voice interaction service in `modules/shortcuts/android`. Only a system
+gesture can issue a single-use voice request. The app checks that OpenBot is still the active
+assistant when it consumes the request. A public `ACTION_ASSIST` intent alone can open the
+app without starting the microphone. The Android service needs a new native build.
+The panel uses a private translucent Android activity. A navigation sheet needs the main
+app window and cannot show the previous app behind it. The panel shares the app session
+and outbox. It does not need permission to draw over other apps.
+
+To check the flow on a test emulator, use the English `cache.seedSession` light workload
+and turn on gesture navigation. Select OpenBot as the default in Android. Open Settings >
+Digital assistant in OpenBot. Turn on Show over other apps, turn off Offer a screenshot
+and select None for the agent. With the device session open,
+run `bun scripts/mobile-assistant-e2e.ts <agent-device-command> <screen-height-in-pixels>`
+from the repository root. Use the command bound to that test emulator. To test the
+screenshot preview on a test account, turn on Use screen and app data in Android and add
+`--screenshot`. Turn that permission off after the test. The test changes
+the selection and checks the panel, screenshot and voice switches. It uses the corner swipe
+over Settings, Home and the agent list. It leaves Agent 2
+selected with voice off. The report is in `.openbot-build/mobile-assistant-e2e/report.json`.
+
+To check voice in the panel, use a test emulator with an online server. Select OpenBot as the
+default assistant, an agent, a speech model and a reply voice, and turn off Start voice
+automatically. Then run
+`bun scripts/mobile-assistant-voice-e2e.ts <agent-device-command> <adb-serial>`. It fails when voice
+opens an Android permission window although the app has microphone access: that window pauses the
+panel and ends the call. The report is in `.openbot-build/mobile-assistant-voice-e2e/report.json`.
+
 ## iOS shortcuts
+
+Go to Settings > Shortcuts in OpenBot and select an agent. Say “Siri, talk to my agent in
+OpenBot” or open Shortcuts and select OpenBot. On an iPhone with an Action Button, go to
+Settings > Action Button > Shortcut and select Talk to Agent under OpenBot. To remove the
+shortcut from the button, select another action there. Siri stays the system assistant.
 
 The Shortcuts app of iOS 26 and later has four OpenBot shortcuts: List Agents, Send Message, Open
 Agent and Talk to Agent. An older iOS has none: their cards need `SnippetIntent`.
@@ -357,7 +427,7 @@ start, and iOS suspends the app soon after the intent returns.
   to Agent does. The message button of an agent runs the hidden intent Message Agent: it asks for
   the text and sends it to that agent as Send Message does, and the app does not open.
 - The waveform button of the "Ask your agent" Home Screen widget (`OpenBotAgentActions`) runs Talk
-  with Agent for the agent of Settings > Shortcuts, so the app does not open. A widget button runs
+  with Agent for the agent of Settings > Shortcuts. A widget button runs
   its intent in the widget extension, but iOS runs an `AudioRecordingIntent` or a
   `LiveActivityIntent` in the app when the app has an intent with the same name. So
   `plugins/with-widget-intents.js` adds a copy of Talk with Agent that does nothing
@@ -369,8 +439,9 @@ start, and iOS suspends the app soon after the intent returns.
 - Open Agent opens the app on the chat of the agent of Settings > Shortcuts. With no agent, it opens
   Settings > Shortcuts. It uses the same `ShortcutBridge` path as the card buttons.
 - Talk to Agent starts a voice conversation with the agent of Settings > Shortcuts. The user can
-  put it on the Action Button. The app does not open: only the Live Activity shows the
-  conversation. The intents are `AudioRecordingIntent`s that run in the background only. They ask
+  put it on the Action Button. If OpenBot needs microphone access or Live Activities are off,
+  the call starts in the app. With microphone access and Live Activities on, the Live Activity
+  shows the call in the background. The `AudioRecordingIntent`s ask
   JavaScript through `ShortcutBridge.send` (`src/features/shortcuts/shortcut-voice-call.tsx`), which
   starts the call with the chosen recognition and reply voice, and answers when the microphone
   listens. GPT live voice is not used here: its session starts on the web view connection, which
@@ -404,8 +475,9 @@ start, and iOS suspends the app soon after the intent returns.
   background, it deactivates the session, sets it as mixable and activates it again. Each session
   change and failure goes to the device log (subsystem `run.openbot.mobile`, categories `VoiceAudio`
   and `VoiceIntent`).
-- When the call cannot start, the intent shows a short message and the app does not open: the app
-  lock is on, no agent is chosen, no voice is set up, or the microphone does not listen in time.
+- If the app is locked, the shortcut opens OpenBot. If no agent is selected, it opens Settings >
+  Shortcuts. If the background call has no reply voice or the microphone does not start in time,
+  the shortcut shows an error.
 - Send Message sends to the agent of Settings > Shortcuts with the sender of the share extension
   (`plugins/share-extension/ShareSender.swift` and the page `share-sender.html`, which the plugin
   also adds to the app target). A hidden web view with the Team client connects to the agent's
@@ -533,7 +605,7 @@ src/
     search/             search model, controls, results, and screen
     servers/            server drawer and joining a server
     settings/           account settings screen
-    shortcuts/          iOS shortcuts: the data that the native intents read, and Settings > Shortcuts
+    shortcuts/          iOS shortcuts, Android digital assistant and their agent selection
     workspace/          remote directory, WebRTC transport, live events, and workspace state
   shared/
     components/         UI used by more than one feature
@@ -693,6 +765,16 @@ It writes `.openbot-build/mobile-workspace-cache-perf/<label>.json`. Use `--base
 report>` to compare. `scripts/mobile-workspace-cache-e2e.ts` checks the upgrade and rollback of the
 cache files against the code of `main` and of the first released format.
 
+### Pinned agents with animations off
+
+`scripts/mobile-pinned-agents-e2e.ts` checks Home on Android with the system animations off and on:
+the pinned agents show after a cold start, a new pin shows its tile, and an unpin shows the row of the
+agent. Build the app as for the workspace cache test above, use a signed-out emulator in English, run
+`adb reverse tcp:<port> tcp:<port>`, then run
+`bun scripts/mobile-pinned-agents-e2e.ts <agent-device-command> --control=<port> --label=<name>`.
+It writes `report.json` and a screenshot of each start to
+`.openbot-build/mobile-pinned-agents-e2e/<name>/`.
+
 ### Routine schedule
 
 `scripts/mobile-routines-perf-e2e.ts` measures how fast the Schedule screen of a server loads, through
@@ -704,12 +786,20 @@ the probes above. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
 - For each added latency in `--latencies=` (default `0,150,400` ms), it opens the screen `--runs=`
   times (default 3) with an empty cache, and one time with the cache. The latency is added before
   each team request, so a slow network costs as much as its round trips.
-- The report has the time until the routines show, the time until all loaded weeks arrive, the
-  number of team requests, and the blocked frame time and the longest frame while the screen loads.
+- The report gives the time to first display and completion, the number of team requests, blocked
+  frame time and the longest frame. Completion now means that all visible weeks are ready.
+  `runs` counts the rows that arrived. On a host with calendar pages, `representedRuns` gives the
+  full count for the visible dates. Use `--prefetch` to include opens after the side menu starts a read.
 
-For a host with many routines, seed it with `bun run dev:seed --scale=agents:40,channels:10,routines:3`.
-The seeded routines are inactive, so they do not start agent turns. Use `--baseline=<earlier report>`
-to compare. It writes `.openbot-build/mobile-routines-perf/<label>.json`.
+Use an isolated host profile for measurements. Check the active state and trigger times of all
+sample routines before you start the host. A sample routine can start a real agent turn.
+Use `--baseline=<earlier report>` to compare full builds on the same device and data.
+The script writes `.openbot-build/mobile-routines-perf/<label>.json`.
+
+To compare a full day with the released route on a built local host, use
+`bun scripts/routine-calendar-pages-e2e.ts <development-connection-file> 2026-12-21T23:00Z 2026-12-22T23:00Z Europe/Warsaw`.
+Use a local development member connection. Keep that file private. The script reads every page
+for the day and writes counts and timings to `.openbot-build/routine-calendar-pages/`.
 
 ### Many routines
 
@@ -920,6 +1010,12 @@ use the same marketing version in `app.json` and the same notes in `apps/mobile/
 `bun run mobile:release:published android` when testers can install the build from Google Play.
 The signed `.aab` is saved as a GitHub Actions artifact for seven days before upload. If upload fails,
 upload that artifact in Play Console to avoid rebuilding.
+
+The bundle has no Android Auto: Google Play permits its templated messaging category only on the
+internal and closed testing tracks, and refuses a production release that has it. To give testers
+Android Auto, select `android_auto`. The workflow then uses the `production-android-auto` profile.
+Never promote such a build to production; build the release again without `android_auto`. See
+[Android Auto](../../docs/architecture/car-play.md#android-auto).
 
 A successful workflow means Google Play accepted the bundle on the selected track. Fastlane does not
 upload store metadata, screenshots or release notes. Write the release notes in Play Console.

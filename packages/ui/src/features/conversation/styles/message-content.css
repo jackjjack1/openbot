@@ -1528,6 +1528,10 @@
     color var(--openbot-duration-hover) ease;
 }
 
+.message-file-reference {
+  max-width: calc(100% - 2px);
+}
+
 .reference-chip.message-reference-chip,
 .message-file-reference {
   display: inline-block;
@@ -1700,7 +1704,6 @@
 }
 
 @media (hover: none), (pointer: coarse) {
-  .message-file-reference,
   .composer-file-reference {
     max-width: calc(100% - 8px);
   }
@@ -1790,9 +1793,45 @@
   margin-inline: -14% 0;
 }
 
-.reference-chip.message-reference-chip .reference-chip-name,
-.message-file-reference .inline-file-reference-name {
+.reference-chip.message-reference-chip .reference-chip-name {
   display: inline;
+}
+
+.message-file-reference .inline-file-name {
+  display: inline-block;
+  max-width: calc(100% - 16px - var(--openbot-space-1));
+  overflow: hidden;
+  text-align: start;
+  vertical-align: top;
+}
+
+.message-file-reference .attachment-reference-visual[data-badge-length="3"] + .inline-file-name {
+  max-width: calc(100% - 20px - var(--openbot-space-1));
+}
+
+.message-file-reference .attachment-reference-visual[data-badge-length="4"] + .inline-file-name {
+  max-width: calc(100% - 24px - var(--openbot-space-1));
+}
+
+.inline-file-name::after {
+  content: attr(data-name);
+  display: block;
+  height: 0;
+  visibility: hidden;
+}
+
+.inline-file-name-cut::before {
+  content: "…";
+}
+
+.inline-file-name-hidden {
+  display: inline-block;
+  width: 1px;
+  margin-inline-end: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  vertical-align: top;
+  white-space: pre;
 }
 
 .reference-chip.message-reference-chip > .sr-only {

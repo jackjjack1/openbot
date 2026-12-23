@@ -1,10 +1,10 @@
 {
-  "version": "0.92.0",
+  "version": "0.95.0",
   "highlights": [
-    "Update your joined server to 0.92.0 to use the new server features.",
-    "OpenBot can check in before a deadline that you mention in a main chat, and you choose the topics in Settings > Proactivity.",
-    "Connect more than one GitHub account, and read the mail of every mailbox in All Inboxes.",
-    "Allow an app tool for a whole request, and set the text weight, spacing and chat text size in Settings > Appearance.",
-    "Long chats and large channels open faster, and Stop ends a turn that stays stuck."
+    "Update your joined server to 0.95.0 to use the new server features and fixes.",
+    "Set the model and effort of all your agents on one page in Server settings > Agent defaults.",
+    "Set up OpenBot on a new computer in a short chat, with your AI plan or a free model.",
+    "OpenBot no longer closes soon after each start when a Codex or Claude chat has a very large turn.",
+    "Hosted servers no longer restart again and again when agents leave large temporary files."
   ]
 }

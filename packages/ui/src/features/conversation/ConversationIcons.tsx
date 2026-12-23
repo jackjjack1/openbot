@@ -64,17 +64,6 @@ export function RemoteDesktopIcon() {
   return <RemoteDesktop class="size-[14px]" />;
 }
 
-const BrowserControl = interfaceIcon("browser-control", () => (
-  <g fill="currentColor" stroke="none">
-    <path data-icon-motion="launch" d="M2.5 2 15 11l-5.5 1.75L7 18Z" />
-    <circle data-icon-motion="beat" cx="15.5" cy="4.5" r="2" />
-  </g>
-));
-
-export function BrowserControlIcon() {
-  return <BrowserControl class="browser-tab-control-icon" />;
-}
-
 export function BrowserBackIcon() {
   return <ChevronLeft class="browser-toolbar-icon ui-rtl-mirror" />;
 }

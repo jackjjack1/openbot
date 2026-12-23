@@ -1,7 +1,3 @@
-import type { EmailMessage, EmailMessageRef } from "@openbot/contracts/ipc";
-import { Button, Image } from "@openbot/ui";
-import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import {
   cleanEmailHtml,
   EMAIL_CID_ATTRIBUTE,
@@ -10,7 +6,11 @@ import {
   emailContentIdKey,
   emailHtmlDocument,
   emailMailtoLink,
-} from "./email-html";
+} from "@openbot/brand/email-html";
+import type { EmailMessage, EmailMessageRef } from "@openbot/contracts/ipc";
+import { Button, Image } from "@openbot/ui";
+import { useText } from "@openbot/ui/text";
+import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
 
 export interface EmailHtmlHost {
   pictureUrl(ref: EmailMessageRef, part: string): string | null;

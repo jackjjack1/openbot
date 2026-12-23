@@ -8,6 +8,9 @@ import { messages as mobileBrowser } from "./mobile/browser";
 import { messages as mobileCar } from "./mobile/car";
 import { messages as mobileChannel } from "./mobile/channel";
 import { messages as mobileChat } from "./mobile/chat";
+import { messages as mobileEmail } from "./mobile/email";
+import { messages as mobileEmailAccounts } from "./mobile/emailAccounts";
+import { messages as mobileEmailCompose } from "./mobile/emailCompose";
 import { messages as mobileLink } from "./mobile/link";
 import { messages as mobileLiveActivity } from "./mobile/liveActivity";
 import { messages as mobileMarketplace } from "./mobile/marketplace";
@@ -43,6 +46,9 @@ export const plMobile = {
   ...mobileOnboarding,
   ...mobileWorkspace,
   ...mobileWorkflow,
+  ...mobileEmail,
+  ...mobileEmailCompose,
+  ...mobileEmailAccounts,
   ...mobileShare,
   ...mobileShared,
   ...mobileWatch,

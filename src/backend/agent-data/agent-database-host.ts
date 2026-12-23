@@ -1,4 +1,15 @@
-import { accessSync, chmodSync, existsSync, constants as fileAccess, statSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  closeSync,
+  existsSync,
+  constants as fileAccess,
+  fstatSync,
+  openSync,
+  readSync,
+  statSync,
+} from "node:fs";
+import { freemem } from "node:os";
 import { basename, dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { constants, DatabaseSync, type StatementSync } from "node:sqlite";
@@ -26,12 +37,22 @@ const ALLOWED_VTABLE_MODULES = new Set(["fts5", "fts5vocab", "rtree", "rtreechec
 
 const MODULE_PRAGMAS = new Set(["data_version", "page_size"]);
 
+const READ_AHEAD_CHUNK_BYTES = 8 * 1024 * 1024;
+const READ_AHEAD_MEMORY_SHARE = 0.8;
+
 const SQLITE_BUSY = 5;
 const SQLITE_FULL = 13;
 const SQLITE_READONLY_ROLLBACK = 776;
 const SQLITE_READONLY = 8;
 const SQLITE_IOERR = 10;
 const SQLITE_CORRUPT = 11;
+
+const LARGEST_PROBLEM_COUNT = 2_147_483_647;
+const REBUILD_TIME_PER_QUICK_CHECK = 2;
+const TIMED_LOOKUPS = 20_000;
+const LOOKUP_MS_WITHOUT_ROWID = 0.01;
+const INDEX_PROBLEM =
+  /^(?:row \d+ missing from index|row \d+ values differ from index|wrong # of entries in index|non-unique entry in index) (.+)$/u;
 
 const DENIED_FUNCTIONS = new Set(["load_extension", "readfile", "writefile", "edit", "fts3_tokenizer"]);
 
@@ -314,16 +335,104 @@ function redactFailure(failure: AgentDatabaseFailure, databasePath: string): Age
   return { ...failure, message: failure.message.replaceAll(databasePath, basename(databasePath)) };
 }
 
-function checkIntegrity(databasePath: string): Effect.Effect<AgentDatabaseRows, HostFailure> {
+function loadFileIntoSystemCache(path: string): void {
+  try {
+    const file = openSync(path, "r");
+    try {
+      const memory = Math.min(freemem(), process.constrainedMemory() || Number.POSITIVE_INFINITY);
+      if (fstatSync(file).size > memory * READ_AHEAD_MEMORY_SHARE) return;
+      const chunk = Buffer.allocUnsafe(READ_AHEAD_CHUNK_BYTES);
+      while (readSync(file, chunk, 0, chunk.length, null) > 0);
+    } finally {
+      closeSync(file);
+    }
+  } catch {}
+}
+
+function quickCheckProblems(database: DatabaseSync): AgentDatabaseValue[][] {
+  return database
+    .prepare("PRAGMA quick_check(20)")
+    .all()
+    .map((row) => [String(row.quick_check)]);
+}
+
+function damagedIndexes(database: DatabaseSync): AgentDatabaseValue[][] {
+  const tables = new Map(
+    database
+      .prepare("SELECT name, tbl_name FROM sqlite_schema WHERE type = 'index'")
+      .all()
+      .map((row) => [String(row.name), String(row.tbl_name)]),
+  );
+  const damaged = new Map<string, string>();
+  for (const row of database.prepare(`PRAGMA integrity_check(${LARGEST_PROBLEM_COUNT})`).iterate()) {
+    const problem = String(row.integrity_check);
+    if (problem === "ok") break;
+    const index = INDEX_PROBLEM.exec(problem)?.[1];
+    const table = index === undefined ? undefined : tables.get(index);
+    if (index === undefined || table === undefined) throw new Error("The database has damage outside its indexes.");
+    damaged.set(index, table);
+  }
+  const checked = new Set<string>();
+  const rebuildMs = new Map(
+    [...new Set(damaged.values())].map((table) => [table, estimatedRebuildMs(database, table)]),
+  );
+  return [...damaged].map(([index, table]) => {
+    const tableCheckMs = checked.has(table) ? 0 : estimatedLookupsMs(database, table);
+    checked.add(table);
+    return [index, Math.round((rebuildMs.get(table) ?? 0) + tableCheckMs)];
+  });
+}
+
+function quoteName(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
+}
+
+function estimatedRebuildMs(database: DatabaseSync, table: string): number {
+  const startedAt = performance.now();
+  database.prepare(`PRAGMA quick_check(${quoteName(table)})`).all();
+  return (performance.now() - startedAt) * REBUILD_TIME_PER_QUICK_CHECK;
+}
+
+function estimatedLookupsMs(database: DatabaseSync, table: string): number {
+  const rows = Number(
+    database.prepare(`SELECT count(*) AS total FROM ${quoteName(table)} NOT INDEXED`).get()?.total ?? 0,
+  );
+  const indexes = Number(
+    database.prepare("SELECT count(*) AS total FROM sqlite_schema WHERE type = 'index' AND tbl_name = ?").get(table)
+      ?.total ?? 0,
+  );
+  return rows * indexes * lookupMs(database, table);
+}
+
+function lookupMs(database: DatabaseSync, table: string): number {
+  const withoutRowid = database.prepare("SELECT 1 FROM pragma_table_list WHERE name = ? AND wr = 1").get(table);
+  if (withoutRowid) return LOOKUP_MS_WITHOUT_ROWID;
+  const lookups = database.prepare(
+    `WITH RECURSIVE
+       last(id) AS MATERIALIZED (SELECT max(rowid) FROM ${quoteName(table)}),
+       pick(step, id) AS (
+         VALUES (1, abs(random() % 1000000007))
+         UNION ALL SELECT step + 1, abs(random() % 1000000007) FROM pick WHERE step < ${TIMED_LOOKUPS}
+       )
+     SELECT count(row.rowid) AS found
+     FROM pick CROSS JOIN last CROSS JOIN ${quoteName(table)} AS row ON row.rowid = 1 + pick.id % last.id`,
+  );
+  const startedAt = performance.now();
+  lookups.get();
+  return (performance.now() - startedAt) / TIMED_LOOKUPS;
+}
+
+function checkDatabase(
+  databasePath: string,
+  columns: string[],
+  check: (database: DatabaseSync) => AgentDatabaseValue[][],
+): Effect.Effect<AgentDatabaseRows, HostFailure> {
   return Effect.try({
     try: () => {
+      loadFileIntoSystemCache(databasePath);
       const database = new DatabaseSync(databasePath, { readOnly: true, timeout: 5_000 });
       try {
-        const rows = database
-          .prepare("PRAGMA quick_check(20)")
-          .all()
-          .map((row): AgentDatabaseValue[] => [String(row.quick_check)]);
-        return { columns: ["quick_check"], rows, truncated: false, changes: 0, lastInsertRowid: null };
+        return { columns, rows: check(database), truncated: false, changes: 0, lastInsertRowid: null };
       } finally {
         database.close();
       }
@@ -416,7 +525,10 @@ class AgentDatabaseHost extends Context.Service<
           yield* Effect.sync(() => closePath(request.databasePath));
           return { columns: [], rows: [], truncated: false, changes: 0, lastInsertRowid: null };
         }
-        if (request.kind === "integrity-check") return yield* checkIntegrity(request.databasePath);
+        if (request.kind === "integrity-check")
+          return yield* checkDatabase(request.databasePath, ["quick_check"], quickCheckProblems);
+        if (request.kind === "index-check")
+          return yield* checkDatabase(request.databasePath, ["index", "estimated_repair_ms"], damagedIndexes);
         return yield* Effect.acquireUseRelease(
           Effect.sync(() => {
             provisioning = request.provision;

@@ -1,18 +1,18 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CustomProviderReasoningEffort } from "@openbot/contracts/ipc";
-import { Effect, Semaphore } from "effect";
+import { Effect } from "effect";
 import {
   type CustomProviderConfig,
   customModelOutputLimit,
   customProviderSecretValues,
   isMistralApi,
 } from "./opencode-config";
+import { piExtensionFolders } from "./pi-extension-folders";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
 
-const FOLDER_PREFIX = "openbot-pi-endpoints-";
+const folders = piExtensionFolders("openbot-pi-endpoints-");
 const EXTENSION_FILE = "custom-endpoints.mjs";
 const PAYLOAD_FILE = "endpoints.json";
 const CHILD_EXTENSION_ID = "openbot-custom-endpoints";
@@ -219,53 +219,23 @@ export function piCustomEndpointSecrets(endpoints: readonly CustomProviderConfig
   return customProviderSecretValues(endpoints.filter((endpoint) => endpoint.models.length > 0));
 }
 
-const ownFolders = new Set<string>();
-const folderGate = Semaphore.makeUnsafe(1);
-
-const removeLeftoverFolders = Effect.fn("PiCustomEndpoints.removeLeftovers")(function* (root: string) {
-  const names = yield* providerCall(() => readdir(root)).pipe(Effect.orElseSucceed((): string[] => []));
-  for (const name of names) {
-    const folder = join(root, name);
-    if (!name.startsWith(FOLDER_PREFIX) || ownFolders.has(folder)) continue;
-    yield* providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.ignore);
-  }
-});
-
-const makeFolder = Effect.fn("PiCustomEndpoints.makeFolder")(function* (directory: string | undefined) {
-  if (!directory) return yield* providerCall(() => mkdtemp(join(tmpdir(), FOLDER_PREFIX)));
-  yield* providerCall(() => mkdir(directory, { recursive: true, mode: 0o700 }));
-  return yield* folderGate.withPermit(
-    Effect.gen(function* () {
-      yield* removeLeftoverFolders(directory);
-      const folder = yield* providerCall(() => mkdtemp(join(directory, FOLDER_PREFIX)));
-      ownFolders.add(folder);
-      return folder;
-    }),
-  );
-});
-
-const removeFolder = (folder: string) =>
-  providerCall(() => rm(folder, { recursive: true, force: true })).pipe(
-    Effect.tap(() => Effect.sync(() => ownFolders.delete(folder))),
-  );
-
 export const createPiCustomEndpointExtension = Effect.fn("PiCustomEndpoints.createExtension")(function* (
   endpoints: readonly CustomProviderConfig[],
   directory?: string,
 ) {
   const usable = endpoints.filter((endpoint) => endpoint.models.length > 0);
   if (usable.length === 0) return null;
-  const folder = yield* makeFolder(directory);
+  const folder = yield* folders.make(directory);
   const path = join(folder, EXTENSION_FILE);
   const json = JSON.stringify(usable.map(payload));
   yield* providerCall(async () => {
     await writeFile(path, SOURCE, { mode: 0o600 });
     await writeFile(join(folder, PAYLOAD_FILE), json, { mode: 0o600 });
-  }).pipe(Effect.onError(() => removeFolder(folder).pipe(Effect.orDie)));
+  }).pipe(Effect.onError(() => folders.remove(folder).pipe(Effect.orDie)));
   return {
     path,
     environment: {},
     secrets: piCustomEndpointSecrets(usable),
-    close: () => removeFolder(folder),
+    close: () => folders.remove(folder),
   } satisfies PiMcpExtension;
 });

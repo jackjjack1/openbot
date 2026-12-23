@@ -2,60 +2,39 @@ import { Effect } from "effect";
 import type {
   IngressAnswer,
   IngressDelivery,
-  IngressState,
   MessagingIngress,
   MessagingTransport,
   TransportSink,
 } from "../messaging-types";
+import { RelayLink } from "../relay-link";
 import { discordInboundAction, discordInboundMessage } from "./discord-events";
 
-const RECENT_EVENTS = 2_000;
 const OK: IngressAnswer = { status: 200 };
 
 export class DiscordTransport implements MessagingTransport {
-  readonly #ingress: MessagingIngress;
-  readonly #guildId: string;
-  readonly #seen = new Set<string>();
-  #sink: TransportSink | null = null;
-  #release: (() => void) | null = null;
-  #unsubscribe: (() => void) | null = null;
-  #unsubscribeRoutes: (() => void) | null = null;
-  #linked = true;
+  readonly #link: RelayLink;
 
   constructor(ingress: MessagingIngress, guildId: string) {
-    this.#ingress = ingress;
-    this.#guildId = guildId;
+    this.#link = new RelayLink({
+      platform: "discord",
+      ingress,
+      onRoutes: (changed) => ingress.onDiscordRoutes((guildIds) => changed(guildIds.has(guildId))),
+    });
   }
 
   start(sink: TransportSink): void {
-    this.#sink = sink;
-    this.#unsubscribeRoutes ??= this.#ingress.onDiscordRoutes((guildIds) => {
-      this.#linked = guildIds.has(this.#guildId);
-      this.#report(this.#ingress.state());
-    });
-    this.#release ??= this.#ingress.acquire("discord");
-    this.#unsubscribe ??= this.#ingress.onState((state) => this.#report(state));
-    this.#report(this.#ingress.state());
+    this.#link.start(sink);
   }
 
   reconnect(): void {}
 
-  readonly stop = Effect.fn("DiscordTransport.stop")(() =>
-    Effect.sync(() => {
-      this.#sink = null;
-      this.#unsubscribe?.();
-      this.#unsubscribe = null;
-      this.#unsubscribeRoutes?.();
-      this.#unsubscribeRoutes = null;
-      this.#linked = true;
-      this.#release?.();
-      this.#release = null;
-    }),
-  );
+  stop(): Effect.Effect<void> {
+    return this.#link.stop();
+  }
 
   readonly deliver = Effect.fn("DiscordTransport.deliver")((delivery: IngressDelivery) =>
     Effect.sync((): IngressAnswer => {
-      const sink = this.#sink;
+      const sink = this.#link.sink;
       if (!sink) return { status: 503 };
       if (delivery.platform !== "discord") return { status: 400 };
       const event = delivery.delivery;
@@ -64,36 +43,14 @@ export class DiscordTransport implements MessagingTransport {
         return OK;
       }
       if (event.kind === "interaction") {
-        if (this.#remember(`interaction:${event.interaction.id}`)) return OK;
+        if (this.#link.remember(`interaction:${event.interaction.id}`)) return OK;
         const action = discordInboundAction(event.interaction);
         if (action) sink.action(action);
         return OK;
       }
-      if (this.#remember(`message:${event.message.id}`)) return OK;
+      if (this.#link.remember(`message:${event.message.id}`)) return OK;
       sink.message(discordInboundMessage(event.message));
       return OK;
     }),
   );
-
-  #report(state: IngressState): void {
-    this.#sink?.state(
-      state === "online"
-        ? this.#linked
-          ? "connected"
-          : "not_linked"
-        : state === "connecting"
-          ? "connecting"
-          : "relay_unavailable",
-    );
-  }
-
-  #remember(key: string): boolean {
-    if (this.#seen.has(key)) return true;
-    this.#seen.add(key);
-    if (this.#seen.size > RECENT_EVENTS) {
-      const oldest = this.#seen.values().next().value;
-      if (oldest !== undefined) this.#seen.delete(oldest);
-    }
-    return false;
-  }
 }

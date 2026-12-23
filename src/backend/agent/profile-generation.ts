@@ -13,6 +13,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Fiber, Result, Schema } from "effect";
 import type { AgentClient } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
+import { codexTurnedOffServers } from "../mcp-provider-shapes";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -34,7 +35,7 @@ const CANCELLED_MESSAGE = sourceText("error.agent.profileEndpointsChanged");
 
 export class GenerationUsageLimitError extends Schema.TaggedError<GenerationUsageLimitError>()(
   "GenerationUsageLimitError",
-  { resetsAt: Schema.NullOr(Schema.Number), cause: Schema.Defect() },
+  { resetsAt: Schema.NullOr(Schema.Number), creditsRefused: Schema.Boolean, cause: Schema.Defect() },
 ) {}
 
 export class ProfileGenerationFailed extends Schema.TaggedError<ProfileGenerationFailed>()("ProfileGenerationFailed", {
@@ -226,8 +227,7 @@ export const toollessConfig = Effect.fnUntraced(function* (client: AgentClient, 
           .request("config/read", { includeLayers: false }, decodeRecordResponse)
           .pipe(toProfileGenerationFailed)
       : {};
-  const configuredServers = getRecord(getRecord(providerConfig, "config"), "mcp_servers");
-  const mcpServers = Object.fromEntries(Object.keys(configuredServers ?? {}).map((name) => [name, { enabled: false }]));
+  const mcpServers = codexTurnedOffServers(getRecord(getRecord(providerConfig, "config"), "mcp_servers"));
   if (mode === "media")
     return {
       web_search: "disabled",
@@ -350,7 +350,7 @@ const profileCompletion = Effect.fnUntraced(function* (
     const answers = new Map<string, string>();
     const commentary = new Set<string>();
     const answer = () => [...answers.values()].join("");
-    let limit: { resetsAt: number | null } | null = null;
+    let limit: { resetsAt: number | null; creditsRefused: boolean } | null = null;
     const finish = (effect: Effect.Effect<string, ProfileGenerationFailed | GenerationUsageLimitError>) => {
       cleanup();
       resume(effect);
@@ -366,7 +366,10 @@ const profileCompletion = Effect.fnUntraced(function* (
       observe?.(notification);
       const params = notification.params;
       if (notification.method === USAGE_LIMIT_METHOD) {
-        limit = { resetsAt: isRecord(params) && typeof params.resetsAt === "number" ? params.resetsAt : null };
+        limit = {
+          resetsAt: isRecord(params) && typeof params.resetsAt === "number" ? params.resetsAt : null,
+          creditsRefused: isRecord(params) && params.creditsRefused === true,
+        };
       }
       if (notification.method === "error") {
         const message = getString(params, "message") ?? getString(getRecord(params, "error"), "message");
@@ -379,7 +382,7 @@ const profileCompletion = Effect.fnUntraced(function* (
           isPlanLimitDiagnostic(message) ||
           (error?.codexErrorInfo === "usageLimitExceeded" && !isBalanceDiagnostic(message))
         )
-          limit ??= { resetsAt: null };
+          limit ??= { resetsAt: null, creditsRefused: false };
       }
       if (notification.method === "item/started") {
         const item = getRecord(params, "item");
@@ -411,6 +414,7 @@ const profileCompletion = Effect.fnUntraced(function* (
             Effect.fail(
               new GenerationUsageLimitError({
                 resetsAt: limit.resetsAt,
+                creditsRefused: limit.creditsRefused,
                 cause: providerFailure(sourceText("error.agent.profileFailed"), provider),
               }),
             ),

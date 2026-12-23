@@ -134,9 +134,9 @@ export function WtfIsOpenBot() {
         look more like a project than a conversation.
       </p>
       <p>
-        It is also worth remembering that agents work with full access. They can access files, run commands, use the
-        network, and control the browser, so you should only give them tasks you trust and keep backups of important
-        work.
+        It is also worth remembering that an agent with Full access can access files, run commands, use the network, and
+        control the browser, so you should only give it tasks you trust and keep backups of important work. You can
+        choose Workspace only or Ask first in the agent’s settings.
       </p>
 
       <h2>More Than a Chat Window</h2>

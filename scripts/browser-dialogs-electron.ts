@@ -36,6 +36,7 @@ import {
 } from "./browser-electron-fixture";
 
 const { fixtureRoot, reportPath } = fixturePaths();
+const pagePreload = argument("page-preload");
 const runId = argument("run-id");
 
 const { cases, phase, recordCases, currentPhase } = fixtureProgress(runId);
@@ -52,11 +53,37 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>start</title>
 <button id="secret" onclick="document.title = 'secret:' + confirm('Use password=hunter2 here?')">Secret</button>
 <button id="later" onclick="setTimeout(() => { document.title = 'later:' + confirm('Later?') })">Later</button>
 <button id="prompt" onclick="document.title = 'prompt:' + prompt('Name?')">Prompt</button>
+<button id="prompt-loop" onclick="let name = null; let tries = 0; try { while (!name) { name = prompt('Name?'); tries += 1; } } finally { document.title = 'prompt-loop:' + tries; }">Prompt loop</button>
+<button id="prompt-alert-loop" onclick="let name = null; let tries = 0; try { while (!name) { name = prompt('Name?'); tries += 1; if (!name) { alert('Name is required'); const until = performance.now() + 400; while (performance.now() < until) {} } } } finally { document.title = 'prompt-alert-loop:' + tries; }">Prompt alert loop</button>
+<button id="prompt-fetch-loop" onclick="let tries = 0; (async () => { let ok = false; while (!ok) { prompt('Password?'); tries += 1; ok = (await fetch('/check')).ok; } })().catch(() => { document.title = 'prompt-fetch-loop:' + tries; })">Prompt fetch loop</button>
+<button id="prompt-optional" onclick="const note = prompt('Note (optional)') || ''; fetch('/status?note=' + note, { method: 'POST' }).then(() => { document.title = 'status:contacted'; })">Mark as contacted</button>
 <form action="/done" onsubmit="return confirm('Send the form?')"><button id="submit">Send</button></form>`;
+
+let passwordChecks = 0;
+let gateLoads = 0;
+let statusSaves = 0;
 
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
+  if (request.url === "/check") {
+    passwordChecks += 1;
+    response.statusCode = 403;
+    response.end();
+  } else if (request.url === "/status?note=" && request.method === "POST") {
+    statusSaves += 1;
+    response.end();
+  } else if (request.url === "/framed")
+    response.end('<!doctype html><meta charset="utf-8"><title>framed</title><iframe src="/inner"></iframe>');
+  else if (request.url === "/inner")
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>inner</title><button onclick="document.title = 'inner:' + prompt('Name?')">Ask in frame</button><button onclick="let tries = 0; try { while (tries < 1000 && prompt('Name?') === null) tries += 1; } finally { document.title = 'inner-loop:' + tries; }">Ask again in frame</button>`,
+    );
+  else if (request.url === "/gate") {
+    gateLoads += 1;
+    response.end(
+      `<!doctype html><meta charset="utf-8"><title>gate</title><script>if (prompt('Password?') !== 'secret') location.reload();</script>`,
+    );
+  } else if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
   else if (request.url === "/greet")
     response.end("<!doctype html><title>start</title><script>alert('Welcome'); document.title = 'greeted'</script>");
   else response.end(PAGE);
@@ -104,7 +131,7 @@ async function main(): Promise<void> {
     await app.whenReady();
     phase("electron-ready");
     window = hiddenFixtureWindow();
-    browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"));
+    browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"), { pagePreload });
     const host = browser;
 
     const call = (
@@ -221,8 +248,15 @@ async function main(): Promise<void> {
       const prompt = await click(tabId, "#prompt");
       assert.equal(prompt.success, true, text(prompt));
       assert.equal(JSON.parse(text(prompt)).dialog, undefined, "The agent got a prompt dialog.");
-      assert.match(text(prompt), /prompt\(\) is not supported/);
-      recordCases("prompt-not-claimed");
+      assert.doesNotMatch(text(prompt), /prompt\(\) is not supported/);
+      assert.match(text(prompt), /page got Cancel and may have continued.*Check the page before you report the result/);
+      assert.equal(await title(contents), "prompt:null");
+      assert.equal(
+        await contents.executeJavaScript("prompt.toString()"),
+        "function prompt() { [native code] }",
+        "The page can see that OpenBot replaced prompt.",
+      );
+      recordCases("prompt-not-claimed", "prompt-cancels-with-agent-note");
 
       const submit = agentDialog(await click(tabId, "#submit"));
       const submitted = await answer(tabId, submit.id, true);
@@ -236,6 +270,103 @@ async function main(): Promise<void> {
       assert.equal(greeted.success, true, text(greeted));
       assert.equal(await title(contents), "greeted");
       recordCases("dialog-during-navigation-returned");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const loop = await click(tabId, "#prompt-loop");
+      assert.equal(loop.success, true, text(loop));
+      assert.match(text(loop), /cannot show this pop-up/);
+      assert.equal(await title(contents), "prompt-loop:3");
+      const after = await call("snapshot", { tabId, image: "never" });
+      assert.equal(after.success, true, text(after));
+      recordCases("prompt-retry-loop-ends");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      let result = await click(tabId, "#prompt-alert-loop");
+      let alerts = 0;
+      while (JSON.parse(text(result)).dialog !== undefined) {
+        alerts += 1;
+        assert.ok(alerts <= 3, "The prompt and alert loop did not end.");
+        const required = agentDialog(result);
+        assert.equal(required.message, "Name is required");
+        result = await answer(tabId, required.id, true);
+      }
+      assert.equal(alerts, 3);
+      assert.equal(await title(contents), "prompt-alert-loop:3");
+      recordCases("prompt-alert-loop-ends");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const checksBefore = passwordChecks;
+      assert.equal((await click(tabId, "#prompt-fetch-loop")).success, true);
+      await waitUntil(async () => (await title(contents)).startsWith("prompt-fetch-loop:"));
+      assert.equal(await title(contents), "prompt-fetch-loop:3");
+      assert.equal(passwordChecks - checksBefore, 3);
+      recordCases("prompt-async-retry-loop-ends");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const framed = await call("navigate", { tabId, url: `${origin}/framed` });
+      assert.equal(framed.success, true, text(framed));
+      const innerReady = async () => {
+        const inner = contents.mainFrame.frames[0];
+        if (!inner?.url.endsWith("/inner")) return false;
+        return (await inner.executeJavaScript("document.readyState")) === "complete";
+      };
+      await waitUntil(innerReady);
+      const inner = contents.mainFrame.frames[0];
+      assert.ok(inner, "Missing the inner frame.");
+      assert.equal(await inner.executeJavaScript("prompt.toString()"), "function prompt() { [native code] }");
+      assert.equal(
+        await inner.executeJavaScript(
+          "(() => { try { return String(prompt('Name?')); } catch (error) { return error.message; } })()",
+        ),
+        "prompt() is not supported.",
+        "A frame got a prompt answer with no user input.",
+      );
+      recordCases("prompt-in-loaded-frame-throws-with-no-input");
+      const asked = await call("click", { tabId, target: { kind: "role", role: "button", name: "Ask in frame" } });
+      assert.equal(asked.success, true, text(asked));
+      assert.equal(await inner.executeJavaScript("document.title"), "inner:null");
+      assert.match(text(asked), /cannot show this pop-up/);
+      recordCases("prompt-in-loaded-frame-cancels");
+      const askedAgain = await call("click", {
+        tabId,
+        target: { kind: "role", role: "button", name: "Ask again in frame" },
+      });
+      assert.equal(askedAgain.success, true, text(askedAgain));
+      assert.equal(await inner.executeJavaScript("document.title"), "inner-loop:3");
+      recordCases("prompt-retry-loop-in-loaded-frame-ends");
+    }
+
+    {
+      const { tabId } = await open();
+      const loadsBefore = gateLoads;
+      const gate = await call("navigate", { tabId, url: `${origin}/gate` });
+      assert.equal(gate.success, true, text(gate));
+      const gateSnapshot = await call("snapshot", { tabId, image: "never" });
+      assert.equal(gateSnapshot.success, true, text(gateSnapshot));
+      assert.equal(gateLoads - loadsBefore, 1, "A prompt() while the page loads made it reload again.");
+      assert.match(`${text(gate)}\n${text(gateSnapshot)}`, /cannot show this pop-up/);
+      assert.match(`${text(gate)}\n${text(gateSnapshot)}`, /its action did not finish/);
+      recordCases("prompt-at-load-reload-gate-stops");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const savesBefore = statusSaves;
+      const optional = await click(tabId, "#prompt-optional");
+      assert.equal(optional.success, true, text(optional));
+      await waitUntil(async () => (await title(contents)) === "status:contacted");
+      assert.equal(statusSaves - savesBefore, 1);
+      assert.match(text(optional), /may have continued without the text/);
+      assert.doesNotMatch(text(optional), /did not finish/);
+      recordCases("prompt-optional-note-save-not-reported-as-failed");
     }
 
     {

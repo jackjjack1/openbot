@@ -72,7 +72,7 @@ export function useServerTaskLists(
     retry:
       failed.length > 0
         ? () => {
-            for (const list of failed) void list.refetch();
+            for (const list of failed) void list.refetch({ cancelRefetch: false });
           }
         : null,
   };

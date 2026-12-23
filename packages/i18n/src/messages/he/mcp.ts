@@ -99,6 +99,7 @@ export const messages = {
   "mcp.panel.notTested": "עדיין לא נבדק.",
   "mcp.panel.signIn": "התחברות",
   "mcp.panel.signOut": "התנתקות",
+  "mcp.panel.alreadySignedIn": "OpenBot כבר מחובר אל {name}. כדי להתחבר שוב, יש לבחור ״התנתקות״ ואז ״התחברות״.",
   "mcp.panel.cancelSignIn": "ביטול התחברות",
   "mcp.panel.useAddress": "שימוש בכתובת הזו",
   "mcp.panel.signInTo": "התחברות ל-{name}",
@@ -113,6 +114,7 @@ export const messages = {
     two: "פותח את דף ההתחברות ב-{host}. OpenBot מפסיק להמתין אחרי שתי דקות.",
     other: "פותח את דף ההתחברות ב-{host}. OpenBot מפסיק להמתין אחרי {count} דקות.",
   },
+  "mcp.panel.addSignInApp": "הוספת אפליקציית התחברות",
   "mcp.panel.appTitle": "אפליקציית התחברות",
   "mcp.panel.appDescription":
     "אפשר להשתמש באפליקציית OAuth שנרשמה אצל הספק של השרת. OpenBot משתמש בה כשהשרת לא יכול לרשום את OpenBot בעצמו. אם משאירים ריק, OpenBot נרשם בעצמו.",
@@ -152,4 +154,20 @@ export const messages = {
   "mcp.signIn.relaySend": "שליחה",
   "mcp.panel.callbackUrlRelayed":
     "דף ההתחברות נפתח בדפדפן שלך, ו-OpenBot במחשב שלך שולח את ההתחברות ל-{host}. יש להוסיף את ה-URL המדויק הזה ל-URL של ההפניה המותרים באפליקציה.",
+  "mcp.installLink.title": "הוספת שרת MCP מקישור",
+  "mcp.installLink.refusedTitle": "OpenBot לא יכול להשתמש בקישור ה-MCP הזה",
+  "mcp.installLink.description":
+    "אפליקציה מחוץ ל-OpenBot שלחה את הקישור הזה. OpenBot ממלא את הטופס. שום דבר לא נשמר עד שתבדוק את הערכים ותבחר שמירה.",
+  "mcp.installLink.noServer": "אין לך אפשרות להוסיף שרתי MCP בשרתי ה-OpenBot שלך. בקש גישה ממנהל השרת.",
+  "mcp.installLink.server": "השרת שאליו להוסיף",
+  "mcp.installLink.noticeTitle": "הערכים האלה הגיעו מקישור",
+  "mcp.installLink.notice":
+    "אפליקציה מחוץ ל-OpenBot שלחה את השם והכתובת האלה. בדוק אותם לפני השמירה. הוסף רק שרתים שאתה סומך עליהם.",
+  "mcp.installLink.refused.config": "הקישור פגום או חלקי.",
+  "mcp.installLink.refused.name": "השם בקישור חסר, ארוך מדי או ש-OpenBot כבר משתמש בו.",
+  "mcp.installLink.refused.stdio": "הקישור מבקש מ-OpenBot להריץ פקודה. מקישור OpenBot מוסיף רק שרתי MCP מסוג HTTP.",
+  "mcp.installLink.refused.transport": "השרת משתמש ב-SSE. OpenBot מתחבר רק לשרתי MCP מסוג Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "הקישור מכיל כותרות או משתני סביבה. OpenBot לא מקבל מפתחות מקישור. השרת חייב להשתמש בכניסה.",
+  "mcp.installLink.refused.url": "כתובת השרת בקישור אינה כתובת http או https תקינה.",
 } as const satisfies PartialTranslation<typeof source>;

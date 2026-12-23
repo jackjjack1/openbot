@@ -20,6 +20,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   ArrowUpToLine,
+  AtSign,
   Bell,
   BellOff,
   Calendar,
@@ -48,6 +49,7 @@ import {
   Hash,
   Image,
   Images,
+  Inbox,
   Info,
   LayoutGrid,
   Link,
@@ -62,23 +64,29 @@ import {
   Monitor,
   MousePointerClick,
   type OpenBotIcon,
+  Palette,
   Pause,
   Pencil,
   Pin,
   PinOff,
   Play,
   Plus,
+  ReplyAll,
   RotateCw,
   ScanText,
   Settings,
   Share,
+  Signature,
+  Smile,
   Star,
   StarOff,
   Sun,
   SwitchCamera,
+  Tag,
   TextWrap,
   Trash2,
   TriangleAlert,
+  Undo2,
   Users,
   X,
   Zap,
@@ -158,6 +166,14 @@ const ICONS: Partial<Record<string, OpenBotIcon>> = {
   "text.word.spacing": TextWrap,
   trash: Trash2,
   xmark: X,
+  tray: Inbox,
+  tag: Tag,
+  "face.smiling": Smile,
+  paintpalette: Palette,
+  signature: Signature,
+  at: AtSign,
+  "arrowshape.turn.up.left.2": ReplyAll,
+  "arrow.uturn.backward": Undo2,
 };
 
 type MenuColors = { text: string; muted: string; danger: string; separator: string; pressed: string };
@@ -385,7 +401,7 @@ function OpenedMenu({
         ref={trigger}
         isDisabled
         accessible={false}
-        aria-disabled={false}
+        importantForAccessibility="no-hide-descendants"
         style={StyleSheet.absoluteFill}
         onLayout={() => {
           if (takePendingOpen()) open();

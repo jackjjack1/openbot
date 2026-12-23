@@ -13,8 +13,9 @@ import {
   SelectValue,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { Show } from "solid-js";
 import { ServerSettingPendingControl, ServerSettingPendingLine } from "./ServerSettingPendingControl";
+import { defineServerSettingStore, type RunServerSettingAction } from "./server-setting-store";
 
 export type HostAgentLimitCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getAgentLimit" | "setAgentLimit">;
 
@@ -42,59 +43,29 @@ const choicesWith = (current: AgentLimitChoice): AgentLimitChoice[] =>
     ? AGENT_LIMIT_CHOICES
     : [...AGENT_LIMIT_CHOICES, current].sort((left, right) => (agentLimitOf(left) ?? 0) - (agentLimitOf(right) ?? 0));
 
-const lastSettings = new Map<string, HostAgentLimit>();
+const createSetting = defineServerSettingStore<HostAgentLimit>();
 
 export function ServerAgentLimitSetting(
   props: ServerAgentLimitOptions & {
     serverId: string;
     disabled: boolean;
     menuMount: HTMLElement | undefined;
-    run: (key: string, action: () => Promise<void>) => Promise<boolean>;
+    run: RunServerSettingAction;
   },
 ) {
-  const { t, errorMessage, format } = useText();
+  const { t, format } = useText();
   const calls = (): HostAgentLimitCalls => props.calls ?? window.openbot.hostAdmin;
-  const [settings, setSettings] = createSignal<HostAgentLimit | null>(null);
-  const [loadError, setLoadError] = createSignal<string | null>(null);
-  const [loaded, setLoaded] = createSignal(false);
-  let generation = 0;
+  const { settings, loadError, loaded, save } = createSetting({
+    serverId: () => props.serverId,
+    read: (serverId) => calls().getAgentLimit(serverId),
+    loadFailed: () => t("server.settings.agentLimitLoadFailed"),
+    run: (key, action) => props.run(key, action),
+  });
 
-  createEffect(
-    () => props.serverId,
-    (serverId) => {
-      setSettings(lastSettings.get(serverId) ?? null);
-      setLoadError(null);
-      setLoaded(false);
-      const current = ++generation;
-      untrack(calls)
-        .getAgentLimit(serverId)
-        .then(
-          (next) => {
-            if (current !== generation) return;
-            lastSettings.set(serverId, next);
-            setSettings(next);
-            setLoaded(true);
-          },
-          (error: unknown) => {
-            if (current !== generation) return;
-            lastSettings.delete(serverId);
-            setSettings(null);
-            setLoadError(errorMessage(error, t("server.settings.agentLimitLoadFailed")));
-          },
-        );
-    },
-  );
-
-  function save(limit: number | null): void {
+  function choose(limit: number | null): void {
     const current = settings();
     if (!current || current.limit === limit) return;
-    const serverId = props.serverId;
-    const request = ++generation;
-    void props.run("agentLimit", async () => {
-      const next = await calls().setAgentLimit({ limit }, serverId);
-      lastSettings.set(serverId, next);
-      if (request === generation) setSettings(next);
-    });
+    save("agentLimit", (serverId) => calls().setAgentLimit({ limit }, serverId));
   }
 
   const label = (choice: AgentLimitChoice) =>
@@ -144,7 +115,7 @@ export function ServerAgentLimitSetting(
               disabled={props.disabled || !loaded()}
               placement="bottom-end"
               onChange={(next) => {
-                if (next) save(agentLimitOf(next));
+                if (next) choose(agentLimitOf(next));
               }}
               itemComponent={(item) => <SelectItem item={item.item}>{label(item.item.rawValue)}</SelectItem>}
             >

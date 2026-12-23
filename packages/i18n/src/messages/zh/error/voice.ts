@@ -59,4 +59,7 @@ export const messages = {
   "error.voice.geminiLive.connectionLost": "Gemini 实时语音连接已中断。取消麦克风静音以重新开始。",
   "error.voice.server.modelUnsupported":
     "{host} 无法使用 {model} 转写。请在 设置 → 语音 中为语音服务器选择其他听写模型。",
+  "error.voice.server.speechModelUnsupported":
+    "{host} 无法使用 {model} 朗读回复。请在 设置 → 语音 中为语音服务器选择其他朗读回复模型。",
+  "error.voice.server.noModels": "{host} 没有可用于听写或朗读回复的模型。请检查地址。",
 } as const satisfies PartialTranslation<typeof source>;

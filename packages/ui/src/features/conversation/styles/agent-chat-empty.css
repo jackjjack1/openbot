@@ -10,6 +10,17 @@
   container-type: inline-size;
 }
 
+.agent-chat-empty:has(> .agent-first-tasks) {
+  height: auto;
+  min-height: 100%;
+  grid-auto-rows: auto;
+}
+
+.agent-chat-empty > .agent-first-tasks {
+  width: min(100%, 34rem);
+  text-align: start;
+}
+
 .agent-chat-empty-pitch {
   --agent-chat-empty-title-size: var(--openbot-text-display);
   --agent-chat-empty-hand-size: calc(var(--agent-chat-empty-title-size) * 1.2);
@@ -44,6 +55,10 @@
 }
 
 .agent-chat-empty-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
   max-width: 30rem;
   margin: 0;
   font-size: var(--openbot-text-xl);
@@ -113,4 +128,79 @@
 .agent-chat-empty[data-still] .agent-chat-empty-hand {
   animation: none;
   clip-path: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .conversation-scroll:active-view-transition-type(task) {
+    & .agent-chat-empty-avatar,
+    & .agent-activity-slot .agent-activity-avatar {
+      view-transition-name: first-task-avatar;
+    }
+
+    & .agent-chat-empty-title {
+      view-transition-name: first-task-greeting;
+    }
+
+    & .agent-chat-empty-description {
+      view-transition-name: first-task-role;
+    }
+
+    & .agent-first-tasks {
+      view-transition-name: first-task-card;
+    }
+
+    & .agent-first-tasks .question-prompt-option[data-checked],
+    & .message-entry-user .ui-bubble[data-author="user"] {
+      view-transition-name: first-task-message;
+    }
+
+    & .message-entry-animated {
+      animation-delay: -1s;
+    }
+  }
+
+  .conversation-scroll::view-transition {
+    pointer-events: none;
+  }
+
+  .conversation-scroll::view-transition-group(*) {
+    animation-duration: var(--openbot-duration-zoom);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.18, 1);
+  }
+
+  .conversation-scroll::view-transition-group(root) {
+    animation: none;
+  }
+
+  .conversation-scroll::view-transition-old(root),
+  .conversation-scroll::view-transition-new(root) {
+    mix-blend-mode: normal;
+    object-fit: none;
+    object-position: top left;
+  }
+
+  .conversation-scroll::view-transition-old(first-task-card):only-child,
+  .conversation-scroll::view-transition-old(first-task-greeting):only-child,
+  .conversation-scroll::view-transition-old(first-task-role):only-child {
+    animation: fade-in var(--openbot-duration-fast) ease-in reverse both;
+  }
+
+  .conversation-scroll::view-transition-old(first-task-message),
+  .conversation-scroll::view-transition-new(first-task-message) {
+    width: auto;
+    height: auto;
+    mix-blend-mode: normal;
+  }
+
+  .conversation-scroll::view-transition-new(first-task-message) {
+    inset-inline: auto 0;
+  }
+
+  .conversation-scroll::view-transition-old(first-task-message) {
+    animation: fade-in var(--openbot-duration-fast) ease-in reverse both;
+  }
+
+  .conversation-scroll::view-transition-new(first-task-message) {
+    animation: fade-in var(--openbot-duration-slow) ease-out both;
+  }
 }

@@ -153,6 +153,7 @@ background (`read.verified`) and compares them with the copy (place `host-read`)
 makes `compare` 1 in 100.
 
 Read counters stay in the isolate and are written as one upsert after 60 s, or by the `*/1` cron.
+The other counters of the isolate share this buffer and are written at the same time.
 With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink after 300 s instead (see
 [Counter sink](#counter-sink)).
 
@@ -288,8 +289,10 @@ and off in env.preview and env.test. It needs the `ticket` cut, `HOST_TRUTH_MODE
   `expires_at` (`remoteSessionActive`), so an entry of an expired session gives no ticket.
 - A sign-in revoke ends the remote sessions of that sign-in and only syncs the host
   (`remoteSessionEndPush`, `endRemoteSessionsOnHost`). It does not purge the key. The AccountLive
-  call refuses these tickets: the sign-in that owns the remote session is revoked, so
-  `sessionTruthTicket` does not answer `valid`.
+  answer refuses these tickets: the sign-in that owns the remote session is revoked, so
+  `sessionTruthTicket` does not answer `valid`. With the `ticket-account` cut, the revoke purges
+  the account entry in the location where it runs (see
+  [Session ticket account entries](#session-ticket-account-entries)).
 - Other locations keep an entry until its TTL ends (30 s in production, at most 60 s), inside the
   2026-11-28 rule. Signal is the second check:
   - A session end sends `remote-session-ended`. Signal keeps the session ID for 24 h
@@ -307,6 +310,41 @@ Measured in `bun run test:host-truth-source` (one location, a new isolate for ea
 tickets of one session make 11 `readTruthSession` calls with the cut off (the first ticket makes 2)
 and 1 with the cut on. After a session end, a member removal or a credential
 revoke, the next ticket calls HostState. After a session end or a member removal, it is refused.
+
+### Session ticket account entries
+
+Each session ticket and each session start also called AccountLive `sessionTruthTicket`. On
+2026-12-21 that was the most frequent object call: about 29,000 of about 122,000 object calls in
+22 minutes (24%). The `ticket-account` member of `TRUTH_ADD_BACK_CUTS` keeps the AccountLive answer
+in the local answer cache. It is on in production and off in env.preview and env.test. It needs the
+`ticket` cut, `TICKET_TRUTH_MODE` `read` and `TRUTH_LOCAL_CACHE` `on`.
+
+- The key is `ticketaccount:<user ID>:<caller>:<owner sign-in hash or ->`. The caller is
+  `id:<sign-in ID>` or `hash:<sign-in token hash>`. The value is the `valid` answer: the copy time
+  (`syncedAt`), the caller sign-in ID, hash and last use, the owner sign-in ID, and `validUntil`, the
+  earlier `expires_at` of the caller and the owner sign-in.
+- The ticket keeps only a `valid` answer (`TicketTruth.askAccount` in `ticket-truth.ts`). It never
+  keeps `unsynced`, `stale`, `invalid`, a slow call or a failed call. The entry time is the time of
+  the ticket.
+- The lookup also reads the purge mark of `user:<user ID>`. A sign-out, a sign-in revoke and
+  every other `changedNow` of the user purge that key in the location where they run.
+- The ticket does not use an entry after its `validUntil`, also inside the TTL.
+- All the other rules of [Ticket truth](#ticket-truth) apply to an entry: the change list refuses a
+  ticket when the caller sign-in, the owner sign-in or the user changed after `syncedAt`.
+- The `/v1/live` ticket in AccountLive reads its own copy (`localAccount`) and never uses an entry.
+- Other locations keep an entry until its TTL ends (30 s in production, at most 60 s), inside the
+  2026-11-28 rule. The change list refuses the entry earlier when it gets the change (it reads the
+  change feed each 30 s). A ticket lives 180 s (`TICKET_TTL_SECONDS`), so a ticket signed just
+  before a sign-out already works for up to 180 s.
+
+Counters (ticket truth counters): `ticket.account.cached` and `start.account.cached` (the entry
+answered, with no AccountLive call), and `ticket.account.read` and `start.account.read` (the call
+went to AccountLive). The cut off writes none of them.
+
+Measured in `bun run test:host-truth-source` (one location): 10 tickets of one sign-in make 10
+`sessionTruthTicket` calls with the cut off and 1 with the cut on. After a sign-out, each ticket
+calls AccountLive and is refused. After the sign-in `expires_at`, the next ticket calls AccountLive
+and is refused, also inside the TTL.
 
 ## Backfill
 
@@ -342,6 +380,7 @@ SELECT cursor, passes, updated_at FROM host_truth_sweep;
 | `sync.stale-lane` | A caller found a lane runner older than 30 s, so the platform cancelled that runner. |
 | `outbox.failed`, `outbox.repaired`, `outbox.dropped` | Result of the outbox retry. |
 | `live.host.<place>.<reason>.<time>` | A host live socket (`/v2/remote/hosts/:id/live`) got an HTTP 5xx. `<place>` is the Cloudflare location (`HKG`, or `other`). `<reason>` is the steps of the credential check joined by `.`: `read.<state>` (first object read: `slow`, `failed.<cause>`, `stale`, `unsynced`), `reread.<state>` (the read after a D1 repair), `recalled` (an earlier answer was used), `aborted` (the client left during the check), `upgrade_failed` (the object upgrade failed), or `unknown`. `<cause>` is the kind of error the object call threw: `overloaded`, `connection_lost`, `transient`, `code_updated`, `reset` (includes memory limit), `internal`, `timeout`, `remote` (thrown inside the object), or `other`. `<time>` is `under1s`, `1to5s`, `5to10s` or `over10s` from the start of the check. These counts are approximate; see below. |
+| `object.<class>.<method>` | One RPC call into `AccountLive` or `HostState` (for example `object.AccountLive.sessionTruthRead`). It shows which calls make up the Durable Object request count. Counted inside the object. These counts are approximate; see below. |
 
 The object also keeps its own counts in `truth_difference`. `truthCopy()` returns them.
 
@@ -357,7 +396,7 @@ to D1:
 | `object` (production and `test`) | Each isolate sends its read counters to one `TruthCounterSink` object (binding `TRUTH_COUNTERS`, objects Worker). The sink writes the sum of all isolates to D1 with one batch about once a minute. |
 
 The `live.host.*` counts go only through the sink and never to D1 directly. When the sink is off,
-they are not counted. Each isolate sends its first failure at once and then at most one call every
+they are not counted. The `object.*` counts also go only through the sink: each objects isolate sends its sum at most once every 5 minutes, after the first call of the window, and loses the counts it holds when it ends. Each isolate sends its first failure at once and then at most one call every
 10 s with the sum. A held-back count is sent when its 10 s are up, even if no later failure comes,
 but counts are lost when the isolate ends first, or when the sink object ends before its flush. They show where and why live connections fail, not exact totals. The host
 live E2E (`npm run test:host-live`) checks the reason for a slow read, a failed read with and
@@ -371,6 +410,8 @@ to D1 directly. The retry, memory and double-count rules are in
 [session truth counter sink](session-truth.md#counter-sink). The E2E
 (`bun run test:host-truth-shadow`) checks that the sink holds the counts until its flush, that the
 flush writes the exact counts, and that a failed sink call writes to D1 directly, for both tables.
+It also checks that one isolate sends the two tables together, with one sink call for each table in
+300 s.
 
 ## Write budget (object SQLite rows, measured by the E2E)
 
@@ -466,8 +507,8 @@ In `read`, 1 in `TICKET_TRUTH_SAMPLE` object answers is checked against the D1 p
 background (`ticket.verify.<kind>`). Other kinds: `ticket.valid`, `start.valid`,
 `<route>.fallback.<reason>`, `<route>.newer` and `<route>.slow`.
 
-The counters stay in the isolate and go to `host_truth_differences` through `sendTruthCounts`, the
-same path as the host truth read counters. With `TRUTH_COUNTER_SINK` `d1`, the isolate writes one
+The counters stay in the isolate and go to `host_truth_differences` in the same buffer as the host
+truth read counters. With `TRUTH_COUNTER_SINK` `d1`, the isolate writes one
 upsert after 5 min, or with the `*/1` cron. The 1-minute upsert of the host truth read counters cost
 more than it saved (see [Read mode result](#read-mode-result-2026-12-05)). With `object`, the isolate
 sends them to the counter sink after 300 s, and goes to D1 directly when the sink fails.
@@ -628,7 +669,7 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 ### Add-back cuts
 
 `TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
-adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members,host-d1-write,ticket-host` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, `ticket-host` from the first deploy after 2026-12-15, `host-d1-write` in place of `host-d1-read` from the first deploy after 2026-12-20, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
+adds back. It is `list,notices,list-store,hosted-list,claim,hosted-lifecycle,credits,start,owner,activity,register,ingress,ticket,flush,batch,members,host-d1-write,ticket-host,ticket-account,session-open` in production (`list` from 2026-12-07, `start`, `owner`, `activity`, `register` and `ingress` from 2026-12-13, `ticket`, `flush`, `batch` and `members` with `HOST_TRUTH_SOURCE` `object`, `ticket-host` from the first deploy after 2026-12-15, `host-d1-write` in place of `host-d1-read` from the first deploy after 2026-12-20, `ticket-account` from the first deploy after 2026-12-21, `session-open` from its first deploy, the others from 2026-12-12), `list-store,hosted-list,claim,hosted-lifecycle,credits` in env.test and `off` in env.preview
 of `wrangler.jsonc`. The value is `on` (all cuts), `off`, or a list of
 cut names separated by commas. The members `host-d1-shadow`, `host-d1-compare`, `host-d1-read` and `host-d1-write` are not cuts: they
 select the mode of the host D1 split (see [Host D1 mode](host-d1.md#mode)). `truthAddBackCuts`
@@ -643,8 +684,17 @@ ignores them, and `on` does not select them:
   ticket uses the old object path (`#signedInFromObject`). The `/v1/live` ticket in AccountLive uses
   the same path; AccountLive reads its own session copy for its user without a call to its stub.
 - **`ticket-host`.** With the `ticket` cut and `TRUTH_LOCAL_CACHE` `on`, `TicketTruth.session` keeps
-  the HostState `readTruthSession` answer in the local answer cache. The AccountLive call stays on
-  each ticket. See [Session ticket entries](#session-ticket-entries).
+  the HostState `readTruthSession` answer in the local answer cache. See
+  [Session ticket entries](#session-ticket-entries).
+- **`ticket-account`.** With the `ticket` cut and `TRUTH_LOCAL_CACHE` `on`, `TicketTruth` keeps the
+  AccountLive `sessionTruthTicket` answer of a session ticket and a session start in the local
+  answer cache. See [Session ticket account entries](#session-ticket-account-entries).
+- **`session-open`.** With `TRUTH_LOCAL_CACHE` `on`, `HostTruthSource.session` (the remote session
+  open check and the session lookup across the hosts of a user) uses the same local `hostsession:`
+  entries as `ticket-host`. A valid entry that is not expired answers with no HostState
+  `readTruthSession` call. Only a `valid` object answer is kept, the `host:<hostId>` purge drops it,
+  and a live credential check always asks the object. The auth session owner check still runs on
+  each answer. The counters are `open.session.cached` and `open.session.read`.
 - **`flush`.** The copy batch has only `COPY_SESSIONS`. The object reads the `RETURNING` rows, and
   a second batch (`CLOSED_END_EVENTS`) runs only when an open outbox row did not stay open. Each
   such row carries its close time: the `ended_at` that D1 returned, or the copy time when D1 has no

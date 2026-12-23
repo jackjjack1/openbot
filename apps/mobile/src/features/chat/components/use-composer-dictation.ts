@@ -1,11 +1,11 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { router } from "expo-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { BackHandler, Keyboard } from "react-native";
+import { AppState, BackHandler, Keyboard } from "react-native";
 import { Easing, ReduceMotion, type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { speechNative } from "@/features/voice/model/speech-native";
-import type { DictationPhase } from "../model/voice-dictation";
-import { modelCaptureAvailable } from "./use-model-dictation";
+import { type DictationPhase, noWordsNotice } from "../model/voice-dictation";
+import { modelCaptureAvailable, showNotice } from "./use-model-dictation";
 import { useVoiceDictation } from "./use-voice-dictation";
 
 export interface ComposerDictation {
@@ -16,7 +16,7 @@ export interface ComposerDictation {
   level: SharedValue<number>;
   presence: SharedValue<number>;
   start: () => boolean;
-  finish: () => void;
+  finish: () => Promise<boolean>;
   finishDraft: () => Promise<string | null>;
 }
 
@@ -40,6 +40,7 @@ export function useComposerDictation({
   useEffect(() => {
     readDraftRef.current = readDraft;
   });
+  const sendWaits = useRef(false);
   const presence = useSharedValue(0);
   const publishDraft = useCallback(
     (draft: string) => {
@@ -89,13 +90,20 @@ export function useComposerDictation({
     return stop();
   }, [stop, closeRecording]);
 
-  const finish = useCallback(() => {
-    if (recording.current?.active) void endSession();
+  const finish = useCallback(async () => {
+    if (!recording.current?.active) return true;
+    if ((await endSession()) !== "empty" || sendWaits.current || AppState.currentState !== "active") return true;
+    showNotice(noWordsNotice);
+    return false;
   }, [endSession]);
 
   const finishDraft = useCallback(async (): Promise<string | null> => {
     const pending = recording.current;
-    if (!(await endSession()) || pending !== recording.current) return null;
+    sendWaits.current = true;
+    const end = await endSession().finally(() => {
+      sendWaits.current = false;
+    });
+    if (end === "incomplete" || pending !== recording.current) return null;
     return pending?.draft ?? readDraftRef.current();
   }, [endSession]);
 
@@ -115,7 +123,7 @@ export function useComposerDictation({
   useEffect(() => {
     if (!active || !focused) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      finish();
+      void finish();
       return true;
     });
     return () => subscription.remove();

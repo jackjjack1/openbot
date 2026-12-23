@@ -1,5 +1,6 @@
 import type {
   VaultCardBrand,
+  VaultCardPayment,
   VaultContactFields,
   VaultItemKind,
   VaultItemOrigin,
@@ -25,6 +26,17 @@ interface VaultCardForAgent extends VaultItemOrigin {
   expiry: string;
   hasSecurityCode: boolean;
   billingContactId: string | null;
+  limitUsd: { perPayment: number; perDay: number; leftToday: number } | null;
+}
+
+export interface VaultCardCharge {
+  cardId: string;
+  agentId: string;
+  page: string;
+  frames: readonly string[];
+  amountCents: number | null;
+  ownerApproved: boolean;
+  alreadyCharged: boolean;
 }
 
 interface VaultContactForAgent extends VaultContactFields, VaultItemOrigin {
@@ -111,7 +123,8 @@ export interface VaultItems {
     contacts: VaultContactForAgent[];
   };
   cardSecret(cardId: string, agentId: string): VaultCardSecret | null;
-  cardFillApproved(cardId: string, page: string, frames: readonly string[]): boolean;
+  chargeCard(charge: VaultCardCharge): Effect.Effect<boolean, PasswordVaultError>;
+  holdCardPayment(payment: VaultCardPayment): () => void;
   approveCardFill(cardId: string, page: string, frames: readonly string[]): Effect.Effect<void, PasswordVaultError>;
   save(
     change: VaultAgentChange,

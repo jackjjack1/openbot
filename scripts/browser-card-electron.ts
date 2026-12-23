@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { app, type BrowserWindow, type WebContents, type WebFrameMain, webContents } from "electron";
 import { z } from "zod";
 import { BrowserHost } from "../src/backend/browser-host";
-import type { BrowserCardVault } from "../src/backend/browser-tool-actions";
+import { type BrowserCardFill, type BrowserCardVault, cardFillKey } from "../src/backend/browser-tool-actions";
 import { BROWSER_DYNAMIC_TOOLS } from "../src/backend/browser-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
@@ -142,15 +142,31 @@ async function main(): Promise<void> {
     });
     const approvedSites = new Map<string, Set<string>>();
     const approvals: Array<{ page: string; frames: readonly string[] }> = [];
+    const charges: Array<{ amountCents: number | null; item: string }> = [];
+    const notices: string[] = [];
     let ownerAnswer = true;
+    let limitCents = 0;
+    let approvedFill: string | null = null;
     const cardVault: BrowserCardVault = {
       secret: (cardId) => (cardId === CARD_ID ? CARD : null),
-      approved: (_cardId, page, frames) => frames.every((frame) => approvedSites.get(page)?.has(frame)),
-      approve: (_cardId, page, frames) =>
+      allow: (fill: BrowserCardFill, alreadyCharged) =>
         Effect.sync(() => {
+          if (!fill.frames.every((frame) => approvedSites.get(fill.page)?.has(frame))) return false;
+          if (alreadyCharged) return true;
+          const withinLimit = fill.amountCents !== null && fill.amountCents <= limitCents;
+          if (!withinLimit && approvedFill !== cardFillKey(fill)) return false;
+          approvedFill = null;
+          charges.push({ amountCents: fill.amountCents, item: fill.item });
+          return true;
+        }),
+      charged: ({ item }) => notices.push(item),
+      approve: (fill) =>
+        Effect.sync(() => {
+          const { page, frames } = fill;
           approvals.push({ page, frames });
           if (!ownerAnswer) return false;
           approvedSites.set(page, new Set([...(approvedSites.get(page) ?? []), ...frames]));
+          approvedFill = cardFillKey(fill);
           return true;
         }),
     };
@@ -353,9 +369,80 @@ async function main(): Promise<void> {
       targets: { number: ref(await snapshot(framed.tabId), "Card number") },
     });
     assert(refill.success, `The approved site was refused: ${redactText(text(refill))}`);
-    assert.equal(approvals.length, asked, "An approved site asked the owner again.");
-    recordCases("payment-frame-fill", "expiry-placeholder-format", "approval-frames-named", "approved-site-no-ask");
+    assert.equal(approvals.length, asked + 1, "A second fill with no amount did not ask the owner.");
+    recordCases("payment-frame-fill", "expiry-placeholder-format", "approval-frames-named", "no-amount-refill-asks");
     await runCauseEffect(host.close(framed.tabId));
+
+    phase("card-limit");
+    limitCents = 3_890;
+    const paid = await open(`${CHECKOUT}/checkout`);
+    const pay = async (amountUsd: number, item: string) => {
+      const result = await call("fill_card", {
+        tabId: paid.tabId,
+        cardId: CARD_ID,
+        targets: { number: ref(await snapshot(paid.tabId), "Card number") },
+        payment: { amountUsd, item },
+      });
+      assert(result.success, `The payment fill failed: ${redactText(text(result))}`);
+    };
+    const askedBefore = approvals.length;
+    charges.length = 0;
+    notices.length = 0;
+    await pay(38.9, "Printer paper");
+    assert.equal(approvals.length, askedBefore, "A payment within the limit asked the owner.");
+    assert.deepEqual(charges, [{ amountCents: 3_890, item: "Printer paper" }], "The amount did not become cents.");
+    await pay(38.9, "Printer paper");
+    assert.equal(charges.length, 1, "A second fill of the same payment was charged again.");
+    assert.deepEqual(notices, ["Printer paper"], "The payment was not told once.");
+    await paid.contents.mainFrame.executeJavaScript(
+      "(() => { const field = document.getElementById('number'); field.replaceWith(field.cloneNode()); })()",
+    );
+    await pay(38.9, "Printer paper");
+    assert.equal(charges.length, 2, "The same payment in a new form of the page was not charged.");
+    const moved = new Promise<void>((resolve) => paid.contents.once("did-navigate-in-page", () => resolve()));
+    await paid.contents.mainFrame.executeJavaScript("history.pushState(null, '', '/checkout?order=2')");
+    await moved;
+    await pay(38.9, "Printer paper");
+    assert.equal(charges.length, 3, "The same payment after an address change was not charged.");
+    assert.equal(approvals.length, askedBefore, "A new payment within the limit asked the owner.");
+    await pay(38.901, "Printer paper, 6 packs");
+    assert.equal(approvals.length, askedBefore + 1, "A payment above the limit did not ask the owner.");
+    assert.deepEqual(charges.at(-1), { amountCents: 3_891, item: "Printer paper, 6 packs" });
+    const noAmount = await call("fill_card", {
+      tabId: paid.tabId,
+      cardId: CARD_ID,
+      targets: { number: ref(await snapshot(paid.tabId), "Card number") },
+    });
+    assert(noAmount.success, `The fill with no amount failed: ${redactText(text(noAmount))}`);
+    assert.equal(approvals.length, askedBefore + 2, "A fill with no amount did not ask the owner.");
+    await paid.contents.mainFrame.executeJavaScript(
+      "document.getElementById('number').addEventListener('input', () => document.getElementById('code')?.remove(), { once: true })",
+    );
+    charges.length = 0;
+    notices.length = 0;
+    const stopped = await snapshot(paid.tabId);
+    const interrupted = await call("fill_card", {
+      tabId: paid.tabId,
+      cardId: CARD_ID,
+      targets: { number: ref(stopped, "Card number"), securityCode: ref(stopped, "Security code") },
+      payment: { amountUsd: 10, item: "Envelopes" },
+    });
+    assert(failure(interrupted).includes("Card fill stopped"), "A fill with a removed field did not stop.");
+    assert.equal(charges.length, 1, "The stopped fill was not charged.");
+    assert.deepEqual(notices, ["Envelopes"], "The charge of a stopped fill was not told.");
+    await pay(10, "Envelopes");
+    assert.equal(charges.length, 1, "The retry of a stopped fill was charged again.");
+    assert.deepEqual(notices, ["Envelopes"], "The retry of a stopped fill was told again.");
+    recordCases(
+      "stopped-fill-told",
+      "limit-no-ask",
+      "same-payment-charged-once",
+      "new-form-charged-again",
+      "new-address-charged-again",
+      "over-limit-asks",
+      "no-amount-asks",
+    );
+    await runCauseEffect(host.close(paid.tabId));
 
     phase("refusals");
     const unknown = await call("fill_card", {

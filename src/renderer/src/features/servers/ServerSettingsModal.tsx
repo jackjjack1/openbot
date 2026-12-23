@@ -66,7 +66,7 @@ import {
 } from "@openbot/ui/features/settings/stores/hosted-sites-store";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, flush, onCleanup, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from "../browser/ServerBrowserProfilesPanel";
 import type { CrmHost } from "../crm/crm-port";
@@ -611,10 +611,17 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     const count = matchingSections().length + (marketplaceAppsMatches() ? 1 : 0);
     return count > 0 ? t("app.settingsPage.resultCount", { count }) : t("app.settingsPage.noResults");
   };
+  const openLinkedSection = (value: Section) => {
+    if (props.sectionQuery?.trim()) {
+      props.onFirstSectionOpened?.();
+      flush();
+    }
+    setSection(value);
+  };
   const members = createServerMembersSection(
     host,
     {
-      onSetUpDesktop: () => setSection("desktop"),
+      onSetUpDesktop: () => openLinkedSection("desktop"),
       saveIdentityDraft: general.saveIdentityDraft,
     },
     roles,
@@ -672,12 +679,13 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       name: props.server.kind === "local" && !props.hostStatus?.configured ? "" : props.server.name,
       logoUrl: props.server.logoUrl,
       editing: general.editing(),
+      initialSection: untrack(availableInitialSection),
     }),
-    ({ open, id, name, logoUrl, editing }) => {
+    ({ open, id, name, logoUrl, editing, initialSection }) => {
       if (!open) return;
       if (syncedServerId !== id) {
         syncedServerId = id;
-        setSection(untrack(availableInitialSection) ?? "general");
+        setSection(initialSection ?? "general");
         general.resetForServer();
         members.resetForServer();
         companySignIn.resetForServer();
@@ -1111,7 +1119,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                     {...agentImport()}
                     hermes={hermesFolderPlace()}
                     onServer={!local()}
-                    onOpenTransfer={props.instanceTransfer ? () => setSection("transfer") : undefined}
+                    onOpenTransfer={props.instanceTransfer ? () => openLinkedSection("transfer") : undefined}
                     onDetailChange={setImportDetail}
                   />
                 )}

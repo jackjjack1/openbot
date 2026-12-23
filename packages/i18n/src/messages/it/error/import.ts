@@ -43,6 +43,17 @@ export const messages = {
   "error.import.entryDamaged": "Il file è danneggiato nell'esportazione.",
   "error.import.foldersSkipped":
     "{number} file nelle cartelle .git e node_modules sono esclusi. Uno strumento può ricrearli.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} file viene escluso perché il suo nome è un percorso completo del computer.",
+    other: "{count} file vengono esclusi perché i loro nomi sono percorsi completi del computer.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} skill viene esclusa perché il nome della sua cartella è un percorso completo del computer.",
+    other:
+      "{name}: {count} skill vengono escluse perché i nomi delle loro cartelle sono percorsi completi del computer.",
+  },
+  "error.import.onlyFullPaths":
+    "Tutti i nomi dei file nell’esportazione sono percorsi completi del computer, quindi non si può importare nulla. Rifai l’esportazione con l’agente di esportazione OpenBot.",
   "error.import.empty": "L’esportazione è vuota.",
   "error.import.remoteZipTooLarge":
     "Per importare in un server a cui sei collegato, l’esportazione deve essere un .zip sotto i 100 MB.",
@@ -94,6 +105,14 @@ export const messages = {
     "{name}: nel file ci sono solo le prime {limit} delle sue {total} skill, perché un agente può avere {limit} skill.",
   "error.import.transferFilesGone":
     "{number} file sono stati eliminati durante l'esportazione, quindi non sono nel file.",
+  "error.import.transferFileBusy":
+    "Un altro programma sta usando “{item}”, quindi l'esportazione non può leggerlo. Chiudi quel programma e riprova.",
+  "error.import.transferFileNoAccess":
+    "OpenBot non ha l'autorizzazione per leggere “{item}”. Modifica le autorizzazioni e riprova.",
+  "error.import.transferFilePathLong":
+    "Il percorso di “{item}” è troppo lungo, quindi l'esportazione non può leggerlo. Spostalo o rinominalo per accorciare il percorso e riprova.",
+  "error.import.transferFileUnreadable":
+    "L'esportazione non può leggere “{item}”. Chiudi i programmi che lo usano o spostalo fuori da questa cartella e riprova.",
   "error.import.transferProviderKey": "{name}: inserisci di nuovo la sua chiave API nelle Impostazioni.",
   "error.import.transferAgentEnv": "{name}: inserisci di nuovo i valori di {names} nelle Impostazioni.",
   "error.import.transferMcpValues":
@@ -106,4 +125,6 @@ export const messages = {
     "{number} file della cartella condivisa sono già presenti qui, quindi restano come sono.",
   "error.import.transferPartSkipped":
     "Alcune parti del file non sono state importate. Le altre parti sono su questo server, quindi non importare di nuovo il file.",
+  "error.import.transferStalled":
+    "Il caricamento si è interrotto perché il server non ha risposto. Controlla la connessione e riprova.",
 } as const satisfies PartialTranslation<typeof source>;

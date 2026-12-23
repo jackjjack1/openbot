@@ -72,15 +72,24 @@ const PREHEADER_LENGTH = 140;
 const WIDTH = 600;
 const LOGO_BOX = { width: 160, height: 60 } as const;
 const CARD_LOGO_BOX = { width: 280, height: 80 } as const;
-const CARD_WIDTH = 520;
-const CARD_COLUMN_GAP = 32;
-const CARD_RULE = "#d9d6dd";
 const GREETING_LENGTH = 60;
 const SIGNATURE_DELIMITER = /^--[ \t]*$/u;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/u;
 const BODY_TEXT: TextStyle = { size: 16, line: 26, color: "#34303a" };
 const MUTED_TEXT = "#6f6a75";
 const HEADING_TEXT = "#211e25";
+export const SIGNATURE_CARD_STYLE = {
+  background: "#ffffff",
+  padding: 16,
+  body: { size: 14, line: 21, color: "#222222" },
+  rule: "#d9d6dd",
+  width: 520,
+  gap: 32,
+  logoGap: 14,
+  name: { size: 15, line: 22, color: HEADING_TEXT },
+  title: { size: 13, line: 20, color: MUTED_TEXT },
+  detail: { size: 13, line: 21, color: MUTED_TEXT },
+} as const;
 const LINK_PATTERN =
   /https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu;
 const LINK_STYLE = "color:inherit;text-decoration:underline;";
@@ -113,8 +122,13 @@ export function signatureCardText(card: Omit<EmailSignatureCard, "logo" | "color
     .join("\n");
 }
 
+export function signatureCardAccent(color: string): string {
+  return COLOR_PATTERN.test(color) ? color : EMAIL_TEMPLATE_DEFAULT_COLOR;
+}
+
 export function renderSignatureCard(card: EmailDesignSignatureCard): string {
-  const accent = COLOR_PATTERN.test(card.color) ? card.color : EMAIL_TEMPLATE_DEFAULT_COLOR;
+  const { name, title, detail, logoGap, width, rule, padding, gap } = SIGNATURE_CARD_STYLE;
+  const accent = signatureCardAccent(card.color);
   const details = card.lines.filter((line) => line.trim() !== "").map(linkedText);
   const links = card.links.map(
     (link) =>
@@ -123,20 +137,20 @@ export function renderSignatureCard(card: EmailDesignSignatureCard): string {
   const left = [...details, ...links].join("<br>");
   const person = [
     card.fullName.trim()
-      ? `<p style="margin:0;font-family:${FONT_STACK};font-size:15px;line-height:22px;font-weight:700;color:${HEADING_TEXT};">${escapeHtml(card.fullName.trim())}</p>`
+      ? `<p style="margin:0;font-family:${FONT_STACK};font-size:${name.size}px;line-height:${name.line}px;font-weight:700;color:${name.color};">${escapeHtml(card.fullName.trim())}</p>`
       : "",
     card.jobTitle.trim()
-      ? `<p style="margin:0;font-family:${FONT_STACK};font-size:13px;line-height:20px;color:${MUTED_TEXT};">${escapeHtml(card.jobTitle.trim())}</p>`
+      ? `<p style="margin:0;font-family:${FONT_STACK};font-size:${title.size}px;line-height:${title.line}px;color:${title.color};">${escapeHtml(card.jobTitle.trim())}</p>`
       : "",
   ].join("");
-  const logo = card.logo ? `<tr><td style="padding:0 0 14px;">${cardLogoImage(card.logo)}</td></tr>` : "";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${CARD_WIDTH}px;border-top:1px solid ${CARD_RULE};border-collapse:collapse;">
-  <tr><td style="padding:16px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+  const logo = card.logo ? `<tr><td style="padding:0 0 ${logoGap}px;">${cardLogoImage(card.logo)}</td></tr>` : "";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${width}px;border-top:1px solid ${rule};border-collapse:collapse;">
+  <tr><td style="padding:${padding}px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
   ${logo}
   <tr><td style="padding:0;">
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
       <tr>
-        <td valign="top" style="padding:0 ${CARD_COLUMN_GAP}px 0 0;font-family:${FONT_STACK};font-size:13px;line-height:21px;color:${MUTED_TEXT};">${left || "&nbsp;"}</td>
+        <td valign="top" style="padding:0 ${gap}px 0 0;font-family:${FONT_STACK};font-size:${detail.size}px;line-height:${detail.line}px;color:${detail.color};">${left || "&nbsp;"}</td>
         <td valign="top" align="right" style="padding:0;text-align:right;">${person || "&nbsp;"}</td>
       </tr>
     </table>
@@ -144,11 +158,14 @@ export function renderSignatureCard(card: EmailDesignSignatureCard): string {
 </table>`;
 }
 
+export function signatureCardParagraphs(text: string): string[][] {
+  const { paragraphs, greeting } = letterFromText(text);
+  return greeting ? [[greeting], ...paragraphs] : paragraphs;
+}
+
 export function renderSignatureCardEmail(input: SignatureCardEmailInput): string {
-  const { paragraphs: blocks, greeting } = letterFromText(input.text);
-  const text: TextStyle = { size: 14, line: 21, color: "#222222" };
-  const body = [greeting ? [greeting] : null, ...blocks]
-    .filter((block) => block !== null)
+  const { body: text, background, padding } = SIGNATURE_CARD_STYLE;
+  const body = signatureCardParagraphs(input.text)
     .map((block) => paragraph(lines(block), text, text.line))
     .join("");
   return `<!doctype html>
@@ -159,7 +176,7 @@ export function renderSignatureCardEmail(input: SignatureCardEmailInput): string
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
 <title>${escapeHtml(input.subject)}</title>
 </head>
-<body style="margin:0;padding:16px;background:#ffffff;">
+<body style="margin:0;padding:${padding}px;background:${background};">
 <div dir="auto" style="font-family:${FONT_STACK};word-break:break-word;overflow-wrap:break-word;">
 ${body}${renderSignatureCard(input.card)}
 </div>
@@ -172,8 +189,12 @@ function linkText(link: EmailSignatureLink): string {
   return `${link.label.trim()}: ${target}`;
 }
 
+export function signatureCardLogoSize(logo: EmailDesignPicture) {
+  return fitted(logo, CARD_LOGO_BOX.width, CARD_LOGO_BOX.height);
+}
+
 function cardLogoImage(logo: EmailDesignPicture): string {
-  const { width, height } = fitted(logo, CARD_LOGO_BOX.width, CARD_LOGO_BOX.height);
+  const { width, height } = signatureCardLogoSize(logo);
   return `<img src="${escapeHtml(logo.src)}" width="${width}" height="${height}" alt="" style="display:block;width:${width}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;">`;
 }
 
@@ -409,10 +430,14 @@ function lines(block: readonly string[]): string {
   return block.map(linkedText).join("<br>");
 }
 
+export function emailTextLinks(value: string) {
+  return value.matchAll(LINK_PATTERN);
+}
+
 function linkedText(value: string): string {
   let html = "";
   let from = 0;
-  for (const match of value.matchAll(LINK_PATTERN)) {
+  for (const match of emailTextLinks(value)) {
     const [found] = match;
     html += escapeHtml(value.slice(from, match.index));
     const href = found.includes("://") ? found : `mailto:${found}`;

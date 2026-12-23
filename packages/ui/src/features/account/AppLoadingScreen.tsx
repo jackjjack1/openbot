@@ -6,6 +6,8 @@ import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { type CrewHop, CrewPileStage } from "./CrewPileStage";
 import { CrewPile, randomCrewSeed } from "./crew-pile";
+import { LayersLoadingScreen } from "./LayersLoadingScreen";
+import type { AppWindowView } from "./window-drawing";
 
 const STATUS_EVERY_S = 2.4;
 const QUICK_EXIT_S = 0.6;
@@ -107,11 +109,14 @@ function takeSeat(seed: number | undefined, reduced: boolean): PileSeat {
 
 type Phase = "loading" | "fade" | "exit";
 
+export type LoadingScene = "layers" | "pile" | "thinking" | "quiet";
+
 export interface AppLoadingScreenProps {
   ready?: boolean | undefined;
   onExited?: (() => void) | undefined;
   onMountViews?: (() => void) | undefined;
-  scene?: "pile" | "thinking" | "quiet";
+  scene?: LoadingScene | undefined;
+  appWindow?: AppWindowView | undefined;
   seed?: number;
   label?: string;
   title?: string;
@@ -121,6 +126,11 @@ export interface AppLoadingScreenProps {
 }
 
 export function AppLoadingScreen(props: AppLoadingScreenProps) {
+  const layers = untrack(() => props.scene === "layers");
+  return layers ? <LayersLoadingScreen {...props} /> : <PlushLoadingScreen {...props} />;
+}
+
+function PlushLoadingScreen(props: AppLoadingScreenProps) {
   const { t } = useText();
   const reducedMotion = prefersReducedMotion() || stillFacesEnabled();
   const scene = untrack(() => props.scene ?? "pile");

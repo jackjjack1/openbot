@@ -63,8 +63,8 @@ export const InstallServerDialog = lazy(() =>
 export const JoinServerDialog = lazy(() =>
   import("@openbot/ui/features/servers/JoinServerDialog").then((module) => ({ default: module.JoinServerDialog })),
 );
-export const FirstRunFlow = lazy(() =>
-  import("./features/onboarding/FirstRunFlow").then((module) => ({ default: module.FirstRunFlow })),
+export const WorkspaceFirstRun = lazy(() =>
+  import("./features/onboarding/WorkspaceFirstRun").then((module) => ({ default: module.WorkspaceFirstRun })),
 );
 export const LanguageStep = lazy(() =>
   import("./features/onboarding/LanguageStep").then((module) => ({ default: module.LanguageStep })),

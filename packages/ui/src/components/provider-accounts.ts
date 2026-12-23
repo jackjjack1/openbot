@@ -105,6 +105,14 @@ export function hasKeyAccounts(provider: string): boolean {
   return isAgentProvider(provider) && agentProviderDescriptor(provider).accountSignIn === "key";
 }
 
+export function isPlanlessAccount(accountId: string, provider: string): boolean {
+  return isApiKeyAccount(accountId, provider) && !keyAccountsHavePlan(provider);
+}
+
+function keyAccountsHavePlan(provider: string): boolean {
+  return isAgentProvider(provider) && agentProviderDescriptor(provider).keyAccountsHavePlan === true;
+}
+
 export function accountCodeSignInOffered(provider: string, actions: ProviderAccountActions | undefined): boolean {
   if (!actions?.connectWithCode || !isAgentProvider(provider)) return false;
   const descriptor = agentProviderDescriptor(provider);

@@ -18,6 +18,18 @@ import { digest } from "../src/main/openbot-mcp-access";
 import { OpenBotMcpServer } from "../src/main/openbot-mcp-server";
 import type { OpenBotMcpOptions } from "../src/main/openbot-mcp-tools";
 
+function checkPublishedPatterns(schema: unknown) {
+  if (!schema || typeof schema !== "object") return;
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === "pattern" && typeof value === "string") {
+      assert.doesNotMatch(value, /\\[pP]\{/);
+      assert.doesNotThrow(() => new RegExp(value));
+    } else {
+      checkPublishedPatterns(value);
+    }
+  }
+}
+
 export async function checkOpenBotMcp(
   root: string,
   agentId: string,
@@ -147,6 +159,37 @@ export async function checkOpenBotMcp(
     await manageGrant({ action: "revoke", name: "timed" });
     pass("An expired key stays blocked after startup", (await post(expired)).status === 401);
     await manageGrant({ action: "revoke", name: "expired" });
+    await manageGrant({
+      action: "create",
+      name: "damaged",
+      agentIds: [agentId],
+      actions: ["tasks"],
+      resourceIds: [],
+      runsPerHour: 1,
+    });
+    const damaged = await credential("damaged");
+    const damagedPath = join(root, "grants", `${digest(damaged.slice(7))}.json`);
+    const intact = await readFile(damagedPath, "utf8");
+    for (const [kind, contents] of [
+      ["An empty", ""],
+      ["A partial", intact.slice(0, intact.length / 2)],
+    ] as const) {
+      await writeFile(damagedPath, contents);
+      const listed = await manageGrant({ action: "list" }).then(
+        (state) => state.grants.map((item) => item.name),
+        (): string[] => [],
+      );
+      pass(
+        `${kind} grant file blocks only its own key and stays on disk`,
+        listed.includes("editor") &&
+          listed.includes("peer") &&
+          !listed.includes("damaged") &&
+          (await post(damaged)).status === 401 &&
+          (await post(editor)).status !== 401 &&
+          (await readFile(damagedPath, "utf8")) === contents,
+      );
+    }
+    await manage("revoke", "damaged");
     const sample = {
       name: "expiry-check",
       agentIds: [agentId],
@@ -204,10 +247,11 @@ export async function checkOpenBotMcp(
       },
       body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
     });
-    const allTools = z
-      .object({ result: z.object({ tools: z.array(z.object({ name: z.string() })) }) })
-      .parse(await listing.json())
-      .result.tools.map((tool) => tool.name);
+    const listedTools = z
+      .object({ result: z.object({ tools: z.array(z.object({ name: z.string(), inputSchema: z.json() })) }) })
+      .parse(await listing.json()).result.tools;
+    for (const tool of listedTools) checkPublishedPatterns(tool.inputSchema);
+    const allTools = listedTools.map((tool) => tool.name);
     pass(
       "The MCP client can discover every permission category",
       discovery.toolCount === allTools.length &&
@@ -363,16 +407,34 @@ export async function checkOpenBotMcp(
       "Only granted actions and named agents appear in discovery",
       !discovered.tools.includes("stop_task") && discovered.tools.includes("read_task_file"),
     );
+    const file = { name: "sample.txt", mimeType: "text/plain", data: Buffer.from("Sample data").toString("base64") };
     const request = {
       requestId: "attach",
       text: "Read this file",
-      files: [{ name: "sample.txt", mimeType: "text/plain", data: Buffer.from("Sample data").toString("base64") }],
+      files: [file],
     };
     const response = await call(published, request, reviewer);
     pass("The task and file scopes start work on the first call", !response.isError);
     const different = await call(published, { ...request, text: "Changed" }, reviewer);
     pass("Changing a submitted request cannot start a second task", different.isError === true);
     const attachmentReceipt = z.object({ receipt: z.string() }).parse(response.structuredContent).receipt;
+    const fileItem = z.object({ properties: z.object({ name: z.object({ pattern: z.string() }) }) });
+    const messageSchema = z.object({ properties: z.object({ files: z.object({ items: fileItem }) }) });
+    for (const [tool, target, name] of [
+      ["start_task", { agentId }, "a/b"],
+      ["send_task_message", { taskRef: attachmentReceipt }, "a\\b"],
+      [published, {}, "a\u0085b"],
+    ] as const) {
+      const schema = messageSchema.parse(listedTools.find((entry) => entry.name === tool)?.inputSchema);
+      const pattern = new RegExp(schema.properties.files.items.properties.name.pattern);
+      assert.match("report-📄.csv", pattern);
+      for (const invalid of [name, "a\x00", "a\x1f", "a\x7f", "a\x9f", "a\n"]) assert.doesNotMatch(invalid, pattern);
+      const rejected = await call(tool, { ...request, ...target, files: [{ ...file, name }] }, reviewer);
+      pass(
+        `MCP validates the attachment name for ${tool}`,
+        rejected.isError === true && JSON.stringify(rejected.content).includes("files[0].name"),
+      );
+    }
     const complete = await call("wait_for_task", { receipt: attachmentReceipt, seconds: 10 }, reviewer);
     pass(
       "The completion event returns the answer and preserves the document",
@@ -486,6 +548,16 @@ export async function checkOpenBotMcp(
     const delegated = await call("start_task", { agentId, text: "STEP:mcp-approved", requestId: "one-hop" }, outbound);
     const job = z.object({ receipt: z.string() }).parse(delegated.structuredContent);
     await call("wait_for_task", { ...job, seconds: 10 }, outbound);
+    const malformed = await call(
+      "start_task",
+      { agentId, text: "STEP:mcp-malformed", requestId: "one-hop-malformed" },
+      outbound,
+    );
+    await call(
+      "wait_for_task",
+      { ...z.object({ receipt: z.string() }).parse(malformed.structuredContent), seconds: 10 },
+      outbound,
+    );
     const records = await call("list_tasks", {}, downstream);
     pass(
       "The selected peer receives a single onward task",

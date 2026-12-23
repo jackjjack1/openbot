@@ -1,5 +1,6 @@
 import { DASHBOARD_ARTIFACT_DESCRIPTION, isArtifactLabel } from "@openbot/contracts/artifact-links";
 import {
+  HOSTED_SITE_RELEASE_ON_FAILURE_HEADER,
   type HostedSiteRouteManifest,
   hostedSiteBlockKey,
   hostedSiteDeploymentPrefix,
@@ -475,11 +476,23 @@ export class HostedSiteService {
         if (current.status !== "uploading" || current.upload_expires_at <= this.now()) {
           return yield* new HostedSiteInputError(409, "upload_expired", "This upload session has expired.");
         }
-        return yield* new HostedSiteInputError(
+        const error = new HostedSiteInputError(
           429,
           "upload_rate_limit",
           "The upload retry limit for this account was reached.",
         );
+        const attempts = HOSTED_SITE_LIMITS.uploadAttemptMultiplier;
+        if (
+          current.upload_claims >= current.file_count * attempts ||
+          current.upload_bytes_claimed + file.size > current.total_bytes * attempts
+        ) {
+          return yield* this.rejectNewUploadEffect(
+            current,
+            request.headers.get(HOSTED_SITE_RELEASE_ON_FAILURE_HEADER),
+            error,
+          );
+        }
+        return yield* error;
       }
       const claimExpired = () => this.now() - claimTime >= HOSTED_SITE_LIMITS.uploadClaimLeaseMs;
       yield* Effect.gen({ self: this }, function* () {
@@ -533,10 +546,11 @@ export class HostedSiteService {
 
   readonly activate = Effect.fn("HostedSites.activate")(
     { self: this },
-    function* (userId: string, uploadId: string, idempotencyKey: string) {
+    function* (userId: string, uploadId: string, idempotencyKey: string, releaseKey: string | null = null) {
       const { database } = yield* HostedSiteStorage;
 
       const deployment = yield* this.requireDeploymentEffect(userId, uploadId);
+      const attemptStartedAt = this.now();
       return yield* this.runClaimedOperationEffect(
         userId,
         idempotencyKey,
@@ -621,6 +635,19 @@ export class HostedSiteService {
               ),
             );
           }),
+      ).pipe(
+        Effect.catch((error) => {
+          if (
+            error instanceof HostedSiteInputError &&
+            (error.code === "upload_incomplete" ||
+              (error.code === "activation_rate_limit" &&
+                error.retryAfterSeconds !== undefined &&
+                attemptStartedAt + (error.retryAfterSeconds - 1) * 1000 >= deployment.upload_expires_at))
+          ) {
+            return this.rejectNewUploadEffect(deployment, releaseKey, error);
+          }
+          return Effect.fail(error);
+        }),
       );
     },
     (operation) => operation.pipe(Effect.provide(HostedSiteStorage.layer(this.database, this.bucket))),
@@ -1124,6 +1151,41 @@ export class HostedSiteService {
         yield* this.deleteDeploymentEffect(site.id, abandonedDeploymentId);
       }
       return summary;
+    },
+  );
+
+  private readonly rejectNewUploadEffect = Effect.fn("HostedSites.rejectNewUpload")(
+    { self: this },
+    function* (
+      deployment: DeploymentRow,
+      releaseKey: string | null,
+      error: HostedSiteInputError,
+    ): Effect.fn.Return<never, HostedSiteFailure, HostedSiteStorage> {
+      if (!releaseKey || deployment.base_deployment_id !== null || hasLiveUploadClaims(deployment, this.now())) {
+        return yield* error;
+      }
+      const { database } = yield* HostedSiteStorage;
+      const live = liveUploadClaimsSql("", this.now());
+      const claim = yield* siteCall(() =>
+        database
+          .prepare(
+            `UPDATE site_deployments SET status = 'abandoned'
+           WHERE id = ? AND user_id = ? AND idempotency_key = ? AND status = 'uploading'
+             AND base_deployment_id IS NULL AND activation_authorized_at IS NULL
+             AND upload_claims = ? AND (${live.sql}) = 0
+             AND EXISTS (SELECT 1 FROM hosted_sites s WHERE s.id = site_deployments.site_id
+               AND s.user_id = site_deployments.user_id AND s.status = 'uploading' AND s.current_deployment_id IS NULL)
+           RETURNING 1 AS changed`,
+          )
+          .bind(deployment.id, deployment.user_id, releaseKey, deployment.upload_claims, ...live.binds)
+          .all(),
+      ).pipe(Effect.result);
+      if (Result.isFailure(claim) || claim.success.results.length !== 1) return yield* error;
+      yield* this.deleteDeploymentEffect(deployment.site_id, deployment.id).pipe(
+        Effect.andThen(this.deleteEmptyUploadingSiteEffect(deployment.site_id)),
+        Effect.ignore,
+      );
+      return yield* new HostedSiteInputError(error.status, "upload_released", error.message, error.retryAfterSeconds);
     },
   );
 

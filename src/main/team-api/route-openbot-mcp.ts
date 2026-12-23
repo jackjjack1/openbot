@@ -1,4 +1,8 @@
-import { type McpManagementInput, parseMcpManagementInput } from "@openbot/contracts/openbot-mcp";
+import {
+  MCP_LINK_CHECK_CAPABILITY,
+  type McpManagementInput,
+  parseMcpManagementInput,
+} from "@openbot/contracts/openbot-mcp";
 import { OPENBOT_MCP_CAPABILITY, OPENBOT_MCP_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
 import { manageOpenBotMcp } from "../mcp-management";
@@ -24,7 +28,7 @@ export async function routeOpenBotMcp(
     throw new HttpError(400, sourceText("error.mcp.managementFailed"));
   }
   try {
-    return json(200, await manageOpenBotMcp(server, input));
+    return json(200, await manageOpenBotMcp(server, input, capabilities.has(MCP_LINK_CHECK_CAPABILITY)));
   } catch (error) {
     if (error instanceof Error && isFixedSourceText(error.message)) throw new HttpError(409, error.message);
     throw error;

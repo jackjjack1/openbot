@@ -80,10 +80,17 @@ function usedShare(usage: ContextUsageView): number {
   return usage.windowTokens > 0 ? Math.min(1, Math.max(0, usage.usedTokens / usage.windowTokens)) : 0;
 }
 
+const WARNING_SHARE_OF_COMPACTION = 0.875;
+const WARNING_SHARE_WITHOUT_COMPACTION_POINT = 0.8;
+
 function meterLevel(usage: ContextUsageView): "quiet" | "normal" | RadialProgressTone {
   const share = usedShare(usage);
   if (!usage.nativeManaged && usage.autoCompactAt === null && share >= 0.9) return "danger";
-  if (share >= (usage.autoCompactAt ?? 0.9) - 0.1) return "warning";
+  const warningAt =
+    usage.autoCompactAt === null
+      ? WARNING_SHARE_WITHOUT_COMPACTION_POINT
+      : usage.autoCompactAt * WARNING_SHARE_OF_COMPACTION;
+  if (share >= warningAt) return "warning";
   return share < 0.5 ? "quiet" : "normal";
 }
 
@@ -337,12 +344,10 @@ export function ComposerCompactionNotice(props: {
 }) {
   const { t, format } = useText();
   const [now, setNow] = createSignal(Date.now());
-  const [leaving, setLeaving] = createSignal(false);
   const status = () => props.status ?? "running";
   createEffect(status, (current) => {
-    setLeaving(false);
     if (current === "completed") {
-      const hold = window.setTimeout(() => setLeaving(true), COMPACTION_DONE_HOLD_MS);
+      const hold = window.setTimeout(() => props.onDone?.(), COMPACTION_DONE_HOLD_MS);
       return () => window.clearTimeout(hold);
     }
     if (current === "failed") return;
@@ -370,15 +375,11 @@ export function ComposerCompactionNotice(props: {
     <div
       class="composer-notice context-compaction-notice"
       data-tone={status() === "completed" ? "success" : "warning"}
-      data-leaving={leaving() ? "" : undefined}
       role="status"
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && leaving()) props.onDone?.();
-      }}
       onKeyDown={(event) => {
         if (status() !== "failed" || event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
-        setLeaving(true);
+        props.onDone?.();
       }}
     >
       <Switch fallback={<LoaderCircle class="composer-notice-icon composer-spinner" aria-hidden="true" />}>
@@ -414,7 +415,7 @@ export function ComposerCompactionNotice(props: {
           class="composer-notice-dismiss"
           aria-label={t("composer.notice.dismiss")}
           data-cuelume-tap="close"
-          onClick={() => setLeaving(true)}
+          onClick={() => props.onDone?.()}
         >
           <CloseIcon />
         </Button>

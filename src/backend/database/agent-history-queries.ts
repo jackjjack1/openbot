@@ -22,6 +22,13 @@ import {
   requiredStringColumn,
 } from "./database-rows";
 
+const RESET_MEMO_THREADS = 4096;
+
+interface ThreadReset {
+  readonly sequence: number;
+  readonly messageId: string | null;
+}
+
 export interface AgentHistorySelection {
   before?: string;
   messageId?: string;
@@ -42,15 +49,15 @@ export class HistoryReferenceUnavailable extends Error {
 
 export class AgentHistoryQueries {
   readonly #core: DatabaseCore;
-  readonly #lastReset = new WeakMap<DatabaseSync, { threadId: string; sequence: number; messageId: string | null }>();
+  readonly #lastResets = new WeakMap<DatabaseSync, Map<string, ThreadReset>>();
 
   constructor(core: DatabaseCore) {
     this.#core = core;
   }
 
   #resetMessageId(threadId: string, sequence: number | null): string | null {
-    const previous = this.#lastReset.get(this.#core.connection);
-    if (previous?.threadId === threadId && sequence === previous.sequence) return previous.messageId;
+    const previous = this.#lastResets.get(this.#core.connection)?.get(threadId);
+    if (previous && sequence === previous.sequence) return previous.messageId;
     const reset = databaseRow(
       this.#core
         .statement(
@@ -62,9 +69,16 @@ export class AgentHistoryQueries {
         .get(threadId, CONTEXT_RESET_ITEM_TYPE),
     );
     const resetMessageId = reset ? requiredStringColumn(reset, "message_id") : null;
-    if (sequence !== null)
-      this.#lastReset.set(this.#core.connection, { threadId, sequence, messageId: resetMessageId });
+    if (sequence !== null) this.#rememberReset(threadId, { sequence, messageId: resetMessageId });
     return resetMessageId;
+  }
+
+  #rememberReset(threadId: string, reset: ThreadReset): void {
+    const connection = this.#core.connection;
+    const resets = this.#lastResets.get(connection) ?? new Map<string, ThreadReset>();
+    if (resets.size >= RESET_MEMO_THREADS) resets.clear();
+    resets.set(threadId, reset);
+    this.#lastResets.set(connection, resets);
   }
 
   read(agentId: string, threadId: string, selection: AgentHistorySelection) {

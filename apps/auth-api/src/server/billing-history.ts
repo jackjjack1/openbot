@@ -63,6 +63,7 @@ export interface BillingHistoryEntry {
   cancelAtPeriodEnd?: boolean | null;
   paymentKind?: "first_purchase" | "renewal" | "adjustment" | null;
   endReason?: PlanEndReason | null;
+  beforeFirstPayment?: boolean | null;
   direction?: PlanChangeDirection | null;
   reactivated?: boolean | null;
   failureReason?: string | null;
@@ -141,6 +142,9 @@ export function billingHistoryProperties(entry: BillingHistoryEntry): Record<str
       : {}),
     ...(entry.paymentKind ? { payment_kind: entry.paymentKind } : {}),
     ...(entry.endReason ? { end_reason: entry.endReason } : {}),
+    ...(entry.beforeFirstPayment === true || entry.beforeFirstPayment === false
+      ? { before_first_payment: String(entry.beforeFirstPayment) }
+      : {}),
     ...(entry.direction ? { direction: entry.direction } : {}),
     ...(entry.reactivated === true || entry.reactivated === false ? { reactivated: String(entry.reactivated) } : {}),
     ...(entry.failureReason ? { failure_reason: entry.failureReason } : {}),

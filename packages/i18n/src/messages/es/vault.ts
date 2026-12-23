@@ -2,6 +2,14 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/vault";
 
 export const messages = {
+  "vault.cardLimit.payment": "Límite por pago (USD)",
+  "vault.cardLimit.day": "Límite por día (USD)",
+  "vault.cardLimit.overDay": "Es más que el límite diario.",
+  "vault.cardLimit.underPayment": "Es menos que este pago.",
+  "vault.cardPayment.title": "¿Pagar {amount} a {site}?",
+  "vault.cardPayment.noAmount": "¿Pagar a {site}?",
+  "vault.cardPayment.alwaysBody":
+    "Los agentes usan {card} en {site} y en los demás sitios aprobados sin preguntar, hasta estos límites. Para los demás pagos, te seguirán preguntando en el chat.",
   "vault.near.tab": "Cripto",
   "vault.near.name": "Cartera cripto",
   "vault.near.open": "Abrir cartera cripto",

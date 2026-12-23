@@ -11,10 +11,13 @@ import {
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
 import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-reset-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue } from "@openbot/logging";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect } from "effect";
 import { AgentSettingsRefused } from "../src/backend/agent/agent-settings-refused";
+import { UnlistedPromptAnswer } from "../src/backend/agent/inactive-attention-request";
+import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { AgentInstructionsRefusedError } from "../src/main/agent-instructions-files";
 import {
   AutomationServer,
@@ -110,7 +113,9 @@ const routines = new Map<string, Routine>();
 const instructions = new Map<string, string>([["agent-ada", "# Ada\nBe brief."]]);
 let busy = false;
 let approvalCommand: string | null = null;
+let openQuestion: { detached?: true } | null = null;
 let automationRunsPerHour = DEFAULT_AGENT_DEFAULTS.automationRunsPerHour;
+let turnedOff: ReadonlySet<string> | undefined;
 
 const options: AutomationServerOptions = {
   root,
@@ -122,6 +127,7 @@ const options: AutomationServerOptions = {
       : models,
   poolModel: (provider, id) =>
     provider === "codex" && id === "gpt-pool-1" ? model("codex", "gpt-pool-1", "medium", ["low", "medium"]) : undefined,
+  hiddenModels: () => turnedOff,
   providerStatuses: () => [{ id: "opencode", state: "not-installed", message: null }],
   listRoutines: (agentId) => [...routines.values()].filter((routine) => routine.agentId === agentId),
   createRoutine: (input) => {
@@ -204,7 +210,16 @@ const options: AutomationServerOptions = {
   getLocalAttention: (agentId) => {
     const waiting = Array.from(deliveries.values()).at(-1)?.attention === agentId;
     return {
-      prompts: [],
+      prompts: openQuestion
+        ? [
+            {
+              requestId: "prompt-1",
+              requiresOpenBot: false,
+              questions: [{ id: "build", header: "Build", question: "Which build?", isSecret: false, options: null }],
+              ...openQuestion,
+            },
+          ]
+        : [],
       approvals:
         waiting && approvalCommand
           ? [
@@ -225,7 +240,15 @@ const options: AutomationServerOptions = {
       browserTakeovers: waiting ? [{ requestId: "takeover-1", requiresOpenBot: true }] : [],
     };
   },
-  respondToLocalAttention: () => Effect.void,
+  respondToLocalAttention: (_agentId, input) =>
+    input.kind === "prompt" && input.requestId === "choice-only"
+      ? Effect.fail(
+          new AgentLifecycleFailed({
+            operation: "respondToLocalAttention",
+            cause: new UnlistedPromptAnswer(sourceText("error.backend.promptChoiceOnly")),
+          }),
+        )
+      : Effect.void,
   delivery: (id) => deliveries.get(id)?.read() ?? null,
   turnAnswer: (_, turn) => `Answer of ${turn}`,
   updateAgent: (change) => {
@@ -349,10 +372,14 @@ function jsonCase(name: string, args: string[], exit: number, expected: Record<s
     input,
   );
 }
-async function postSettings(agentId: string, body: Pick<UpdateAgentInput, "reasoningEffort">): Promise<number> {
+async function postSettings(
+  agentId: string,
+  body: Pick<UpdateAgentInput, "reasoningEffort"> | Pick<UpdateAgentInput, "provider">,
+): Promise<number> {
   return post(`/v1/agents/${agentId}/settings`, body);
 }
 interface RawRequest {
+  answers?: Record<string, string[]>;
   name?: string;
   description?: string;
   initialMessage?: string;
@@ -360,6 +387,7 @@ interface RawRequest {
   text?: string;
   expected?: string;
   reasoningEffort?: UpdateAgentInput["reasoningEffort"];
+  provider?: UpdateAgentInput["provider"];
 }
 
 function connectionValue(file: "url" | "token") {
@@ -420,6 +448,20 @@ try {
     3,
     (run) => parsed(run).state === "needs-person",
   );
+  openQuestion = { detached: true };
+  await jsonCase(
+    "A question that no longer holds the turn does not stop the wait",
+    ["run", "Ada", "go on", "--wait"],
+    0,
+    {
+      status: "completed",
+    },
+  );
+  openQuestion = {};
+  await jsonCase("A question with no mark stops the wait", ["run", "Ada", "hold", "--wait"], 3, {
+    state: "needs-person",
+  });
+  openQuestion = null;
   await check("status of an unknown delivery exits 1", ["status", "Ada", "delivery-404"], 1, (run) => {
     return run.stderr.length > 0;
   });
@@ -484,6 +526,14 @@ try {
     name: "an effort change checks the models of the agent's own account",
     passed: effortStatus === 200 && updates.at(-1)?.agentId === "agent-cy" && updates.at(-1)?.reasoningEffort === "max",
     detail: { effortStatus, update: updates.at(-1) },
+  });
+  turnedOff = new Set(["claude-sonnet-5-5"]);
+  const shownStatus = await postSettings("agent-ada", { provider: "claude" });
+  turnedOff = undefined;
+  checks.push({
+    name: "a provider-only change skips a model that an admin turned off",
+    passed: shownStatus === 200 && updates.at(-1)?.provider === "claude" && updates.at(-1)?.model === "claude-opus-5-5",
+    detail: { shownStatus, update: updates.at(-1) },
   });
   const updateCount = updates.length;
   await check(
@@ -660,6 +710,14 @@ try {
     (run) => parsed(run).instructions.text === "From stdin" && instructions.get("agent-ada") === "From stdin",
     "From stdin",
   );
+  const typed = { answers: { "question-0": ["Make it shorter first"] } };
+  const accepted = await post("/v1/agents/agent-ada/prompts/open-question/answer", typed);
+  const unlisted = await post("/v1/agents/agent-ada/prompts/choice-only/answer", typed);
+  checks.push({
+    name: "an answer that is no listed choice is refused",
+    passed: accepted === 200 && unlisted === 400,
+    detail: { accepted, unlisted },
+  });
   const stale = await post("/v1/agents/agent-ada/instructions", { text: "late", expected: "old text" });
   checks.push({
     name: "an instructions save with an old expected text is refused",

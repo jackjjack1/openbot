@@ -17,6 +17,7 @@ export type UserErrorKind =
   | "network"
   | "timeout"
   | "storage"
+  | "database-busy"
   | "not-found"
   | "read-only"
   | "conflict"
@@ -30,6 +31,7 @@ const USER_ERROR_COPY = {
   network: "error.kind.network",
   timeout: "error.kind.timeout",
   storage: "error.kind.storage",
+  "database-busy": "error.kind.databaseBusy",
   "file-permission": "error.kind.filePermission",
   "not-found": "error.kind.notFound",
   "read-only": "error.kind.readOnly",
@@ -59,6 +61,7 @@ const RATE_LIMIT_SIGNALS = /\b429\s+too many requests\b|\blast status:\s*429\b|"
 
 const CLOCK_SIGNALS = /\bCERT_NOT_YET_VALID\b|\bcertificate is not yet valid\b/iu;
 
+const DATABASE_BUSY = /^database is locked$/u;
 const INTERRUPTED_ANSWER = /\bstream disconnected before completion\b/iu;
 const CONTENT_FILTER_STOP = /\bcontent_filter\b/u;
 const CUT_OFF_ANSWER = /\bIncomplete response returned, reason: (?!content_filter\b)/u;
@@ -80,6 +83,7 @@ export function classifyUserError(error: unknown): UserErrorKind {
     return "timeout";
   }
   if (code === "ENOSPC") return "storage";
+  if (DATABASE_BUSY.test(message)) return "database-busy";
   if (code === "EACCES" || code === "EPERM") return "file-permission";
   if (code === "ENOENT") return "not-found";
   if (code === "EROFS") return "read-only";

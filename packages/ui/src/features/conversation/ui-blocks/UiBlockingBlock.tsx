@@ -10,7 +10,15 @@ export interface UiBlockingBlockProps extends Omit<UiConfirmBlockProps, "spec" |
 }
 
 export function UiBlockingBlock(props: UiBlockingBlockProps) {
-  const common = omit(props, "spec", "renderPreview", "canEditPreview", "onPreviewDraftChange");
+  const common = omit(
+    props,
+    "spec",
+    "renderPreview",
+    "canEditPreview",
+    "onPreviewDraftChange",
+    "confirmingActionId",
+    "onConfirmingChange",
+  );
   const form = () => props.spec.type === "form" && props.spec;
   const confirmation = () => props.spec.type === "confirm" && props.spec;
   const selection = () => (props.spec.type === "quick_replies" || props.spec.type === "choice") && props.spec;
@@ -26,6 +34,8 @@ export function UiBlockingBlock(props: UiBlockingBlockProps) {
             {...common}
             onDraftChange={props.onPreviewDraftChange}
             canEditPreview={props.canEditPreview}
+            confirmingActionId={props.confirmingActionId}
+            onConfirmingChange={props.onConfirmingChange}
             renderPreview={props.renderPreview}
           />
         )}

@@ -235,7 +235,7 @@ async function run(executable: string, modelPort: number, test: Case): Promise<O
             approvalPolicy: "on-request",
             sandbox: "danger-full-access",
             model: "fake-model",
-            config: { mcp_servers: codexThreadMcpServers(own.disabled, servers) },
+            config: { mcp_servers: codexThreadMcpServers(own.disabled, servers, true) },
           },
           decodeRecordResponse,
         ),

@@ -8,7 +8,7 @@ import type { HostTruthCopy } from "../src/server/host-truth-object";
 import { RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
 import { SessionCache } from "../src/server/session-cache";
 import { sessionTruth } from "../src/server/session-truth";
-import { flushTicketTruthCounts } from "../src/server/ticket-truth";
+import { flushTruthCounts } from "../src/server/truth-counters";
 import type { AuthUser } from "../src/server/types";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 import { MeasuredAccountLive } from "./measured-account-live";
@@ -137,7 +137,7 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
       return { ok: true, rows };
     }
     case "flush": {
-      await Effect.runPromise(flushTicketTruthCounts({ DB: env.DB }, Date.now()));
+      await Effect.runPromise(flushTruthCounts({}, env.DB, Date.now()));
       return { ok: true };
     }
     case "counters": {

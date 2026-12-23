@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { SKILL_DESCRIPTION_MAX_LENGTH, type SkillPackagePreview } from "@openbot/contracts/ipc";
+import { SKILL_DESCRIPTION_MAX_LENGTH } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
@@ -69,11 +69,18 @@ export const archiveDirectory = Effect.fn("SkillPackage.archiveDirectory")(funct
   return bytes;
 });
 
-export function inspectSkillMarkdown(markdown: string): Omit<SkillPackagePreview, "draftId" | "size"> {
+interface SkillPackageInfo {
+  name: string;
+  description: string;
+  slug: string;
+  files: string[];
+}
+
+export function inspectSkillMarkdown(markdown: string): SkillPackageInfo {
   return inspectArchive(zipSync({ "SKILL.md": new TextEncoder().encode(markdown) }));
 }
 
-export function inspectArchive(bytes: Uint8Array): Omit<SkillPackagePreview, "draftId" | "size"> {
+export function inspectArchive(bytes: Uint8Array): SkillPackageInfo {
   const files = normalizedFiles(bytes);
   const skillFile = files["SKILL.md"];
   if (!skillFile) throw new Error(sourceText("error.skill.missingSkillFile"));

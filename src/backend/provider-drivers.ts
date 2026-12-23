@@ -33,6 +33,7 @@ import {
 import {
   ANTIGRAVITY_ACP_FLAVOR,
   antigravityGeminiHome,
+  antigravitySignInRefusal,
   GEMINI_DIR_FLAG,
   geminiSavedKeyLimitFailure,
 } from "./acp-flavor-antigravity";
@@ -84,12 +85,7 @@ import {
 import { clineFreeModels } from "./cline-free-models";
 import { trustCursorFolder } from "./cursor-mcp-disabled";
 import { checkCursorApiKey, readCursorUsage } from "./cursor-usage";
-import {
-  CustomAcpAgentsClient,
-  type CustomAgentConfig,
-  type CustomAgentSource,
-  isDeniedWriteLine,
-} from "./custom-acp-agents-client";
+import { CustomAcpAgentsClient, type CustomAgentConfig, type CustomAgentSource } from "./custom-acp-agents-client";
 import { isMissingFileError } from "./file-errors";
 import { GrokAgentClient } from "./grok-client";
 import { hermesSettingsEnvironment } from "./hermes-settings";
@@ -128,13 +124,16 @@ import {
   openCodeModelName,
   openCodeSignInMessage,
 } from "./opencode-config";
+import { openCodeGoKeyPlugin, openCodeKeepsOwnGoKey } from "./opencode-go-key-plugin";
 import {
+  checkOpenCodeGoKey,
   hasOpenCodeMediaSignIn,
   hasOpenCodeProviderKey,
   readOpenCodeGoUsage,
   readOpenCodeMediaProviders,
-  readOpenCodeRefusalStatus,
+  readOpenCodeRefusal,
   readOpenCodeStoredKey,
+  readOpenCodeTruncatedReplyTokens,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
 import { openRouterServiceTiers } from "./openrouter-service-tiers";
@@ -155,6 +154,7 @@ import {
   grokSignInFile,
   hermesHome,
   hermesStatePaths,
+  isDeniedWriteLine,
   kimiCodeStatePaths,
   kimiStatePaths,
   mistralHomeDirectory,
@@ -187,6 +187,7 @@ interface ProviderCliCommand {
   readonly acpLogout?: true | AcpExtensionMethod;
   readonly pageByOpenBotOn?: readonly NodeJS.Platform[];
   readonly pageFromAppServerOn?: readonly NodeJS.Platform[];
+  readonly hostPageFromAppServerOn?: readonly NodeJS.Platform[];
   readonly failureText?: (output: string) => string | null;
 }
 
@@ -208,6 +209,8 @@ const CLI_LOGIN_TIMEOUT_MS = 10 * 60_000;
 const CODEX_KEY_CHECK_TIMEOUT_MS = 15_000;
 
 const CURSOR_KEY_ACCOUNTS_MIN_VERSION = "2026.10.01";
+const OPENCODE_ACCOUNT_KEY_VARIABLE = "OPENBOT_OPENCODE_GO_KEY";
+const NO_OPENCODE_USAGE: AccountRateLimitsReadResult = { rateLimits: null, rateLimitsByLimitId: null };
 
 export interface ProviderHomeAccountSupport {
   readonly homeVariable: string;
@@ -242,6 +245,8 @@ export interface ProviderHomeAccountSupport {
 export interface ProviderKeyAccountSupport {
   readonly keyEnvironment: (key: string) => Readonly<Record<string, string>>;
   readonly checkKey?: (key: string) => Effect.Effect<boolean, { readonly cause: unknown }>;
+  readonly readPlanUsage?: (key: string) => Effect.Effect<AccountRateLimitsReadResult, { readonly cause: unknown }>;
+  readonly keyCoversSomeModels?: true;
   supports?(cli: AgentCliInfo): boolean;
 }
 
@@ -302,6 +307,7 @@ interface AcpAuthenticateSignIn {
   readonly argv: AcpArgv;
   readonly env?: Readonly<Record<string, string>>;
   readonly timeoutMs: number;
+  readonly refusal?: (argv: readonly string[]) => () => Promise<string | null>;
 }
 
 type ProviderCodeSignIn =
@@ -342,7 +348,7 @@ function readAntigravityPlanUsage(
   }).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
 }
 
-function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment: boolean) {
+function antigravityKeyOptions(cli: AgentCliInfo, context: ProviderClientContext, agentEnvironment: boolean) {
   const account = context.accountEnvironment;
   const variables = () => context.providerEnvironment?.("antigravity") ?? {};
   const accountKey = account?.GEMINI_API_KEY || null;
@@ -356,7 +362,7 @@ function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment:
       importAntigravityToken(antigravityAppDataDir({ ...process.env, ...account }));
       const saved = savedKey();
       return {
-        ...windowsPowerShellPathEnv(process.env),
+        ...windowsPowerShellPathEnv({ ...process.env, ...cliPathEnvironment(cli) }),
         ...(agentEnvironment ? context.agentEnvironment?.() : {}),
         ...account,
         ...(saved ? { GEMINI_API_KEY: saved } : {}),
@@ -444,6 +450,7 @@ const ANTIGRAVITY_SIGN_IN: AcpAuthenticateSignIn = {
   argv: antigravityArgv,
   env: ANTIGRAVITY_ENV,
   timeoutMs: CLI_LOGIN_TIMEOUT_MS,
+  refusal: antigravitySignInRefusal,
 };
 
 const ANTIGRAVITY_LINK_ONLY_ENV = { ...ANTIGRAVITY_ENV, SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0" };
@@ -476,6 +483,11 @@ function confineClineTarget(target: SpawnTarget, confinement: ProcessConfinement
 }
 
 const HERMES_ARGV: readonly string[] = ["acp"];
+
+const HERMES_REPAIR_LINE = /^From the Hermes environment, run: /u;
+function isHermesRepairLine(message: string): boolean {
+  return HERMES_REPAIR_LINE.test(message);
+}
 
 const HERMES_NOUS_SIGN_IN: readonly string[] = ["auth", "add", "nous", "--type", "oauth"];
 
@@ -621,9 +633,9 @@ function claudeAgentEnvironment(
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
         ? { ENABLE_PROMPT_CACHING_1H: "1" }
         : {}),
-      ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...environment?.(inherited, "count"),
       ...claudeProviderVariables(context, Boolean(ownKey)),
+      ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...(ownKey ? { ANTHROPIC_API_KEY: ownKey } : {}),
     };
   };
@@ -686,6 +698,7 @@ export interface BuiltInProviderDriver {
   signIn: ProviderSignIn;
   signInFiles?(): readonly string[];
   rechecksFirstSignInFailure?: boolean;
+  retriesUsageAfterRecovery?: boolean;
   hasSavedSignIn?(): boolean;
   codeSignIn?: ProviderCodeSignIn;
   accounts?: ProviderAccountSupport;
@@ -775,6 +788,22 @@ function isLocalModelServer(baseUrl: string): boolean {
 function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly string[] {
   const endpoints = openCodeEndpoints(context);
   return () => customProviderSecretValues(endpoints());
+}
+
+function openCodeGoKey(context: ProviderClientContext): string | null {
+  return context.accountEnvironment
+    ? context.accountEnvironment[OPENCODE_ACCOUNT_KEY_VARIABLE] || null
+    : context.apiKey("opencode");
+}
+
+function savedGoKeyPlugin(cli: AgentCliInfo, context: ProviderClientContext): string | null {
+  return openCodeGoKey(context) ? openCodeGoKeyPlugin(context.providerStateDirectory, cli.version) : null;
+}
+
+function openCodeSecrets(context: ProviderClientContext): () => readonly string[] {
+  const endpointSecrets = openCodeEndpointSecrets(context);
+  const accountKey = context.accountEnvironment?.[OPENCODE_ACCOUNT_KEY_VARIABLE];
+  return () => (accountKey ? [...endpointSecrets(), accountKey] : endpointSecrets());
 }
 
 function piProfileClient(
@@ -886,6 +915,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         env: () => ({}),
         timeoutMs: CLI_LOGIN_TIMEOUT_MS,
         pageFromAppServerOn: ["win32"],
+        hostPageFromAppServerOn: ["darwin"],
       },
       codeSignIn: {
         flow: "device",
@@ -970,6 +1000,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         claudeUserSetupDirectory(context),
         context.promptSuggestions,
         context.claudeTurnContext,
+        context.claudeCompactWindow,
+        context.accountEnvironment?.ANTHROPIC_API_KEY,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
@@ -1059,6 +1091,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       fallback: modelsAfterOpenCodeDiscoveryFailure,
     },
     resolveCli: resolveOpencodeCli,
+    accounts: {
+      keyEnvironment: (key) => ({ [OPENCODE_ACCOUNT_KEY_VARIABLE]: key }),
+      checkKey: checkOpenCodeGoKey,
+      readPlanUsage: (key) => readOpenCodeGoUsage(key),
+      keyCoversSomeModels: true,
+    },
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
@@ -1069,11 +1107,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         argv: ["acp"],
         env: {},
         encodesModelIds: "afterProvider",
-        redactValues: openCodeEndpointSecrets(context),
+        redactValues: openCodeSecrets(context),
         ...(confinement ? { confine: (target) => confineSpawnTarget(target, confinement, openCodeStatePaths()) } : {}),
         extraEnv: () => {
           const agentEnvironment = context.agentEnvironment?.();
-          const keyEnv = clearedInheritedOpenCodeKeyEnv(context.apiKey("opencode"));
+          const keyEnv = clearedInheritedOpenCodeKeyEnv(openCodeGoKey(context));
           const processEnv = { ...process.env, ...agentEnvironment, ...keyEnv };
           const media = Effect.runSync(readOpenCodeMediaProviders(processEnv));
           const mediaSignIn =
@@ -1093,7 +1131,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
             ...openCodeConfigEnv(
               openCodeAgentConfig(mediaSignIn, openCodeUserExperimental(processEnv)),
               openCodeEndpoints(context),
-              context.apiKey("opencode"),
+              openCodeGoKey(context),
+              savedGoKeyPlugin(cli, context),
             ),
             ...keyEnv,
             ...(confinement ? OPENCODE_CONFINED_ENV : {}),
@@ -1122,16 +1161,21 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           return endpoint ? isLocalModelServer(endpoint.baseUrl) : OPENCODE_LOCAL_SERVER_MODEL.test(modelId ?? "");
         },
         savedKey: (modelId) =>
-          Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
+          Boolean(openCodeGoKey(context)) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
         providerKeyStored: (provider) =>
           Effect.runSync(hasOpenCodeProviderKey(provider, { ...process.env, ...context.agentEnvironment?.() })),
-        providerRefusalStatus: (sessionId) =>
-          Effect.runSync(readOpenCodeRefusalStatus(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
+        providerRefusal: (sessionId) =>
+          Effect.runSync(readOpenCodeRefusal(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
+        truncatedReplyTokens: (sessionId) =>
+          Effect.runSync(
+            readOpenCodeTruncatedReplyTokens(sessionId, { ...process.env, ...context.agentEnvironment?.() }),
+          ),
         savedKeyShadowed: () => {
+          if (!openCodeKeepsOwnGoKey(cli.version) || savedGoKeyPlugin(cli, context)) return false;
           const ownKey = Effect.runSync(
             readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),
           );
-          return ownKey !== null && ownKey !== context.apiKey("opencode");
+          return ownKey !== null && ownKey !== openCodeGoKey(context);
         },
         servesModel: context.servesModel,
         mcpServers: context.mcpServers,
@@ -1141,9 +1185,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         mcpEndpoint: context.mcpEndpoint,
         mcpReconnect: context.mcpReconnect,
         readRateLimits: () =>
-          readOpenCodeGoUsage(context.apiKey("opencode")).pipe(
-            Effect.mapError((failure) => providerFailure(failure.cause)),
-          ),
+          (context.accountEnvironment && !openCodeGoKey(context)
+            ? Effect.succeed(NO_OPENCODE_USAGE)
+            : readOpenCodeGoUsage(openCodeGoKey(context))
+          ).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
         steer: steerAcpSession,
         steers: acpSessionSteers,
         history: context.history?.("opencode"),
@@ -1158,11 +1203,16 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         profileGeneration: true,
         env: {},
         encodesModelIds: "afterProvider",
-        redactValues: openCodeEndpointSecrets(context),
+        redactValues: openCodeSecrets(context),
         extraEnv: () => ({
           ...opencodeEnv(cli),
-          ...openCodeConfigEnv(OPENCODE_PROFILE_CONFIG, openCodeEndpoints(context), context.apiKey("opencode")),
-          ...clearedInheritedOpenCodeKeyEnv(context.apiKey("opencode")),
+          ...openCodeConfigEnv(
+            OPENCODE_PROFILE_CONFIG,
+            openCodeEndpoints(context),
+            openCodeGoKey(context),
+            savedGoKeyPlugin(cli, context),
+          ),
+          ...clearedInheritedOpenCodeKeyEnv(openCodeGoKey(context)),
         }),
         signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
         modelName: (id, name) => openCodeModelName(id, name, openCodeEndpoints(context)),
@@ -1175,6 +1225,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     id: "antigravity",
     signIn: ANTIGRAVITY_SIGN_IN,
     rechecksFirstSignInFailure: true,
+    retriesUsageAfterRecovery: true,
     hasSavedSignIn: () => existsSync(ownAntigravityTokenFile()),
     codeSignIn: { kind: "cli", flow: "paste", command: ANTIGRAVITY_CODE_SIGN_IN },
     accounts: {
@@ -1219,7 +1270,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         ...(confinement
           ? { confine: (target) => confineSpawnTarget(target, confinement, antigravityAccountStatePaths(context)) }
           : {}),
-        ...antigravityKeyOptions(context, true),
+        ...antigravityKeyOptions(cli, context, true),
         signInMessage: sourceText("error.provider.antigravitySignIn"),
         servesModel: context.servesModel,
         mcpServers: context.mcpServers,
@@ -1246,7 +1297,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         profileGeneration: true,
         discoveryCwd: () => discoveryFolder("antigravity"),
         privateTemp: antigravityTemp(context),
-        ...antigravityKeyOptions(context, false),
+        ...antigravityKeyOptions(cli, context, false),
         signInMessage: sourceText("error.provider.antigravitySignIn"),
         servesModel: context.servesModel,
       }),
@@ -1664,6 +1715,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: HERMES_ACP_FLAVOR,
         argv: HERMES_ARGV,
         env: {},
+        causeLine: isHermesRepairLine,
         ...(confinement
           ? {
               confine: (target) =>
@@ -1696,6 +1748,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         argv: HERMES_ARGV,
         profileGeneration: true,
         env: {},
+        causeLine: isHermesRepairLine,
         extraEnv: () => hermesSettingsEnvironment(process.env, context.providerStateDirectory),
         signInMessage: sourceText("error.provider.hermesSignIn"),
         authenticate: requireHermesProvider,
@@ -1765,6 +1818,7 @@ function customAgentChild(
     label: config.name,
     allowNoModels: true,
     discoveryCwd: () => folder ?? discoveryFolder(config.id),
+    skipsModelEfforts: folder !== null,
     redactValues: () => values,
     argv: config.args,
     env,

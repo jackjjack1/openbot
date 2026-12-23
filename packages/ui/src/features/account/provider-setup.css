@@ -60,9 +60,9 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   margin-inline-start: var(--openbot-space-1);
-  vertical-align: middle;
+  vertical-align: -0.125em;
   color: var(--openbot-success-text);
-  stroke-width: 2.5;
+  stroke-width: 2.25;
 }
 
 .provider-picker-setup .provider-picker-option:has(.provider-setup-progress) {

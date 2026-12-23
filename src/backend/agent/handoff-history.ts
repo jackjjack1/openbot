@@ -1,6 +1,7 @@
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { redactSecrets, redactText } from "@openbot/logging";
+import { splitsSurrogatePair } from "../model-text-limit";
 import type { OpenBotDatabase } from "../openbot-database";
 import { HANDOFF_END, HANDOFF_START, renderHandoffMessage } from "./delivery-content";
 
@@ -13,20 +14,14 @@ const ROUTINE_HANDOFF_CHARACTERS = 8_000;
 const ROUTINE_MESSAGE_CHARACTERS = 2_000;
 type HistoryRow = ReturnType<OpenBotDatabase["readAgentHistory"]>["messages"][number];
 
-function splitsPair(text: string, index: number): boolean {
-  const before = text.charCodeAt(index - 1);
-  const after = text.charCodeAt(index);
-  return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
-}
-
 function historyExcerpt(text: string, limit: number): string {
   if (text.length <= limit) return text;
   const marker = "\n[... omitted; use history_read with this messageId ...]\n";
   const headEnd = limit <= marker.length ? Math.max(0, limit) : Math.ceil((limit - marker.length) / 2);
-  const head = text.slice(0, splitsPair(text, headEnd) ? headEnd - 1 : headEnd);
+  const head = text.slice(0, splitsSurrogatePair(text, headEnd) ? headEnd - 1 : headEnd);
   if (limit <= marker.length) return head;
   const tailStart = text.length - Math.floor((limit - marker.length) / 2);
-  return `${head}${marker}${text.slice(splitsPair(text, tailStart) ? tailStart + 1 : tailStart)}`;
+  return `${head}${marker}${text.slice(splitsSurrogatePair(text, tailStart) ? tailStart + 1 : tailStart)}`;
 }
 
 function render(message: ConversationMessage, names: ReadonlyMap<string, string>): string {

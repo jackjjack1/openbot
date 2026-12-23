@@ -240,7 +240,9 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
     stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, serverId),
     onPhoneVoice: () => {
       markGptLiveMissing(serverId);
-      if (replyVoiceReady()) beginVoiceCall(request.target, "phone");
+      const current = useVoiceCall.getState().request;
+      if (request.owner && (!request.owner.canResume() || (current && current.id !== request.id))) return;
+      if (replyVoiceReady()) beginVoiceCall(request.target, "phone", request.owner);
       else showReplyVoiceMissing();
     },
   });

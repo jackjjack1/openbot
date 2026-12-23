@@ -318,11 +318,15 @@
   background: linear-gradient(to top, var(--window-glass-card) 28%, transparent 100%);
 }
 
+:root[data-openbot-window-glass] .app-window .settings-panel-content.scroll-fade-top .agent-instructions-bar {
+  background: var(--window-solid-canvas);
+}
+
 :root[data-openbot-window-glass]
   .app-window
   :is(
     .marketplace-skill-group-bar,
-    .agent-instructions-bar,
+    .settings-panel-content:not(.scroll-fade-top) .agent-instructions-bar,
     .tasks-page:not([data-empty]) > .tasks-page-scroll[data-composer-stuck] .tasks-page-composer.composer-wrap,
     .trace-row[data-parent],
     .trace-axis-row

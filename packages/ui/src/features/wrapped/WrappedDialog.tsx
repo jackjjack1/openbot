@@ -2,10 +2,12 @@ import type { CentralAuthUser, ServerRecap, ServerSummary } from "@openbot/contr
 import type { AppTextKey } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { AmbientMotion } from "../../ambient-motion";
 import { Button, IconButton } from "../../button";
 import { Dialog } from "../../complex";
 import { Confetti } from "../../confetti";
 import type { AgentProfile } from "../../data";
+import { documentFocused } from "../../document-focus";
 import {
   CalendarDays,
   ChevronLeft,
@@ -1562,7 +1564,9 @@ function WrappedStories(props: {
                 if (event.target === event.currentTarget) settle(layer.id);
               }}
             >
-              <SlideView kind={slides[layer.index] ?? "intro"} context={context} />
+              <AmbientMotion when={documentFocused()}>
+                <SlideView kind={slides[layer.index] ?? "intro"} context={context} />
+              </AmbientMotion>
             </section>
           )}
         </For>

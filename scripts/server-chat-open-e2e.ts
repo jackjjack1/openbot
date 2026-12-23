@@ -69,7 +69,7 @@ const RECORDER = `(() => {
       clientHeight: element.clientHeight,
       anchor,
       anchorY,
-      loadingOlder: document.querySelector(".conversation-history-status") !== null,
+      loadingOlder: document.querySelector('.conversation-history-status[role="status"]') !== null,
     };
     const key = JSON.stringify({ ...frame, t: 0 });
     if (key !== last) frames.push(frame);
@@ -140,7 +140,7 @@ async function settleOnOther(page: Page): Promise<void> {
       () => {
         const element = document.querySelector(".conversation-scroll");
         if (!element || element.querySelector("[data-chat-search-message]") === null) return false;
-        if (document.querySelector(".conversation-history-status") !== null) return false;
+        if (document.querySelector('.conversation-history-status[role="status"]') !== null) return false;
         const view = element.getBoundingClientRect();
         return [...element.querySelectorAll("img")].every((image) => {
           const box = image.getBoundingClientRect();

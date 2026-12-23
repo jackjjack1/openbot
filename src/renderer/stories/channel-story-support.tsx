@@ -122,6 +122,7 @@ export function StoryChannelConversation(props: ChannelStoryProps) {
     workingTurns: () => [],
     interactionAgentName: () => undefined,
     awaitingReplies: () => props.awaiting ?? [],
+    stopAwaitingReply: fn(),
     replyView: () => ({ messages: [], tasks: [] }),
     voiceAgent: () => CHANNEL_STORY_CHIEF,
     HeaderTitle: () => (

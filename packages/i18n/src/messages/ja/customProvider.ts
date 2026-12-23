@@ -31,8 +31,7 @@ export const messages = {
   "customProvider.error.modelsLimit": "追加できるモデルは {max} 個までです。",
   "customProvider.error.modelIdRequired": "モデル ID を入力してください。",
   "customProvider.error.modelIdDuplicate": "このプロバイダーにはすでに {id} があります。",
-  "customProvider.error.modelIdInvalid":
-    "このモデル ID は使えません。スペース、引用符、その他の記号を削除してください。",
+  "customProvider.error.modelIdInvalid": "このモデル ID は使えません。引用符やその他の記号を削除してください。",
   "customProvider.error.contextWindowInvalid": "{min} から {max} までの整数のトークン数を入力してください。",
   "customProvider.error.maxOutputInvalid": "{min} から {max} までの整数のトークン数を入力してください。",
   "customProvider.error.maxOutputNeedsWindow": "最大出力にはコンテキストウィンドウが必要です。",
@@ -264,4 +263,10 @@ export const messages = {
   "customProvider.list.confirmTitle": "{name} を削除しますか？",
   "customProvider.list.confirmDescription":
     "API キーは破棄され、モデルは選択肢から消えます。それを使っているエージェントはデフォルトのモデルに戻ります。",
+  "customProvider.unreadable.unnamed": "名前のないエンドポイント",
+  "customProvider.unreadable.summary": "読み取れません: {names}",
+  "customProvider.unreadable.description":
+    "OpenBot はこの保存済みエンドポイントを読み取れないため、エージェントはそのモデルを使用できません。削除してから、もう一度追加してください。",
+  "customProvider.unreadable.confirmDescription":
+    "保存されたアドレス、モデル、API キーが削除されます。この操作は取り消せません。",
 } as const satisfies PartialTranslation<typeof source>;

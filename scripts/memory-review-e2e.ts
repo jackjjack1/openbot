@@ -14,7 +14,7 @@ import {
 import { translateFor } from "@openbot/i18n";
 import { notificationForAgentEvent } from "@openbot/team-client/agent-notifications";
 import { Effect } from "effect";
-import type { LearnedSkillDraft, SkillLearner } from "../src/backend/agent/skill-learning";
+import type { LearnedSkillDraft, SkillInstallSource, SkillLearner } from "../src/backend/agent/skill-learning";
 import type { LocalSkillTools } from "../src/backend/agent/skill-tools";
 import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -33,9 +33,11 @@ const SECRET = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
 const IDLE_MS = 1_500;
 let followedAgent: string | null = null;
 const LOCAL_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000001";
+const UNSAVED_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000010";
 const REVIEW_SKILLS = [
-  { skillId: LOCAL_SKILL_ID, name: "Release notes", description: "How the user wants release notes." },
-  { skillId: "docs-style", name: "Docs style", description: "A Marketplace skill." },
+  { skillId: LOCAL_SKILL_ID, name: "Release notes", description: "How the user wants release notes.", updatable: true },
+  { skillId: "docs-style", name: "Docs style", description: "A Marketplace skill.", updatable: false },
+  { skillId: UNSAVED_SKILL_ID, name: "Old checklist", description: "Not in the skill library.", updatable: false },
 ];
 
 process.env.HOME = home;
@@ -253,7 +255,7 @@ const LOCAL_SKILL_TOOLS: LocalSkillTools = {
 };
 
 const LEARNED_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000002";
-const learned: { agentId: string; draft: LearnedSkillDraft }[] = [];
+const learned: { agentId: string; draft: LearnedSkillDraft; source: SkillInstallSource }[] = [];
 let saveFails = false;
 let localSkillInstructions = "Write release notes as a short list.";
 const SKILL_LEARNER: SkillLearner = {
@@ -265,11 +267,11 @@ const SKILL_LEARNER: SkillLearner = {
           revision: 1,
         })
       : Effect.fail(new Error("No such skill.")),
-  save: (agentId, draft) =>
+  save: (agentId, draft, source) =>
     saveFails
       ? Effect.fail(new Error("The install failed."))
       : Effect.sync((): SkillConversationEvent => {
-          learned.push({ agentId, draft });
+          learned.push({ agentId, draft, source });
           return draft.action === "create"
             ? { action: "created", skillId: LEARNED_SKILL_ID, revision: 1, skillName: draft.name }
             : { action: "revised", skillId: draft.skillId, revision: 2, skillName: "Release notes" };
@@ -883,6 +885,7 @@ try {
     assert.ok(prompt.includes(`"id":"${LOCAL_SKILL_ID}"`), "The prompt lists the local skill.");
     assert.ok(/"name":"Release notes"[^}]*"canUpdate":true/.test(prompt), "A local skill can take an update.");
     assert.ok(/"name":"Docs style"[^}]*"canUpdate":false/.test(prompt), "A Marketplace skill cannot.");
+    assert.ok(/"name":"Old checklist"[^}]*"canUpdate":false/.test(prompt), "A skill missing from the library cannot.");
     assert.ok(prompt.includes("<work_steps>"), "The prompt has the work steps.");
     assert.ok(prompt.includes("<earlier_skill_questions>\n[]\n"), "No question came before.");
     control({ operations: [] });
@@ -921,6 +924,16 @@ try {
           skillId: "local-skill-00000000-0000-4000-8000-000000000009",
           name: "Gone",
           message: "Add it to Gone?",
+        },
+      },
+      {
+        text: "The user checks the list twice.",
+        skill: {
+          action: "update",
+          signal: "technique",
+          skillId: UNSAVED_SKILL_ID,
+          name: "Old checklist",
+          message: "Add it to Old checklist?",
         },
       },
       {
@@ -1096,6 +1109,7 @@ try {
     assert.equal(learned.length, saves + 1, "The skill was saved once.");
     assert.deepEqual(learned.at(-1), {
       agentId: asker.id,
+      source: "manual",
       draft: { action: "create", name: "Worker deploys", ...WORKER_SKILL },
     });
     assert.equal(logged("turn").length, turns, "No agent turn ran.");
@@ -1179,6 +1193,7 @@ try {
     assert.equal(suggestionLines(auto.id).length, 0, "No question shows.");
     assert.deepEqual(learned.at(-1), {
       agentId: auto.id,
+      source: "automatic",
       draft: { action: "create", name: "Worker deploys", ...WORKER_SKILL },
     });
     assert.ok(
@@ -1227,6 +1242,7 @@ try {
     const line = await waitFor("the revised skill line", () => learnedLines(improver.id)[0]);
     assert.equal(line.itemType, `skill-event:revised:${LOCAL_SKILL_ID}:2`);
     assert.equal(line.text, "Release notes", "The line names the library skill.");
+    assert.equal(learned.at(-1)?.source, "automatic");
     assert.deepEqual(learned.at(-1)?.draft, {
       action: "update",
       skillId: LOCAL_SKILL_ID,
@@ -1358,6 +1374,90 @@ try {
       }
     },
   );
+
+  await check("automatic: a revision that the secret filter would change asks the user", async () => {
+    const filtered = await createAgent("Filtered");
+    const saves = learned.length;
+    const count = reviews().length;
+    writer({
+      description: "How the user wants release notes.",
+      instructions: [
+        "Write release notes as a short list.",
+        "```python",
+        "prompt_tokens = None",
+        'body = {"model": model,',
+        '        "stream": True}',
+        "```",
+        "## Check",
+        "Count the tokens of each answer.",
+      ].join("\n"),
+    });
+    control({
+      operations: [],
+      skill: {
+        action: "update",
+        signal: "technique",
+        skillId: LOCAL_SKILL_ID,
+        name: "Notes",
+        message: "Change the notes with the token count?",
+      },
+    });
+    try {
+      await chat(filtered.id, 2, "Filtered tokens");
+      await reviewed(count + 1);
+      const question = await waitFor("the question after a filtered revision", () => suggestionLines(filtered.id)[0]);
+      assert.equal(question.itemType, `skill-suggestion:update:${LOCAL_SKILL_ID}`);
+      assert.equal(learnedLines(filtered.id).length, 0, "No saved skill shows.");
+      assert.equal(learned.length, saves, "Nothing was saved.");
+      return { questions: suggestionLines(filtered.id).length };
+    } finally {
+      control({ operations: [] });
+    }
+  });
+
+  await check("automatic: a skill with filter marks copied from the chat asks the user", async () => {
+    const saves = learned.length;
+    const copied = {
+      description: "How the user counts tokens.",
+      instructions: "Count the tokens.\nprompt_tokens = [redacted]\nbody = [redacted-unscanned]",
+    };
+    const documented = "Write release notes as a short list.\nWrite [redacted] in place of a customer name.";
+    const instructions = `${documented}\nTag each release first.`;
+    const update = { action: "update", skillId: LOCAL_SKILL_ID, name: "Notes" };
+    const learn = async (label: string, skill: { action: string; name: string; skillId?: string }) => {
+      const copier = await createAgent(`Copier-${label}`);
+      const count = reviews().length;
+      control({
+        operations: [],
+        skill: { signal: "technique", message: `Save the token count (${label})?`, ...skill },
+      });
+      await chat(copier.id, 1, `Copier ${label}`);
+      await send(copier.id, `Copier ${label}:\nprompt_tokens = None\nbody = {"model": model, "stream": True}`);
+      await reviewed(count + 1);
+      return copier.id;
+    };
+    try {
+      writer(copied);
+      const creator = await learn("create", { action: "create", name: "Token count" });
+      await waitFor("the question for the new skill", () => suggestionLines(creator)[0]);
+      const prompt = writers().at(-1) ?? "";
+      assert.ok(prompt.includes("prompt_tokens = [redacted]"), "The writer reads the filtered chat.");
+      assert.ok(!prompt.includes("prompt_tokens = None"), "The writer does not read the code.");
+      writer({ ...copied, instructions: "Write release notes as a short list.\nDeploy with REGION=•••." });
+      const reviser = await learn("update", update);
+      await waitFor("the question for the revision", () => suggestionLines(reviser)[0]);
+      assert.equal(learned.length, saves, "Nothing was saved.");
+      localSkillInstructions = documented;
+      writer({ description: "How the user wants release notes.", instructions });
+      const keeper = await learn("documented", update);
+      await waitFor("the revision that keeps its own mark", () => learnedLines(keeper)[0]);
+      assert.equal(learned.at(-1)?.draft.instructions, instructions);
+      return { saved: learned.length - saves };
+    } finally {
+      localSkillInstructions = "Write release notes as a short list.";
+      control({ operations: [] });
+    }
+  });
 
   await check("off: a review does not look for skills", async () => {
     skillLearningMode = "off";

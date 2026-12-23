@@ -140,10 +140,10 @@ export const messages = {
   "dashboard.doc.prompt.ask": "О странице панели «{title}» (ID страницы {id}): {request}",
   "dashboard.doc.prompt.comments":
     "Измени страницу панели «{title}» (ID страницы {id}) по этим комментариям:\n\n{comments}",
-  "dashboard.doc.prompt.comment": "В этой части:\n\n{block}\n\nКомментарий: {comment}",
-  "dashboard.doc.prompt.commentQuote":
-    "В этой части:\n\n{block}\n\nОб этом тексте: «{quote}»\n\nКомментарий: {comment}",
-  "dashboard.doc.prompt.choice": "В этой части:\n\n{block}\n\nВыбор: {choice} (действие {action})",
+  "dashboard.doc.prompt.part": "В этой части:\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "Комментарий: {comment}",
+  "dashboard.doc.prompt.commentQuote": "Об этом тексте: «{quote}»\n\nКомментарий: {comment}",
+  "dashboard.doc.prompt.choice": "Выбор: {choice} (действие {action})",
   "dashboard.doc.prompt.notes":
     "На странице панели «{title}» (ID страницы {id}) сделай то, что говорят эти выборы и комментарии. Затем перепиши страницу, чтобы показать результат:\n\n{notes}",
   "dashboard.doc.prompt.request": "Обо всей странице: {request}",

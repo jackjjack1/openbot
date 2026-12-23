@@ -1,0 +1,48 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/mobile/workspace";
+
+export const messages = {
+  "mobile.workspace.status.notConnected": "Tidak terhubung",
+  "mobile.workspace.status.online": "Online",
+  "mobile.workspace.status.offline": "Offline",
+  "mobile.workspace.status.error": "Kesalahan koneksi",
+  "mobile.workspace.status.reconnecting": "Menghubungkan kembali",
+  "mobile.workspace.status.unreachable": "Server tidak dapat dijangkau",
+  "mobile.workspace.status.unreachableHint": "Pastikan server sudah menyala dan terhubung.",
+  "mobile.workspace.status.attempt": "Percobaan {attempt}/{limit}",
+  "mobile.workspace.status.attemptPrefix": "Percobaan ",
+  "mobile.workspace.status.retryIn": "Coba lagi dalam {seconds} detik",
+  "mobile.workspace.status.savedCopy": "Salinan tersimpan",
+  "mobile.workspace.status.tryNow": "Coba sekarang",
+  "mobile.workspace.section.agents": "Agen",
+  "mobile.workspace.error.directoryUnavailable": "Direktori server tidak tersedia.",
+  "mobile.workspace.error.sectionsLoadFailed": "Gagal memuat folder. Coba lagi.",
+  "mobile.workspace.error.transportNotReady": "Koneksi seluler belum siap.",
+  "mobile.workspace.error.sectionsUnsupported": "Host ini tidak mendukung perubahan folder.",
+  "mobile.workspace.error.sidebarOffline": "Hubungkan ke server ini untuk mengubah foldernya.",
+  "mobile.workspace.error.leaveOwnServer": "Anda hanya dapat keluar dari server jarak jauh yang Anda ikuti.",
+  "mobile.workspace.error.removeOwnedServerOnly": "Hanya pemilik yang dapat menghapus server ini.",
+  "mobile.workspace.error.agentNotOnHost": "Agen tidak ada di host ini.",
+  "mobile.workspace.error.filesUnsupported": "Host ini tidak mendukung pengelolaan file. Perbarui OpenBot di host.",
+  "mobile.workspace.error.agentUnavailableOnHost": "Agen tidak tersedia di host ini.",
+  "mobile.workspace.error.agentUnavailable": "Agen tidak tersedia.",
+  "mobile.workspace.error.formUnavailable": "Formulir ini sudah tidak tersedia.",
+  "mobile.workspace.error.approvalInactive":
+    "Permintaan ini sudah tidak menunggu jawaban. Perangkat lain sudah menjawabnya atau tugas telah berhenti.",
+  "mobile.workspace.error.approvalOffline": "Hubungkan ke server untuk menjawab permintaan ini.",
+  "mobile.workspace.alert.preferencesTitle": "Gagal menyimpan preferensi obrolan",
+  "mobile.workspace.alert.preferencesBody": "Preferensi sebelumnya tetap digunakan. Coba lagi.",
+  "mobile.workspace.alert.updateRequiredTitle": "Perlu pembaruan",
+  "mobile.workspace.alert.updateRequiredUnread":
+    "Perbarui server desktop ini untuk menandai percakapan sebagai belum dibaca.",
+  "mobile.workspace.alert.markUnreadTitle": "Gagal menandai sebagai belum dibaca",
+  "mobile.workspace.alert.markUnreadBody": "Hubungkan kembali ke server dan coba lagi.",
+  "mobile.workspace.alert.markAllReadTitle": "Gagal menandai semua sebagai sudah dibaca",
+  "mobile.workspace.alert.markAllReadBody":
+    "Beberapa obrolan masih belum dibaca. Hubungkan kembali ke server dan coba lagi.",
+  "mobile.workspace.alert.serverOrderTitle": "Gagal menyimpan urutan server",
+  "mobile.workspace.alert.serverOrderBody": "Urutan sebelumnya tetap digunakan. Coba lagi.",
+  "mobile.workspace.error.connectFailed": "Koneksi ke server gagal.",
+  "mobile.workspace.error.disconnectFailed": "Koneksi server tidak terputus dengan benar.",
+  "mobile.workspace.error.queueEditRejected": "Host tidak menerima perubahan ini.",
+} as const satisfies PartialTranslation<typeof source>;

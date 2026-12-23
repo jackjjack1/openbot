@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "Böyle bir beceri yok.",
   "error.skill.disableModified":
     "Bu becerinin yerel değişiklikleri var. Devre dışı bırakmadan önce her iki sağlayıcı kopyasını kaydedin veya uzlaştırın.",
+  "error.skill.disableDifferentChanges":
+    "Bu beceri iki farklı şekilde değiştirildi. Ajandan yalnızca bir sürümü tutmasını isteyin, sonra beceriyi yeniden devre dışı bırakın.",
   "error.skill.disableNeedsRepair": "Bu becerinin devre dışı bırakılabilmesi için onarılması gerekiyor.",
   "error.skill.enableNeedsRepair": "Bu becerinin etkinleştirilebilmesi için onarılması gerekiyor.",
   "error.skill.providerFolderOccupied":

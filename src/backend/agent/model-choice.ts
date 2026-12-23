@@ -36,6 +36,10 @@ const LIGHT_MODELS: Partial<Record<AgentProvider, readonly AgentModelId[]>> = {
   codex: ["gpt-6-luna", "gpt-5.6-luna"],
 };
 
+export function lightModelId(provider: AgentProvider): AgentModelId | undefined {
+  return LIGHT_MODELS[provider]?.[0];
+}
+
 export function lightModel(provider: AgentProvider, models: readonly AgentModelOption[]): AgentModelOption | null {
   for (const id of LIGHT_MODELS[provider] ?? []) {
     const listed = models.find((model) => model.provider === provider && model.id === id);

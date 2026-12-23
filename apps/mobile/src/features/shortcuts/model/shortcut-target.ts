@@ -9,6 +9,6 @@ export type ShortcutOpenTarget =
       agentId: string;
       draft: { serverId: string; text: string } | null;
     }
-  | { screen: "voice"; agentId: string; serverId: string }
+  | { screen: "voice"; agentId: string; serverId: string; background: boolean }
   | { screen: "settings" }
   | { screen: "home" };

@@ -12,7 +12,7 @@ import { dashboardPageActionId, dashboardPageLinkId } from "@openbot/contracts/i
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
 import { replyTables } from "@openbot/contracts/markdown-tables";
 import { isMaskedLinkTarget } from "@openbot/contracts/masked-text";
-import { Button, Check, Checkbox, Image as ImageIcon, LayoutDashboard } from "@openbot/ui";
+import { Button, Check, Checkbox, Image as ImageIcon, InlineFileNameText, LayoutDashboard } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
 import { Dynamic } from "@solidjs/web";
 import { Marked, type MarkedExtension, type Token, type Tokens, type TokensList } from "marked";
@@ -871,7 +871,7 @@ function MarkdownInline(props: {
                     data-action-state={state()}
                     onClick={() => props.content.onAction?.(action, label)}
                   >
-                    <Show when={state() === "chosen"}>
+                    <Show when={props.content.actionState}>
                       <Check aria-hidden="true" />
                     </Show>
                     {label}
@@ -1400,9 +1400,7 @@ function LocalFileLink(props: {
       onClick={() => props.onOpen(props.path)}
     >
       <AttachmentReferenceVisual name={name} />
-      <span class="inline-file-reference-name" dir="auto">
-        {props.label || name}
-      </span>
+      <InlineFileNameText name={props.label || name} />
     </Button>
   );
 }

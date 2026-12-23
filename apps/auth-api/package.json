@@ -20,7 +20,7 @@
     "env:validate:prod": "dotenvx validate -f .env.production -fk ../../.env.keys",
     "cf:typegen": "wrangler types",
     "stripe:bootstrap": "bun ../../scripts/run-development.ts stripe",
-    "db:migrate:local": "wrangler d1 migrations apply openbot-auth --local",
+    "db:migrate:local": "wrangler d1 migrations apply openbot-auth --local && wrangler d1 migrations apply openbot-billing --local && wrangler d1 migrations apply openbot-apps --local && wrangler d1 migrations apply openbot-hosts --local && wrangler d1 migrations apply openbot-signin --local",
     "db:migrate:remote": "wrangler d1 migrations apply openbot-auth --remote",
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json",
     "test": "vitest run --config vitest.config.ts"
@@ -30,6 +30,7 @@
     "@kobalte/core": "catalog:",
     "@openbot/brand": "workspace:*",
     "@openbot/contracts": "workspace:*",
+    "@openbot/logging": "workspace:*",
     "@openbot/telemetry": "workspace:*",
     "@openpanel/web": "catalog:",
     "@paper-design/shaders": "catalog:",

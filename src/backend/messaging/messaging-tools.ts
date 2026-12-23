@@ -9,12 +9,15 @@ import {
   discordEmbedTextLength,
 } from "@openbot/contracts/signal-protocol/discord-api";
 import { z } from "zod";
+import { splitsSurrogatePair } from "../model-text-limit";
 import type { ContextEntry, HistoryFilter, PostChange } from "./messaging-types";
 
 const HISTORY_DEFAULT = 30;
 const HISTORY_LIMIT = 100;
-const HISTORY_MESSAGE_CHARACTERS = 2_000;
-const HISTORY_CHARACTERS = 24_000;
+const HISTORY_MESSAGE_CHARACTERS = 16_000;
+const HISTORY_HEAD_SHARE = 0.75;
+const HISTORY_BYTES = 32_000;
+const HISTORY_SHORTEST_CUT = 100;
 const HISTORY_QUERY_CHARACTERS = 200;
 const POST_CHARACTERS = 8_000;
 
@@ -287,27 +290,70 @@ interface HistoryMessage {
   direction?: "incoming" | "outgoing";
 }
 
-export function boundedHistory(messages: readonly ContextEntry[]): HistoryMessage[] {
+export interface BoundedHistory {
+  messages: HistoryMessage[];
+  olderBefore: string | null;
+}
+
+export function boundedHistory(messages: readonly ContextEntry[]): BoundedHistory {
   const kept: HistoryMessage[] = [];
-  let characters = 0;
-  for (const message of [...messages].reverse()) {
-    const text =
-      message.text.length > HISTORY_MESSAGE_CHARACTERS
-        ? `${message.text.slice(0, HISTORY_MESSAGE_CHARACTERS)}…`
-        : message.text;
-    const files = (message.files ?? []).map((file) => ({ name: file.name, ...(file.path ? { path: file.path } : {}) }));
-    characters += message.id.length + text.length + message.authorName.length + JSON.stringify(files).length;
-    if (characters > HISTORY_CHARACTERS) break;
-    kept.unshift({
-      id: message.id,
-      author: message.authorName,
-      sentAt: message.sentAt,
-      text,
-      ...(files.length ? { files } : {}),
-      ...(message.direction ? { direction: message.direction } : {}),
-    });
+  let bytes = 0;
+  for (const group of sameTimeGroups(messages)) {
+    let shown = group.map((message) => historyMessage(message, HISTORY_MESSAGE_CHARACTERS));
+    if (bytes + historyBytes(shown) > HISTORY_BYTES) {
+      if (kept.length) return { messages: kept, olderBefore: kept[0]?.sentAt ?? null };
+      shown = groupThatFits(group);
+    }
+    kept.unshift(...shown);
+    bytes += historyBytes(shown);
   }
-  return kept;
+  return { messages: kept, olderBefore: null };
+}
+
+function groupThatFits(group: readonly ContextEntry[]): HistoryMessage[] {
+  let cut = Math.min(HISTORY_MESSAGE_CHARACTERS, Math.floor(HISTORY_BYTES / group.length));
+  let shown = group.map((message) => historyMessage(message, cut));
+  while (historyBytes(shown) > HISTORY_BYTES && cut > HISTORY_SHORTEST_CUT) {
+    cut = Math.max(HISTORY_SHORTEST_CUT, Math.floor(cut / 2));
+    shown = group.map((message) => historyMessage(message, cut));
+  }
+  return shown;
+}
+
+function sameTimeGroups(messages: readonly ContextEntry[]): ContextEntry[][] {
+  const groups: ContextEntry[][] = [];
+  const newestFirst = [...messages].reverse().sort((left, right) => Date.parse(right.sentAt) - Date.parse(left.sentAt));
+  for (const message of newestFirst) {
+    const group = groups.at(-1);
+    if (group?.[0]?.sentAt === message.sentAt) group.unshift(message);
+    else groups.push([message]);
+  }
+  return groups;
+}
+
+function historyMessage(message: ContextEntry, maxCharacters: number): HistoryMessage {
+  const files = (message.files ?? []).map((file) => ({ name: file.name, ...(file.path ? { path: file.path } : {}) }));
+  return {
+    id: message.id,
+    author: message.authorName,
+    sentAt: message.sentAt,
+    text: historyText(message.text, maxCharacters),
+    ...(files.length ? { files } : {}),
+    ...(message.direction ? { direction: message.direction } : {}),
+  };
+}
+
+function historyText(text: string, maxCharacters: number): string {
+  if (text.length <= maxCharacters) return text;
+  const headEnd = Math.floor(maxCharacters * HISTORY_HEAD_SHARE);
+  const tailStart = text.length - (maxCharacters - headEnd);
+  const head = splitsSurrogatePair(text, headEnd) ? headEnd - 1 : headEnd;
+  const tail = splitsSurrogatePair(text, tailStart) ? tailStart + 1 : tailStart;
+  return `${text.slice(0, head)}\n[${tail - head} characters left out. This tool cannot show them.]\n${text.slice(tail)}`;
+}
+
+function historyBytes(messages: readonly HistoryMessage[]): number {
+  return Buffer.byteLength(JSON.stringify(messages));
 }
 
 function invalid(error: z.ZodError, unknownKeys = "the tool works only on this conversation."): { error: string } {

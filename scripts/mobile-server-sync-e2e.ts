@@ -22,7 +22,7 @@ import {
   TEAM_PROTOCOL_VERSION_HEADER,
 } from "@openbot/contracts/team-protocol";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
-import { encodeTeamCapabilitiesV10 } from "@openbot/contracts/team-protocol/current";
+import { AGENT_SETUP_GUIDE_CAPABILITY, encodeTeamCapabilitiesV10 } from "@openbot/contracts/team-protocol/current";
 import {
   FOLLOW_UPS_CAPABILITY,
   type FollowUpsEvent,
@@ -40,8 +40,10 @@ import {
   type SyncServerMessage,
   syncName,
 } from "@openbot/contracts/team-protocol/sync-v1";
+import { TEAM_OPEN_PROVIDERS_CAPABILITY } from "@openbot/contracts/team-protocol/v8";
 import { TEAM_ABSENT_CAPABILITIES_HEADER, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
+import { createFormat } from "@openbot/i18n";
 import {
   requestFollowUpServer,
   requestFollowUpStatus,
@@ -74,7 +76,12 @@ const HOST_VERSION = "0.0.0-e2e";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const SERVER = "mobile-server-sync-e2e";
 const STEP_DEADLINE_MS = 30_000;
-const CAPABILITIES = [CHANNEL_CHATS_CAPABILITY, FOLLOW_UPS_CAPABILITY];
+const CAPABILITIES = [
+  CHANNEL_CHATS_CAPABILITY,
+  FOLLOW_UPS_CAPABILITY,
+  TEAM_OPEN_PROVIDERS_CAPABILITY,
+  AGENT_SETUP_GUIDE_CAPABILITY,
+];
 const SYNC_CAPABILITIES = [...CAPABILITIES, SYNC_CAPABILITY];
 const BASE_TIME = Date.UTC(2026, 11, 1, 10, 0, 0);
 const BULK_MESSAGES = 100;
@@ -111,7 +118,7 @@ plugin({
     }));
     build.onLoad({ filter: /shared[/\\]lib[/\\]text\.ts$/ }, () => ({
       loader: "object",
-      exports: { currentText: () => ({ t: (key: string) => key }) },
+      exports: { currentText: () => ({ t: (key: string) => key, format: createFormat("en") }) },
     }));
   },
 });
@@ -560,6 +567,15 @@ try {
   const agent = await runCauseEffect(
     agentStore.createAgent({ name: "Visible", description: "", avatarSeed: "visible", avatarHue: null }),
   );
+  const guide = await runCauseEffect(
+    agentStore.createAgent({
+      name: "OpenBot",
+      setupGuide: true,
+      description: "",
+      avatarSeed: "openbot:face:243",
+      avatarHue: null,
+    }),
+  );
   const service = new AgentService({
     store: agentStore,
     mailbox,
@@ -999,6 +1015,21 @@ try {
     assert.equal(logs.page(SERVER, "missing-agent"), undefined);
     release();
     return { unavailable: true };
+  });
+
+  await step("The phone keeps protection only on the setup agent in its saved list", async () => {
+    const records: {
+      decodeAgent(value: unknown): unknown;
+      projectAgent(serverId: string, agent: unknown, color: null): { setupGuide?: true; title: string };
+    } = await import(pathToFileURL(join(MOBILE_SRC, "features/workspace/model/workspace-records.ts")).href);
+    const rows = mobile.collectionVersions(SERVER).get(agentsName);
+    const read = (id: string) =>
+      records.projectAgent(SERVER, records.decodeAgent(rows?.find((row) => row.key === id)?.value), null);
+    const saved = read(guide.id);
+    assert.equal(saved.setupGuide, true);
+    assert.equal(saved.title, "");
+    assert.equal(read(agent.id).setupGuide, undefined);
+    return { setupGuide: saved.setupGuide, title: saved.title };
   });
 
   await step("cold start: a new MobileServerSync resumes from the saved versions and checkpoint", async () => {

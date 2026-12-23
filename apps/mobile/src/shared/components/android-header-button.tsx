@@ -68,21 +68,42 @@ export function AndroidHeaderButton({
 
 export function AndroidStackBackButton({ glass: hasGlass, onPress }: { glass: boolean; onPress: () => void }) {
   const { t } = useText();
+  return (
+    <AndroidStackNavigationButton
+      glass={hasGlass}
+      icon={ArrowLeft}
+      accessibilityLabel={t("common.back")}
+      onPress={() => {
+        void haptics.impact("soft");
+        onPress();
+      }}
+    />
+  );
+}
+
+export function AndroidStackNavigationButton({
+  glass: hasGlass,
+  icon: Icon,
+  accessibilityLabel,
+  onPress,
+}: {
+  glass: boolean;
+  icon: OpenBotIcon;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
   const foreground = useThemeColor("foreground");
   const glass = useChromeGlass({ shadow: false });
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t("common.back")}
+      accessibilityLabel={accessibilityLabel}
       android_ripple={ICON_RIPPLE}
       className="size-12 items-center justify-center rounded-full"
-      onPress={() => {
-        void haptics.impact("soft");
-        onPress();
-      }}
+      onPress={onPress}
     >
       <GlassCircle glass={hasGlass ? glass : undefined}>
-        <ArrowLeft color={String(foreground)} size={22} style={MIRROR_IN_RTL} />
+        <Icon color={String(foreground)} size={22} style={MIRROR_IN_RTL} />
       </GlassCircle>
     </Pressable>
   );

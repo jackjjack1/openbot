@@ -14,6 +14,7 @@ import {
   ServerAiSection,
   ServerConnectionSection,
   ServerDataSections,
+  ServerExperimentalSection,
   ServerGeneralSection,
   ServerKeyChangedRow,
   ServerKeyRow,
@@ -69,6 +70,7 @@ function ServerSettingsHome({ server }: { server: MobileServer }) {
       <ServerPeopleSection server={server} />
       <ServerAiSection serverId={server.id} />
       <ServerDataSections serverId={server.id} />
+      <ServerExperimentalSection serverId={server.id} />
       <ServerConnectionSection server={server} hostedServerIds={hostedServerIds}>
         {server.hidden === true || otherVisible ? <ServerVisibilityRow server={server} /> : null}
         {server.keyChangedAt === undefined ? null : <ServerKeyChangedRow keyChangedAt={server.keyChangedAt} />}

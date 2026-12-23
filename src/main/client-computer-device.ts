@@ -2,12 +2,12 @@ import {
   CLIENT_COMPUTER_LIMITS,
   type ClientComputerCommand,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
-import type { AppTranslate } from "@openbot/i18n";
+import type { AppTranslate, TranslatedLocale } from "@openbot/i18n";
 import { Effect } from "effect";
 import { type Dialog, type NativeImage, nativeImage, type Shell } from "electron";
 import type { ScreenCaptureFailed } from "../backend/agent/screen-capture";
+import { showComputerApproval } from "./client-computer-approval-window";
 import type {
-  ClientComputerApproval,
   ClientComputerApprovalRequest,
   ClientComputerDevice,
   ClientComputerImage,
@@ -21,7 +21,6 @@ const IMAGE_STEPS = [
   { side: 1024, quality: 50 },
   { side: 800, quality: 45 },
 ] as const;
-const APPROVAL_ANSWERS: readonly ClientComputerApproval[] = ["deny", "allow", "always"];
 
 function encodeComputerImage(image: NativeImage): ClientComputerImage | null {
   if (image.isEmpty()) return null;
@@ -94,6 +93,7 @@ export interface ClientComputerDeviceOptions {
   dialog: Pick<Dialog, "showMessageBox">;
   shell: Pick<Shell, "openExternal" | "openPath">;
   captureScreen: () => Effect.Effect<{ png: Uint8Array }, ScreenCaptureFailed>;
+  locale: () => TranslatedLocale;
   translate: () => AppTranslate;
   attention: () => void;
 }
@@ -101,24 +101,36 @@ export interface ClientComputerDeviceOptions {
 export function electronComputerDevice(options: ClientComputerDeviceOptions): ClientComputerDevice {
   return {
     async approve(request: ClientComputerApprovalRequest, signal: AbortSignal) {
+      if (signal.aborted) return "deny";
       const t = options.translate();
       options.attention();
-      const { response } = await options.dialog.showMessageBox({
-        type: "question",
-        title: t("server.computer.approve.title"),
+      const title = t("server.computer.approve.title");
+      const answer = await showComputerApproval({
+        title,
+        locale: options.locale(),
         message: t("server.computer.approve.message", { agent: request.agentName, server: request.serverName }),
         detail: approvalDetail(t, request.command),
-        buttons: [
-          t("server.computer.approve.deny"),
-          t("server.computer.approve.allow"),
-          t("server.computer.approve.always"),
-        ],
+        scrollDown: t("common.scrollDown"),
+        buttons: {
+          deny: t("server.computer.approve.deny"),
+          allow: t("server.computer.approve.allow"),
+          always: t("server.computer.approve.always"),
+        },
+        signal,
+      }).catch(() => null);
+      if (signal.aborted) return "deny";
+      if (answer !== null) return answer;
+      await options.dialog.showMessageBox({
+        type: "warning",
+        title,
+        message: t("prompt.approval.answerFailed"),
+        buttons: [t("server.computer.approve.deny")],
         defaultId: 0,
         cancelId: 0,
         noLink: true,
         signal,
       });
-      return APPROVAL_ANSWERS[response] ?? "deny";
+      return "deny";
     },
     screenshot: () =>
       options.captureScreen().pipe(

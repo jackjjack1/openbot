@@ -9,6 +9,7 @@ export const messages = {
   "routine.kind.monthly": "شهريًا",
   "routine.kind.yearly": "سنويًا",
   "routine.kind.custom": "مخصص",
+  "routine.kind.interval": "فاصل زمني",
 
   "routine.feed.calendarName": "مهام OpenBot الدورية",
   "routine.feed.eventAgent": "الوكيل: {name}",
@@ -130,6 +131,8 @@ export const messages = {
   "routine.picker.cronExpression": "تعبير cron",
   "routine.picker.lateMonthDay": "يُتخطى في الأشهر التي لا تحتوي على اليوم {day}.",
   "routine.picker.cronHint": "خمسة حقول: الدقيقة، الساعة، يوم الشهر، الشهر، يوم الأسبوع.",
+  "routine.picker.intervalFirstRun": "التشغيل الأول: {start}",
+  "routine.picker.intervalStarted": "البداية: {start}",
 
   "routine.history.title": "السجل",
   "routine.history.empty": "لا توجد عمليات تشغيل بعد.",
@@ -187,6 +190,14 @@ export const messages = {
     few: "توقفت {count} مهام",
     many: "توقفت {count} مهمة",
     other: "توقفت {count} مهمة",
+  },
+  "routine.card.showEarlier": {
+    zero: "إظهار {count} عمليات تشغيل سابقة",
+    one: "إظهار {count} عملية تشغيل سابقة",
+    two: "إظهار {count} عمليتي تشغيل سابقتين",
+    few: "إظهار {count} عمليات تشغيل سابقة",
+    many: "إظهار {count} عملية تشغيل سابقة",
+    other: "إظهار {count} عملية تشغيل سابقة",
   },
   "routine.card.progressLabel": "المهام الدورية المنتهية",
   "routine.card.actions": "إجراءات إضافية لـ {name}",
@@ -375,6 +386,7 @@ export const messages = {
   "routine.trigger.monthlyDescription": "كل شهر في يوم محدد",
   "routine.trigger.yearlyDescription": "كل سنة في تاريخ محدد",
   "routine.trigger.customDescription": "وفق جدول cron",
+  "routine.trigger.intervalDescription": "على فترات زمنية ثابتة",
   "routine.trigger.webhookDescription": "عندما يتلقى webhook هذا طلبًا",
 
   "routine.webhook.url": "نقطة النهاية",

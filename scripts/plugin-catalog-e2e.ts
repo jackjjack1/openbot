@@ -16,9 +16,11 @@ import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { runTeamEffect } from "@openbot/team-client";
 import { createMarketplaceCatalog } from "@openbot/team-client/marketplace-catalog";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { createPluginCatalogResponder, pluginCatalogResponse } from "../apps/auth-api/src/lib/plugin-catalog-response";
 import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analytics-plugin-catalog";
+import { prepareToolRuntimeForTest } from "../src/main/ipc/mcp-server-handlers";
 import { PluginCatalogService } from "../src/main/plugin-catalog-service";
 import { buildPluginCatalog, defaultPluginCatalogPaths } from "./build-plugin-catalog";
 
@@ -130,6 +132,50 @@ function slugs(catalog: PluginCatalog): string[] {
   return catalog.plugins.map((plugin) => plugin.slug);
 }
 
+async function catalogRequests(halfHours: number, status: (request: number) => number): Promise<number[]> {
+  const requestedAt: number[] = [];
+  let step = 0;
+  let served = 0;
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => {
+      requestedAt.push(step);
+      const answer = status(requestedAt.length);
+      return answer === 200
+        ? pluginCatalogResponse(new Request(`https://openbot.run${PLUGIN_CATALOG_PATH}`))
+        : new Response(null, { status: answer });
+    },
+  });
+  const host = new PluginCatalogService({
+    bundled: [],
+    resolveApiUrl: (path) => `http://127.0.0.1:${server.port}${path}`,
+  });
+  const settled = async () => {
+    do {
+      served = requestedAt.length;
+      await Bun.sleep(100);
+    } while (served !== requestedAt.length);
+  };
+  try {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const loop = yield* Effect.forkChild(host.refreshLoop());
+        yield* Effect.promise(settled);
+        while (step < halfHours) {
+          step += 1;
+          yield* TestClock.adjust("30 minutes");
+          yield* Effect.promise(settled);
+        }
+        yield* Fiber.interrupt(loop);
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+  } finally {
+    server.stop(true);
+  }
+  return requestedAt;
+}
+
 async function main(): Promise<void> {
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
@@ -228,6 +274,78 @@ async function main(): Promise<void> {
       assert.equal(await Effect.runPromise(host.load()), null);
       assert.equal(host.loaded(), false);
       assert.equal(host.servers().length, bundledServers.length);
+    });
+
+    await check("a running host asks for the catalog each 6 hours", async () => {
+      const requestedAt = await catalogRequests(24, () => 200);
+      assert.deepEqual(requestedAt, [0, 12, 24]);
+    });
+
+    await check("a host asks again after 30 minutes when the catalog did not load", async () => {
+      const requestedAt = await catalogRequests(15, (request) => (request === 1 || request === 3 ? 503 : 200));
+      assert.deepEqual(requestedAt, [0, 1, 13, 14]);
+    });
+
+    await check("a host loads the catalog when a client saves an app that the host does not know", async () => {
+      let requests = 0;
+      const account = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        fetch: (request) => {
+          requests += 1;
+          return requests === 1
+            ? pluginCatalogResponse(new Request(`https://openbot.run${PLUGIN_CATALOG_PATH}`))
+            : respond(request);
+        },
+      });
+      const host = new PluginCatalogService({
+        bundled: bundledServers,
+        resolveApiUrl: (path) => `http://127.0.0.1:${account.port}${path}`,
+      });
+      const save = Effect.gen(function* () {
+        yield* host.loadForServer(stdioConfig(), tmpdir());
+        return catalogPluginSlug(stdioConfig(), host.servers(), tmpdir());
+      });
+      try {
+        await Effect.runPromise(
+          Effect.gen(function* () {
+            yield* host.load();
+            assert.equal(yield* save, null);
+            assert.equal(requests, 1);
+            yield* TestClock.adjust("31 minutes");
+            assert.equal(yield* save, STDIO_SLUG);
+            assert.ok(host.slugs().includes(STDIO_SLUG));
+            assert.equal(requests, 2);
+            yield* TestClock.adjust("31 minutes");
+            assert.equal(yield* save, STDIO_SLUG);
+            assert.equal(requests, 2);
+          }).pipe(Effect.provide(TestClock.layer())),
+        );
+      } finally {
+        account.stop(true);
+      }
+    });
+
+    await check("a host prepares the tool runtime for an unknown app that a client tests before the save", async () => {
+      const host = new PluginCatalogService({ bundled: bundledServers, resolveApiUrl: (path) => `${base}${path}` });
+      let prepared = 0;
+      await Effect.runPromise(
+        prepareToolRuntimeForTest(stdioConfig(), {
+          startToolRuntimes: () => undefined,
+          ensureToolRuntimesReady: () =>
+            Effect.sync(() => {
+              prepared += 1;
+            }),
+          toolRuntimes: () => ({
+            binDirectories: [],
+            commandAliases: {},
+            catalogCommand: (config) =>
+              catalogPluginSlug(config, host.servers(), tmpdir()) === STDIO_SLUG ? "pending" : null,
+          }),
+          loadCatalogApp: (config) => host.loadForServer(config, tmpdir()),
+        }),
+      );
+      assert.equal(prepared, 1);
     });
 
     await check(

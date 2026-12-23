@@ -130,12 +130,13 @@ Its main jobs are:
 | Job | Runner | Commands |
 | --- | --- | --- |
 | Check | `ubuntu-latest` | `bun run knip:check`, `bun run check:assets`, `bun run check:doc-links`, `bun run check:desktop:static`, then `bun run i18n:check`, `bun run types:ratchet`, `bun run check:agent-context`, `bun run check:migrations` and `bun scripts/whats-new-translations.ts` in parallel |
-| Browser smoke | `ubuntu-latest` | `xvfb-run -a bun run test:browser` |
-| Tests (desktop) | `ubuntu-latest` | `bun run test:desktop` |
-| Signal E2E | `ubuntu-latest` | `bun run test:signal`, when `remote/` or `scripts/` changes |
+| Released database schemas | `ubuntu-latest` | `bun scripts/released-schema-fixtures.ts --check`, when the `schema` lane runs. It does not gate the Cloudflare deployment |
+| Browser smoke | `ubuntu-latest` | `xvfb-run -a bun run test:browser --skip-slow-script-page`, when the `browser` lane runs. The release check runs it with the slow script page, which waits 40 seconds |
+| Tests (desktop) | `ubuntu-latest` | `bun run test:desktop`. A pull request runs only the test files that import a changed file ([Focused tests](#focused-tests)) |
+| Signal E2E | `ubuntu-latest` | `bun run test:signal`, when the `remote` lane runs |
 | Team API routes E2E | `ubuntu-latest` | `test:team-api-routes`, `test:remote-sync` and `test:remote-sync-webrtc`, each with `bun run` in its own step, when desktop code changes |
 | Team API and reverse actions E2E | `ubuntu-latest` | `test:team-legacy-clients`, `test:team-protocol-v10`, `test:team-protocol-decoders`, `test:team-webrtc-wire-parity` and `test:team-session-revoke`, each with `bun run` in its own step, when the `desktop` lane runs |
-| Provider fakes E2E | `ubuntu-latest` | `test:provider-conformance` and `test:provider-transcript-replay`, each with `bun run` in its own step, when the `desktop` lane runs. The fake agents are in `scripts/provider-fakes/`; the replayed transcripts of released CLIs are in `scripts/provider-fakes/transcripts/`, and `bun scripts/record-provider-transcript.ts` records a new one |
+| Provider fakes E2E | `ubuntu-latest` | `test:provider-conformance` and `test:provider-transcript-replay`, each with `bun run` in its own step, when the `provider` lane runs. The fake agents are in `scripts/provider-fakes/`; the replayed transcripts of released CLIs are in `scripts/provider-fakes/transcripts/`, and `bun scripts/record-provider-transcript.ts` records a new one |
 | Surfaces | `ubuntu-latest` | Parallel groups described below, then `bun run remote:check:compose`, `test:mobile-share-sender`, `test:mobile-stream-reconcile`, `test:mobile-ota`, `test:mobile-ota-notes` and `test:mobile-release-announcement` |
 | API | `ubuntu-latest` | `typecheck:api`, `test:api`, `test:billing-snapshot`, `test:credits`, `test:account-deletion`, `test:access-token-revoke`, `test:session-ticket-replica` and `api:build:check`, then, for a pull request from this repository, upload `apps/auth-api/dist`. `bun run check:api` runs all API tests locally |
 | Storybook build | `ubuntu-latest` | `bun run build-storybook` |
@@ -154,6 +155,8 @@ if a step fails. The steps have separate logs. The groups run in this order:
   check after setup. The desktop build still completes before `verify:preload`.
 - `Browser smoke` completes checkout, then runs `Set up Bun` and virtual-display installation
   together. The smoke test starts only after both succeed.
+- `API` runs `test:access-token-revoke`, which mostly waits, next to its other checks. The Worker build
+  starts after both, because it needs most of the runner's memory.
 - `Surfaces` completes setup, then runs three groups: `mobile:typecheck` with
   `typecheck:team-client`; `typecheck:sites`, `typecheck:remote` and `typecheck:status`; and `typecheck:logging`,
   `typecheck:telemetry`, `typecheck:user-errors`, and `typecheck:i18n`. Each command uses `bun run`
@@ -199,7 +202,7 @@ the pull request's generated `wrangler.json` differs from it in anything but the
 compatibility settings. Thus a pull request that changes the preview Worker name, bindings, vars, or
 routes gets no preview. A change to `cloudflare-preview.yml` takes effect only after it merges.
 
-All of these jobs gate Cloudflare production deployment on `main`. Surfaces was previously missing from
+All of these jobs except Released database schemas gate Cloudflare production deployment on `main`. Surfaces was previously missing from
 that dependency list, which allowed deployment despite a failed mobile or remote check.
 These long suites belong in CI; local desktop runs can reach their time limits under load.
 
@@ -213,14 +216,25 @@ renderer bundles it. Then it selects the lanes:
 | --- | --- | --- |
 | `code` | Check, Tests (desktop) | anything that is left |
 | `docs` | Check, with only `check:doc-links` when `code` is off | any Markdown file, before the removal above, or `scripts/check-doc-links.ts` |
-| `desktop` | Browser smoke, Team API routes E2E, Team API and reverse actions E2E | outside `apps/auth-api`, `apps/mobile`, `apps/mobile-updates`, `apps/site-router`, `apps/status`, `remote` and `docker` |
+| `browser` | Browser smoke | browser code in `src/backend` or `src/main`, a helper that it uses, `packages/contracts`, `packages/logging`, the code of `packages/i18n`, or a browser smoke script |
+| `provider` | Provider fakes E2E | in `src/backend`, a package that it uses, the English messages, `resources/plugin-catalog` or `scripts/provider-*` |
+| `schema` | Released database schemas | in `src/backend/migrations` or `src/backend/released-schemas`, `openbot-database-schema*`, or `scripts/released-schema-fixtures.ts` |
+| `desktop` | Team API routes E2E, Team API and reverse actions E2E | outside `apps/auth-api`, `apps/mobile`, `apps/mobile-updates`, `apps/site-router`, `apps/status`, `remote` and `docker` |
 | `api` | API | in `apps/auth-api`, `apps/site-router`, `src/renderer` or `resources`, or a `CHANGELOG.md` |
-| `remote` | Signal E2E | in `remote` or `scripts` |
+| `remote` | Signal E2E | in `remote`, a package that Signal or its test uses, `scripts/signal-security-e2e.ts` or `scripts/team-relay-desktop-e2e.ts` |
 | `storybook` | Storybook build | in `src`, `apps/auth-api`, `apps/status`, `.storybook`, `resources`, `marketplace` or `build` |
 | `surfaces` | Surfaces (with the share extension page and mobile update server E2E tests), Mobile runtime version | in `apps/mobile`, `apps/mobile-updates`, `apps/site-router`, `apps/status`, `remote` or `scripts` |
 
 A path every workspace reads (`package.json`, `bun.lock`, `bunfig.toml`, `.nvmrc`, `tsconfig*.json`, `biome.json`,
-`biome.full.json`, `.github/`, `packages/`, `tools/`, `patches/`, `vendor/`) runs every lane. `code` runs for a
+`biome.full.json`, `.github/`, `packages/`, `tools/`, `patches/`, `vendor/`) runs every lane except `browser`,
+`provider`, `remote` and `schema`. Those run only for the paths in the table, `bun.lock`, `patches/`, `.nvmrc`,
+`bunfig.toml`, `ci.yml` and `setup-bun`. `bun run check:ci-lanes` (CI job Check) bundles the tests of `browser`,
+`provider` and `remote`, and names each file that they load and the pattern of the lane does not have. Add these
+files to the pattern. The step has `continue-on-error`, because an import that merged before can make the
+check fail on a pull request that did not change it, and on `main` it would stop the Cloudflare deployment.
+Until the pattern has the file, a pull request that changes only that file skips the test, and the push to
+`main` runs it. The check does not see files that a test reads by path, so add those by hand. It ignores
+translation files. `code` runs for a
 mobile-only pull request: the desktop test run holds a mobile test, and lint and knip cover every
 workspace. The API Worker bundles the
 renderer preview and web client and imports `apps/site-router/src`, so `api` reads them. A push to
@@ -230,7 +244,7 @@ renderer preview and web client and imports `apps/site-router/src`, so `api` rea
 
 `All required checks pass` needs every other check job and fails when one of them failed or was
 cancelled; a skipped lane counts as a pass. Add a new lane to its `needs` list. Branch protection on
-`main` requires only `Check`, not this job. A skipped required check counts as passed, so `Check`
+`main` requires `Check` and this job. A skipped required check counts as passed, so `Check`
 runs when `detect` did not succeed, and skips only when `detect` found no code change and no Markdown
 change. A Markdown-only change runs only its link check. The list of
 changed paths uses `git diff --no-renames`: a moved file then lists its old path as well, so a move
@@ -292,7 +306,12 @@ first if it is old: an old base selects tests for changes that are already on `m
 `bun run test:related -- <source>...` is `vitest related --run --maxWorkers=1`. It runs the test
 files that import the named source files, with no Git query.
 
-A change to `vitest.config.ts`, a setup file or `package.json` selects no test. The root config
+On a pull request, CI job Tests (desktop) runs `vitest run --changed HEAD^1`, where `HEAD^1` is the base
+branch. Then it runs four test files that read the repository by path, because the import graph does not
+show what they read: add a new test of that type to the list in `ci.yml`. In CI, a change to a file of
+`FULL_RUN_INPUTS` in `vitest.config.ts` runs every test file. A push to `main` always runs every test file.
+
+Locally, a change to `vitest.config.ts`, a setup file or `package.json` selects no test. The root config
 sets `forceRerunTriggers: []`. The Vitest default (`**/package.json/**`,
 `**/{vitest,vite}.config.*/**`) selects every test for such a change, but only when the checkout
 path has no dot directory: `**` does not match a dot directory such as `.t3` or `.claude`. A full

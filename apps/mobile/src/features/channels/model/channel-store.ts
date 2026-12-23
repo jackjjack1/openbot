@@ -473,6 +473,7 @@ export class MobileChannelStore {
             const page = await this.latestPage(serverId, id);
             if (!entry.valid || !this.active) return;
             if (writes !== entry.writes) {
+              if (entry.observed.has(id)) entry.readChannels.add(id);
               entry.dirty = true;
               return;
             }

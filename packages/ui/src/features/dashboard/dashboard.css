@@ -1847,3 +1847,7 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
 }
+
+.dashboard-doc-markdown .markdown-action[aria-pressed="false"] > svg {
+  visibility: hidden;
+}

@@ -483,6 +483,20 @@ export function BarChart(props: BarChartProps) {
   const dotRadius = (band: number) => (band === activeBand() ? LOLLIPOP_ACTIVE_RADIUS : LOLLIPOP_RADIUS);
   const skeletonKind = () => (horizontal() ? "bars-horizontal" : "bars-vertical");
 
+  const pointerPosition = (event: PointerEvent & { currentTarget: HTMLDivElement }) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const frame = layout();
+    return {
+      band: nearestIndex(frame.centers, frame.horizontal ? y : x),
+      offset: frame.horizontal ? x : y,
+    };
+  };
+
+  const overBar = (target: EventTarget | null) =>
+    target instanceof Element && target.closest(".openbot-chart-bar, .openbot-chart-lollipop") !== null;
+
   return (
     <figure class="openbot-chart" aria-busy={ariaFlag(props.loading === true)}>
       <ChartHeader legend={!props.intervals && showLegend(props)} series={series} />
@@ -493,15 +507,14 @@ export function BarChart(props: BarChartProps) {
         role="img"
         aria-label={props.title}
         tabindex="0"
+        onPointerDown={(event) => {
+          if (event.button !== 0 || event.pointerType === "touch" || overBar(event.target)) return;
+          hover.dismiss(pointerPosition(event).band);
+        }}
         onPointerMove={(event) => {
-          const bounds = event.currentTarget.getBoundingClientRect();
-          const pointerX = event.clientX - bounds.left;
-          const pointerY = event.clientY - bounds.top;
-          const frame = layout();
-          hover.select(
-            nearestIndex(frame.centers, frame.horizontal ? pointerY : pointerX),
-            frame.horizontal ? pointerX : pointerY,
-          );
+          const { band, offset } = pointerPosition(event);
+          if (hover.isDismissed(band) && !overBar(event.target)) return;
+          hover.select(band, offset);
         }}
         onPointerLeave={() => hover.clear()}
         onBlur={() => hover.clear()}

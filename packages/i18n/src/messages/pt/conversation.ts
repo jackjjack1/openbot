@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Enviar a mensagem direta",
   "conversation.header.settings": "Abrir configurações do agente",
   "conversation.header.mainChat": "Abrir o chat principal",
+  "conversation.newChat.mainChatStarted": "Novo chat iniciado no chat principal. Esta thread paralela não mudou.",
   "conversation.header.resumeRemote": "Retomar o controle remoto",
   "conversation.header.openRemote": "Abrir o controle remoto",
   "conversation.header.publish": "Publicar o agente",
@@ -51,6 +52,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Os modelos ficam disponíveis depois que a CLI de um agente se conecta.",
   "conversation.header.modelNextTurn": "Após este turno",
   "conversation.header.modelNextTurnDetail": "{running} termina este turno. {next} começa no próximo.",
+  "conversation.header.modelAfterThreads": "Após as threads laterais",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} começa quando as threads laterais terminarem. Até lá, as novas mensagens aguardam.",
+  "conversation.header.modelKeepRunning": "Manter {running}",
   "conversation.sidePanel.label": "Painel lateral",
   "conversation.sidePanel.open": "Abrir painel lateral",
   "conversation.sidePanel.close": "Fechar painel lateral",

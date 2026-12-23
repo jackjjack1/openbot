@@ -1,5 +1,6 @@
 import type { DiscordDelivery } from "./discord-api";
 import type { GitHubDeliveryStatus } from "./github-route";
+import type { McpRelayHostStatus } from "./mcp-relay";
 import type { TelegramCallFailure, TelegramCallMethod, TelegramCallParams, TelegramCallResult } from "./telegram-route";
 import type { RemoteClientRole } from "./ticket";
 import type { WatchRelayHostStatus } from "./watch-relay";
@@ -117,6 +118,7 @@ export type SignalClientMessage =
       queueKey?: string;
       webhookFormats?: string[];
       watchRelay?: boolean;
+      mcpRelay?: boolean;
       goAway?: boolean;
       resumeFrom?: string;
       ingressResume?: boolean;
@@ -166,6 +168,14 @@ export type SignalClientMessage =
       requestId: string;
       status: WatchRelayHostStatus;
       sealed?: string;
+    }
+  | {
+      type: "mcp-delivery-result";
+      version: SignalProtocolVersion;
+      requestId: string;
+      status: McpRelayHostStatus;
+      bodyBase64?: string;
+      more?: boolean;
     }
   | { type: "team-relay-request"; version: SignalProtocolVersion; connectionId: string }
   | SignalRelayMessage;
@@ -246,6 +256,14 @@ export type SignalServerMessage =
       ts: number;
       proof: string;
       sealed: string;
+    }
+  | {
+      type: "mcp-delivery";
+      version: SignalProtocolVersion;
+      requestId: string;
+      routeId: string;
+      token: string;
+      bodyBase64: string;
     }
   | {
       type: "webhook-delivery";

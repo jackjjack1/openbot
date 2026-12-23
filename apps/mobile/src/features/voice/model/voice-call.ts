@@ -15,7 +15,12 @@ export interface VoiceCallTarget {
   id: string;
 }
 
+export interface VoiceCallOwner {
+  canResume: () => boolean;
+}
+
 export interface VoiceCallRequest {
+  owner?: VoiceCallOwner;
   id: string;
   key: string;
   target: VoiceCallTarget;
@@ -52,7 +57,7 @@ export const useVoiceCall = create<VoiceCallState>(() => ({ request: null, live:
 
 let sequence = 0;
 
-export function beginVoiceCall(target: VoiceCallTarget, mode: VoiceCallMode): void {
+export function beginVoiceCall(target: VoiceCallTarget, mode: VoiceCallMode, owner?: VoiceCallOwner): void {
   const running = useVoiceCall.getState().live;
   if (running?.open && !running.exit) running.end();
   sequence += 1;
@@ -64,6 +69,7 @@ export function beginVoiceCall(target: VoiceCallTarget, mode: VoiceCallMode): vo
       target: { kind: target.kind, serverId: target.serverId, id: target.id },
       mode,
       startedAt,
+      ...(owner ? { owner } : {}),
     },
     live: null,
     display: null,

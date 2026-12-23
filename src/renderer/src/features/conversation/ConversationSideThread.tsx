@@ -22,6 +22,7 @@ import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { remoteAgentError } from "../agents/agent-error-text";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { useThreadVisualReplyCard } from "./ChatVisualReply";
+import { answerShownApproval, useCardPaymentApproval } from "./card-payment-approval";
 import { latestVisibleAgentMessageId } from "./conversation-read-state";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
@@ -76,6 +77,10 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
     taskId === undefined ? undefined : view.backgroundWorkSince?.(taskId);
   const { t, errorMessage } = useText();
   const { card: nearPaymentCard } = useNearPaymentApproval(() => nearWalletApi(view.server, view.runtime));
+  const { card: cardPaymentCard } = useCardPaymentApproval(
+    () => view.server,
+    () => view.runtime,
+  );
   const readingPlaces = createMemo(() => threadReadingPlaces(view.server?.id ?? LOCAL_SERVER_ID));
   const failureToast = (fallback: AppTextKey) => ({
     onError: (error: unknown) => {
@@ -294,8 +299,8 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             onSend={(text) => sendSide(current().thread, text)}
             onStop={() => current().thread.onStop()}
             onOpenLink={(url) => void openExternalMessageUrl(url, { fromThread: true })}
-            onOpenFile={(kind, agentId, path, asWritten) =>
-              fromThread(() => openThreadFile(kind, agentId, path, asWritten))
+            onOpenFile={(kind, agentId, path, asWritten, cutPath) =>
+              fromThread(() => openThreadFile(kind, agentId, path, asWritten, cutPath))
             }
             onSelectAgent={view.onSelectAgent}
             onOpenWaitingAgent={openWaitingAgent}
@@ -309,13 +314,15 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             onRespondApproval={(decision) =>
               current().thread.onRespondApproval(decision, failureToast("prompt.approval.answerFailed"))
             }
-            approvalCard={(approval) =>
-              nearPaymentCard(
-                approval,
-                () => current().thread.onRespondApproval("accept", failureToast("prompt.approval.answerFailed")),
-                () => current().thread.onRespondApproval("decline", failureToast("prompt.approval.answerFailed")),
-              )
-            }
+            approvalCard={(approval) => {
+              const accept = () =>
+                answerShownApproval(approval, current().thread.approval, () =>
+                  current().thread.onRespondApproval("accept", failureToast("prompt.approval.answerFailed")),
+                );
+              const decline = () =>
+                current().thread.onRespondApproval("decline", failureToast("prompt.approval.answerFailed"));
+              return nearPaymentCard(approval, accept, decline) ?? cardPaymentCard(approval, accept, decline);
+            }}
             context={contextUsageView(current().thread.contextState)}
             onCompactContext={current().thread.onCompactContext}
             waitsForAnswer={waitsForAnswer()}

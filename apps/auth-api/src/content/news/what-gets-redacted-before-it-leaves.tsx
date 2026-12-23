@@ -20,9 +20,21 @@ export function WhatGetsRedactedBeforeItLeaves() {
 
       <h2>What analytics is allowed to know</h2>
       <p>
-        The website counts pages and link clicks. The app does not send your prompts, your files or your provider
-        traffic anywhere, and there is no path in it that would. Anything we cannot collect by accident is the sort of
-        thing we prefer not to have to promise.
+        The website counts pages and link clicks. The app also sends product analytics and error reports, such as which
+        features are used, turns and token counts. When <strong>Link analytics to my account</strong> is on, they are
+        linked to your account, and they include the domains of the websites that you and your agents open, the kinds of
+        tools that agents use and a daily summary of your setup. When it is off, basic events still go, with a random
+        install ID and no name, email or account.
+      </p>
+      <p>
+        The desktop app can also turn off all telemetry. In Settings, open General, hold Option (Alt on Windows and
+        Linux) and click <strong>Link analytics to my account</strong> to show the switch. It applies to that computer
+        only.
+      </p>
+      <p>
+        Analytics does not get your prompts, your files or your provider traffic. Requests still go to the provider you
+        connect, and an image or video request with OpenBot credits goes through OpenBot. Anything we cannot collect by
+        accident is the sort of thing we prefer not to have to promise.
       </p>
 
       <h2>Read it for yourself</h2>

@@ -7,7 +7,7 @@ description: Keep structured information in the shared database that every OpenB
 
 Keep anything you will later look up, update, or count in a table, not in a JSON or CSV file. A file forces you to read and rewrite the whole thing to change one row, and it loses data when two turns write at once.
 
-There is one shared database and many tables in it. Every OpenBot agent reads and writes the same tables, and because they live together you can join them. You can change the rows of any table. You can drop or alter only a table you created.
+There is one shared database and many tables in it. Every OpenBot agent reads and writes the same tables, and because they live together you can join them. You can change the rows of any table. You can drop or alter only a table you created, or a table whose owner was deleted (`ownerDeleted` is true in `list_tables`). Other agents can still use that table, so drop or alter it only when the user asks.
 
 ## Order of work
 

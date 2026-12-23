@@ -1,6 +1,7 @@
 import type { ChannelDraft } from "@openbot/contracts/ipc";
 import { Alert, AlertDescription, ArrowLeft, Button, Checkbox, Field, Input, Search } from "@openbot/ui";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
+import { agentTint } from "@openbot/ui/features/agents/agent-tint";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createStore, For, Show } from "solid-js";
@@ -154,6 +155,7 @@ export function NewChannelScreen(props: {
               <Checkbox
                 id={`ext-channel-member-${agent.id}`}
                 checked={form.draft.members.some((member) => member.agentId === agent.id)}
+                tint={agentTint(avatarAgent(agent, props.workspace.state))}
                 onChange={(event) => toggle(agent.id, event.currentTarget.checked)}
               />
               <AgentAvatar agent={avatarAgent(agent, props.workspace.state)} motion="idle" class="ext-form-face" />

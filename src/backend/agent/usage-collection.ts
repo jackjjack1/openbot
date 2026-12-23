@@ -36,22 +36,12 @@ export function collectProviderUsage(
   if (method !== "thread/tokenUsage/updated" && method !== "openbot/usage") return;
   const turnId = getString(params, "turnId") ?? "baseline";
   if (session.provider === "codex") {
-    const tokenUsage = getRecord(params, "tokenUsage");
-    const tokens = codexTokens(getRecord(tokenUsage, "total"));
-    if (!tokens) return;
-    const last = codexTokens(getRecord(tokenUsage, "last"));
-    const previousTokens = last && before(tokens, last);
-    usage.record({
+    recordCodexTokens(usage, params, {
       agentId: agent.id,
       sessionId: session.id,
       turnId,
-      provider: session.provider,
-      model: usage.turnModel(agent.id, session.id, turnId) ?? agent.model,
+      model: () => usage.turnModel(agent.id, session.id, turnId) ?? agent.model,
       counterId: `${session.id}:codex:cache-writes`,
-      previousTokens,
-      lastRequestInputTokens: last && sum(last),
-      tokens,
-      baseline: turnId === "baseline" || !previousTokens,
     });
     return;
   }
@@ -60,6 +50,8 @@ export function collectProviderUsage(
     const counterId = getString(params, "counterId");
     if (!models || !counterId) return;
     const turnModels = getRecord(params, "turnModelUsage");
+    const restarted = isDynamicRecord(params) ? params.restartedModels : null;
+    const restartedModels = Array.isArray(restarted) ? restarted : [];
     for (const [model, value] of Object.entries(models)) {
       if (!isDynamicRecord(value) || !isAgentModel(model)) continue;
       const turnModel = turnModels && claudeTurnModel(turnModels, models, model);
@@ -77,6 +69,8 @@ export function collectProviderUsage(
         model,
         counterId: `${session.id}:${counterId}:${model}`,
         previousTokens: turnModels && earlier(tokens, claudeTurnTokens(turnModel ?? null)),
+        processTotals: true,
+        restartedTotals: restartedModels.includes(model),
         requestTokens: Array.isArray(turnModel?.requests)
           ? turnModel.requests.filter(isDynamicRecord).map(claudeRequestTokens)
           : null,
@@ -209,6 +203,58 @@ function recordAntigravitySubagents(
   }
 }
 
+export function collectCodexChildUsage(
+  usage: AgentUsage,
+  agent: Pick<AgentSummary, "id" | "model">,
+  session: Pick<ProviderSession, "id" | "provider">,
+  child: { threadId: string; turnId: string; model: string | null; spawned: boolean },
+  params: unknown,
+): void {
+  if (session.provider !== "codex") return;
+  recordCodexTokens(usage, params, {
+    agentId: agent.id,
+    sessionId: session.id,
+    turnId: child.turnId,
+    model: () =>
+      isAgentModel(child.model) ? child.model : (usage.turnModel(agent.id, session.id, child.turnId) ?? agent.model),
+    counterId: `${session.id}:codex:subagent:${child.threadId}`,
+    startsAtZero: child.spawned,
+  });
+}
+
+function recordCodexTokens(
+  usage: AgentUsage,
+  params: unknown,
+  target: {
+    agentId: string;
+    sessionId: string;
+    turnId: string;
+    model: () => string;
+    counterId: string;
+    startsAtZero?: boolean;
+  },
+): void {
+  const tokenUsage = getRecord(params, "tokenUsage");
+  const tokens = codexTokens(getRecord(tokenUsage, "total"));
+  if (!tokens) return;
+  const last = codexTokens(getRecord(tokenUsage, "last"));
+  const previousTokens = target.startsAtZero
+    ? { uncachedInput: 0, cachedInput: 0, cacheCreation: 0, output: 0 }
+    : last && before(tokens, last);
+  usage.record({
+    agentId: target.agentId,
+    sessionId: target.sessionId,
+    turnId: target.turnId,
+    provider: "codex",
+    model: target.model(),
+    counterId: target.counterId,
+    previousTokens,
+    lastRequestInputTokens: last && sum(last),
+    tokens,
+    baseline: target.turnId === "baseline" || !previousTokens,
+  });
+}
+
 export function workflowUsageObserver(
   usage: AgentUsage,
   provider: ProviderSession["provider"],
@@ -231,6 +277,7 @@ export function sideSessionUsageObserver(
     | "assistance-investigation"
     | "follow-up"
     | "finish-check"
+    | "routine-report-check"
     | "web-search"
     | "voice-summary"
     | "thread-title"

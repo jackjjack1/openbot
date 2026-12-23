@@ -69,6 +69,8 @@ export const messages = {
   "import.review.selected": "เลือกแล้ว {selected} จาก {total}",
   "import.review.importItem": "นำเข้า {name}",
   "import.review.importing": "กำลังนำเข้า…",
+  "import.review.waitForResult":
+    "เอเจนต์อาจปรากฏก่อนที่ OpenBot จะนำเข้าไฟล์ สกิล ความจำ และช่องเสร็จ โปรดรอผลและอย่าเริ่มนำเข้าอีกครั้ง",
   "import.review.channelNeedsMember": "เลือกเอเจนต์ของช่องนี้อย่างน้อยหนึ่งตัวเพื่อนำเข้าช่อง",
   "import.review.channelWithout": "นำเข้าโดยไม่มี {names}",
   "import.review.nameExists": "มีเอเจนต์ชื่อ {name} อยู่แล้ว การนำเข้าจะเพิ่มอีกตัวหนึ่ง",
@@ -97,6 +99,7 @@ export const messages = {
   "import.source.grokNote": "อยู่บนคลาวด์ เอเจนต์ส่งออกที่นั่นจะสร้างไฟล์ .zip",
   "import.source.transfer": "คอมพิวเตอร์ OpenBot เครื่องอื่น",
   "import.source.transferNote": "ใช้การโอนย้ายเพื่อย้ายเอเจนต์และการตั้งค่าไปพร้อมกัน",
+  "import.hermes.waitForResult": "เอเจนต์อาจปรากฏก่อนที่ OpenBot จะนำเข้าสกิลและความจำเสร็จ โปรดรอผลและอย่าเริ่มนำเข้าอีกครั้ง",
   "import.hermes.reading": "กำลังอ่านโปรไฟล์ Hermes…",
   "import.hermes.readFailed": "ไม่สามารถอ่านโฟลเดอร์ Hermes ได้",
   "import.hermes.notFound": "ไม่มีโปรไฟล์ Hermes บนคอมพิวเตอร์เครื่องนี้",

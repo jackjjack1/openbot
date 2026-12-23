@@ -103,6 +103,8 @@ export const messages = {
   "mcp.panel.notTested": "아직 테스트하지 않았어요.",
   "mcp.panel.signIn": "로그인",
   "mcp.panel.signOut": "로그아웃",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot이 이미 {name}에 로그인되어 있어요. 다시 로그인하려면 “로그아웃”을 선택한 다음 “로그인”을 선택하세요.",
   "mcp.panel.cancelSignIn": "로그인 취소",
   "mcp.panel.useAddress": "이 주소 사용",
   "mcp.panel.signInTo": "{name}에 로그인",
@@ -113,6 +115,7 @@ export const messages = {
   "mcp.panel.signInWaitingOn": {
     other: "{host}에서 로그인 페이지를 여는 중이에요. OpenBot은 {count}분 후 대기를 중지해요.",
   },
+  "mcp.panel.addSignInApp": "로그인 앱 추가",
   "mcp.panel.appTitle": "로그인 앱",
   "mcp.panel.appDescription":
     "서버 제공자에 직접 등록한 OAuth 앱을 사용하세요. 서버가 OpenBot을 직접 등록할 수 없을 때 OpenBot이 이 앱을 사용해요. 비워 두면 OpenBot이 등록해요.",
@@ -153,4 +156,22 @@ export const messages = {
   "mcp.signIn.relaySend": "보내기",
   "mcp.panel.callbackUrlRelayed":
     "로그인 페이지는 브라우저에서 열리고, 컴퓨터의 OpenBot이 로그인 정보를 {host}로 보내요. 이 URL을 그대로 앱의 허용된 리디렉션 URL에 추가하세요.",
+  "mcp.installLink.title": "링크로 MCP 서버 추가",
+  "mcp.installLink.refusedTitle": "OpenBot이 이 MCP 링크를 사용할 수 없습니다",
+  "mcp.installLink.description":
+    "OpenBot 외부의 앱이 이 링크를 보냈습니다. OpenBot이 양식을 채웁니다. 값을 확인하고 저장을 선택하기 전까지는 아무것도 저장하지 않습니다.",
+  "mcp.installLink.noServer":
+    "내 OpenBot 서버에서 MCP 서버를 추가할 수 없습니다. 서버 관리자에게 접근 권한을 요청하세요.",
+  "mcp.installLink.server": "추가할 서버",
+  "mcp.installLink.noticeTitle": "이 값은 링크에서 왔습니다",
+  "mcp.installLink.notice":
+    "OpenBot 외부의 앱이 이 이름과 주소를 보냈습니다. 저장하기 전에 확인하세요. 신뢰하는 서버만 추가하세요.",
+  "mcp.installLink.refused.config": "링크가 손상되었거나 불완전합니다.",
+  "mcp.installLink.refused.name": "링크의 이름이 없거나 너무 길거나 OpenBot이 이미 사용 중입니다.",
+  "mcp.installLink.refused.stdio":
+    "이 링크는 OpenBot에 명령 실행을 요청합니다. OpenBot은 링크로 HTTP MCP 서버만 추가합니다.",
+  "mcp.installLink.refused.transport": "이 서버는 SSE를 사용합니다. OpenBot은 Streamable HTTP MCP 서버에만 연결합니다.",
+  "mcp.installLink.refused.credentials":
+    "링크에 헤더나 환경 변수가 있습니다. OpenBot은 링크에서 키를 받지 않습니다. 서버는 로그인을 사용해야 합니다.",
+  "mcp.installLink.refused.url": "링크의 서버 주소가 올바른 http 또는 https 주소가 아닙니다.",
 } as const satisfies PartialTranslation<typeof source>;

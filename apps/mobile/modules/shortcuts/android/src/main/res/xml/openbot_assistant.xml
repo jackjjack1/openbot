@@ -1,0 +1,5 @@
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:sessionService="run.openbot.shortcuts.AssistantSessionService"
+  android:recognitionService="run.openbot.shortcuts.AssistantRecognitionService"
+  android:supportsAssist="true"
+  android:supportsLaunchVoiceAssistFromKeyguard="false" />

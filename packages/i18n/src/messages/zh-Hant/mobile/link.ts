@@ -46,4 +46,22 @@ export const messages = {
   "mobile.link.template.error.title": "無法載入智慧體",
   "mobile.link.template.error.loadFailed": "無法讀取共享智慧體。請重試。",
   "mobile.link.template.error.unsupported": "此伺服器無法新增共享智慧體。請在執行該伺服器的電腦上更新 OpenBot。",
+  "mobile.link.mcpInstall.signInTitle": "登入以新增此 MCP 伺服器",
+  "mobile.link.mcpInstall.signInDescription": "在電腦上的 OpenBot 中掃描QR 碼。然後你可以在新增前檢視此 MCP 伺服器。",
+  "mobile.link.mcpInstall.description": "一個外部連結請求新增位於 {url} 的 MCP 伺服器 {name}。",
+  "mobile.link.mcpInstall.notSaved":
+    "在你檢查詳細資訊並在下一頁點按「新增」之前，OpenBot 不會儲存任何內容。僅在你信任此連結時繼續。",
+  "mobile.link.mcpInstall.server.title": "新增到伺服器",
+  "mobile.link.mcpInstall.server.footer": "僅列出你可以管理 MCP 伺服器的伺服器。",
+  "mobile.link.mcpInstall.server.none":
+    "你無法在自己的伺服器上新增 MCP 伺服器。請聯絡所有者或管理員，或在伺服器上更新 OpenBot。",
+  "mobile.link.mcpInstall.refused.title": "無法新增此 MCP 伺服器",
+  "mobile.link.mcpInstall.refused.config": "此連結已損壞，或格式無法被 OpenBot 讀取。",
+  "mobile.link.mcpInstall.refused.name": "此連結沒有有效的伺服器名稱。",
+  "mobile.link.mcpInstall.refused.stdio":
+    "此連結請求執行命令。連結只能新增遠端（HTTP）MCP 伺服器。要新增命令，請在伺服器設定中手動新增伺服器。",
+  "mobile.link.mcpInstall.refused.transport": "此連結使用 SSE 傳輸。連結只能新增使用 Streamable HTTP 的 MCP 伺服器。",
+  "mobile.link.mcpInstall.refused.credentials":
+    "此連結包含標頭或環境值，例如金鑰。OpenBot 不會從連結中讀取它們。請手動新增伺服器。",
+  "mobile.link.mcpInstall.refused.url": "此連結沒有有效的 http 或 https 伺服器地址。",
 } as const satisfies PartialTranslation<typeof source>;

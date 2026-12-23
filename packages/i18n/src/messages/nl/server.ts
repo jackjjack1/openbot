@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Verzoeken en antwoorden gaan via OpenBot. OpenBot slaat ze niet op.",
   "server.connection.planEnded": "Het abonnement voor {name} is beëindigd",
   "server.connection.wakeFailed": "Kan {name} niet starten",
   "server.connection.startTimeout": "{name} is niet op tijd gestart",
@@ -542,9 +543,11 @@ export const messages = {
     "Verwijder deze server uit de accountservice voor alle leden. Gebruik dit als de computer ervan niet meer beschikbaar is.",
   "server.settings.removeConfirmTitle": "{name} verwijderen?",
   "server.settings.removeConfirmDescription":
-    "Hiermee verwijder je de server uit de accountservice voor alle leden en stopt de externe toegang. Bestanden en chats op de computer ervan blijven intact. Registreer hem vanaf die computer om hem weer te gebruiken.",
+    "Hiermee verwijder je de server uit je account op al je apparaten en voor alle leden, en stopt de externe toegang. Bestanden en chats op de computer ervan blijven intact. Zet Publiceer deze server aan in Serverinstellingen > Leden in de OpenBot-app op die computer om hem weer te gebruiken. Heeft die computer geen OpenBot-venster, voer daar dan openbot mobile-connect uit. Andere leden hebben een nieuwe uitnodiging nodig.",
   "server.settings.removing": "Verwijderen…",
   "server.settings.removedTitle": "{name} verwijderd",
+  "server.settings.removedDescription":
+    "Zet Publiceer deze server aan in Serverinstellingen > Leden in de OpenBot-app op de computer ervan om hem weer te gebruiken. Heeft die computer geen OpenBot-venster, voer daar dan openbot mobile-connect uit.",
   "server.settings.leaveTitle": "Server verlaten",
   "server.settings.leaveDescription":
     "Verwijder deze server uit je serverlijst. De server en zijn andere leden blijven.",

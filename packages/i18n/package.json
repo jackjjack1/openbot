@@ -6,11 +6,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./app-catalogs": "./src/app-catalogs.ts",
+    "./feedback-card": "./src/feedback-card.ts",
     "./format": "./src/format.ts",
     "./languages": "./src/languages.ts",
     "./locale": "./src/locale.ts",
     "./message": "./src/message.ts",
     "./mobile": "./src/mobile.ts",
+    "./setting-names": "./src/setting-names.ts",
     "./source": "./src/source-text.ts",
     "./source-account": "./src/source-account.ts",
     "./source-english": "./src/source-english.ts"

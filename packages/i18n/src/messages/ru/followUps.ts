@@ -10,7 +10,6 @@ export const messages = {
   "followUps.following": "Открытые",
   "followUps.history": "История",
   "followUps.data": "Данные проактивности",
-  "followUps.how": "Как работает проактивность",
   "followUps.topicSettings": "Темы",
   "followUps.topics": "Выберите темы, к которым агенты могут возвращаться на всех ваших серверах.",
   "followUps.silent": "Агенты сохраняют задачи без уведомлений.",

@@ -718,3 +718,7 @@
   flex-wrap: wrap;
   margin-top: var(--openbot-space-2);
 }
+
+.server-license-user-dialog .ui-confirm-dialog-actions {
+  flex-wrap: wrap;
+}

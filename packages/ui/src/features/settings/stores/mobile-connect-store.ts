@@ -15,7 +15,7 @@ const MOBILE_CONNECT_PENDING_REFRESH_INTERVAL_MS = 5_000;
 
 interface MobileConnectStoreProps {
   open: boolean;
-  onCreateMobileConnect?: () => Promise<MobileConnectTicket>;
+  onCreateMobileConnect?: () => Promise<MobileConnectTicket | null>;
   onCancelMobileConnect?: () => Promise<void>;
   onGetMobileConnectLink?: () => Promise<MobileConnectLink | null>;
   onCreateMobileConnectLink?: () => Promise<MobileConnectLink>;
@@ -25,6 +25,10 @@ interface MobileConnectStoreProps {
   onGetRemoteNetworkRoute?: () => Promise<RemoteNetworkRouteState>;
   onSetRemoteNetworkRoute?: (route: RemoteNetworkRoute) => Promise<RemoteNetworkRouteState>;
 }
+
+export type MobileConnectActions = Required<
+  Pick<MobileConnectStoreProps, "onCreateMobileConnect" | "onCancelMobileConnect" | "onListMobileConnectedDevices">
+>;
 
 interface MobileConnectSession {
   collapsing: boolean;
@@ -224,6 +228,10 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
     Math.max(0, Math.ceil(((panels.connect.session?.ticket.expiresAt ?? 0) - now()) / 1_000)),
   );
   const expired = () => Boolean(panels.connect.session && secondsRemaining() === 0);
+  const ticketActive = () => {
+    const session = panels.connect.session;
+    return Boolean(session?.startedAt != null && !session.collapsing && !session.successDeviceName && !expired());
+  };
   const expiryLabel = () => {
     const seconds = secondsRemaining();
     const minutes = Math.floor(seconds / 60);
@@ -241,7 +249,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
   );
 
   async function createTicket(): Promise<void> {
-    if (panels.connect.busy || !props.onCreateMobileConnect) return;
+    if (panels.connect.busy || panels.connect.cancelling || !props.onCreateMobileConnect) return;
     clearFeedbackTimers();
     setPanels((state) => {
       state.connect.busy = true;
@@ -263,6 +271,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       }
       baselineSessionIds = new Set(baselineDevices.map((device) => device.sessionId));
       const ticket = await props.onCreateMobileConnect();
+      if (!ticket) return;
       const issuedAt = Date.now();
       setPanels((state) => {
         state.connect.session = { collapsing: false, startedAt: issuedAt, successDeviceName: null, ticket };
@@ -598,6 +607,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
     linkedPhoneCount: () => panels.devices.devices.filter(usesCurrentLink).length,
     toggleLinkRevealed: () => (panels.link.revealed ? hideLink() : showLink()),
     state: panels,
+    ticketActive,
   };
 }
 

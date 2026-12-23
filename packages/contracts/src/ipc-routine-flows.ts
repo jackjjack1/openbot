@@ -87,14 +87,6 @@ export interface StopRoutineFlowRunInput {
 
 export const ROUTINE_FLOW_MAX_COORDINATE = 1_000_000;
 
-export function routineFlowAgentKey(agentId: string): string {
-  return `agent:${agentId}`;
-}
-
-export function routineFlowRoutineKey(routineId: string): string {
-  return `routine:${routineId}`;
-}
-
 export function isRoutineFlowNodeKey(value: unknown): value is string {
   if (!isString(value)) return false;
   const [kind, id, ...rest] = value.split(":");

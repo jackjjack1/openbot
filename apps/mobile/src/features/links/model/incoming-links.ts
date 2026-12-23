@@ -5,6 +5,11 @@ import {
 } from "@openbot/contracts/agent-template-links";
 import { createWebAppEmailUrl, parseOpenBotEmailUrl } from "@openbot/contracts/email-links";
 import { parseInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-links";
+import {
+  type McpInstallRequest,
+  OPENBOT_MCP_INSTALL_PATH,
+  parseMcpInstallUrl,
+} from "@openbot/contracts/mcp-install-links";
 import { parseMobileConnectUrl } from "@openbot/contracts/mobile-connect";
 import { createPluginShareUrl, parsePluginUrl } from "@openbot/contracts/plugin-links";
 
@@ -14,6 +19,7 @@ export type IncomingLink =
   | { kind: "plugin"; url: string }
   | { kind: "template"; url: string; templateId: string }
   | { kind: "email"; url: string }
+  | { kind: "mcpInstall"; url: string; request: McpInstallRequest }
   | { kind: "invalid" };
 
 function parseIncomingLink(value: string): IncomingLink {
@@ -24,6 +30,8 @@ function parseIncomingLink(value: string): IncomingLink {
     const templateId = parseAgentTemplateUrl(value);
     return { kind: "template", url: createAgentTemplateShareUrl(templateId), templateId };
   } catch {}
+  const mcpInstall = parseMcpInstallUrl(value);
+  if (mcpInstall) return { kind: "mcpInstall", url: value, request: mcpInstall };
   try {
     const url = new URL(value);
     const pairing = parseMobileConnectUrl(value);
@@ -77,7 +85,14 @@ export function forgetIncomingLink(id: string | undefined): void {
 }
 
 export function pendingSignInLinkId(): string | undefined {
-  return [...requests].reverse().find(([, link]) => link.kind === "invite" || link.kind === "template")?.[0];
+  return [...requests]
+    .reverse()
+    .find(
+      ([, link]) =>
+        link.kind === "invite" ||
+        link.kind === "template" ||
+        (link.kind === "mcpInstall" && link.request.status === "ready"),
+    )?.[0];
 }
 
 export function redirectIncomingLink(path: string, initial: boolean): string | null {
@@ -87,6 +102,7 @@ export function redirectIncomingLink(path: string, initial: boolean): string | n
     const url = new URL(path, "https://openbot.run");
     if (
       url.pathname !== "/join" &&
+      url.pathname !== OPENBOT_MCP_INSTALL_PATH &&
       !url.pathname.startsWith("/plugins/") &&
       !url.pathname.startsWith(OPENBOT_AGENT_TEMPLATE_PATH_PREFIX)
     )

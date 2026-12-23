@@ -1,5 +1,6 @@
 import { isDynamicRecord } from "../runtime-values";
 import { TEAM_API_ROUTES } from "../team-api-routes";
+import { decodeAgentQuietStart } from "./agent-quiet-start-v1";
 import { decodeApprovalAnswerScope } from "./approval-request-scope-v1";
 import { withQueueResponseWelcome } from "./queue-welcome-v1";
 import {
@@ -32,9 +33,9 @@ export function encodeTeamProtocolV10WebRtcHttpRequest(
   options: RequestOptions = {},
 ) {
   const encoded = encodeTeamProtocolV9WebRtcHttpRequest(method, path, value, options);
-  const scope = decodeApprovalAnswerScope(method, path, value);
-  if (!scope.scope || !isDynamicRecord(encoded)) return encoded;
-  return decodeTeamProtocolV2Json({ ...encoded, ...scope });
+  const added = { ...decodeApprovalAnswerScope(method, path, value), ...decodeAgentQuietStart(method, path, value) };
+  if (!Object.keys(added).length || !isDynamicRecord(encoded)) return encoded;
+  return decodeTeamProtocolV2Json({ ...encoded, ...added });
 }
 
 export function decodeTeamProtocolV10WebRtcHttpRequest(
@@ -44,7 +45,7 @@ export function decodeTeamProtocolV10WebRtcHttpRequest(
   options: RequestOptions = {},
 ) {
   const decoded = decodeTeamProtocolV9WebRtcHttpRequest(method, path, value, options);
-  const scope = decodeApprovalAnswerScope(method, path, value);
-  if (!scope.scope || !isDynamicRecord(decoded)) return decoded;
-  return decodeTeamProtocolV2Json({ ...decoded, ...scope });
+  const added = { ...decodeApprovalAnswerScope(method, path, value), ...decodeAgentQuietStart(method, path, value) };
+  if (!Object.keys(added).length || !isDynamicRecord(decoded)) return decoded;
+  return decodeTeamProtocolV2Json({ ...decoded, ...added });
 }

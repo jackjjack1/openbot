@@ -18,6 +18,7 @@ import {
   type NotificationRules,
   type ServerNotificationLevel,
   type SpeechModelStatus,
+  type UpdateStatus,
   type VoiceLiveEvent,
   type VoiceModelStatus,
   type VoiceServerSettings,
@@ -714,8 +715,30 @@ export function createRendererForwarders({
     }
   }
 
-  function forwardUpdateStatus(status: import("@openbot/contracts/ipc").UpdateStatus): void {
-    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.update.event, status);
+  const missedUpdateStatuses = new WeakMap<BrowserWindow, UpdateStatus>();
+
+  function sendUpdateStatus(window: BrowserWindow, status: UpdateStatus): void {
+    if (sendToRenderer(window, IPC_ENDPOINTS.update.event, status)) {
+      missedUpdateStatuses.delete(window);
+      return;
+    }
+    if (window.isDestroyed() || window.webContents.isDestroyed() || !window.webContents.isLoadingMainFrame()) return;
+    const waiting = missedUpdateStatuses.has(window);
+    missedUpdateStatuses.set(window, status);
+    if (waiting) return;
+    window.webContents.once("did-stop-loading", () => {
+      const missed = missedUpdateStatuses.get(window);
+      missedUpdateStatuses.delete(window);
+      if (missed) sendUpdateStatus(window, missed);
+    });
+  }
+
+  function forwardUpdateStatus(status: UpdateStatus): void {
+    for (const window of appWindows()) sendUpdateStatus(window, status);
+  }
+
+  function forwardComputerUseState(state: import("@openbot/contracts/ipc").ComputerUseState): void {
+    for (const window of appWindows()) sendToRenderer(window, IPC_ENDPOINTS.computerUse.stateChanged, state);
   }
 
   function forwardUpdatePreference(preference: import("@openbot/contracts/ipc").UpdatePreference): void {
@@ -848,6 +871,13 @@ export function createRendererForwarders({
     for (const target of appWindows()) sendToRenderer(target, IPC_ENDPOINTS.instanceTransfer.uploadProgress, progress);
   }
 
+  function forwardInstanceTransferDownloadProgress(
+    progress: import("@openbot/contracts/ipc").InstanceTransferUploadProgress,
+  ): void {
+    for (const target of appWindows())
+      sendToRenderer(target, IPC_ENDPOINTS.instanceTransfer.downloadProgress, progress);
+  }
+
   function forwardOwnerTransfersChanged(): void {
     const window = getMainWindow();
     if (!window || window.isDestroyed()) return;
@@ -874,6 +904,7 @@ export function createRendererForwarders({
     forwardMachineAlert,
     forwardBrowserDisplayState,
     forwardUpdateStatus,
+    forwardComputerUseState,
     forwardUpdatePreference,
     forwardVoiceModelStatus,
     forwardVoiceStreamTranscript,
@@ -899,6 +930,7 @@ export function createRendererForwarders({
     forwardAttachmentDownload,
     forwardAttachmentImportProgress,
     forwardInstanceTransferUploadProgress,
+    forwardInstanceTransferDownloadProgress,
     forwardOwnerTransfersChanged,
     forwardExtensionSignInRequestsChanged,
   };

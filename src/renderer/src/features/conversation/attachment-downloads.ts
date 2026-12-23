@@ -66,30 +66,29 @@ export function createAttachmentDownloads<Target>(options: {
         draft[key] = { action, state: { phase: "downloading", received: 0, total: attachment.size } };
       });
     }
-    const request = calls
-      .open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) })
-      .then(
-        () => {
-          if (!shows) return;
+    const input = { attachmentId: attachment.id, action, name: attachment.name };
+    const request = calls.open({ ...input, ...(shows ? { size: attachment.size } : {}) }).then(
+      () => {
+        if (!shows) return;
+        setTracked((draft) => {
+          delete draft[key];
+        });
+      },
+      (error: unknown) => {
+        if (shows)
           setTracked((draft) => {
-            delete draft[key];
+            if (normalizeMessage(error) === NO_APP_OPENED_FILE) {
+              delete draft[key];
+              return;
+            }
+            const entry = draft[key];
+            if (entry) entry.state = { phase: "failed" };
+            else draft[key] = { action, state: { phase: "failed" } };
           });
-        },
-        (error: unknown) => {
-          if (shows)
-            setTracked((draft) => {
-              if (normalizeMessage(error) === NO_APP_OPENED_FILE) {
-                delete draft[key];
-                return;
-              }
-              const entry = draft[key];
-              if (entry) entry.state = { phase: "failed" };
-              else draft[key] = { action, state: { phase: "failed" } };
-            });
-          if (onError) onError(error);
-          else options.onError(error, target);
-        },
-      );
+        if (onError) onError(error);
+        else options.onError(error, target);
+      },
+    );
     if (!shows) return request;
     running.set(key, request);
     void request.then(() => {

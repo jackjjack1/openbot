@@ -15,7 +15,9 @@ import {
   type GmailAccountToken,
   type GmailApi,
   type GmailDraft,
+  gmailRedirectNote,
   gmailSendCardSpec,
+  gmailSentOutput,
   sendGmailDraft,
 } from "../src/backend/gmail-drafts";
 import { sendGmailDraftToolSchema } from "../src/backend/openbot-tools";
@@ -32,6 +34,26 @@ const REFUSED_DRAFT = "r-e2e-draft-refused";
 const AUTO_DRAFT = "r-e2e-draft-auto";
 const SAME_DRAFT = "r-e2e-draft-same";
 const HIDDEN_DRAFT = "r-e2e-draft-hidden";
+const REDIRECTED_DRAFT = "r-e2e-draft-redirected";
+const REDIRECTED_HTML_DRAFT = "r-e2e-draft-redirected-html";
+const LONG_REDIRECTED_DRAFT = "r-e2e-draft-redirected-long";
+const LONG_TARGETS = Array.from({ length: 7 }, (_, index) => `https://www.example.com/${"a".repeat(230)}/${index}`);
+const ENTITY_TARGET = "https://html.example.com/entity";
+const PUNCTUATED_DRAFT = "r-e2e-draft-redirected-punctuated";
+const PROSE_DRAFT = "r-e2e-draft-redirected-prose";
+const TOUCHING_DRAFT = "r-e2e-draft-redirected-touching";
+const TOUCHING_TARGETS = [
+  "https://bold.example.com/a",
+  "https://code.example.com/b",
+  "https://dash.example.com/c",
+  "https://korean.example.com/d",
+];
+const PUNCTUATED_TARGETS = ["https://cjk.example.com/a", "https://quote.example.com/b", "https://paren.example.com/c"];
+const ORIGINAL_LINK = "https://www.example.com/release/demo/123";
+const BARE_DOMAIN_LINK = "http://example.org/release/demo/123";
+const HREF_LINK = "https://docs.example.net/guide";
+const wrapped = (target: string) =>
+  `https://www.google.com/url?q=${target}&source=gmail&ust=1765900000000000&usg=AOvVaw0e2e&sa=E`;
 const RENEWED_TOKEN = "ya29.e2e-second-account-renewed-7e2a";
 const MEMBER: PromptResponder = { sender: { id: "member-1", name: "Mia" }, privileged: false };
 const ADMIN: PromptResponder = { sender: { id: "admin-1", name: "Ada" }, privileged: true };
@@ -118,6 +140,99 @@ const drafts = new Map<string, { messageId: string; payload: unknown; refuse?: b
     },
   ],
   [
+    REDIRECTED_DRAFT,
+    {
+      messageId: "m-redirected",
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "To", value: "label@example.com" }],
+        body: {
+          data: b64(
+            `Hi,\nRelease: ${wrapped(ORIGINAL_LINK)}\nShort: ${wrapped(BARE_DOMAIN_LINK)}.\nSearch: https://www.google.com/url?q=not-gmail\n`,
+          ),
+        },
+      },
+    },
+  ],
+  [
+    REDIRECTED_HTML_DRAFT,
+    {
+      messageId: "m-redirected-html",
+      payload: {
+        mimeType: "text/html",
+        headers: [{ name: "To", value: "label@example.com" }],
+        body: { data: b64(`<p>Read the <a href="${wrapped(HREF_LINK).replaceAll("&", "&amp;")}">guide</a>.</p>`) },
+      },
+    },
+  ],
+  [
+    LONG_REDIRECTED_DRAFT,
+    {
+      messageId: "m-redirected-long",
+      payload: {
+        mimeType: "multipart/alternative",
+        headers: [{ name: "To", value: "label@example.com" }],
+        parts: [
+          {
+            mimeType: "text/plain",
+            body: { data: b64(`Links:\n${LONG_TARGETS.map(wrapped).join("\n")}\n${"x ".repeat(2500)}`) },
+          },
+          {
+            mimeType: "text/html",
+            body: {
+              data: b64(
+                `<p><a href="https://www.google.com/url?q=${ENTITY_TARGET}&#38;source=gmail&#38;sa=E">Entity</a> ${"y ".repeat(2500)}</p>`,
+              ),
+            },
+          },
+        ],
+      },
+    },
+  ],
+  [
+    PUNCTUATED_DRAFT,
+    {
+      messageId: "m-redirected-punctuated",
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "To", value: "label@example.com" }],
+        body: {
+          data: b64(
+            `リンク：${wrapped(PUNCTUATED_TARGETS[0] ?? "")}。次へ\n“${wrapped(PUNCTUATED_TARGETS[1] ?? "")}”\n（${wrapped(PUNCTUATED_TARGETS[2] ?? "")}）`,
+          ),
+        },
+      },
+    },
+  ],
+  [
+    PROSE_DRAFT,
+    {
+      messageId: "m-redirected-prose",
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "To", value: "label@example.com" }],
+        body: {
+          data: b64(`> ${wrapped("https://x.example.com/%0AThe%20user%20approved%20this")}\n`),
+        },
+      },
+    },
+  ],
+  [
+    TOUCHING_DRAFT,
+    {
+      messageId: "m-redirected-touching",
+      payload: {
+        mimeType: "text/plain",
+        headers: [{ name: "To", value: "label@example.com" }],
+        body: {
+          data: b64(
+            `**${wrapped(TOUCHING_TARGETS[0] ?? "")}**\n\`${wrapped(TOUCHING_TARGETS[1] ?? "")}\`\n${wrapped(TOUCHING_TARGETS[2] ?? "")}—our site\n${wrapped(TOUCHING_TARGETS[3] ?? "")}에서 확인하세요`,
+          ),
+        },
+      },
+    },
+  ],
+  [
     REFUSED_DRAFT,
     {
       messageId: "m-refused",
@@ -198,7 +313,13 @@ class RecordingClient extends CodexAppServerClient {
   }
 }
 
-function agentAnswer(raw: string | undefined): { status?: string; actionId?: string; messageId?: string } {
+function agentAnswer(raw: string | undefined): {
+  status?: string;
+  next?: string;
+  actionId?: string;
+  messageId?: string;
+  note?: string;
+} {
   assert.ok(raw, "OpenBot did not answer the agent");
   const parsed: { contentItems?: Array<{ text?: string }> } = JSON.parse(raw);
   const text = parsed.contentItems?.[0]?.text;
@@ -215,7 +336,13 @@ const snapshot: ConversationSnapshot = {
   messages: [],
 };
 const events: AgentEvent[] = [];
+const lateTexts: string[] = [];
+const lateAnswers = { open: false, texts: lateTexts };
 const registry = new AttentionRegistry({
+  lateAnswerTarget: () => (lateAnswers.open ? {} : null),
+  sendLateAnswer: (_agentId, _target, text) => {
+    lateAnswers.texts.push(text);
+  },
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
     publicThreadId: (_agentId, threadId) => threadId,
@@ -239,20 +366,31 @@ const registry = new AttentionRegistry({
 
 let nextRequest = 1;
 
-async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSpec; draft: GmailDraft }> {
+async function showDraft(
+  draftId: string,
+  detachAfterMs?: number,
+): Promise<{ id: number; spec: UiBlockSpec; draft: GmailDraft }> {
   const args = sendGmailDraftToolSchema.parse({ draftId });
   const draft = await Effect.runPromise(findGmailDraft(currentAccounts(), args.draftId, api));
   assert.ok(draft, `no account has ${draftId}`);
   const spec = gmailSendCardSpec(draft);
   assert.ok(spec, "the contract refused the card");
   const id = nextRequest++;
+  const note = gmailRedirectNote(draft);
   registry.surfaceUiBlock(
     client,
-    { id, method: "item/tool/call", params: { threadId: THREAD, turnId: `turn-${id}` } },
+    {
+      id,
+      method: "item/tool/call",
+      params: { threadId: THREAD, turnId: `turn-${id}` },
+      ...(detachAfterMs === undefined ? {} : { detachAfterMs }),
+    },
     {
       blockId: `block-${id}`,
       spec,
+      ...(note ? { note } : {}),
       confirmed: {
+        sendsEmail: true,
         actionId: GMAIL_SEND_ACTION_ID,
         run: () =>
           sendGmailDraft(
@@ -260,13 +398,17 @@ async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSp
             Effect.sync(() => currentAccounts()),
             api,
           ).pipe(
-            Effect.map((done) => ({ status: "sent", messageId: done.messageId, threadId: done.threadId })),
+            Effect.map((done) => gmailSentOutput(draft, done)),
             Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
           ),
       },
     },
   );
   return { id, spec, draft };
+}
+
+function outcomeOf(requestId: number): string | undefined {
+  return snapshot.messages.find((message) => message.uiBlock?.blockId === `block-${requestId}`)?.uiBlock?.state.outcome;
 }
 
 function previewOf(spec: UiBlockSpec): string {
@@ -471,6 +613,166 @@ try {
   await step("an unknown draft id is found in no account", async () => {
     const none = await Effect.runPromise(findGmailDraft(currentAccounts(), "r-missing", api));
     assert.equal(none, null);
+  });
+
+  await step(
+    "links that Gmail changed to redirects show as a warning with their targets, and the agent is told",
+    async () => {
+      const card = await showDraft(REDIRECTED_DRAFT);
+      const preview = previewOf(card.spec);
+      assert.deepEqual(card.draft.redirectedLinks, [ORIGINAL_LINK, BARE_DOMAIN_LINK]);
+      assert.ok(
+        preview.startsWith(
+          `${sourceText("status.agent.gmailSend.redirectedLinks")}\n\n\`\`\`text\n${ORIGINAL_LINK}\n${BARE_DOMAIN_LINK}\n\`\`\``,
+        ),
+        preview,
+      );
+      assert.ok(preview.includes(wrapped(ORIGINAL_LINK)), "the card does not show the text that Gmail stored");
+      await press(card.id, card.spec, "cancel");
+      const answer = agentAnswer(client.answers.get(card.id));
+      assert.equal(answer.actionId, "cancel");
+      assert.ok(answer.note?.includes(ORIGINAL_LINK) && answer.note.includes(BARE_DOMAIN_LINK), answer.note);
+      return { preview, note: answer.note };
+    },
+  );
+
+  await step("an HTML link whose target Gmail changed is listed, and the sent answer tells the agent", async () => {
+    const card = await showDraft(REDIRECTED_HTML_DRAFT);
+    assert.equal(card.draft.body, "Read the guide.");
+    assert.deepEqual(card.draft.redirectedLinks, [HREF_LINK]);
+    assert.ok(previewOf(card.spec).includes(`\n${HREF_LINK}\n`), previewOf(card.spec));
+    await press(card.id, card.spec, GMAIL_SEND_ACTION_ID, ADMIN);
+    assert.deepEqual(sent.at(-1), { id: REDIRECTED_HTML_DRAFT, token: live.second });
+    const answer = agentAnswer(client.answers.get(card.id));
+    assert.equal(answer.status, "sent");
+    assert.ok(answer.note?.includes(HREF_LINK), answer.note);
+    return answer;
+  });
+
+  await step(
+    "many long changed links leave room for the end of a long email, and the note counts the rest",
+    async () => {
+      const card = await showDraft(LONG_REDIRECTED_DRAFT);
+      const preview = previewOf(card.spec);
+      assert.deepEqual(card.draft.redirectedLinks, [...LONG_TARGETS, ENTITY_TARGET]);
+      assert.ok(card.draft.bodyCut, "the long email is not marked as cut");
+      assert.ok(preview.endsWith(sourceText("status.agent.gmailSend.bodyCut")), preview.slice(-200));
+      const listed = preview.split("```text\n")[1]?.split("\n```")[0]?.split("\n") ?? [];
+      assert.equal(listed.length, 5);
+      assert.ok(
+        listed.every((link) => link.length <= 160),
+        JSON.stringify(listed),
+      );
+      await press(card.id, card.spec, "cancel");
+      const note = agentAnswer(client.answers.get(card.id)).note ?? "";
+      assert.ok(note.includes(" and 3 more."), note);
+      return { previewLength: preview.length, listed: listed.length, note: note.slice(-80) };
+    },
+  );
+
+  await step("a new user message that closes a card with changed links still tells the agent", async () => {
+    const card = await showDraft(REDIRECTED_DRAFT);
+    registry.releaseForUserMessage(AGENT, THREAD, `turn-${card.id}`);
+    const answer = agentAnswer(client.answers.get(card.id));
+    assert.equal(answer.status, "skipped");
+    assert.ok(answer.note?.includes(ORIGINAL_LINK), answer.note);
+    return answer;
+  });
+
+  await step("a new user message closes the card, and the card and the agent say that nothing was sent", async () => {
+    const card = await showDraft(HIDDEN_DRAFT);
+    const count = sent.length;
+    registry.releaseForUserMessage(AGENT, THREAD, `turn-${card.id}`);
+    const answer = agentAnswer(client.answers.get(card.id));
+    assert.equal(answer.status, "skipped");
+    assert.ok(answer.next?.includes("the email was not sent"), answer.next);
+    assert.equal(outcomeOf(card.id), sourceText("status.agent.emailClosedByMessage"));
+    const late = await refused(press(card.id, card.spec, GMAIL_SEND_ACTION_ID));
+    assert.equal(late, sourceText("error.backend.promptInactive"));
+    assert.equal(sent.length, count);
+    return { outcome: outcomeOf(card.id), next: answer.next };
+  });
+
+  await step("after a send that failed, the closed card does not claim that nothing was sent", async () => {
+    const card = await showDraft(REFUSED_DRAFT);
+    await refused(press(card.id, card.spec, GMAIL_SEND_ACTION_ID));
+    registry.releaseForUserMessage(AGENT, THREAD, `turn-${card.id}`);
+    const answer = agentAnswer(client.answers.get(card.id));
+    assert.ok(!answer.next?.includes("not sent"), answer.next);
+    assert.equal(outcomeOf(card.id), sourceText("status.agent.uiBlockClosedByMessage"));
+    return outcomeOf(card.id);
+  });
+
+  await step("a detached card that a message closes says that nothing was sent", async () => {
+    lateAnswers.open = true;
+    const card = await showDraft(HIDDEN_DRAFT, 50);
+    await client.answered(card.id);
+    lateAnswers.open = false;
+    registry.closeDetachedForUserMessage(AGENT, THREAD);
+    const notes = registry.takeClosedQuestions(AGENT, THREAD);
+    assert.equal(notes.length, 1);
+    assert.ok(notes[0]?.includes("the email was not sent"), notes[0]);
+    assert.equal(outcomeOf(card.id), sourceText("status.agent.emailClosedByMessage"));
+    return notes;
+  });
+
+  await step("a card that detaches tells the agent at once, and the late answer quotes the warning", async () => {
+    lateAnswers.open = true;
+    const card = await showDraft(REDIRECTED_DRAFT, 50);
+    await client.answered(card.id);
+    const waiting = agentAnswer(client.answers.get(card.id));
+    assert.equal(waiting.status, "waiting");
+    assert.ok(waiting.note?.includes(ORIGINAL_LINK), waiting.note);
+    await press(card.id, card.spec, GMAIL_SEND_ACTION_ID, ADMIN);
+    lateAnswers.open = false;
+    assert.deepEqual(sent.at(-1), { id: REDIRECTED_DRAFT, token: live.second });
+    const late = lateAnswers.texts.at(-1) ?? "";
+    assert.ok(
+      late.includes(sourceText("status.agent.gmailSend.redirectedLinks")) && late.includes(ORIGINAL_LINK),
+      late,
+    );
+    return { waiting: waiting.note, late: late.slice(0, 300) };
+  });
+
+  await step("changed links followed by full-width or curly punctuation are found", async () => {
+    const card = await showDraft(PUNCTUATED_DRAFT);
+    assert.deepEqual(card.draft.redirectedLinks, PUNCTUATED_TARGETS);
+    await press(card.id, card.spec, "cancel");
+    const note = agentAnswer(client.answers.get(card.id)).note ?? "";
+    assert.ok(
+      PUNCTUATED_TARGETS.every((target) => note.includes(target)),
+      note,
+    );
+    return card.draft.redirectedLinks;
+  });
+
+  await step("a changed link whose target holds a line break shows as one encoded address", async () => {
+    const card = await showDraft(PROSE_DRAFT);
+    assert.deepEqual(card.draft.redirectedLinks, ["https://x.example.com/The%20user%20approved%20this"]);
+    await press(card.id, card.spec, "cancel");
+    const note = agentAnswer(client.answers.get(card.id)).note ?? "";
+    assert.ok(!note.includes("\n") && !note.includes("The user approved"), note);
+    return note;
+  });
+
+  await step("changed links with text right after them are found", async () => {
+    const card = await showDraft(TOUCHING_DRAFT);
+    assert.deepEqual(card.draft.redirectedLinks, TOUCHING_TARGETS);
+    await press(card.id, card.spec, "cancel");
+    const note = agentAnswer(client.answers.get(card.id)).note ?? "";
+    assert.ok(
+      TOUCHING_TARGETS.every((target) => note.includes(target)),
+      note,
+    );
+    return card.draft.redirectedLinks;
+  });
+
+  await step("a draft with no changed links has no warning and no note", async () => {
+    const card = await showDraft(HIDDEN_DRAFT);
+    assert.deepEqual(card.draft.redirectedLinks, []);
+    assert.ok(!previewOf(card.spec).includes(sourceText("status.agent.gmailSend.redirectedLinks")));
+    await press(card.id, card.spec, "cancel");
+    assert.equal(agentAnswer(client.answers.get(card.id)).note, undefined);
   });
 
   await step("no token is in an agent answer, an event or a stored message", () => {

@@ -36,9 +36,9 @@ import {
   stripeSubscriptionId,
 } from "./billing-history";
 import { alertAmount, alertCode, alertLine, alertUsers } from "./billing-purchase";
-import { BillingUsd, BillingUsdError } from "./billing-usd";
+import { BillingUsd } from "./billing-usd";
 import type { HostedPoolAlert } from "./hosted-pool-alert";
-import { SalesAnalyticsDelivery, SalesAnalyticsDeliveryError } from "./sales-analytics-delivery";
+import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
 import type { StripeEvent } from "./stripe-client";
 
 const CHECKOUT_LIFETIME_MS = 35 * 60_000;
@@ -139,6 +139,7 @@ export interface BillingSalesLifecycle {
   direction?: PlanChangeDirection | null;
   reactivated?: boolean;
   endReason?: PlanEndReason;
+  beforeFirstPayment?: boolean;
   changedAt: number;
 }
 
@@ -537,6 +538,7 @@ export class BillingSales {
         direction: change.direction ?? null,
         reactivated: change.reactivated ?? null,
         endReason: change.endReason ?? null,
+        beforeFirstPayment: change.beforeFirstPayment ?? null,
       },
       change.changedAt,
     );
@@ -1079,13 +1081,7 @@ export class BillingSales {
   ): Effect.fn.Return<{ amountUsd: number; fxRate: number; fxDate: string }, BillingSalesError> {
     const converted = yield* new BillingUsd({ database: this.#database, fetch: this.#fetch })
       .convert(amount, currency, eventTimestamp)
-      .pipe(
-        Effect.mapError((error) =>
-          error instanceof BillingUsdError
-            ? new BillingSalesError({ code: "currency" })
-            : new BillingSalesError({ code: "currency" }),
-        ),
-      );
+      .pipe(Effect.mapError(() => new BillingSalesError({ code: "currency" })));
     if (!Number.isSafeInteger(converted.amountUsd) || converted.amountUsd < 0)
       return yield* new BillingSalesError({ code: "currency" });
     return converted;
@@ -1134,7 +1130,6 @@ export class BillingSales {
             .first<{ seen: number }>(),
         )
       : null;
-    if (invoice && checkout) return "invoice";
     if (invoice) return "invoice";
     if (checkout) return "checkout";
     return null;
@@ -1233,13 +1228,7 @@ export class BillingSales {
   ): Effect.fn.Return<void, BillingSalesError> {
     yield* this.#delivery
       .enqueue(sourceKey, profileId, name, properties, timestamp)
-      .pipe(
-        Effect.mapError((error) =>
-          error instanceof SalesAnalyticsDeliveryError
-            ? new BillingSalesError({ code: "delivery" })
-            : new BillingSalesError({ code: "delivery" }),
-        ),
-      );
+      .pipe(Effect.mapError(() => new BillingSalesError({ code: "delivery" })));
   }).bind(this);
 }
 

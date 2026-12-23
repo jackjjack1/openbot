@@ -104,6 +104,8 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.notTested": "Not tested yet.",
   "mcp.panel.signIn": "Sign in",
   "mcp.panel.signOut": "Sign out",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot is already signed in to {name}. To sign in again, choose Sign out, then Sign in.",
   "mcp.panel.cancelSignIn": "Cancel sign-in",
   "mcp.panel.useAddress": "Use this address",
   "mcp.panel.signInTo": "Sign in to {name}",
@@ -116,6 +118,7 @@ export const messages = defineMessages("mcp", {
     one: "Opening the sign-in page on {host}. OpenBot stops waiting after {count} minute.",
     other: "Opening the sign-in page on {host}. OpenBot stops waiting after {count} minutes.",
   },
+  "mcp.panel.addSignInApp": "Add a sign-in app",
   "mcp.panel.appTitle": "Sign-in app",
   "mcp.panel.appDescription":
     "Use an OAuth app that you registered with the server’s provider. OpenBot uses it when the server cannot register OpenBot by itself. Leave it empty to let OpenBot register.",
@@ -156,4 +159,22 @@ export const messages = defineMessages("mcp", {
   "mcp.signIn.relaySend": "Send",
   "mcp.panel.callbackUrlRelayed":
     "The sign-in page opens in your browser, and OpenBot on your computer sends the sign-in to {host}. Add this exact URL to the allowed redirect URLs of the app.",
+  "mcp.installLink.title": "Add an MCP server from a link",
+  "mcp.installLink.refusedTitle": "OpenBot cannot use this MCP link",
+  "mcp.installLink.description":
+    "An app outside OpenBot sent this link. OpenBot fills in the form. It saves nothing until you check the values and select Save.",
+  "mcp.installLink.noServer":
+    "You cannot add MCP servers on your OpenBot servers. Ask an admin of the server for access.",
+  "mcp.installLink.server": "Server to add it to",
+  "mcp.installLink.noticeTitle": "These values came from a link",
+  "mcp.installLink.notice":
+    "An app outside OpenBot sent this name and address. Check them before you save. Add only servers that you trust.",
+  "mcp.installLink.refused.config": "The link is damaged or incomplete.",
+  "mcp.installLink.refused.name": "The name in the link is missing or too long, or OpenBot already uses it.",
+  "mcp.installLink.refused.stdio":
+    "The link asks OpenBot to run a command. OpenBot adds only HTTP MCP servers from a link.",
+  "mcp.installLink.refused.transport": "The server uses SSE. OpenBot connects only to Streamable HTTP MCP servers.",
+  "mcp.installLink.refused.credentials":
+    "The link contains headers or environment variables. OpenBot does not take keys from a link. The server must use sign-in.",
+  "mcp.installLink.refused.url": "The server address in the link is not a valid http or https address.",
 });

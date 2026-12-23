@@ -50,6 +50,10 @@ export const messages = {
   "error.team.agentNotFound": "Nie znaleziono agenta.",
   "error.team.routeNotFound": "Nie znaleziono ścieżki.",
   "error.team.requestFailed": "Żądanie nie powiodło się.",
+  "error.team.browserPageNotOpened":
+    "Przeglądarka na serwerze nie mogła otworzyć tej strony. Sprawdź, czy adres działa na serwerze.",
+  "error.team.browserProfileProxyFailed":
+    "Strona się nie otworzyła, bo proxy tego profilu przeglądarki nie odpowiada lub odrzuciło logowanie. Właściciel lub administrator może sprawdzić proxy.",
   "error.team.tooManySignInAttempts": "Zbyt wiele prób logowania. Spróbuj ponownie później.",
   "error.team.newAddressSignInLimit":
     "Ten adres e-mail nie ma jeszcze konta OpenBot, więc dostaje tylko kilka kodów logowania. Spróbuj ponownie później.",

@@ -1,4 +1,6 @@
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import type { AgentMessage, AgentProfile } from "../../data";
 import { documentFocused } from "../../document-focus";
 import { useText } from "../../text";
@@ -12,6 +14,8 @@ export interface AgentChatEmptyStateProps {
   agent: AgentProfile;
   samplePrompt?: string | undefined;
   sampleSkillName?: string | undefined;
+  greeting?: string | undefined;
+  children?: JSX.Element;
 }
 
 const STEP_MS = 900;
@@ -30,22 +34,32 @@ export function AgentChatEmptyState(props: AgentChatEmptyStateProps) {
       <div class="agent-chat-empty-pitch">
         <AgentAvatar agent={props.agent} mood="idle" motion="always" class="agent-chat-empty-avatar" />
         <h2 class="agent-chat-empty-title">
-          <span class="agent-chat-empty-ready">{t("chat.empty.agent.ready", { name: props.agent.name })}</span>
-          <span>
-            {watchParts()[0]}
-            <span class="agent-chat-empty-hand">{t("chat.empty.agent.watchWord")}</span>
-            {watchParts()[1]}
-          </span>
+          <Show
+            when={props.greeting}
+            fallback={
+              <>
+                <span class="agent-chat-empty-ready">{t("chat.empty.agent.ready", { name: props.agent.name })}</span>
+                <span>
+                  {watchParts()[0]}
+                  <span class="agent-chat-empty-hand">{t("chat.empty.agent.watchWord")}</span>
+                  {watchParts()[1]}
+                </span>
+              </>
+            }
+          >
+            {(greeting) => <span>{greeting()}</span>}
+          </Show>
         </h2>
-        <Show when={props.agent.title.trim()}>
-          {(title) => (
+        <Show when={props.agent.title.trim() || props.agent.description.trim()}>
+          {(job) => (
             <p class="agent-chat-empty-description" dir="auto">
-              {title()}
+              {job()}
             </p>
           )}
         </Show>
       </div>
-      <Show when={props.samplePrompt?.trim()}>
+      {props.children}
+      <Show when={!props.greeting && props.samplePrompt?.trim()}>
         {(prompt) => (
           <SampleTurnLoop agent={props.agent} prompt={prompt()} skillName={props.sampleSkillName} still={still} />
         )}
@@ -61,6 +75,7 @@ interface TurnFrame {
 
 function SampleTurnLoop(props: { agent: AgentProfile; prompt: string; skillName: string | undefined; still: boolean }) {
   const { t } = useText();
+  const ambientMotion = useAmbientMotion();
   const steps = createMemo((): Extract<AgentStep, { kind: "progress" }>[] => [
     ...(props.skillName
       ? [{ id: "skill", kind: "progress" as const, text: t("status.agent.skillUsing", { name: props.skillName }) }]
@@ -71,7 +86,7 @@ function SampleTurnLoop(props: { agent: AgentProfile; prompt: string; skillName:
   const turnLength = () => 2 + steps().length + HOLD_STEPS + 1;
   const [step, setStep] = createSignal(0);
   createEffect(
-    () => !props.still && (documentFocused() || step() % turnLength() !== 0),
+    () => !props.still && ((documentFocused() && ambientMotion()) || step() % turnLength() !== 0),
     (playing) => {
       if (!playing) return;
       const timer = window.setInterval(() => setStep((value) => value + 1), STEP_MS);

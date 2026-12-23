@@ -316,6 +316,8 @@ function providersAdmin(store: ProviderAccountStore, agents: AgentService): Team
         peerHarnessUpdate: unused,
         peerModelSettingsUpdate: unused,
         remove: unused,
+        listUnreadable: notUsed,
+        removeUnreadable: unused,
       },
       pasteSignIn: false,
     },

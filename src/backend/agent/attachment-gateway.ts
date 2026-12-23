@@ -474,7 +474,7 @@ export class AttachmentGateway {
         `${
           scope.allowAnyReadablePath
             ? "Upload files must exist, be regular files, and be readable by OpenBot."
-            : "Attachment files must exist inside this agent's workspace or the OpenBot shared directory."
+            : "Attachment files must exist inside this agent's workspace, the OpenBot shared directory, or a folder that the user added in this agent's settings, under Folders."
         } Reason: ${[...new Set(reasons)].join("; ")}.`,
       ),
     );

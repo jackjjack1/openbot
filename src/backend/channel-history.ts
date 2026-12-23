@@ -8,6 +8,7 @@ import {
   channelBrowserAgent,
   channelRoutingConversationEvent,
   isChannelChangeMarker,
+  marketplaceSuggestionEvent,
   mcpSignInEvent,
   settingLinkEvent,
 } from "@openbot/contracts/ipc";
@@ -155,6 +156,7 @@ function inConversation(
       !isChannelChangeMarker(message.message) &&
       mcpSignInEvent(message.message) === null &&
       settingLinkEvent(message.message) === null &&
+      marketplaceSuggestionEvent(message.message) === null &&
       !isMemberThinking(message),
   );
   const turnOf = ({ message }: ChannelMessage) => (message.itemType === "commentary" ? message.turnId : undefined);
@@ -340,11 +342,26 @@ export function sameRequest(task: ChannelTask, other: ChannelTask): boolean {
   return task.sourceMessageIds.some((id) => other.sourceMessageIds.includes(id));
 }
 
+export function separateRequestTasks(tasks: readonly ChannelTask[], root: ChannelTask, agentId: string): ChannelTask[] {
+  return tasks.filter(
+    (item) =>
+      item.id !== root.id &&
+      item.parentTaskId === null &&
+      item.ownerAgentId === agentId &&
+      item.requestMessageId === root.requestMessageId,
+  );
+}
+
+function isAgentNote(message: ChannelMessage): boolean {
+  return message.author.kind === "agent" && message.taskId === null && message.message.author === "assistant";
+}
+
 export function isTaskAnswer(message: ChannelMessage, taskId: string): boolean {
   return (
     message.author.kind === "agent" &&
     message.taskId === taskId &&
     message.message.text.trim() !== "" &&
+    marketplaceSuggestionEvent(message.message) === null &&
     (message.id.startsWith("channel-result-") ||
       (message.message.status === "completed" && message.message.itemType !== "commentary"))
   );
@@ -573,6 +590,11 @@ export class ChannelHistory {
             ? `${instruction.slice(0, DEPENDENCY_INSTRUCTION_CHARACTERS)}…`
             : instruction,
       });
+      const root = tasks.find((item) => item.id === task.rootTaskId);
+      const alreadyAnswered =
+        root !== undefined &&
+        !isReplyTask(task) &&
+        separateRequestTasks(tasks, root, agent.id).some((item) => item.id !== task.id && item.state === "completed");
       const dependencyTasks = tasks.filter((item) => task.dependencies.includes(item.id)).map(brief);
       const rootOf = new Map(tasks.map((item) => [item.id, item.rootTaskId]));
       const recentRoots = new Set(
@@ -664,7 +686,8 @@ export class ChannelHistory {
             ? recent
             : recent.filter(
                 (message) =>
-                  message.sequence > seen && !(message.author.kind === "agent" && message.author.id === agent.id),
+                  message.sequence > seen &&
+                  (isAgentNote(message) || !(message.author.kind === "agent" && message.author.id === agent.id)),
               );
         const { kept, omitted } = newest(withoutAssignment(unread), transcriptCharacters);
         const shown = new Set(kept.map((message) => message.id));
@@ -685,6 +708,7 @@ export class ChannelHistory {
         };
         const rules = [
           "Do the assignment yourself. Use channel_assign only when the person asks for another member or for help from others, or when a part clearly needs another member's role. Use channel_history for earlier history and attachmentId to get a channel attachment path, channel_assign for such a subtask, channel_transfer for ownership, and channel_result for a requested result. Never bypass coordination with send_message. When a person asks you to tell something in your own main chat (your direct chat with the user), call openbot.send_message with only your own agent id in recipientAgentIds and the note as text; it reaches no other agent. End your turn while waiting for assigned results.",
+          "You cannot start a task thread in a channel. A note to your main chat does not start one. Only if a person asks to move work to a new task thread there, send that request and the brief in the note and tell them here what to type in your main chat to start it.",
           `When you must ask another member a short question, agree on something with it, or correct it before you can finish, use channel_reply on its message: the reply shows in the chat, that member answers it in one turn, and you continue with its answer. A request allows ${CHANNEL_REPLY_LIMIT} member replies. Do not reply only to thank or acknowledge, or when you can answer the person without it.`,
           agent.provider === "grok"
             ? 'The channel tools need no search_tool. Run each with use_tool under openbot__<name>, such as {"tool_name":"openbot__channel_result","tool_input":{"text":"<result>"}}; channel_reply takes messageId and text. channel_history takes beforeSequence, attachmentId, messageId with offset, and the filters after, before (UTC times), taskIds and excludeTaskIds, all optional.'
@@ -755,6 +779,11 @@ export class ChannelHistory {
           ...(peers.length
             ? [
                 `Other members answer this same request separately: ${peers.join(", ")}. Give your own view from your own role. Do not answer for them or wait for them.`,
+              ]
+            : []),
+          ...(alreadyAnswered
+            ? [
+                "You already answered this same request in your own task. Do what the current assignment asks now, and do not write that earlier answer again.",
               ]
             : []),
           repeated !== undefined

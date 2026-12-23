@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.publicAddressUnavailable": "عنوان HTTPS العام غير جاهز. حاول مرة أخرى بعد دقيقة.",
+  "error.mcp.linkOwner": "تعذر ربط الخادمين. تأكد من نشرهما في حساب المالك نفسه.",
+  "error.mcp.linkCheckFailed": "تعذر على OpenBot التحقق من حسابات الخوادم. حاول مرة أخرى لاحقًا.",
   "error.mcp.redirectByName": "لا يمكن الوصول إلى هذا العنوان بالاسم.",
   "error.mcp.redirectNotSignIn": "هذا العنوان ليس جزءًا من عملية تسجيل دخول.",
   "error.mcp.redirectRefused": "رُفض تسجيل الدخول. ارجع إلى OpenBot وأعد المحاولة.",

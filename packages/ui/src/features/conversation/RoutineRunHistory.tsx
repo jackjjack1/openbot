@@ -136,7 +136,9 @@ export function RoutineRunHistory(props: RoutineRunHistoryProps) {
                     <div class="agent-routine-run-row">
                       <span class="agent-routine-run-text">
                         <span>{formatRoutineRunTime(skipped().at, text, skipped().missed.until)}</span>
-                        <span class="agent-routine-run-note">{skippedNote(skipped(), text)}</span>
+                        <span class="agent-routine-run-note agent-routine-skip-note">
+                          {skippedNote(skipped(), text)}
+                        </span>
                       </span>
                       <span class="agent-routine-run-icon agent-routine-run-icon-ignored" aria-hidden="true">
                         <Minus />
@@ -304,7 +306,7 @@ function ignoredNote(item: EventActivity, text: Pick<TextValue, "t">): string {
 
 function RoutineRunStatus(props: { status: RoutineRunFields["status"] }) {
   const { t } = useText();
-  const label = () => t(RUN_STATUS_LABEL[props.status]);
+  const label = () => t(ROUTINE_RUN_STATUS_LABEL[props.status]);
   return (
     <span
       class={`agent-routine-run-icon agent-routine-run-icon-${props.status}`}
@@ -365,7 +367,7 @@ const IGNORED_REASON_LABELS = {
   inactive: "routine.history.ignored.inactive",
 } as const satisfies Record<NonNullable<EventActivity["reason"]>, AppTextKey>;
 
-const RUN_STATUS_LABEL = {
+export const ROUTINE_RUN_STATUS_LABEL = {
   queued: "routine.runStatus.queued",
   running: "routine.runStatus.running",
   "needs-attention": "routine.runStatus.needsAttention",

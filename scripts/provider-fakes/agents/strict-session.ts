@@ -38,8 +38,12 @@ function endPrompt(sessionId: string, stopReason: string): void {
 
 function restore(request: AcpRequest, peer: AcpPeer): void {
   const sessionId = request.params.sessionId ?? "";
-  const refused = active.has(sessionId);
+  const refused = active.has(sessionId) && (refusal !== "internal-busy" || open.has(sessionId));
   logEntry({ event: request.method, sessionId, text: refused ? "refused" : "opened" });
+  if (refused && refusal === "internal-busy") {
+    peer.fail(request, { code: -32603, message: "Internal error", data: { details: "session_busy" } });
+    return;
+  }
   if (refused) {
     peer.fail(
       request,

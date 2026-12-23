@@ -51,7 +51,9 @@ export const Route = createFileRoute("/v1/feedback")({
               sameAs === null
                 ? open.pipe(Effect.map((issue) => ({ issue, comment: false })))
                 : owner.mark(feedbackComment(feedback)).pipe(
-                    Effect.flatMap((comment) => github.commentIssue(FEEDBACK_REPOSITORY, sameAs, comment)),
+                    Effect.flatMap((comment) =>
+                      github.commentIssue(FEEDBACK_REPOSITORY, sameAs, comment, owner.sentBy),
+                    ),
                     Effect.map((issue) => ({ issue, comment: true })),
                     Effect.catchIf(
                       (error) => error.code === "issue_not_open" && input.commentOnly !== true,

@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.publicAddressUnavailable": "ที่อยู่ HTTPS สาธารณะยังไม่พร้อม ลองอีกครั้งในอีกหนึ่งนาที",
+  "error.mcp.linkOwner": "เชื่อมโยงเซิร์ฟเวอร์ไม่ได้ ตรวจสอบว่าเผยแพร่เซิร์ฟเวอร์ทั้งสองในบัญชีเจ้าของเดียวกันแล้ว",
+  "error.mcp.linkCheckFailed": "OpenBot ตรวจสอบบัญชีเซิร์ฟเวอร์ไม่ได้ โปรดลองอีกครั้งภายหลัง",
   "error.mcp.redirectByName": "ไม่สามารถเข้าถึงที่อยู่นี้ด้วยชื่อได้",
   "error.mcp.redirectNotSignIn": "ที่อยู่นี้ไม่ได้เป็นส่วนหนึ่งของการลงชื่อเข้าใช้",
   "error.mcp.redirectRefused": "การลงชื่อเข้าใช้ถูกปฏิเสธ กลับไปที่ OpenBot แล้วลองอีกครั้ง",

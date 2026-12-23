@@ -14,6 +14,7 @@ const labels: Record<AppLanguage, string> = {
   en: "English",
   fr: "Français",
   he: "עברית",
+  id: "Bahasa Indonesia",
   it: "Italiano",
   ja: "日本語",
   ko: "한국어",

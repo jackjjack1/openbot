@@ -1323,6 +1323,69 @@ svg[data-icon="arrow-right"]:dir(rtl) {
   user-select: all;
 }
 
+.mcp-install-facts {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 0;
+  text-align: start;
+}
+
+.mcp-install-facts dt {
+  color: var(--openbot-text-muted);
+  font-size: 12px;
+}
+
+.mcp-install-facts dd {
+  margin: 2px 0 0;
+  color: var(--openbot-text-primary);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.mcp-install-facts .mcp-install-url {
+  font-family: var(--openbot-font-mono);
+  font-size: 13px;
+}
+
+.mcp-install-manual {
+  width: 100%;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--openbot-border-strong);
+  text-align: start;
+}
+
+.mcp-install-manual h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.mcp-install-steps {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+  color: var(--openbot-text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.mcp-install-config-label {
+  margin: 20px 0 0;
+  color: var(--openbot-text-muted);
+  font-size: 12px;
+}
+
+.mcp-install-manual .mcp-return-address {
+  margin-top: 8px;
+}
+
+.mcp-install-copy {
+  margin-top: 12px;
+}
+
 @media (max-width: 520px) {
   .join-card-actions {
     grid-template-columns: 1fr;

@@ -983,11 +983,12 @@ function SetupDetail(props: { option: ProviderPickerOption; row: ProviderRow }) 
   );
 }
 
-function SetupProgress(props: { option: ProviderPickerOption }) {
+export function SetupProgress(props: { option: ProviderPickerOption }) {
   const { t, format } = useText();
   const progress = () => {
     const status = props.option.runtimeStatus;
-    if (!status || status.progress === null || (status.message && status.progress === 0)) return undefined;
+    if (!status || status.progress === null || !Number.isFinite(status.progress)) return undefined;
+    if (status.message && status.progress === 0) return undefined;
     return Math.round(Math.max(0, Math.min(100, status.progress)));
   };
   const label = () =>

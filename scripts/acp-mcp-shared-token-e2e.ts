@@ -335,6 +335,43 @@ try {
   turns.set("thread-json", null);
   jsonSession.close();
 
+  const detachTimes: Array<number | undefined> = [];
+  const quietSession = await runCauseEffect(
+    bridge.createSession(
+      "thread-no-progress",
+      [namespace],
+      () => "turn-no-progress",
+      (_call, _signal, detachAfterMs) => {
+        detachTimes.push(detachAfterMs);
+        return Effect.succeed({ success: true, contentItems: [{ type: "inputText", text: "quiet" }] });
+      },
+      undefined,
+      false,
+    ),
+  );
+  const quietResponse = await fetch(quietSession.servers[0]?.url ?? "", {
+    method: "POST",
+    headers: { ...mcpHeaders, Authorization: authorization(quietSession), "MCP-Protocol-Version": "2025-11-25" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 7,
+      method: "tools/call",
+      params: { name: "whoami", arguments: {}, _meta: { progressToken: "tok-2" } },
+    }),
+  });
+  assert.match(
+    quietResponse.headers.get("content-type") ?? "",
+    /^application\/json\b/i,
+    "A client that ignores progress gets a JSON reply, also with a progress token.",
+  );
+  assert.deepEqual(
+    await quietResponse.json(),
+    { jsonrpc: "2.0", id: 7, result: { isError: false, content: [{ type: "text", text: "quiet" }] } },
+    "The JSON reply carries the tool result.",
+  );
+  assert.deepEqual(detachTimes, [undefined], "A progress token still means that a question can wait in its call.");
+  quietSession.close();
+
   let disconnectReason: unknown;
   let callStarted = false;
   const disconnectSession = await runCauseEffect(

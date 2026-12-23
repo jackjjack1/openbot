@@ -29,6 +29,7 @@ export function SidebarSectionAction(props: SectionAction) {
 export function SidebarSectionEditor() {
   const {
     cancelSectionEditor,
+    leaveSectionEditor,
     pending,
     releaseSectionNameInput,
     saveSectionEditor,
@@ -39,7 +40,9 @@ export function SidebarSectionEditor() {
   const editor = () => pending.sectionEditor;
   let element: HTMLInputElement | undefined;
   let stopWaitingForWindow: (() => void) | undefined;
+  let removed = false;
   onCleanup(() => {
+    removed = true;
     stopWaitingForWindow?.();
     releaseSectionNameInput(element);
   });
@@ -68,16 +71,20 @@ export function SidebarSectionEditor() {
           else void saveSectionEditor();
         }}
         onBlur={(event) => {
+          if (removed) {
+            cancelSectionEditor();
+            return;
+          }
           const input = event.currentTarget;
           if (input.ownerDocument.activeElement !== input) {
-            cancelSectionEditor();
+            leaveSectionEditor();
             return;
           }
           const view = input.ownerDocument.defaultView;
           if (!view || stopWaitingForWindow) return;
           const recheck = () => {
             stopWaitingForWindow = undefined;
-            if (input.ownerDocument.activeElement !== input) cancelSectionEditor();
+            if (input.ownerDocument.activeElement !== input) leaveSectionEditor();
           };
           view.addEventListener("focus", recheck, { once: true });
           stopWaitingForWindow = () => view.removeEventListener("focus", recheck);
@@ -86,7 +93,7 @@ export function SidebarSectionEditor() {
       <ChevronDown class="sidebar-section-editor-chevron size-4" aria-hidden="true" />
       <Show when={editor()?.error}>
         {(message) => (
-          <span class="sr-only" role="alert">
+          <span class="ui-field-error sidebar-section-editor-error" role="alert">
             {message()}
           </span>
         )}

@@ -43,6 +43,8 @@ export const messages = {
   "conversation.direct.send": "Envoyer le message privé",
   "conversation.header.settings": "Afficher les réglages de l’agent",
   "conversation.header.mainChat": "Ouvrir le chat principal",
+  "conversation.newChat.mainChatStarted":
+    "Nouvelle discussion démarrée dans le chat principal. Ce fil secondaire n’a pas changé.",
   "conversation.header.resumeRemote": "Reprendre le contrôle à distance",
   "conversation.header.openRemote": "Ouvrir le contrôle à distance",
   "conversation.header.publish": "Publier l’agent",
@@ -51,6 +53,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Les modèles sont disponibles après la connexion d’une CLI d’agent.",
   "conversation.header.modelNextTurn": "Après ce tour",
   "conversation.header.modelNextTurnDetail": "{running} termine ce tour. {next} commence au suivant.",
+  "conversation.header.modelAfterThreads": "Après les fils secondaires",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} commence quand les fils secondaires sont terminés. D’ici là, les nouveaux messages attendent.",
+  "conversation.header.modelKeepRunning": "Garder {running}",
   "conversation.sidePanel.label": "Panneau latéral",
   "conversation.sidePanel.open": "Ouvrir le panneau latéral",
   "conversation.sidePanel.close": "Fermer le panneau latéral",

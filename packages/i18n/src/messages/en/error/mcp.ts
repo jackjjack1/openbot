@@ -3,6 +3,9 @@ import { defineMessages } from "../../../message";
 export const messages = defineMessages("error.mcp", {
   "error.mcp.managementFailed":
     "OpenBot could not update MCP access. Check the connection name, permissions and limits, then try again.",
+  "error.mcp.publicAddressUnavailable": "The public HTTPS address is not ready. Try again in a minute.",
+  "error.mcp.linkOwner": "Cannot link these servers. Check that both are published to the same owner account.",
+  "error.mcp.linkCheckFailed": "OpenBot could not check the server accounts. Try again later.",
   "error.mcp.linkUnavailable": "This server cannot link with other servers. Publish it to your account first.",
   "error.mcp.redirectByName": "This address is not reachable by name.",
   "error.mcp.redirectNotSignIn": "This address is not part of a sign-in.",

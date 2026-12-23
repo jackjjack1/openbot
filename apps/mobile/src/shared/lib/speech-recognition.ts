@@ -8,6 +8,16 @@ type Recognizer = NonNullable<typeof speechRecognition>;
 
 export type SupportedLocales = { locales: string[]; installedLocales: string[] };
 
+export async function requestMicrophoneAccess(module: Recognizer) {
+  const current = await module.getMicrophonePermissionsAsync();
+  return current.granted ? current : module.requestMicrophonePermissionsAsync();
+}
+
+export async function requestRecognitionAccess(module: Recognizer) {
+  const current = await module.getPermissionsAsync();
+  return current.granted ? current : module.requestPermissionsAsync();
+}
+
 const LOCALE_WAIT_MS = 2000;
 
 const NO_LOCALES: SupportedLocales = { locales: [], installedLocales: [] };

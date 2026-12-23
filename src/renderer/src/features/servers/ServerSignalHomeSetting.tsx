@@ -15,7 +15,8 @@ import {
   SettingsSection,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { Show } from "solid-js";
+import { defineServerSettingStore, type RunServerSettingAction } from "./server-setting-store";
 
 export type HostSignalHomeCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getSignalHome" | "setSignalHome">;
 
@@ -36,48 +37,24 @@ const SIGNAL_HOME_PLACES: Readonly<Record<string, AppTextKey>> = {
   br: "server.settings.signalHomePlaceSaoPaulo",
 };
 
-const lastSettings = new Map<string, HostSignalHomeSettings>();
+const createSetting = defineServerSettingStore<HostSignalHomeSettings>();
 
 export function ServerSignalHomeSetting(
   props: ServerSignalHomeOptions & {
     serverId: string;
     disabled: boolean;
     menuMount: HTMLElement | undefined;
-    run: (key: string, action: () => Promise<void>) => Promise<boolean>;
+    run: RunServerSettingAction;
   },
 ) {
-  const { t, errorMessage, format } = useText();
+  const { t, format } = useText();
   const calls = (): HostSignalHomeCalls => props.calls ?? window.openbot.hostAdmin;
-  const [settings, setSettings] = createSignal<HostSignalHomeSettings | null>(null);
-  const [loadError, setLoadError] = createSignal<string | null>(null);
-  const [changed, setChanged] = createSignal(false);
-  let generation = 0;
-
-  createEffect(
-    () => props.serverId,
-    (serverId) => {
-      const current = ++generation;
-      setSettings(lastSettings.get(serverId) ?? null);
-      setLoadError(null);
-      setChanged(false);
-      untrack(calls)
-        .getSignalHome(serverId)
-        .then(
-          (next) => {
-            if (current !== generation) return;
-            lastSettings.set(serverId, next);
-            setSettings(next);
-          },
-          (error: unknown) => {
-            if (current === generation) {
-              lastSettings.delete(serverId);
-              setSettings(null);
-              setLoadError(errorMessage(error, t("server.settings.signalHomeLoadFailed")));
-            }
-          },
-        );
-    },
-  );
+  const { settings, loadError, changed, save } = createSetting({
+    serverId: () => props.serverId,
+    read: (serverId) => calls().getSignalHome(serverId),
+    loadFailed: () => t("server.settings.signalHomeLoadFailed"),
+    run: (key, action) => props.run(key, action),
+  });
 
   const visible = () => loadError() !== null || (settings()?.homes.length ?? 0) > 1;
   const placeName = (id: string) => {
@@ -115,15 +92,7 @@ export function ServerSignalHomeSetting(
   function choose(choice: string | null): void {
     const current = settings();
     if (choice === null || !current || choice === (current.preferred ?? AUTOMATIC)) return;
-    const serverId = props.serverId;
-    const request = ++generation;
-    void props.run("signalHome", async () => {
-      const next = await calls().setSignalHome(choice === AUTOMATIC ? null : choice, serverId);
-      lastSettings.set(serverId, next);
-      if (request !== generation) return;
-      setSettings(next);
-      setChanged(true);
-    });
+    save("signalHome", (serverId) => calls().setSignalHome(choice === AUTOMATIC ? null : choice, serverId));
   }
 
   return (

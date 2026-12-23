@@ -1,5 +1,5 @@
 import { isAppLanguage } from "@openbot/contracts/app-language";
-import type { TranslatedLocale } from "@openbot/i18n";
+import { localeSubtags, type TranslatedLocale } from "@openbot/i18n/locale";
 import { chosenSiteLocale, SITE_LOCALE_COOKIE } from "./site-paths";
 
 interface LanguageRange {
@@ -23,7 +23,7 @@ function acceptedLanguages(header: string | undefined): string[] {
 
 export function firstTranslated(tags: readonly string[]): TranslatedLocale {
   for (const tag of tags) {
-    const subtag = tag.split("-")[0]?.toLowerCase() ?? "";
+    const [subtag] = localeSubtags(tag);
     if (isAppLanguage(subtag) && subtag !== "system") return subtag;
   }
   return "en";

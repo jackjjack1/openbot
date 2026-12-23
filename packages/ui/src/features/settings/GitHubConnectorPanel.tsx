@@ -196,7 +196,6 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
         </Show>
       }
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
       danger={
         <Show when={hasAccount()}>

@@ -6,6 +6,8 @@ export const ACCOUNT_ACTIVITY_TIME_ZONE = "Europe/Warsaw";
 export const MAX_REPORTED_ACCOUNTS = 50;
 const SNAPSHOT_DELAY_MS = 15 * 60_000;
 const MAX_ROW_AGE_MS = 7 * 24 * 60 * 60_000;
+const DELETE_CHUNK_ROWS = 10_000;
+const DELETE_CHUNKS_PER_RUN = 20;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const DAY_FORMAT = new Intl.DateTimeFormat("en-CA", {
   timeZone: ACCOUNT_ACTIVITY_TIME_ZONE,
@@ -81,44 +83,80 @@ export const recordAccountActivity = Effect.fn("AccountActivity.record")(functio
   return { recorded: recorded.length };
 });
 
+const deleteDay = Effect.fn("AccountActivity.deleteDay")(function* (
+  database: D1Database,
+  day: string,
+  maxChunks: number,
+) {
+  for (let chunk = 1; chunk <= maxChunks; chunk += 1) {
+    const deleted = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .prepare(
+            `DELETE FROM account_active_days WHERE rowid IN (
+               SELECT rowid FROM account_active_days WHERE day = ? LIMIT ?
+             )`,
+          )
+          .bind(day, DELETE_CHUNK_ROWS)
+          .run(),
+      catch: () => new AccountActivityError({}),
+    });
+    if (deleted.meta.changes < DELETE_CHUNK_ROWS) return chunk;
+  }
+  return maxChunks;
+});
+
 export const sendAccountActivitySnapshots = Effect.fn("AccountActivity.sendSnapshots")(function* (
   database: D1Database,
   deliver: AccountEventDelivery,
   now: number,
 ) {
-  yield* Effect.tryPromise({
-    try: () =>
-      database
-        .prepare("DELETE FROM account_active_days WHERE day < ?")
-        .bind(accountActivityDay(now - MAX_ROW_AGE_MS))
-        .run(),
-    catch: () => new AccountActivityError({}),
-  });
+  const oldestDay = accountActivityDay(now - MAX_ROW_AGE_MS);
   const closedBefore = accountActivityDay(now - SNAPSHOT_DELAY_MS);
-  const days = yield* Effect.tryPromise({
-    try: () =>
-      database
-        .prepare("SELECT DISTINCT day FROM account_active_days WHERE day < ? ORDER BY day")
-        .bind(closedBefore)
-        .all<{ day: string }>(),
-    catch: () => new AccountActivityError({}),
-  });
-  for (const { day } of days.results) {
-    const counted = yield* Effect.tryPromise({
+  let chunks = DELETE_CHUNKS_PER_RUN;
+  let after = "";
+  while (chunks > 0) {
+    const next = yield* Effect.tryPromise({
       try: () =>
         database
-          .prepare("SELECT COUNT(*) AS total FROM account_active_days WHERE day = ?")
-          .bind(day)
-          .first<{ total: number }>(),
+          .prepare(
+            `SELECT day, EXISTS (SELECT 1 FROM account_activity_sent_days s WHERE s.day = d.day) AS sent
+               FROM account_active_days d WHERE day > ? AND day < ? ORDER BY day LIMIT 1`,
+          )
+          .bind(after, closedBefore)
+          .first<{ day: string; sent: number }>(),
       catch: () => new AccountActivityError({}),
     });
-    const activeAccounts = counted?.total ?? 0;
-    if (activeAccounts === 0) continue;
-    const delivered = yield* deliver({ name: "account_activity_snapshot", day, activeAccounts });
-    if (!delivered) continue;
-    yield* Effect.tryPromise({
-      try: () => database.prepare("DELETE FROM account_active_days WHERE day = ?").bind(day).run(),
-      catch: () => new AccountActivityError({}),
-    });
+    if (!next) break;
+    const { day } = next;
+    after = day;
+    if (day >= oldestDay && next.sent === 0) {
+      const counted = yield* Effect.tryPromise({
+        try: () =>
+          database
+            .prepare(
+              `SELECT COUNT(*) AS total, EXISTS (SELECT 1 FROM account_activity_sent_days WHERE day = ?1) AS sent
+                 FROM account_active_days WHERE day = ?1`,
+            )
+            .bind(day)
+            .first<{ total: number; sent: number }>(),
+        catch: () => new AccountActivityError({}),
+      });
+      if (!counted || counted.total === 0) continue;
+      if (counted.sent === 0) {
+        const delivered = yield* deliver({ name: "account_activity_snapshot", day, activeAccounts: counted.total });
+        if (!delivered) continue;
+        yield* Effect.tryPromise({
+          try: () =>
+            database.prepare("INSERT OR IGNORE INTO account_activity_sent_days(day) VALUES (?)").bind(day).run(),
+          catch: () => new AccountActivityError({}),
+        });
+      }
+    }
+    chunks -= yield* deleteDay(database, day, chunks);
   }
+  yield* Effect.tryPromise({
+    try: () => database.prepare("DELETE FROM account_activity_sent_days WHERE day < ?").bind(oldestDay).run(),
+    catch: () => new AccountActivityError({}),
+  });
 });

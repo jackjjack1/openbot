@@ -98,19 +98,15 @@ export function SiteIcon(props: { domain: string; class?: string | undefined }) 
   );
 }
 
-function initialFocus(
-  content: HTMLElement | undefined,
-  options: { focusSearch?: boolean | undefined; focusCheckbox?: boolean | undefined },
-) {
-  if (options.focusSearch) return content?.querySelector<HTMLElement>("input[type=search]") ?? null;
+function initialFocus(content: HTMLElement | undefined, options: { focusCheckbox?: boolean | undefined }) {
   if (options.focusCheckbox) return content?.querySelector<HTMLElement>("input[type=checkbox]") ?? null;
   return null;
 }
 
 export function NearWalletDialog(props: {
   title: string;
+  logo?: JSX.Element | undefined;
   busy?: boolean | undefined;
-  focusSearch?: boolean | undefined;
   focusCheckbox?: boolean | undefined;
   onClose: () => void;
   onSubmit?: (() => void) | undefined;
@@ -144,7 +140,7 @@ export function NearWalletDialog(props: {
               }}
             >
               <header class="vault-dialog-header">
-                <NearIntentsLogo />
+                {props.logo ?? <NearIntentsLogo />}
                 <Dialog.Title as="h2" class="vault-dialog-title">
                   {props.title}
                 </Dialog.Title>

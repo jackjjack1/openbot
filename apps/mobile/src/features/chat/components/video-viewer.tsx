@@ -317,6 +317,13 @@ function VideoViewerContent({
     if (arrived && !playback.playing) setChromeShown(true);
   }, [arrived, playback.playing]);
 
+  function resetZoom() {
+    "worklet";
+    scale.set(withSpring(1, SETTLE_SPRING));
+    tx.set(withSpring(0, SETTLE_SPRING));
+    ty.set(withSpring(0, SETTLE_SPRING));
+  }
+
   useAnimatedReaction(
     () => `${W}x${H}`,
     (next) => {
@@ -474,13 +481,6 @@ function VideoViewerContent({
       if (previous !== null && count !== previous) startClose(0, 0);
     },
   );
-
-  function resetZoom() {
-    "worklet";
-    scale.set(withSpring(1, SETTLE_SPRING));
-    tx.set(withSpring(0, SETTLE_SPRING));
-    ty.set(withSpring(0, SETTLE_SPRING));
-  }
 
   function settleZoom() {
     "worklet";

@@ -17,6 +17,7 @@ function toolCount(text: string): number {
 interface ToolCallParams {
   name: string;
   arguments: Record<string, string>;
+  _meta: { progressToken: number };
 }
 
 async function mcpRequest(
@@ -39,18 +40,29 @@ async function mcpRequest(
     headers,
     body: JSON.stringify({ jsonrpc: "2.0", id, method, params: body }),
   });
-  return response.text();
+  return { text: await response.text(), contentType: response.headers.get("content-type") };
 }
 
-async function callOpenBotTool(sessionId: string): Promise<boolean | null> {
+interface ToolCallOutcome {
+  called: boolean | null;
+  callContentType: string | null;
+}
+
+const NO_CALL: ToolCallOutcome = { called: null, callContentType: null };
+
+async function callOpenBotTool(sessionId: string): Promise<ToolCallOutcome> {
   const server = (servers.get(sessionId) ?? []).find((entry) => entry.type === "http" && entry.name === "openbot");
-  if (!server) return null;
+  if (!server) return NO_CALL;
   await mcpRequest(server, "initialize", 1);
-  const text = await mcpRequest(server, "tools/call", 3, { name: "list_agents", arguments: {} });
+  const { text, contentType } = await mcpRequest(server, "tools/call", 3, {
+    name: "list_agents",
+    arguments: {},
+    _meta: { progressToken: 3 },
+  });
   const answer: { result?: { isError?: boolean } } = JSON.parse(
     text.startsWith("{") ? text : (/^data: (.*)$/mu.exec(text)?.[1] ?? "{}"),
   );
-  return answer.result?.isError === false;
+  return { called: answer.result?.isError === false, callContentType: contentType };
 }
 
 async function listOpenBotTools(sessionId: string): Promise<number> {
@@ -58,7 +70,7 @@ async function listOpenBotTools(sessionId: string): Promise<number> {
   for (const server of servers.get(sessionId) ?? []) {
     if (server.type !== "http" || !server.name.startsWith("openbot")) continue;
     await mcpRequest(server, "initialize", 1);
-    count += toolCount(await mcpRequest(server, "tools/list", 2));
+    count += toolCount((await mcpRequest(server, "tools/list", 2)).text);
   }
   return count;
 }
@@ -91,12 +103,12 @@ serveFakeAcpAgent({
   "session/prompt": (request, peer) => {
     const sessionId = request.params.sessionId ?? "";
     const text = (request.params.prompt ?? []).map((block) => block.text ?? "").join("");
-    const finish = (listed: number | null, called: boolean | null = null) => {
-      logEntry({ method: request.method, sessionId, listed, called });
+    const finish = (listed: number | null, outcome = NO_CALL) => {
+      logEntry({ method: request.method, sessionId, listed, ...outcome });
       peer.say(sessionId, "OK");
       peer.reply(request, { stopReason: "end_turn" });
     };
-    if (/\bcall\b/u.test(text)) void callOpenBotTool(sessionId).then((called) => finish(null, called));
+    if (/\bcall\b/u.test(text)) void callOpenBotTool(sessionId).then((outcome) => finish(null, outcome));
     else if (/\blist\b/u.test(text)) void listOpenBotTools(sessionId).then((listed) => finish(listed));
     else finish(null);
   },

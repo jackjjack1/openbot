@@ -6,9 +6,11 @@ import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import { type HostKeyHandover, hostKeyHandoverStatement } from "@openbot/contracts/host-key-handover";
 import type { IngressRoute } from "@openbot/contracts/signal-protocol/ingress-queue";
 import { Effect, Exit, Schema } from "effect";
+import type { AccountLive } from "../src/server/account-live-object";
 import { encodeBase64Url } from "../src/server/crypto";
 import { withD1RequestSession } from "../src/server/d1-request-session";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
+import { announceHostPresence } from "../src/server/host-live";
 import { HOST_STATE_RECHECK_MS, type HostStateStore } from "../src/server/host-state";
 import type { HostStateFill, HostStateSnapshot } from "../src/server/host-state-object";
 import type { HostTruthStore } from "../src/server/host-truth";
@@ -49,6 +51,8 @@ const SESSION_CANDIDATES_READ = "SELECT host_id, 1 AS copied FROM remote_session
 const CREDENTIALS_READ = "FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))";
 const HOMED_ELSEWHERE_READ = "SELECT host_id, signal_home FROM remote_hosts";
 const INGRESS_HOME_READ = "SELECT ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1";
+const WEBHOOK_LINKED_READ = "SELECT route.route_id, route.connected_at FROM webhook_routes route";
+const ACTIVE_MEMBERS_READ = "SELECT user_id FROM remote_memberships WHERE host_id = ? AND status = 'active' LIMIT ?";
 const SIGNAL_BINDINGS = {
   REMOTE_SIGNAL_URL: "wss://signal.test/v1/signal",
   REMOTE_SIGNAL_HOMES: "a=wss://signal-a.test/v1/signal, b=wss://signal-b.test/v1/signal",
@@ -654,13 +658,74 @@ async function webhookRouteReadsHost({ target, machineToken }: Prepared) {
     hostRead(issued) && issued.result.ok && issued.result.value.routes.join() === WEBHOOK_ROUTE,
     { ...evidence(issued), routes: issued.result.ok ? issued.result.value.routes : null },
   );
-  const validated = await traced(target, () =>
+  const { trace: validated, reads } = await countedReads(target, WEBHOOK_LINKED_READ, () =>
+    traced(target, () =>
+      write.validateWebhookRoute({ hostId: HOST, routes: [{ id: WEBHOOK_ROUTE, linkedAt: ROUTE_LINKED_AT }] }),
+    ),
+  );
+  check(
+    "validateWebhookRoute: the linked routes come from a HOST_DB replica",
+    hostRead(validated) &&
+      validated.result.ok &&
+      validated.result.value.join() === WEBHOOK_ROUTE &&
+      reads.main === 0 &&
+      reads.hostReplica === 1 &&
+      reads.host === 1,
+    { ...evidence(validated), reads, routes: validated.result.ok ? validated.result.value : null },
+  );
+  const { trace: moved, reads: movedReads } = await countedReads(target, WEBHOOK_LINKED_READ, () =>
+    traced(target, () =>
+      write.validateWebhookRoute({ hostId: HOST, routes: [{ id: WEBHOOK_ROUTE, linkedAt: ROUTE_LINKED_AT + 1 }] }),
+    ),
+  );
+  check(
+    "validateWebhookRoute: a route the replica does not match is checked again on the HOST_DB primary and stays out",
+    moved.result.ok && moved.result.value.length === 0 && movedReads.hostReplica === 1 && movedReads.host === 2,
+    { ...evidence(moved), reads: movedReads, routes: moved.result.ok ? moved.result.value : null },
+  );
+  const staleSql = staleHostReplica(target);
+  const fresh = await traced(target, () =>
     write.validateWebhookRoute({ hostId: HOST, routes: [{ id: WEBHOOK_ROUTE, linkedAt: ROUTE_LINKED_AT }] }),
   );
   check(
-    "validateWebhookRoute: the linked routes come from HOST_DB",
-    hostRead(validated) && validated.result.ok && validated.result.value.join() === WEBHOOK_ROUTE,
-    { ...evidence(validated), routes: validated.result.ok ? validated.result.value : null },
+    "validateWebhookRoute: a route that the HOST_DB replica does not show yet is found on the HOST_DB primary",
+    hostRead(fresh) &&
+      fresh.result.ok &&
+      fresh.result.value.join() === WEBHOOK_ROUTE &&
+      countOf(staleSql, WEBHOOK_LINKED_READ) === 1,
+    { ...evidence(fresh), routes: fresh.result.ok ? fresh.result.value : null, replicaReads: staleSql.length },
+  );
+}
+
+function isAccountLiveNamespace(value: unknown): value is DurableObjectNamespace<AccountLive> {
+  return typeof value === "object" && value !== null && "idFromName" in value && "get" in value;
+}
+
+async function presenceMembersReadHostReplica({ target }: Prepared) {
+  const told: string[] = [];
+  const accountLive = {
+    idFromName: (name: string) => name,
+    get: (userId: string) => ({
+      presence: async () => {
+        told.push(userId);
+        return 1;
+      },
+    }),
+  };
+  if (!isAccountLiveNamespace(accountLive)) throw new Error("the ACCOUNT_LIVE fake has no idFromName or get");
+  const bindings = { DB: target.mainD1, HOST_DB: target.hostD1, HOST_D1_MODE: "write", ACCOUNT_LIVE: accountLive };
+  const { trace, reads } = await countedReads(target, ACTIVE_MEMBERS_READ, () =>
+    traced(target, () => announceHostPresence(bindings, HOST, true, NOW)),
+  );
+  check(
+    "announceHostPresence: the members come from a HOST_DB replica",
+    trace.result.ok &&
+      trace.result.value === 1 &&
+      told.join() === OWNER.id &&
+      reads.main === 0 &&
+      reads.hostReplica === 1 &&
+      reads.host === 1,
+    { ...evidence(trace), reads, told },
   );
 }
 
@@ -1291,6 +1356,7 @@ const readScenarios: [string, (prepared: Prepared) => Promise<void>][] = [
   ["licenseChanged", licenseChangeReadsNoOwnerHosts],
   ["signalHostsHomedElsewhere", signalHostsReadHost],
   ["ingressHome", ingressHomeReadsHost],
+  ["announceHostPresence", presenceMembersReadHostReplica],
   ["endSession (host truth source)", endSessionReadsHostPrimary],
   ["issueSessionTicket (host truth source)", sessionTicketReadsHost],
   ["validateResumeClaimsBatch (host truth)", truthHostCredentialsReadHost],

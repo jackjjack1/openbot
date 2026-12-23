@@ -189,7 +189,7 @@ export const messages = {
   "provider.geminiKey.label": "คีย์ API ของ Gemini",
   "provider.claudeKey.title": "คีย์ API ของ Anthropic",
   "provider.claudeKey.description":
-    "บันทึกคีย์ API ของ Anthropic บนโฮสต์ Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากเครดิต API ของคีย์ ไม่ใช่จากแพ็กเกจ Claude ของคุณ หากต้องการใช้กับเอเจนต์ ให้เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ เมื่อ Claude ไม่ได้ลงชื่อเข้าใช้ เอเจนต์ทั้งหมดจะใช้คีย์นี้",
+    "บันทึกคีย์ API ของ Anthropic บนโฮสต์ Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากเครดิต API ของคีย์ ไม่ใช่จากแพ็กเกจ Claude ของคุณ หากต้องการใช้กับเอเจนต์ ให้เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ หากไม่เคยลงชื่อเข้าใช้ Claude หรือยกเลิกการเชื่อมต่อ เอเจนต์ทั้งหมดจะใช้คีย์นี้ หากการลงชื่อเข้าใช้ Claude หมดอายุ เอเจนต์ในบัญชีนั้นจะหยุดจนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "provider.claudeKey.label": "คีย์ API ของ Anthropic",
   "provider.codexKey.title": "เข้าสู่ระบบด้วยคีย์ API ของ OpenAI",
   "provider.codexKey.description":
@@ -215,6 +215,11 @@ export const messages = {
   "provider.cursorKey.descriptionHost":
     "บัญชี Cursor ทุกบัญชีหลังจากบัญชีแรกจะใช้คีย์ API สร้างคีย์ในแดชบอร์ด Cursor ที่หัวข้อ Integrations แล้ววางที่นี่ คีย์จะบันทึกไว้บนโฮสต์",
   "provider.cursorKey.label": "คีย์ API ของ Cursor",
+  "provider.openCodeAccountKey.title": "เพิ่มบัญชี OpenCode Go",
+  "provider.openCodeAccountKey.description":
+    "บัญชี OpenCode ทุกบัญชีหลังบัญชีแรกใช้คีย์ OpenCode Go สร้างคีย์ในคอนโซล OpenCode แล้ววางที่นี่ คีย์จะบันทึกไว้ในคอมพิวเตอร์เครื่องนี้",
+  "provider.openCodeAccountKey.descriptionHost":
+    "บัญชี OpenCode ทุกบัญชีหลังบัญชีแรกใช้คีย์ OpenCode Go สร้างคีย์ในคอนโซล OpenCode แล้ววางที่นี่ คีย์จะบันทึกไว้บนโฮสต์",
   "provider.inceptionKey.title": "คีย์ API ของ Inception",
   "provider.inceptionKey.description":
     "บันทึกคีย์ API ของ Inception บนคอมพิวเตอร์เครื่องนี้เพื่อใช้โมเดล Mercury OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
@@ -336,10 +341,13 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "คีย์ API ของ Gemini ที่บันทึกไว้จะใช้แทนการลงชื่อเข้าใช้ Google หากต้องการใช้แพ็กเกจ Google และโมเดลของแพ็กเกจ ให้ลบคีย์",
   "provider.settings.claudeKeyInUse":
-    "Anthropic จะเรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ เมื่อ Claude ไม่ได้ลงชื่อเข้าใช้ เอเจนต์ทั้งหมดจะใช้คีย์นี้",
+    "Anthropic จะเรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ หากไม่เคยลงชื่อเข้าใช้ Claude หรือยกเลิกการเชื่อมต่อ เอเจนต์ทั้งหมดจะใช้คีย์นี้ หากการลงชื่อเข้าใช้ Claude หมดอายุ เอเจนต์ในบัญชีนั้นจะหยุดจนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "provider.settings.codexKeyInUse":
     "ChatGPT ใช้คีย์นี้ ไม่ใช่แพ็กเกจ ChatGPT ของคุณ OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ จึงไม่แสดงการใช้งานของแพ็กเกจ",
   "provider.settings.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์",
+  "provider.settings.claudeKeyAlternative":
+    "หรือใช้คีย์ API ของ Anthropic ซึ่งใช้ได้โดยไม่ต้องมีแพ็กเกจ Claude และ Anthropic เรียกเก็บเงินแต่ละคำขอกับคีย์",
+  "provider.settings.claudePlanHint": "การลงชื่อเข้าใช้ Claude ต้องมีแพ็กเกจ Claude ที่รวม Claude Code",
   "provider.settings.museKeyInUse": "Muse ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้ลบคีย์",
   "provider.settings.addKey": "เพิ่มคีย์",
   "provider.settings.changeKey": "เปลี่ยนคีย์",

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { AgentEvent } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText, sourceTranslateFor } from "@openbot/i18n/source";
 import { Effect, Scope } from "effect";
@@ -18,9 +20,15 @@ import type {
   MessagingIngress,
   TransportSink,
 } from "../src/backend/messaging/messaging-types";
+import { slackDriver } from "../src/backend/messaging/slack/slack-driver";
 import { slackInboundMessage } from "../src/backend/messaging/slack/slack-events";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
+import { WorkflowGitHubStore } from "../src/backend/workflows/workflow-github-store";
+import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
+import { WorkflowStore } from "../src/backend/workflows/workflow-store";
+import { workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
+import { createWorkflows } from "../src/backend/workflows/workflows";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/messaging-slack-ping-reply-e2e");
 const REPORT = join(OUT, "report.json");
@@ -120,6 +128,8 @@ function posted(method: string, text: string): string {
   return ts();
 }
 let sink: TransportSink | null = null;
+let heldPost: Promise<void> | null = null;
+let agentEvent: ((event: AgentEvent) => void) | null = null;
 
 const adapter: MessagingAdapter = {
   platform: "slack",
@@ -131,7 +141,13 @@ const adapter: MessagingAdapter = {
       appId: "A-ping-e2e",
       missingScopes: [],
     }),
-  post: (_target, body) => Effect.sync(() => posted("post", body.text)),
+  post: (_target, body) =>
+    Effect.gen(function* () {
+      const messageId = posted("post", body.text);
+      const held = heldPost;
+      if (held) yield* Effect.promise(() => held);
+      return messageId;
+    }),
   edit: (_target, id, body) =>
     Effect.sync(() => {
       calls.push({ method: "edit", text: body.text });
@@ -139,7 +155,8 @@ const adapter: MessagingAdapter = {
     }),
   remove: () => Effect.sync(() => void calls.push({ method: "remove" })),
   postPrivate: unused,
-  react: () => Effect.sync(() => void calls.push({ method: "react" })),
+  react: (_target, messageId, reaction, on) =>
+    Effect.sync(() => void calls.push({ method: "react", text: `${messageId}:${reaction}:${on}` })),
   postAnswer: (_target, markdown) => Effect.sync(() => posted("postAnswer", markdown)),
   upload: unused,
   history: () => Effect.succeed([]),
@@ -219,7 +236,12 @@ const messaging = new MessagingService({
     listAgents: () => agents.listAgents(),
     respondToApproval: (input) => agents.respondToApproval(input),
     approvalExecutionThreadId: (requestId) => agents.approvalExecutionThreadId(requestId),
-    onEvent: () => () => {},
+    onEvent: (listener) => {
+      agentEvent = listener;
+      return () => {
+        agentEvent = null;
+      };
+    },
     createAgentProfile: (input) => agents.createAgentProfile(input),
     createMemory: (input) => agents.createMemory(input),
     ensureDeletable: (agentId) => agents.ensureAgentDeletable(agentId),
@@ -297,6 +319,112 @@ try {
       calls.find((call) => call.method === "postAnswer" && call.text === answer),
     );
     return { working, answer };
+  });
+
+  await step("an approval answered on the host while its Slack post is on the way shows as answered", async () => {
+    const link = agents.messaging.store.links(orchestrator.agentId)[0];
+    assert.ok(link && agentEvent);
+    const release = Promise.withResolvers<void>();
+    heldPost = release.promise;
+    const command = "ls held-approval";
+    const answered = sourceTranslateFor("pt")("status.messaging.answeredOnHost");
+    try {
+      agentEvent({
+        type: "approval",
+        approval: {
+          requestId: "held-approval",
+          agentId: link.agentId,
+          threadId: link.threadId,
+          turnId: "held-turn",
+          kind: "command",
+          command,
+          cwd: null,
+          reason: null,
+          grantRoot: null,
+          permissions: null,
+        },
+      });
+      await waitFor("the approval post", () =>
+        calls.find((call) => call.method === "post" && call.text?.includes(command)),
+      );
+      agentEvent({
+        type: "agent-input-resolved",
+        agentId: link.agentId,
+        requestId: "held-approval",
+        kind: "approval",
+      });
+    } finally {
+      heldPost = null;
+      release.resolve();
+    }
+    const edits = () => calls.filter((call) => call.method === "edit" && call.text?.includes(command));
+    await waitFor("the edit that removes the buttons", () => edits()[0]);
+    assert.equal(edits().length, 1);
+    assert.ok(edits()[0]?.text?.endsWith(answered));
+    return { answered };
+  });
+
+  await step("a long Slack thread gives its first message and its newest messages as context", async () => {
+    const root = "1700000000.000100";
+    const at = (index: number) => `${1_700_000_000 + index}.000100`;
+    const thread = Array.from({ length: 451 }, (_, index) => ({
+      ts: at(index),
+      user: OTHER,
+      text: `message ${index}`,
+    }));
+    const requests: { oldest: string | null; cursor: string | null }[] = [];
+    let limitedAfterFirstPage = false;
+    const server = createServer(async (request, response) => {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      const params = new URLSearchParams(body);
+      const send = (value: unknown) => response.end(JSON.stringify(value));
+      response.setHeader("content-type", "application/json");
+      if (request.url === "/api/users.info") return send({ ok: true, user: { profile: { display_name: "Tom" } } });
+      assert.equal(request.url, "/api/conversations.replies");
+      const cursor = params.get("cursor");
+      requests.push({ oldest: params.get("oldest"), cursor });
+      if (cursor && limitedAfterFirstPage) {
+        response.writeHead(429, { "retry-after": "60" });
+        return send({ ok: false, error: "ratelimited" });
+      }
+      const oldest = Number(params.get("oldest") ?? "0");
+      const latest = Number(params.get("latest"));
+      const range = thread.filter(
+        (message) => message.ts !== root && Number(message.ts) > oldest && Number(message.ts) < latest,
+      );
+      const start = Number(cursor ?? "0");
+      const end = start + Number(params.get("limit"));
+      return send({
+        ok: true,
+        messages: [thread[0], ...range.slice(start, end)],
+        has_more: end < range.length,
+        response_metadata: { next_cursor: end < range.length ? String(end) : "" },
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const address = server.address();
+      assert.ok(address && typeof address === "object");
+      const slack = slackDriver({ origin: `http://127.0.0.1:${address.port}` }).createAdapter(
+        { botToken: "fake-bot-token-for-history-e2e" },
+        { connectionId: "history", rateLimited: () => {} },
+      );
+      const read = async (after: string | null) =>
+        (await runCauseEffect(slack.history(CHANNEL, root, after, at(450)))).map((entry) => entry.text);
+      const all = await read(null);
+      assert.equal(all.length, 100);
+      assert.deepEqual([all[0], all[1], all.at(-1)], ["message 0", "message 351", "message 449"]);
+      const later = await read(at(200));
+      assert.equal(later.length, 100);
+      assert.deepEqual([later[0], later.at(-1)], ["message 350", "message 449"]);
+      limitedAfterFirstPage = true;
+      const limited = await read(null);
+      assert.deepEqual([limited[0], limited.at(-1)], ["message 0", "message 200"]);
+      return { requests, first: all[0], newest: all.at(-1), withRateLimit: limited.at(-1) };
+    } finally {
+      server.close();
+    }
   });
 
   await step("a post with a live mention records the person; other posts record nobody", async () => {
@@ -424,6 +552,132 @@ try {
     assert.equal(event("message", MENTIONER, undefined, `<@${OTHER_APP_BOT_ID}> summarize this channel`), null);
     assert.equal(event("message", PINGED, thread, `<@${OTHER_APP_BOT_ID}> what do you think?`), null);
     return { topLevel: "delivered", threadReply: "mention", bothForms: "left to app_mention", otherApp: null };
+  });
+
+  await step("only explicit mentions with a text filter start workflows in a linked Slack thread", async () => {
+    const first = event("app_mention", "UOWNER", undefined, `<@${BOT}> start a conversation`);
+    assert.ok(first);
+    const firstKey = deliver(first);
+    await waitFor("the linked conversation", () => delivery(firstKey));
+    const link = agents.messaging.store.linkByKey(record.connectionId, CHANNEL, first.threadKey);
+    assert.ok(link);
+    const workflows = await Effect.runPromise(
+      createWorkflows({
+        store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") }),
+        runs: new WorkflowRunStore({ database }),
+        github: new WorkflowGitHubStore({ database }),
+        githubApp: () => null,
+        delivery: () => null,
+        turnAnswer: () => null,
+        sendHandoff: unused,
+        stopDelivery: unused,
+        generateText: () => Effect.never,
+        notify: () => {},
+        connectionOn: (id) => id === record.connectionId,
+        post: unused,
+        changed: () => {},
+        rearm: () => {},
+        timezone: () => "UTC",
+      }),
+    );
+    const results: string[] = [];
+    agents.messaging.setSlackMentionHandler((mention) =>
+      workflows.receiveSlack(mention).pipe(
+        Effect.orDie,
+        Effect.tap((result) => Effect.sync(() => results.push(result))),
+      ),
+    );
+    async function addTrigger(text: string) {
+      const created = await runCauseEffect(workflows.create({ title: `Slack ${text}` }));
+      const workflowId = created.summary.id;
+      const saved = await runCauseEffect(
+        workflows.saveGraph({
+          workflowId,
+          baseRevision: created.revision,
+          graph: {
+            nodes: [
+              {
+                id: "trigger",
+                kind: "trigger",
+                at: { x: 0, y: 0 },
+                fields: {
+                  trigger: "slack",
+                  event: "mention",
+                  connectionId: record.connectionId,
+                  placeId: CHANNEL,
+                  text,
+                },
+              },
+              { id: "answer", kind: "llm", at: { x: 300, y: 0 }, fields: { text: "Answer the mention." } },
+            ],
+            edges: [{ id: "answer-edge", from: "trigger", to: "answer", type: "text" }],
+            strokes: [],
+          },
+        }),
+      );
+      assert.ok(saved.ok);
+      return workflowId;
+    }
+    const mention = (text: string) => event("app_mention", "URELEASE", first.threadKey, `<@${BOT}> ${text}`);
+    async function expectConversation(message: ReturnType<typeof event>) {
+      const key = deliver(message);
+      const queued = await waitFor("a reply in the linked conversation", () => delivery(key));
+      assert.equal(mailbox.messagingOrigin(queued.delivery.id)?.linkId, link?.linkId);
+    }
+    try {
+      const filtered = await addTrigger("  release to beta  ");
+      const matching = mention("Release to beta");
+      assert.ok(matching);
+      const key = deliver(matching);
+      deliver(matching);
+      await waitFor("the first route", () => results[0] ?? delivery(key));
+      assert.deepEqual(results, ["started"]);
+      assert.equal(delivery(key), null);
+      await expectConversation(event("message", "UOWNER", first.threadKey, "release to beta"));
+      await expectConversation(mention("any news?"));
+      const skipped = mention("release to beta again");
+      assert.ok(skipped);
+      await expectConversation(skipped);
+      assert.ok(!calls.some((call) => call.text === `${skipped.platformMessageId}:failed:true`));
+      assert.deepEqual(results, ["started", "none", "skipped"]);
+      assert.equal((await runCauseEffect(workflows.runs({ workflowId: filtered, limit: 10 }))).runs.length, 1);
+      const unlinked = event("app_mention", OTHER, undefined, `<@${BOT}> release to beta`);
+      assert.ok(unlinked);
+      const unlinkedKey = deliver(unlinked);
+      await waitFor("a failed reaction outside the linked thread", () =>
+        calls.find((call) => call.text === `${unlinked.platformMessageId}:failed:true`),
+      );
+      assert.equal(delivery(unlinkedKey), null);
+      await runCauseEffect(workflows.setConcurrency({ workflowId: filtered, mode: "queue" }));
+      const queuedKey = deliver(mention("release to beta next"));
+      await waitFor("the queued mention", () => results[4]);
+      assert.equal((await runCauseEffect(workflows.runs({ workflowId: filtered, limit: 10 }))).queuedTotal, 1);
+      assert.equal(delivery(queuedKey), null);
+      const stop = mention("stop");
+      assert.ok(stop);
+      deliver(stop);
+      await waitFor("the stop reaction", () =>
+        calls.find((call) => call.text === `${stop.platformMessageId}:stopped:true`),
+      );
+      await expectConversation(mention("cancel"));
+      const anyText = await addTrigger("   ");
+      await expectConversation(mention("continue"));
+      assert.equal((await runCauseEffect(workflows.runs({ workflowId: anyText, limit: 1 }))).runs.length, 0);
+      const asked = await post(research.id, "<@UREVIEW> can you check this?");
+      for (const text of ["review", "release to beta"]) {
+        const ping = deliver(event("app_mention", "UREVIEW", asked.messageId, `<@${BOT}> ${text}`));
+        await waitFor("the pinged user's reply", () => delivery(ping));
+      }
+      assert.deepEqual(results, ["started", "none", "skipped", "skipped", "started", "none"]);
+      const freshKey = deliver(event("app_mention", OTHER, undefined, `<@${BOT}> continue`));
+      await waitFor("the unfiltered trigger in a new thread", () => results[6]);
+      assert.equal((await runCauseEffect(workflows.runs({ workflowId: anyText, limit: 1 }))).runs.length, 1);
+      assert.equal(delivery(freshKey), null);
+      return { results, linkedRuns: 1, queued: 1, unfilteredRuns: 1 };
+    } finally {
+      agents.messaging.setSlackMentionHandler(null);
+      await Effect.runPromise(workflows.close());
+    }
   });
 
   report.passed = true;

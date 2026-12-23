@@ -1242,10 +1242,10 @@ export class RemoteScreenGateway {
     if (upstreamPath === PASTE_SCRIPT_PATH) {
       response.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-store" });
       response.end(
-        remoteDesktopStreamWatchScript(
-          session.snapshot.serverId,
-          this.#sessions.size === 1 && this.#runtime?.canSwitchToSoftwareEncoder?.() === true,
-        ) +
+        remoteDesktopStreamWatchScript(session.snapshot.serverId, {
+          switchesEncoder: this.#sessions.size === 1 && this.#runtime?.canSwitchToSoftwareEncoder?.() === true,
+          changesRoute: this.#testSessionId !== session.snapshot.id,
+        }) +
           (writeClipboard ? remoteDesktopPasteScript(this.#options.platform) : "") +
           remoteDesktopKeyboardScript(),
       );

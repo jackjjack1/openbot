@@ -16,7 +16,7 @@ export type ServerLinkNode = {
   asleep: boolean;
 };
 
-export type ServerLinkState = "off" | "linking" | "linked" | "waiting";
+export type ServerLinkState = "off" | "linking" | "linked" | "waiting" | "ineligible" | "unverified";
 
 export interface ServerLinksProps {
   servers: readonly ServerLinkNode[];
@@ -259,6 +259,8 @@ export function ServerLinks(props: ServerLinksProps) {
     const state = props.state(a.id, b.id);
     const asleep = a.asleep ? a : b.asleep ? b : null;
     if (state === "linking") return t("server.links.linking");
+    if (state === "ineligible") return t("error.mcp.linkOwner");
+    if (state === "unverified") return t("error.mcp.linkCheckFailed");
     if (state === "linked") return t("server.links.linked");
     if (state === "waiting") return t("server.links.waiting", { name: asleep?.name ?? b.name });
     return asleep ? t("server.links.isAsleep", { name: asleep.name }) : t("server.links.notLinked");

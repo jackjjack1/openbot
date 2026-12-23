@@ -322,6 +322,8 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.github.alert.missing": "OpenBot cannot see {repository} on GitHub.",
   "mobile.workflow.github.alert.readOnly": "OpenBot cannot change issues and pull requests in {repository}.",
   "mobile.workflow.github.alert.eventsOff": "GitHub does not send events from {repository} yet.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot does not get events from {repository} now. New events do not start runs until it connects again.",
   "mobile.workflow.github.alert.noEvent":
     "The trigger is not a GitHub event. Choose a repository, and take the number from the input.",
   "mobile.workflow.github.alert.pullRequestOnly": "{action} works only on pull requests. The trigger starts on issues.",
@@ -416,6 +418,9 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.telegram.event.mention": "OpenBot mentioned",
   "mobile.workflow.telegram.text": "Text contains",
   "mobile.workflow.telegram.anyText": "Any text",
+  "mobile.workflow.telegram.directChatText":
+    "In a direct chat with the bot, a message with this text starts the workflow.",
+  "mobile.workflow.telegram.directChatNoText": "To start the workflow from a direct chat with the bot, add text above.",
   "mobile.workflow.telegram.on": "On",
   "mobile.workflow.telegram.sameMessage": "Same message",
   "mobile.workflow.telegram.action": "Action",

@@ -563,7 +563,6 @@ export function AssetNode(props: { id: string; file?: string }) {
                 <VideoPlayer
                   src={url()}
                   label={fileName()}
-                  fullControls
                   loading={videoReady() !== url()}
                   onMetadata={() => setVideoReady(url())}
                   onError={() => setVideoReady(url())}

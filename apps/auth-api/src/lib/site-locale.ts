@@ -10,6 +10,7 @@ export const SITE_OPEN_GRAPH_LOCALES: Record<SiteLocale, string> = {
   es: "es_ES",
   fr: "fr_FR",
   he: "he_IL",
+  id: "id_ID",
   it: "it_IT",
   ja: "ja_JP",
   ko: "ko_KR",

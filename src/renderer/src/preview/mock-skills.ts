@@ -11,15 +11,8 @@ import {
   type MarketplaceSkillQuery,
   type MarketplaceSkillSummary,
   type OpenBotDesktopApi,
-  type SkillSubmission,
 } from "@openbot/contracts/ipc";
-import {
-  STORY_INSTALLED_SKILLS,
-  STORY_MARKETPLACE_SKILL_DETAILS,
-  STORY_MARKETPLACE_SKILLS,
-  STORY_SKILL_PACKAGE_PREVIEW,
-  STORY_SKILL_SUBMISSIONS,
-} from "./fixtures";
+import { STORY_INSTALLED_SKILLS, STORY_MARKETPLACE_SKILL_DETAILS, STORY_MARKETPLACE_SKILLS } from "./fixtures";
 import { clone, matchesQuery } from "./mock-support";
 
 export interface MockSkillsOptions {
@@ -129,7 +122,6 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
     ],
   );
   const localRevisions = new Map(localSkills.map((skill) => [`${skill.id}:${skill.version}`, skill]));
-  let skillSubmissions = clone(STORY_SKILL_SUBMISSIONS);
   const installedSkills = new Map(Object.entries(clone(options.installedSkills ?? STORY_INSTALLED_SKILLS)));
 
   function readInstalledSkills(agentId: string): InstalledSkill[] {
@@ -148,34 +140,6 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
         ? localRevisions.get(`${skillId}:${revision}`)
         : localSkills.find((item) => item.id === skillId);
       if (!skill) throw new Error("Local skill not found.");
-      return clone(skill);
-    },
-    localCreate: async ({ agentId, sourcePath }) => {
-      const name = sourcePath.split("/").at(-1) || "New skill";
-      const skill = {
-        ...storyReleaseNotesSkill(),
-        id: `local-skill-${crypto.randomUUID()}`,
-        name,
-        slug: name,
-        creatorName: "Local",
-        version: 1,
-        versionId: "1",
-      };
-      localSkills.push(skill);
-      localRevisions.set(`${skill.id}:1`, skill);
-      await skills.localInstall({ agentId, skillId: skill.id, revision: 1 });
-      return clone(skill);
-    },
-    localRevise: async ({ agentId, skillId, expectedRevision }) => {
-      const index = localSkills.findIndex((item) => item.id === skillId);
-      const current = localSkills[index];
-      if (!current || current.version !== expectedRevision)
-        throw new Error("The skill changed. Read its latest revision before revising it.");
-      const skill = { ...current, version: expectedRevision + 1, versionId: String(expectedRevision + 1) };
-      localSkills[index] = skill;
-      localRevisions.set(`${skill.id}:${skill.version}`, skill);
-      if (readInstalledSkills(agentId).some((item) => item.skillId === skillId))
-        await skills.localInstall({ agentId, skillId, revision: skill.version });
       return clone(skill);
     },
     localInstall: async ({ agentId, skillId, revision }) => {
@@ -210,27 +174,6 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
       return clone(detail);
     },
     pluginCatalog: async () => null,
-    listMine: async () => clone(skillSubmissions),
-    choosePackage: async () => clone(STORY_SKILL_PACKAGE_PREVIEW),
-    submit: async (input) => {
-      const preview = STORY_SKILL_PACKAGE_PREVIEW;
-      const submission: SkillSubmission = {
-        id: `submission-${preview.slug}-${skillSubmissions.length + 1}`,
-        showCreatorAvatar: input.showCreatorAvatar ?? false,
-        skillId: input.skillId ?? `skill-${preview.slug}`,
-        slug: preview.slug,
-        name: preview.name,
-        description: preview.description,
-        category: input.category,
-        version: 1,
-        status: "pending",
-        rejectionNote: null,
-        iconUrl: null,
-        createdAt: new Date().toISOString(),
-      };
-      skillSubmissions = [submission, ...skillSubmissions];
-      return clone(submission);
-    },
     listInstalled: async (agentId) =>
       clone(
         readInstalledSkills(agentId).map((skill) => {

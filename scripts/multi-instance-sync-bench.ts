@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, ChatWindowTarget } from "@openbot/contracts/ipc";
 import { SYNC_SNAPSHOT_KEY } from "@openbot/contracts/team-protocol/sync-collections";
+import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
   CHANNEL_MESSAGES_SYNC_LOG,
   CHANNEL_PAGE_META_SYNC_COLLECTION,
@@ -15,6 +16,8 @@ import { plugin } from "bun";
 import { Effect } from "effect";
 import type { RemoteEventStreamOptions } from "../src/main/remote-server-event-stream";
 import type { RemoteServerDirectory, StoredRemoteServerView } from "../src/main/remote-server-store";
+
+type ChannelMetaOrder = "inline" | "log-first" | "meta-first";
 
 const SERVERS = 5;
 const CHANNEL_MESSAGES = 20;
@@ -145,11 +148,11 @@ function logRow(channelId: string, sequence: number) {
   };
 }
 
-async function measureSync() {
+async function measureSync(metaDelivery: "inline" | "separate") {
   const sent = new Map<string, SyncClientMessage[]>();
   const changed: { serverId: string; name: string }[] = [];
   const sync = new RemoteServerSync({
-    supports: () => true,
+    supports: (_serverId, capability) => metaDelivery === "inline" || capability !== SYNC_LOG_META_CAPABILITY,
     send: async (serverId, message) => {
       const messages = sent.get(serverId) ?? [];
       messages.push(message);
@@ -188,29 +191,32 @@ async function measureSync() {
     cursor: String(sequence),
     reset: sequence === 1,
     olderCursor: null,
+    ...(metaDelivery === "inline" ? { meta: channelMeta(channelId, sequence) } : {}),
     synced: true,
   });
-  const measureChannel = async (channelId: string, order: "log-first" | "meta-first") => {
+  const channelChanges = (channelId: string, sequence: number, order: ChannelMetaOrder): SyncServerMessage[] => {
+    const log = logChange(channelId, sequence);
+    if (order === "inline") return [log];
+    const meta = metaChange(channelId, sequence);
+    return order === "log-first" ? [log, meta] : [meta, log];
+  };
+  const measureChannel = async (channelId: string, order: ChannelMetaOrder) => {
     const names = new Set([
       syncName(CHANNEL_PAGE_META_SYNC_COLLECTION.name, channelId),
       syncName(CHANNEL_MESSAGES_SYNC_LOG.name, channelId),
     ]);
     for (const serverId of serverIds) assert.equal(sync.latestChannelPage(serverId, channelId), null);
     await nextTask();
-    for (const serverId of serverIds) {
-      receive(serverId, metaChange(channelId, 1));
-      receive(serverId, logChange(channelId, 1));
-    }
+    for (const serverId of serverIds)
+      for (const message of channelChanges(channelId, 1, order)) receive(serverId, message);
     await nextTask();
     for (const serverId of serverIds)
       assert.ok(sync.latestChannelPage(serverId, channelId), "No channel page was built.");
     const pagesBefore = pages.length;
     const changedBefore = changed.length;
     for (let sequence = 2; sequence <= CHANNEL_MESSAGES + 1; sequence += 1) {
-      for (const serverId of serverIds) {
-        const both = [logChange(channelId, sequence), metaChange(channelId, sequence)];
-        for (const message of order === "log-first" ? both : both.reverse()) receive(serverId, message);
-      }
+      for (const serverId of serverIds)
+        for (const message of channelChanges(channelId, sequence, order)) receive(serverId, message);
       await nextTask();
     }
     for (const serverId of serverIds)
@@ -222,10 +228,9 @@ async function measureSync() {
       syncChangedEvents: changed.slice(changedBefore).filter(({ name }) => names.has(name)).length,
     };
   };
-  const channelPages = [
-    await measureChannel("channel-0", "log-first"),
-    await measureChannel("channel-1", "meta-first"),
-  ];
+  const orders: ChannelMetaOrder[] = metaDelivery === "inline" ? ["inline"] : ["log-first", "meta-first"];
+  const channelPages = [];
+  for (const [index, order] of orders.entries()) channelPages.push(await measureChannel(`channel-${index}`, order));
   sync.stop();
   return {
     initialSync: {
@@ -395,7 +400,8 @@ function revision(): string {
   }
 }
 
-const sync = await measureSync();
+const sync = await measureSync("inline");
+const separateMeta = await measureSync("separate");
 const startupSnapshots = await measureStartupSnapshots();
 const ipcEvents = measureIpcEvents();
 const report = {
@@ -405,6 +411,7 @@ const report = {
   servers: SERVERS,
   selectedServer: SELECTED_SERVER,
   ...sync,
+  separateMetaChannelPages: separateMeta.channelPages,
   startupSnapshots,
   ipcEvents,
 };

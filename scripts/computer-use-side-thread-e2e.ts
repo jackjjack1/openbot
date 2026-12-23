@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,6 +27,7 @@ mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { mcpTaskSenderId } = await import("../src/backend/agent/mcp-task-access");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -69,7 +71,7 @@ const answer = (message) => {
     case "thread/start": {
       const threadId = "thread-" + process.pid + "-" + (++threads);
       const servers = (params.config && params.config.mcp_servers) || {};
-      appendFileSync(LOG, JSON.stringify({ start: threadId, servers: Object.keys(servers).filter((name) => servers[name].enabled !== false) }) + "\\n");
+      appendFileSync(LOG, JSON.stringify({ start: threadId, servers: Object.keys(servers).filter((name) => servers[name].enabled !== false), instructions: params.developerInstructions || "" }) + "\\n");
       return write({ id: message.id, result: { thread: { id: threadId, turns: [] } } });
     }
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
@@ -139,6 +141,7 @@ interface ToolLog {
 interface StartLog {
   start: string;
   servers: string[];
+  instructions: string;
 }
 
 interface AgentProfileBody {
@@ -147,8 +150,23 @@ interface AgentProfileBody {
   computerUseInThisThread?: boolean;
 }
 
+interface ThreadRead {
+  label: string;
+  body: AgentProfileBody | null;
+  servers: string[] | null;
+  computerUse: "ready" | "not-ready" | "not-in-task" | "off" | null;
+  namesSettings: boolean;
+}
+
+const COMPUTER_USE_RULES = {
+  ready: `Use ${COMPUTER_USE_MCP_SERVER_NAME} for every GUI task`,
+  "not-ready": "Computer Use is on for you, but it is not ready",
+  "not-in-task": "Computer Use is not available in this task",
+  off: "The user turned Computer Use off for you",
+} as const;
+
 const report: {
-  reads: { label: string; body: AgentProfileBody | null; servers: string[] | null }[];
+  reads: ThreadRead[];
   checks: { name: string; passed: boolean }[];
   passed: boolean;
   error?: string;
@@ -190,6 +208,7 @@ const computerUseServer: McpServerConfig = {
   headers: [],
 };
 
+let computerUseReady = true;
 const computerUseStops: string[] = [];
 
 async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
@@ -216,16 +235,47 @@ function logLines(): (ToolLog | StartLog)[] {
     .map((line) => JSON.parse(line));
 }
 
-async function profileRead(label: string): Promise<{ body: AgentProfileBody | null; servers: string[] | null }> {
+async function profileRead(label: string): Promise<ThreadRead> {
   const entry = await waitFor(`${label} read_agent result`, () =>
     logLines().find((log): log is ToolLog => "label" in log && log.label === label),
   );
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? "";
   const body: AgentProfileBody | null = entry.result?.success === true && text ? JSON.parse(text) : null;
-  const servers =
-    logLines().find((log): log is StartLog => "start" in log && log.start === entry.threadId)?.servers ?? null;
-  report.reads.push({ label, body, servers });
-  return { body, servers };
+  const start = logLines().find((log): log is StartLog => "start" in log && log.start === entry.threadId);
+  const instructions = start?.instructions ?? "";
+  const rules = (["ready", "not-ready", "not-in-task", "off"] as const).filter((rule) =>
+    instructions.includes(COMPUTER_USE_RULES[rule]),
+  );
+  const read: ThreadRead = {
+    label,
+    body,
+    servers: start?.servers ?? null,
+    computerUse: rules.length === 1 ? (rules[0] ?? null) : null,
+    namesSettings:
+      instructions.includes("openbot.show_setting with computer-use.permissions") ||
+      instructions.includes("the user can turn it on in your settings"),
+  };
+  report.reads.push(read);
+  return read;
+}
+
+async function startLinkedTask(agentId: string, label: string) {
+  const token = "linked-server-test-token";
+  const grantId = createHash("sha256").update(token).digest("hex");
+  mkdirSync(join(store.mcpRoot, "grants"), { recursive: true });
+  mkdirSync(join(store.mcpRoot, "clients"), { recursive: true });
+  writeFileSync(join(store.mcpRoot, "clients", "peer"), token);
+  writeFileSync(
+    join(store.mcpRoot, "grants", `${grantId}.json`),
+    JSON.stringify({ name: "peer", agentIds: [agentId], expiresAt: null }),
+  );
+  await runCauseEffect(
+    agents.startTask(
+      { agentId, text: `${CALL_MARK} <<LABEL${label}LABEL>>` },
+      { id: mcpTaskSenderId(grantId), name: "MCP · peer" },
+    ),
+  );
+  return profileRead(label);
 }
 
 function pass(name: string, condition: boolean, detail?: string) {
@@ -244,7 +294,7 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   credentials: NO_PROVIDER_CREDENTIALS,
-  computerUseMcpServer: () => computerUseServer,
+  computerUseMcpServer: () => (computerUseReady ? computerUseServer : null),
   stopComputerUse: (agentId) => {
     computerUseStops.push(agentId);
     return Effect.void;
@@ -297,11 +347,46 @@ try {
     JSON.stringify(task.servers),
   );
 
+  pass(
+    "The agent's own chat and side thread are told to use Computer Use",
+    main.computerUse === "ready" && task.computerUse === "ready",
+    JSON.stringify([main.computerUse, task.computerUse]),
+  );
+
+  const linked = await startLinkedTask(agent.id, "linked");
+  pass(
+    "A task from a linked server gets no Computer Use server and no OpenBot tools",
+    linked.servers?.length === 0 && linked.body === null,
+    JSON.stringify(linked),
+  );
+  pass(
+    "A task from a linked server is told that Computer Use is not available there, with no way to Settings",
+    linked.computerUse === "not-in-task" && !linked.namesSettings,
+    JSON.stringify(linked),
+  );
+
+  computerUseReady = false;
+  await runCauseEffect(agents.startTask({ agentId: agent.id, text: `${CALL_MARK} <<LABELstoppedLABEL>>` }));
+  const stopped = await profileRead("stopped");
+  computerUseReady = true;
+  pass(
+    "A side thread is still told that Computer Use is not ready and where to fix it when the driver does not run",
+    stopped.computerUse === "not-ready" && stopped.namesSettings && stopped.body?.computerUseReady === false,
+    JSON.stringify(stopped),
+  );
+
   await runCauseEffect(agents.updateAgent({ agentId: agent.id, computerUse: false }));
   pass(
     "Turning off Computer Use stops the agent's Computer Use at once",
     computerUseStops.length === 1 && computerUseStops[0] === agent.id,
     JSON.stringify(computerUseStops),
+  );
+
+  const linkedOff = await startLinkedTask(agent.id, "linkedOff");
+  pass(
+    "With Computer Use off, a task from a linked server gets the same text and no way to Settings",
+    linkedOff.computerUse === "not-in-task" && !linkedOff.namesSettings,
+    JSON.stringify(linkedOff),
   );
 
   await runCauseEffect(agents.updateAgent({ agentId: agent.id, title: "Operator lead" }));

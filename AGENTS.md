@@ -101,6 +101,9 @@ adding a module or moving ownership between workspaces.
   joined server (`src/main/remote-picture-cache.ts`,
   `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
   pictures while the host is offline. Sign-out, server removal and the end of access delete it.
+  It also keeps one drawing of the last OpenBot window for the start animation
+  (`src/renderer/src/features/window/startup-window-store.ts`): positions and sizes, the server ID and
+  small agent and server pictures, with no text. Sign-out and server removal delete it.
   The Home Screen and Lock Screen widgets of the phone (`apps/mobile/src/features/widgets/`) keep a
   copy of the agents and their pictures and states, the requests they wait on, the start of their
   last reply, and the names and times of the next routine runs, in the App Group on iOS and in the

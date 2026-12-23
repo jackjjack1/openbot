@@ -293,7 +293,6 @@ export function ImageNode(props: { id: string; image?: string | undefined; promp
                     src={url()}
                     label={prompt() || text("description")}
                     durationSeconds={specs().duration}
-                    fullControls
                     loading={videoReady() !== url()}
                     onMetadata={() => setVideoReady(url())}
                     onError={() => setVideoReady(url())}

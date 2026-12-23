@@ -8,7 +8,8 @@ import type { MessagingConnectorPage as HostPage } from "@openbot/team-client/te
 import type { UseQueryResult } from "@tanstack/react-query";
 import { openAuthSessionAsync } from "expo-web-browser";
 import { Typography } from "heroui-native";
-import { Alert, Linking } from "react-native";
+import { useEffect, useRef } from "react";
+import { Alert, AppState, Linking } from "react-native";
 import { useUniwind } from "uniwind";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
 import { ConnectorError, ConnectorHeader, ConnectorLoading } from "@/features/servers/components/connector-header";
@@ -36,6 +37,7 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import { retryNotSent } from "@/features/workspace/model/connection-waits";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
@@ -48,6 +50,8 @@ const TITLE_KEYS = {
 } as const;
 
 const AVATAR_SIZE = 32;
+
+const NOT_SENT_INSTALL_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 
 function connectionHelp(
   { t }: MobileText,
@@ -146,6 +150,13 @@ export function MessagingConnectorPage({
     addMessagingOrchestrator,
   } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const connections = query.data?.connections;
   const host = server.name;
   const title = t(TITLE_KEYS[platform]);
@@ -167,7 +178,11 @@ export function MessagingConnectorPage({
   const needsAgent = connections.find((connection) => !orchestrator(connection)) ?? null;
   const complete = (grant: { nonce: string; grant: string }) =>
     isWorkspacePlatform(platform)
-      ? completeMessagingInstall({ platform, ...grant }, server.id)
+      ? retryNotSent(
+          () => completeMessagingInstall({ platform, ...grant }, server.id),
+          NOT_SENT_INSTALL_RETRY_DELAYS_MS,
+          () => shown.current && AppState.currentState === "active",
+        )
       : Promise.resolve(false);
 
   const addAgent = (connection: MessagingConnection) =>

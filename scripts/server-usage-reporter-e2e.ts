@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { Effect } from "effect";
 import { type ServerUsageDay, ServerUsageReporter } from "../src/main/server-usage-reporter";
 
@@ -13,13 +14,15 @@ const NOON_24TH = Date.parse("2026-11-24T11:00:00Z");
 const NOON_25TH = Date.parse("2026-11-25T11:00:00Z");
 const DAY_MS = 24 * 60 * 60_000;
 const LONG_MS = 60 * 60_000;
+const SPREAD_MS = 200;
+const SEND_DEADLINE_MS = 5_000;
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
   checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
 }
 
-function harness(path: string, start: number) {
+function harness(path: string, start: number, dayChangeSpreadMs = LONG_MS) {
   let now = start;
   let failNext = 0;
   let allowed = true;
@@ -31,6 +34,8 @@ function harness(path: string, start: number) {
     canSend: () => allowed,
     saveDelayMs: LONG_MS,
     checkIntervalMs: LONG_MS,
+    dayChangeSpreadMs,
+    random: () => 0.5,
     send: (report) =>
       Effect.suspend(() => {
         if (failNext > 0) {
@@ -105,6 +110,45 @@ async function main() {
         saved.days["2026-11-24"].aiTasks === 1,
       saved,
     );
+
+    const spread = harness(join(directory, "spread.json"), LATE_23RD, SPREAD_MS);
+    await run(spread.reporter.start());
+    spread.reporter.aiTask();
+    spread.setNow(EARLY_24TH);
+    spread.reporter.aiTask();
+    spread.reporter.aiTask();
+    await run(spread.reporter.save());
+    const sentAtMidnight = spread.sent.length;
+    const deadline = Date.now() + SEND_DEADLINE_MS;
+    while (spread.sent.length === 0 && Date.now() < deadline) await delay(10);
+    await delay(SPREAD_MS);
+    check(
+      "a running server does not send the closed day at midnight, and sends it once after the wait",
+      sentAtMidnight === 0 &&
+        JSON.stringify(spread.sent) ===
+          JSON.stringify([{ day: "2026-11-23", aiTasks: 1, activeMembers: 0, clients: {} }]),
+      { sentAtMidnight, sent: spread.sent },
+    );
+    await run(spread.reporter.stop());
+
+    const stoppedPath = join(directory, "stopped.json");
+    const stopped = harness(stoppedPath, LATE_23RD, SPREAD_MS);
+    await run(stopped.reporter.start());
+    stopped.reporter.aiTask();
+    stopped.setNow(EARLY_24TH);
+    stopped.reporter.aiTask();
+    await run(stopped.reporter.stop());
+    await delay(SPREAD_MS);
+    const resumed = harness(stoppedPath, EARLY_24TH);
+    await run(resumed.reporter.start());
+    check(
+      "a server that stops during the wait sends the closed day after the restart",
+      stopped.sent.length === 0 &&
+        JSON.stringify(resumed.sent) ===
+          JSON.stringify([{ day: "2026-11-23", aiTasks: 1, activeMembers: 0, clients: {} }]),
+      { stopped: stopped.sent, resumed: resumed.sent },
+    );
+    await run(resumed.reporter.stop());
 
     const failing = harness(join(directory, "failing.json"), NOON_23RD);
     await run(failing.reporter.start());

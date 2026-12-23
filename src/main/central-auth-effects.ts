@@ -9,6 +9,11 @@ export class CentralAuthOperationError extends Schema.TaggedError<CentralAuthOpe
   },
 ) {}
 
+export function hasAuthCode(failure: CentralAuthOperationError, code: string): boolean {
+  const { cause } = failure;
+  return cause instanceof Error && "code" in cause && cause.code === code;
+}
+
 export const { io: authCall, sync: authDecode } = causeHelpers(CentralAuthOperationError);
 
 export class CentralAuthTransport extends Context.Service<

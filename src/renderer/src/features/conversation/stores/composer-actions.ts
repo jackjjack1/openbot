@@ -38,7 +38,7 @@ import {
   type StoredQueueEdit,
 } from "../composer-draft";
 import { composerDraftKey } from "../conversation-keys";
-import { conversationRuntime } from "../conversation-runtime";
+import { conversationRuntime, discardDraft } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget } from "../conversation-types";
 import { conversationOwnerId } from "./composer-store";
 import type { PendingSend, PendingSendStore } from "./pending-send-store";
@@ -107,6 +107,8 @@ export interface ComposerActionsDeps {
   submitting: () => boolean;
   setSubmitting: (submitting: boolean) => void;
   voicePhase: () => string;
+  voiceDownloading: () => boolean;
+  dropVoiceStart: () => void;
   voiceThreadKey: () => string | undefined;
   setComposerError: (error: string | null, targetOverride?: ConversationTarget, cause?: unknown) => void;
   setComposerFocusRequest: (update: (current: number) => number) => void;
@@ -227,8 +229,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const accepted: DraftAttachment[] = [];
     if (!target) return accepted;
     const discard = (list: readonly DraftAttachment[]) => {
-      for (const item of list)
-        void conversationRuntime(deps.props).agent.discardDraftAttachment(item.id, target.serverId);
+      for (const item of list) discardDraft(conversationRuntime(deps.props).agent, item.id, target.serverId);
     };
     const pendingSave = deps.editingPendingSave();
     if (
@@ -377,8 +378,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
           const restored = unread.filter((attachment) => !present.has(attachment.id));
           return { ...drafts, [key]: { ...draft, attachments: [...draft.attachments, ...restored] } };
         });
-      for (const id of released)
-        if (read.has(id)) void runtime.agent.discardDraftAttachment(id, target.serverId).catch(() => {});
+      for (const id of released) if (read.has(id)) discardDraft(runtime.agent, id, target.serverId);
     });
   }
 
@@ -515,7 +515,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     ]);
     for (const attachment of draft.attachments) {
       if (!preservedAttachmentIds.has(attachment.id)) {
-        void conversationRuntime(deps.props).agent.discardDraftAttachment(attachment.id, serverId);
+        discardDraft(conversationRuntime(deps.props).agent, attachment.id, serverId);
       }
     }
     if (target) {
@@ -546,8 +546,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.editingOriginalAttachmentIds(),
       changed,
     );
-    for (const attachment of dropped)
-      void conversationRuntime(deps.props).agent.discardDraftAttachment(attachment.id, serverId);
+    for (const attachment of dropped) discardDraft(conversationRuntime(deps.props).agent, attachment.id, serverId);
     deps.setDrafts((current) => ({ ...current, [composerDraftKey(target)]: next }));
     clearQueueEditState();
     const deleted = ended?.status === "cancelled";
@@ -725,7 +724,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.editingDeliveryId() === deliveryId
     ) {
       for (const attachment of deps.editingDraftBackup()?.attachments ?? []) {
-        void conversationRuntime(deps.props).agent.discardDraftAttachment(attachment.id, serverId);
+        discardDraft(conversationRuntime(deps.props).agent, attachment.id, serverId);
       }
       clearQueueEditState();
     }
@@ -794,9 +793,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       if (deps.submitting() || !promptAnswer.answer(text)) return false;
       if (claimDictatedSend(target)) forgetDictatedMessage(target);
       if (voice?.recordingDraftId)
-        void conversationRuntime(deps.props)
-          .agent.discardDraftAttachment(voice.recordingDraftId, target.serverId)
-          .catch(() => {});
+        discardDraft(conversationRuntime(deps.props).agent, voice.recordingDraftId, target.serverId);
       stopTeamTyping();
       deps.setComposerError(null, target);
       deps.clearConversationError(target);
@@ -819,6 +816,10 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.props.agentStatus.providers?.some((status) => status.id === provider && status.state === "outdated")
     )
       return false;
+    if (draft.attachments.length > INPUT_LIMITS.attachments) {
+      deps.setComposerError(t("composer.error.attachmentLimit", { limit: INPUT_LIMITS.attachments }), target);
+      return false;
+    }
     if (
       !keyChoiceMade &&
       !voice &&
@@ -928,15 +929,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     if (!target) return;
     const removed = deps.pendingSends.remove(target, clientMessageId);
     for (const attachment of removed?.draft.attachments ?? [])
-      void conversationRuntime(deps.props).agent.discardDraftAttachment(attachment.id, target.serverId);
+      discardDraft(conversationRuntime(deps.props).agent, attachment.id, target.serverId);
     if (removed) discardVoiceRecording(removed, target.serverId);
   }
 
   function discardVoiceRecording(send: PendingSend, serverId: string): void {
     if (send.voiceRecordingDraftId)
-      void conversationRuntime(deps.props)
-        .agent.discardDraftAttachment(send.voiceRecordingDraftId, serverId)
-        .catch(() => {});
+      discardDraft(conversationRuntime(deps.props).agent, send.voiceRecordingDraftId, serverId);
   }
 
   function submitComposer(): void {
@@ -975,14 +974,24 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.stopVoiceRecording();
       return;
     }
-    if (phase !== "idle" || !deps.agentReady()) return;
+    if (voiceHoldsSend() || !deps.agentReady()) return;
+    dropVoiceStartBeforeSend(deps.currentDraft());
     void submitMessage();
+  }
+
+  function voiceHoldsSend(): boolean {
+    return deps.voicePhase() !== "idle" && !deps.voiceDownloading();
+  }
+
+  function dropVoiceStartBeforeSend(draft: ComposerDraft): void {
+    const hasContent = draft.text.trim().length > 0 || draft.attachments.length > 0;
+    if (hasContent && deps.voiceDownloading() && deps.voiceThreadKey() === undefined) deps.dropVoiceStart();
   }
 
   function contextSendHold() {
     if (deps.attachmentBusy()) return "uploading";
     if (deps.uploadFailed()) return "upload-failed";
-    if (deps.voicePhase() !== "idle") return "voice";
+    if (voiceHoldsSend()) return "voice";
     if (!deps.agentReady()) return "agent";
     if (deps.submitting()) return "sending";
     return undefined;
@@ -1011,6 +1020,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       onHeld("too-long");
       return true;
     }
+    dropVoiceStartBeforeSend({ ...draft, text });
     void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true).then((sent) => {
       if (sent) onSent();
       else onHeld("sending");
@@ -1027,7 +1037,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
   }
 
   function steerComposer(): void {
-    if (deps.attachmentBusy() || deps.uploadFailed() || deps.voicePhase() !== "idle" || !deps.agentReady()) return;
+    if (deps.attachmentBusy() || deps.uploadFailed() || voiceHoldsSend() || !deps.agentReady()) return;
+    dropVoiceStartBeforeSend(deps.currentDraft());
     void submitMessage(undefined, undefined, undefined, undefined, !hostSteers());
   }
 

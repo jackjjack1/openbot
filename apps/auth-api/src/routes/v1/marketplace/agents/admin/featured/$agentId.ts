@@ -1,4 +1,4 @@
-import { isBoolean, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { isBoolean } from "@openbot/contracts/runtime-values";
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { runApiResponse } from "../../../../../../server/effect-runtime";
@@ -22,8 +22,7 @@ export const Route = createFileRoute("/v1/marketplace/agents/admin/featured/$age
               return apiError(401, "unauthorized", "Admin access is required.");
             yield* enforceMarketplaceMutationRateLimit("mutation", "marketplace-admin");
             const value = yield* readJsonObject(request);
-            if (!isDynamicRecord(value) || !isBoolean(value.featured))
-              return apiError(400, "invalid_featured", "A featured state is required.");
+            if (!isBoolean(value.featured)) return apiError(400, "invalid_featured", "A featured state is required.");
             yield* requestAgentMarketplace().setFeatured(params.agentId, value.featured);
             return json({ updated: true });
           }),

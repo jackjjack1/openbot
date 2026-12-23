@@ -11,6 +11,8 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "歷史記錄引數不正確：{detail} 請更正引數後重試。openbot.tool_describe 可提供架構。",
   "error.agent.toolRequestInvalid": "工具發現的引數無效。請使用宣告的結構和原始的限定工具名稱。",
+  "error.agent.mcpTaskToolsOff":
+    "工具未執行。在其他伺服器或應用傳送的任務中，OpenBot 工具已關閉。只有傳送方的存取權限允許時，委派才會執行。不要在該任務中嘗試其他 OpenBot 工具。以文字給出你的回答。如果傳送該任務的伺服器有接受檔案的工具，你可以用它傳送檔案。",
   "error.agent.toolCallArgumentsNotObject":
     "工具未執行。在 tool_call 中，arguments 必須是 JSON 物件，而不是文字。請將 arguments 作為物件，再次傳送呼叫。",
   "error.agent.toolCallDiscoveryTool":
@@ -77,6 +79,7 @@ export const messages = {
     "你的模型「{model}」目前不在模型清單中，因此新智慧體無法使用它啟動。請幾秒後重試，或將 provider 和 model 設為 list_models 顯示的模型。",
   "error.agent.reasoningEffortUnsupported": "模型「{model}」不支援「{effort}」推理強度。可用的強度有：{efforts}。",
   "error.agent.reasoningEffortNotConfigurable": "模型「{model}」沒有推理強度設定，因此無法更改其推理強度。",
+  "error.agent.providerNotConnected": "{provider} 未連線。請在「伺服器設定 > 供應商」中連線。",
   "error.agent.noStartingModelInSettings":
     "{provider} 沒有可用的模型，其他已登入的供應商也沒有。請登入一個供應商，或在「伺服器設定 > 供應商」中更改預設供應商。",
   "error.agent.noStartingModel":
@@ -130,14 +133,20 @@ export const messages = {
   "error.agent.profileNotStarted": "供應商未能開始生成資料。",
   "error.agent.deletionBusy": "智慧體正在刪除中。",
   "error.agent.stopBeforeDelete": "請先停止該助手並取消其排隊訊息，再刪除它。",
+  "error.agent.setupGuideProtected": "你可以隱藏或移動 OpenBot 助手，但無法將其刪除。",
   "error.agent.deleteIncomplete": "無法完全移除該助手的資料。請重試刪除該助手。",
+  "error.agent.deleteDataDamaged":
+    "執行此助手的電腦上的 OpenBot 資料已損壞，因此無法刪除此助手。重試也沒有用。此助手的部分檔案可能已被刪除。請保留那台電腦上 OpenBot 資料資料夾的副本。",
+  "error.agent.deleteRepairLater":
+    "執行此助手的電腦上的 OpenBot 資料已損壞，OpenBot 現在無法修復。此助手未被刪除，但它的部分檔案可能已被刪除。請確保那台電腦有可用的磁碟空間且不繁忙，稍後再次刪除此助手。",
   "error.agent.deleteFolderInUse":
     "另一個助手的工作仍在使用此助手的資料夾。請在該工作結束後，或重新啟動 OpenBot 後，再次刪除此助手。",
   "error.agent.deleteFolderLocked":
     "另一個程式（例如助手啟動的程式）仍在使用此助手的資料夾。請關閉該程式或重新啟動執行此助手的電腦，然後再次刪除此助手。",
   "error.agent.deleteFolderNoPermission":
     "OpenBot 沒有權限刪除此助手資料夾中的部分檔案。請讓執行此助手的電腦的管理員刪除這些檔案，然後再次刪除此助手。",
-  "error.agent.deleteWhenFolderFree": "另一個助手的工作仍在使用此助手的資料夾。該工作結束後，OpenBot 會刪除此助手。",
+  "error.agent.deleteWhenFolderFree":
+    "OpenBot 中的其他工作仍在使用此助手的資料夾。該工作結束後，OpenBot 會刪除此助手。如果 OpenBot 在此之前關閉或重新啟動，請再次刪除此助手。",
   "error.agent.duplicationBusy": "該智慧體正在複製中。",
   "error.agent.waitBeforeDuplicate": "請等助手完成並清空其佇列後，再複製它。",
   "error.agent.saveOtherAgent": "此次儲存屬於另一個助手。",
@@ -176,6 +185,10 @@ export const messages = {
     "「僅工作區」需要 {tool}，但 OpenBot 沒有找到它。請安裝它，或在助手設定中選擇「完全訪問」。",
   "error.agent.codexSandboxUnavailable":
     "「僅工作區」需要 Codex 沙盒，但 Codex 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇先詢問或完全訪問。",
+  "error.agent.codexSandboxFolderRefused":
+    "「僅限工作區」無法使用資料夾「{folder}」：Windows 不允許 Codex 保護它。OpenBot 已排除該資料夾，請重新發送你的訊息。要讓助手更改其中的檔案，請在助手設定中選擇「先詢問」或「完全訪問」。",
+  "error.agent.codexSandboxFoldersFailed":
+    "「僅限工作區」無法準備此助手的資料夾，所以它的命令會失敗。請在助手設定中移除不在這台電腦磁碟上的資料夾，或選擇「先詢問」或「完全訪問」。",
   "error.agent.codexSandboxLinkRefused":
     "此助手的一個資料夾路徑經過一個「僅工作區」助手可以更改的連結，因此「僅工作區」無法使用它。請刪除該連結，或在助手設定中選擇「先詢問」或「完全訪問」。",
   "error.agent.claudeSandboxUnavailable":
@@ -184,6 +197,9 @@ export const messages = {
     "Claude 無法在這台電腦上使用沙盒，因此「僅工作區」對它不可用。請在助手設定中選擇完全訪問或其他供應商。",
   "error.agent.claudeSandboxBlocked":
     "「僅工作區」需要 Claude 沙盒，但 Claude 無法在這台電腦上啟動它，所以助手的命令會失敗。請在助手設定中選擇完全訪問或其他供應商。",
+  "error.agent.claudeModelRestricted": "你的組織不允許使用 {requested}，因此 Claude 使用 {effective}。",
+  "error.agent.claudeSkillsBlocked":
+    "你所在組織的 Claude 設定不允許此智慧體在這台電腦上使用其技能。智慧體仍可聊天並使用其他工具。",
   "error.agent.screenCaptureOff": "該助手的螢幕擷取已關閉。使用者可以在助手設定中開啟 Computer Use。",
   "error.agent.screenCaptureUnavailable": "這台電腦無法使用螢幕擷取。",
   "error.agent.screenCaptureShared": "在 Slack、Discord 或 Telegram 對話中無法使用螢幕擷取，因為其他人會拿到它的檔案。",
@@ -214,6 +230,7 @@ export const messages = {
     "Windows 返回了空影像。請讓使用者解鎖電腦並關閉受保護的內容。組織的策略也可能阻止螢幕擷取。",
   "error.agent.screenCaptureFailed": "螢幕擷取失敗。請重試。",
   "error.agent.screenCaptureDenied": "桌面沒有允許 OpenBot 截圖。在桌面的隱私設定中允許 OpenBot 截圖，然後重試。",
+  "error.agent.screenCaptureMonitorUnknown": "OpenBot 無法判斷系統擷取的是哪個顯示器。請改為將截圖附加到對話中。",
   "error.agent.terminalNoAgent": "此助手的資料夾不在這台電腦上。",
   "error.agent.terminalFailed": "無法啟動終端。",
   "error.agent.retryUnavailable": "現在無法重試此輪。",

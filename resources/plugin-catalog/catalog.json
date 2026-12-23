@@ -124,9 +124,15 @@
     },
     {
       "slug": "paper",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "featured": false,
-      "detailSha256": "d15a140eec6ab0a0a6e79e354ccaba88d035435112bdb7a044528b2a4c7a1548"
+      "detailSha256": "8982507cf6fe3b683ef9c049162836c543f2ad6fef35a2f49e4d983fa04b75d7"
+    },
+    {
+      "slug": "paper-cloud",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1e2a727ba457d640bc1641fd310beb7c3d28d2b12559d40cd0553ed16671156e"
     },
     {
       "slug": "higgsfield",
@@ -723,12 +729,6 @@
       "detailSha256": "703fb926aec018a3ca52da6d3f60768ffb3d3da457e0bfee71926dce1031c1ec"
     },
     {
-      "slug": "excalidraw",
-      "version": "1.0.0",
-      "featured": false,
-      "detailSha256": "889c76436e79a7271e744382d360881f68c9d6bcc3fe6a5c63bff675026eb3b5"
-    },
-    {
       "slug": "extend",
       "version": "1.0.0",
       "featured": false,
@@ -871,12 +871,6 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "91e0e08b776ade344b4128d798cc95ffb513deca4768aa1bb6a93876984f4a2f"
-    },
-    {
-      "slug": "heyreach",
-      "version": "1.0.0",
-      "featured": false,
-      "detailSha256": "affb224fa6519d44327bc724015d2f449c7a386dcfd73a3a12241123204591da"
     },
     {
       "slug": "highlevel",

@@ -11,6 +11,7 @@ interface HtmlPreviewProps {
   bottomInset?: number;
   background: string;
   onOpenLink?: (url: string) => Promise<void>;
+  onPageHeightRatio?: (ratio: number) => Promise<void>;
   dom?: import("expo/dom").DOMProps;
 }
 
@@ -24,6 +25,7 @@ export default function HtmlPreview({
   bottomInset = 0,
   background,
   onOpenLink,
+  onPageHeightRatio,
 }: HtmlPreviewProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [width, setWidth] = useState(() => window.innerWidth);
@@ -55,13 +57,26 @@ export default function HtmlPreview({
 
   if (mode === "card") {
     const scale = width / CARD_PAGE_WIDTH;
+    const measure = () => {
+      const page = frame.current?.contentDocument;
+      const root = page?.documentElement.getBoundingClientRect();
+      if (!root?.width || !onPageHeightRatio) return;
+      void onPageHeightRatio(Math.max(root.height, page?.body?.scrollHeight ?? 0) / root.width);
+    };
+    const measureAfterFonts = () => {
+      measure();
+      void frame.current?.contentDocument?.fonts.ready.then(measure);
+    };
     return (
       <div style={{ position: "fixed", inset: 0, overflow: "hidden", background, pointerEvents: "none" }}>
         <iframe
+          key={onPageHeightRatio ? "measured" : "fixed"}
+          ref={onPageHeightRatio ? frame : undefined}
           title={title}
-          sandbox=""
+          sandbox={onPageHeightRatio ? "allow-same-origin" : ""}
           referrerPolicy="no-referrer"
           srcDoc={chatHtmlPreviewDocument(source)}
+          onLoad={onPageHeightRatio ? measureAfterFonts : undefined}
           tabIndex={-1}
           style={{
             width: CARD_PAGE_WIDTH,

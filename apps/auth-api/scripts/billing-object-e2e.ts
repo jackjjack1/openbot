@@ -1067,11 +1067,14 @@ async function main() {
     if (!keepCache) await rm(join(state, "v3", "cache"), { recursive: true, force: true });
     const config = await prepareConfig(app, directory, stage, vars);
     if (!migrated) {
-      await run(
-        "bunx",
-        ["wrangler", "d1", "migrations", "apply", "DB", "--local", "--persist-to", state, "--config", config],
-        app,
-      );
+      const databases: { binding: string }[] = JSON.parse(await readFile(config, "utf8")).d1_databases;
+      for (const { binding } of databases) {
+        await run(
+          "bunx",
+          ["wrangler", "d1", "migrations", "apply", binding, "--local", "--persist-to", state, "--config", config],
+          app,
+        );
+      }
       migrated = true;
     }
     current = await startWorker(app, config, state, stage);

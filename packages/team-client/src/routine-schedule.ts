@@ -341,9 +341,14 @@ function formattedZonedParts(date: Date, timezone: string): CalendarParts {
   };
 }
 
+const validTimezones = new Set<string>();
+
 function validateTimezone(timezone: string): void {
+  if (validTimezones.has(timezone)) return;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
+    if (validTimezones.size >= 512) validTimezones.clear();
+    validTimezones.add(timezone);
   } catch {
     throw new RoutineInputError(sourceText("error.backend.routineTimezoneInvalid"));
   }
@@ -437,7 +442,7 @@ function steppedValues(minimum: number, maximum: number, step: number): number[]
   return result;
 }
 
-function intervalMilliseconds(amount: number, unit: RoutineIntervalUnit): number {
+export function intervalMilliseconds(amount: number, unit: RoutineIntervalUnit): number {
   const unitMs = unit === "minutes" ? 60_000 : unit === "hours" ? 3_600_000 : 86_400_000;
   return amount * unitMs;
 }

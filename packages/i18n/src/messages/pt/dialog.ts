@@ -2,12 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/dialog";
 
 export const messages = {
-  "dialog.chooseSiteDirectory": "Escolher o diretório de um site estático",
   "dialog.chooseAgentFolder": "Escolha uma pasta para {agent}",
   "dialog.chooseChannelFolder": "Escolha uma pasta para {channel}",
   "dialog.chooseAgentExclusion": "Escolha uma pasta que {agent} não deve alterar",
-  "dialog.chooseSkill": "Escolher uma pasta de habilidade ou ZIP",
-  "dialog.filter.skillPackages": "Pacotes de habilidade",
   "dialog.filter.images": "Imagens",
   "dialog.filter.supportedFiles": "Arquivos aceitos",
   "dialog.filter.attachment": "Anexo",

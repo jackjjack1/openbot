@@ -71,6 +71,8 @@ export const messages = {
   "import.review.selected": "{total}개 중 {selected}개 선택됨",
   "import.review.importItem": "{name} 가져오기",
   "import.review.importing": "가져오는 중…",
+  "import.review.waitForResult":
+    "파일, 스킬, 메모리, 채널 가져오기가 끝나기 전에 에이전트가 표시될 수 있습니다. 가져오기를 다시 시작하지 말고 결과가 나올 때까지 기다리세요.",
   "import.review.channelNeedsMember": "이 채널을 가져오려면 에이전트를 하나 이상 선택하세요.",
   "import.review.channelWithout": "{names} 없이 가져와요.",
   "import.review.nameExists": "{name} 에이전트가 이미 있어요. 가져오면 하나가 더 추가돼요.",
@@ -99,6 +101,8 @@ export const messages = {
   "import.source.grokNote": "클라우드에 있어요. 그곳의 내보내기 에이전트가 .zip 파일을 만들어요.",
   "import.source.transfer": "다른 OpenBot 컴퓨터",
   "import.source.transferNote": "에이전트와 설정을 함께 옮기려면 전송을 사용하세요.",
+  "import.hermes.waitForResult":
+    "스킬 및 메모리 가져오기가 끝나기 전에 에이전트가 표시될 수 있습니다. 가져오기를 다시 시작하지 말고 결과가 나올 때까지 기다리세요.",
   "import.hermes.reading": "Hermes 프로필 읽는 중…",
   "import.hermes.readFailed": "Hermes 폴더를 읽을 수 없어요",
   "import.hermes.notFound": "이 컴퓨터에 Hermes 프로필이 없어요",

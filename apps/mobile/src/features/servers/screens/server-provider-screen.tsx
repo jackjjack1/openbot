@@ -18,7 +18,6 @@ import {
   type ProviderAccountStatus,
   type ProviderApiKeyStatus,
 } from "@openbot/contracts/ipc";
-import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Chip, Typography } from "heroui-native";
 import { useRef, useState } from "react";
@@ -34,13 +33,13 @@ import { ServerUnavailablePage } from "@/features/servers/components/server-unav
 import { TrailingValue } from "@/features/servers/components/trailing-value";
 import {
   apiKeyAccountsOffered,
+  isPlanlessAccount,
   type ProviderAdmin,
   type ProviderRow,
   providerAccountStateKey,
   providerAccountsAreKeys,
   providerRuntimeBusy,
   providerSignOutOffered,
-  usesAccountKey,
 } from "@/features/servers/model/provider-admin";
 import { useOpenSignIn } from "@/features/servers/model/use-open-sign-in";
 import { useProviderModels } from "@/features/servers/model/use-provider-models";
@@ -122,7 +121,8 @@ function keyDescription(row: ProviderRow, key: ProviderApiKeyStatus | undefined,
   const saved = key === "saved";
   if (row.id === "opencode") return t("mobile.server.providers.keyOptional");
   if (row.id === "antigravity" && saved) return t("mobile.server.providers.geminiKeyInUse");
-  if (row.id === "claude" && saved) return t("mobile.server.providers.claudeKeyInUse");
+  if (row.id === "claude")
+    return t(saved ? "mobile.server.providers.claudeKeyInUse" : "mobile.server.providers.claudeKeyAlternative");
   if (row.id === "muse" && saved) return t("mobile.server.providers.museKeyInUse");
   if (row.id === "codex")
     return t(saved ? "mobile.server.providers.codexKeyInUse" : "mobile.server.providers.codexKeyAlternative");
@@ -236,6 +236,10 @@ export function ServerProviderScreen() {
   const connectKey = admin.accounts?.connectKey ?? null;
   const providerUse = provider !== "acp" ? admin.providerUse : null;
   const addWithKey = connectable && apiKeyAccountsOffered(provider, admin.accounts);
+  const claudePlanHint =
+    provider === "claude" && state === "sign-in-required" && !keySaved
+      ? t("mobile.server.providers.claudePlanHint")
+      : null;
   const signInShown = hasAccounts
     ? keyAccounts && connectable && Boolean(connect)
     : Boolean(row.status?.email) || (connectable && Boolean(connect)) || disconnectable;
@@ -311,13 +315,18 @@ export function ServerProviderScreen() {
         <SettingsSection
           title={t("mobile.server.providers.sectionSignIn")}
           footer={
-            message
-              ? sourceText(message)
-              : connectable && connect
-                ? t(connect === "relay" ? "mobile.server.providers.relayHint" : "mobile.server.providers.connectHint")
-                : connectOnComputer
-                  ? t("mobile.server.providers.connectOnComputer")
-                  : undefined
+            [
+              message
+                ? sourceText(message)
+                : connectable && connect
+                  ? t(connect === "relay" ? "mobile.server.providers.relayHint" : "mobile.server.providers.connectHint")
+                  : connectOnComputer
+                    ? t("mobile.server.providers.connectOnComputer")
+                    : null,
+              claudePlanHint,
+            ]
+              .filter((text): text is string => Boolean(text))
+              .join(" ") || undefined
           }
         >
           {row.status?.email && !hasAccounts ? (
@@ -912,9 +921,7 @@ function ProviderAccountsSection({
   const { t } = useText();
   const { theme } = useUniwind();
   const accountName = useProviderAccountName();
-  const planAccounts = accounts.filter(
-    (account) => account.id !== CLAUDE_API_KEY_ACCOUNT_ID && !usesAccountKey(provider, account),
-  );
+  const planAccounts = accounts.filter((account) => !isPlanlessAccount(provider, account));
   const poolOffered =
     onPoolChange !== null && (Boolean(pool) || (poolsProviderAccounts(provider) && planAccounts.length > 1));
   const poolStrategy = pool?.strategy ?? "fillFirst";
@@ -922,7 +929,7 @@ function ProviderAccountsSection({
     <SettingsSection
       title={t("mobile.server.providers.accounts")}
       footer={t(
-        keyAccounts && canAdd
+        keyAccounts && canAdd && !pool
           ? "mobile.server.providers.accountsKeyHint"
           : pool
             ? canAdd || canAddWithCode || canAddWithKey
@@ -971,7 +978,7 @@ function ProviderAccountsSection({
       ) : null}
       {accounts.map((account, index) => {
         const name = accountName(account, index, accounts);
-        const member = account.id !== CLAUDE_API_KEY_ACCOUNT_ID && !usesAccountKey(provider, account);
+        const member = !isPlanlessAccount(provider, account);
         const leftOut = member && pool?.leftOut.includes(account.id) === true;
         const inUse = member && !leftOut && pool?.inUse === account.id;
         return (

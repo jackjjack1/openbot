@@ -1,4 +1,4 @@
-import type { Stats } from "node:fs";
+import type { Dirent, Stats } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
@@ -26,6 +26,10 @@ export interface ResolvedWorkspaceFile extends ResolvedSharedFile {
 }
 
 const LOCATION_SUFFIX = /(?::\d+(?::\d+)?|#L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?)$/u;
+
+export function withoutLocationSuffix(path: string): string {
+  return path.replace(LOCATION_SUFFIX, "");
+}
 
 function withoutSlashBeforeDrive(path: string): string {
   return process.platform === "win32" && /^[/\\][A-Za-z]:[/\\]/u.test(path) ? path.slice(1) : path;
@@ -81,7 +85,7 @@ export function isWithin(root: string, candidate: string): boolean {
   return first !== "..";
 }
 
-function decodePath(value: string): string {
+export function decodePath(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -136,6 +140,8 @@ interface WorkspacePathAccess {
 }
 
 const WORK_FOLDER_LIMIT = 50;
+const SUBFOLDER_ENTRY_LIMIT = 100_000;
+const SUBFOLDER_READS = 16;
 
 interface ToolHistory {
   fileHistory?: readonly string[];
@@ -160,7 +166,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
     Effect.catch((error) => {
       if (!isMissing(error) || options.exactPath) return Effect.fail(error);
       const requestedPath = decodePath(inputPath.trim());
-      if (isAbsolute(requestedPath) || requestedPath.replaceAll("\\", "/").startsWith("~/")) return Effect.fail(error);
+      if (isRootedPath(requestedPath)) return Effect.fail(error);
       return findOutsideWorkspace(agent, workspaceRoot, candidatePath, requestedPath, readAllowedRoots, options).pipe(
         Effect.flatMap((found) => (found === null ? Effect.fail(error) : Effect.succeed(found))),
       );
@@ -234,6 +240,70 @@ const findOutsideWorkspace = Effect.fn("Workspace.findOutsideWorkspace")(functio
   return yield* onlyMatch(workFolders, relativePaths, mayAccess);
 });
 
+export const findWorkspacePath = Effect.fn("Workspace.findWorkspacePath")(function* (
+  agent: Pick<AgentSummary, "id" | "workspacePath">,
+  inputPath: string,
+): Effect.fn.Return<string | null, AttachmentOperationError> {
+  if (isRootedPath(decodePath(inputPath.trim()))) return null;
+  const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath);
+  if (!isWithin(agent.workspacePath, candidatePath)) return null;
+  const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
+  const found = yield* onlyMatchInSubfolders(
+    workspaceRoot,
+    withLocationVariants(relative(agent.workspacePath, candidatePath)),
+    (path) => isWithin(workspaceRoot, path),
+  );
+  if (found === null) return null;
+  const path = `./${encodedPath(relative(workspaceRoot, found))}`;
+  return path.length <= INPUT_LIMITS.path ? path : null;
+});
+
+function isRootedPath(path: string): boolean {
+  return isAbsolute(path) || path.replaceAll("\\", "/").startsWith("~/");
+}
+
+function encodedPath(path: string): string {
+  return path.split(sep).map(encodeURIComponent).join("/");
+}
+
+const onlyMatchInSubfolders = Effect.fn("Workspace.onlyMatchInSubfolders")(function* (
+  workspaceRoot: string,
+  relativePaths: readonly string[],
+  mayAccess: (path: string) => boolean,
+) {
+  if (relativePaths.length === 0) return null;
+  const firstNames = new Set(relativePaths.map((path) => path.split(sep, 1)[0]?.normalize()));
+  const matches = new Set<string>();
+  let folders = [workspaceRoot];
+  let entriesLeft = SUBFOLDER_ENTRY_LIMIT;
+  while (folders.length > 0 && entriesLeft > 0) {
+    const batch = folders.splice(0, SUBFOLDER_READS);
+    const read = yield* Effect.forEach(
+      batch,
+      (folder) =>
+        attachmentCall(() => readdir(folder, { withFileTypes: true })).pipe(
+          Effect.orElseSucceed((): Dirent[] => []),
+          Effect.map((entries) => ({ folder, entries })),
+        ),
+      { concurrency: "unbounded" },
+    );
+    for (const { folder, entries } of read) {
+      entriesLeft -= entries.length;
+      if (entries.some((entry) => firstNames.has(entry.name.normalize()))) {
+        const found = yield* onlyMatch([folder], relativePaths, mayAccess);
+        if (found !== null) matches.add(found);
+      }
+      if (matches.size > 1) return null;
+      folders = folders.concat(entries.filter(isSearchedFolder).map((entry) => join(folder, entry.name)));
+    }
+  }
+  return [...matches][0] ?? null;
+});
+
+function isSearchedFolder(entry: Dirent): boolean {
+  return entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules";
+}
+
 function withLocationVariants(path: string): string[] {
   return path === "" ? [] : [...new Set([path, path.replace(LOCATION_SUFFIX, "")])];
 }
@@ -303,11 +373,10 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
   );
   if (!metadata.isDirectory())
     return yield* refuse("not-directory", sourceText("error.backend.workspacePathNotDirectory"));
-  const encode = (path: string) => path.split(sep).map(encodeURIComponent).join("/");
   const pathFor = (path: string) => {
-    if (!insideWorkspace) return encode(path);
+    if (!insideWorkspace) return encodedPath(path);
     const inside = relative(workspaceRoot, path);
-    return inside ? `./${encode(inside)}` : ".";
+    return inside ? `./${encodedPath(inside)}` : ".";
   };
   const dirents = yield* attachmentCall(() => readdir(resolvedPath, { withFileTypes: true }));
   const links = new Map<string, Stats>();

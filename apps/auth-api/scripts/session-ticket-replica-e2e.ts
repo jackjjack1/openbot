@@ -165,6 +165,14 @@ const bucket = {
   delete: async () => undefined,
 };
 const limiter = { limit: async () => ({ success: true }) };
+const extensionTickets: { keys: string[]; failing: boolean } = { keys: [], failing: false };
+const extensionLimiter = {
+  limit: async ({ key }: { key: string }) => {
+    if (extensionTickets.failing) throw new Error("The limiter is not available");
+    extensionTickets.keys.push(key);
+    return { success: extensionTickets.keys.filter((used) => used === key).length <= 10 };
+  },
+};
 const ticketKeyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
 const env = {
   DB,
@@ -176,6 +184,7 @@ const env = {
   MARKETPLACE_UPLOAD_RATE_LIMITER: limiter,
   SITE_REPORT_RATE_LIMITER: limiter,
   GITHUB_TOKEN_RATE_LIMITER: limiter,
+  EXTENSION_TICKET_RATE_LIMITER: extensionLimiter,
   AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
   SITE_REPORT_HASH_SECRET: ACCESS_TOKEN_SECRET,
   REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
@@ -243,6 +252,7 @@ interface Outcome {
   user: string | null;
   name: string | null;
   bookmark: string | null;
+  retryAfter: string | null;
   queries: {
     primaryReads: number;
     replicaReads: number;
@@ -299,6 +309,7 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
     user: user.id,
     name: user.name,
     bookmark: response.headers.get(ACCOUNT_BOOKMARK_HEADER),
+    retryAfter: response.headers.get("Retry-After"),
     queries: {
       primaryReads: accountQueries.filter((query) => query.instance === "primary" && !query.write).length,
       replicaReads: accountQueries.filter((query) => query.instance === "replica").length,
@@ -318,6 +329,7 @@ function ticketRequest(
   token: string | null,
   body: unknown = { clientPublicKey: CLIENT_KEY },
   bookmark: string | null = null,
+  origin: string | null = null,
 ) {
   const path =
     client === "v2" ? `/v2/remote/sessions/${SESSION}/ticket` : `/api/browser/v2/remote/sessions/${SESSION}/ticket`;
@@ -331,6 +343,7 @@ function ticketRequest(
           ...(token ? { Cookie: `__Host-openbot-web=${token}` } : {}),
         };
   if (bookmark) headers[ACCOUNT_BOOKMARK_HEADER] = bookmark;
+  if (origin) headers.Origin = origin;
   return send(path, { method: "POST", headers, body: JSON.stringify(body) });
 }
 
@@ -627,6 +640,48 @@ async function ticketCases() {
   }
 }
 
+async function extensionLimitCases() {
+  const extension = `chrome-extension://${"a".repeat(32)}`;
+  const body = { clientPublicKey: CLIENT_KEY };
+  accountToken = TOKEN;
+  world = seededWorld();
+  extensionTickets.keys.length = 0;
+  const outcomes: Outcome[] = [];
+  for (let index = 0; index < 11; index += 1) outcomes.push(await ticketRequest("v2", TOKEN, body, null, extension));
+  check(
+    "extension ticket: the first 10 requests of a session in a minute get a ticket",
+    outcomes.slice(0, 10).every((outcome) => outcome.status === 200 && expectedClaims(outcome.claims)),
+    outcomes.map((outcome) => outcome.status),
+  );
+  const refused = outcomes[10];
+  check(
+    "extension ticket: the next request is refused with a retry time and no database query",
+    refused?.status === 429 &&
+      refused.code === "rate_limited" &&
+      refused.retryAfter === "60" &&
+      refused.queries.tables.length === 0,
+    refused,
+  );
+  const used = extensionTickets.keys.length;
+  const desktop = await ticketRequest("v2", TOKEN);
+  const web = await ticketRequest("browser", TOKEN);
+  check(
+    "extension ticket: other clients of the same session still get a ticket and do not use the limit",
+    desktop.status === 200 && web.status === 200 && extensionTickets.keys.length === used,
+    { desktop: desktop.status, web: web.status },
+  );
+  const signedOut = await ticketRequest("v2", null, body, null, extension);
+  check(
+    "extension ticket: a request with no credential gets 401 and does not use the limit",
+    signedOut.status === 401 && extensionTickets.keys.length === used,
+    signedOut.status,
+  );
+  extensionTickets.failing = true;
+  const unavailable = await ticketRequest("v2", TOKEN, body, null, extension);
+  extensionTickets.failing = false;
+  check("extension ticket: a limiter failure does not refuse a ticket", unavailable.status === 200, unavailable.status);
+}
+
 async function accessTokenCases() {
   accountToken = TOKEN;
   const own = await accessToken({ sessionId: "auth-1", userId: "user" });
@@ -795,6 +850,7 @@ async function sessionCases() {
 
 try {
   await ticketCases();
+  await extensionLimitCases();
   await accessTokenCases();
   await sessionCases();
 } catch (error) {

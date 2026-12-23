@@ -21,6 +21,7 @@ export interface RoutineScheduleCardProps {
   onOpenRoutine?: () => void;
   today?: Date;
   kinds?: RoutineDraftKindOption[];
+  timeZone?: string | undefined;
 }
 
 export function RoutineScheduleCard(props: RoutineScheduleCardProps) {
@@ -65,6 +66,7 @@ export function RoutineScheduleCard(props: RoutineScheduleCardProps) {
         schedule={props.schedule}
         today={props.today}
         kinds={props.kinds}
+        timeZone={props.timeZone}
         disabled={deleted() || !props.onChange}
         onChange={(schedule) => props.onChange?.(schedule)}
         onEditEnd={() => props.onEditEnd?.()}

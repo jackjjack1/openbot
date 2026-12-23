@@ -36,6 +36,8 @@ const cardSchema = Schema.Struct({
   fillSites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ page: Schema.String, frames: Schema.Array(Schema.String) })),
   ),
+  limit: Schema.optionalKey(Schema.Struct({ paymentCents: Schema.Number, dayCents: Schema.Number })),
+  spent: Schema.optionalKey(Schema.Struct({ day: Schema.String, cents: Schema.Number })),
   addedBy,
   agents,
 });

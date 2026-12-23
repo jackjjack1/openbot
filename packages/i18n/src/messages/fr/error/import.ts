@@ -43,6 +43,17 @@ export const messages = {
   "error.import.entryDamaged": "Le fichier est endommagé dans l’exportation.",
   "error.import.foldersSkipped":
     "{number} fichiers des dossiers .git et node_modules sont omis. Un outil peut les recréer.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} fichier est ignoré, car son nom est un chemin complet de l’ordinateur.",
+    other: "{count} fichiers sont ignorés, car leurs noms sont des chemins complets de l’ordinateur.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name} : {count} compétence est ignorée, car le nom de son dossier est un chemin complet de l’ordinateur.",
+    other:
+      "{name} : {count} compétences sont ignorées, car les noms de leurs dossiers sont des chemins complets de l’ordinateur.",
+  },
+  "error.import.onlyFullPaths":
+    "Tous les noms de fichiers de l’export sont des chemins complets de l’ordinateur, donc rien ne peut être importé. Refaites l’export avec l’agent d’export OpenBot.",
   "error.import.empty": "L’exportation est vide.",
   "error.import.remoteZipTooLarge":
     "Pour importer dans un serveur rejoint, l’exportation doit être un fichier .zip de moins de 100 Mo.",
@@ -96,6 +107,14 @@ export const messages = {
     "{name} : seules les {limit} premières de ses {total} compétences sont dans le fichier, car un agent peut avoir {limit} compétences.",
   "error.import.transferFilesGone":
     "{number} fichiers ont été supprimés pendant l’exportation. Ils ne sont donc pas dans le fichier.",
+  "error.import.transferFileBusy":
+    "Un autre programme utilise « {item} », l’exportation ne peut donc pas le lire. Fermez ce programme, puis réessayez.",
+  "error.import.transferFileNoAccess":
+    "OpenBot n’a pas l’autorisation de lire « {item} ». Modifiez les autorisations, puis réessayez.",
+  "error.import.transferFilePathLong":
+    "Le chemin de « {item} » est trop long, l’exportation ne peut donc pas le lire. Déplacez-le ou renommez-le pour raccourcir le chemin, puis réessayez.",
+  "error.import.transferFileUnreadable":
+    "L’exportation ne peut pas lire « {item} ». Fermez les programmes qui l’utilisent ou déplacez-le hors de ce dossier, puis réessayez.",
   "error.import.transferProviderKey": "{name} : saisissez de nouveau sa clé API dans les réglages.",
   "error.import.transferAgentEnv": "{name} : saisissez de nouveau les valeurs de {names} dans les réglages.",
   "error.import.transferMcpValues":
@@ -108,4 +127,6 @@ export const messages = {
     "{number} fichiers du dossier partagé sont déjà présents ici. Ils restent tels quels.",
   "error.import.transferPartSkipped":
     "Certaines parties du fichier n’ont pas pu être importées. Les autres parties sont sur ce serveur : n’importez pas le fichier une deuxième fois.",
+  "error.import.transferStalled":
+    "L’envoi s’est arrêté, car le serveur n’a pas répondu. Vérifiez la connexion, puis réessayez.",
 } as const satisfies PartialTranslation<typeof source>;

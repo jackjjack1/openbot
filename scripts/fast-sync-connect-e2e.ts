@@ -14,15 +14,19 @@ import type { SyncClientMessage } from "@openbot/contracts/team-protocol/sync-v1
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import {
   decodeTeamProtocolV2AuthFrame,
+  decodeTeamProtocolV2RpcFrame,
   encodeTeamProtocolV2Frame,
   TEAM_PROTOCOL_V2_CHANNELS,
   type TeamProtocolV2AuthFrame,
+  type TeamProtocolV2Error,
+  type TeamProtocolV2Json,
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
 import type { ServerWebSocket } from "bun";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import { createRemoteTeamPeer, type RemoteTeamConnectionUpdate } from "../packages/team-client/src/remote-peer";
+import { TeamWebRtcPayloadDecoder } from "../packages/team-client/src/webrtc-framing";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -421,6 +425,7 @@ class SharedDataChannel {
 
   send(data: string | ArrayBuffer): void {
     if (this.readyState !== "open") throw new Error("The loopback data channel is closed.");
+    this.connection.bytesSent += isString(data) ? new TextEncoder().encode(data).length : data.byteLength;
     sharedLink?.fromClient(this.label, data);
   }
 
@@ -436,6 +441,8 @@ class SharedDataChannel {
 }
 
 class SharedPeerConnection {
+  bytesSent = 0;
+  reportStats = false;
   connectionState: "new" | "connected" | "closed" = "new";
   iceConnectionState = "new";
   iceGatheringState = "complete";
@@ -477,7 +484,8 @@ class SharedPeerConnection {
   restartIce(): void {}
 
   async getStats() {
-    return new Map<string, never>();
+    const pair = { type: "candidate-pair", state: "succeeded", nominated: true, bytesSent: this.bytesSent };
+    return this.reportStats ? new Map([["pair", pair]]) : new Map<string, never>();
   }
 
   close(): void {
@@ -509,12 +517,18 @@ class SharedHostLink {
   opens = 0;
   hostDisconnects = 0;
   holdConfirmation = false;
+  changeAuthReady: ((data: string) => Promise<string>) | null = null;
   earlyEvents = 0;
+  holdPath: string | null = null;
+  held: string | null = null;
+  readonly decoder = new TeamWebRtcPayloadDecoder();
+  legacy = false;
   #holding = false;
 
   constructor(readonly host: HostContext) {}
 
   async open(connection: SharedPeerConnection): Promise<void> {
+    if (this.peerId) await this.close();
     const claims = this.claims;
     if (!claims) throw new Error("The shared loopback link has no ticket.");
     this.opens += 1;
@@ -550,21 +564,36 @@ class SharedHostLink {
     const channel = channelOfLabel(label);
     const peerId = this.peerId;
     if (!channel || !peerId) return;
-    if (isString(data)) this.toHost.push({ channel, data });
+    const decoded = channel === "rpc" ? this.decoder.push(data) : data;
+    if (decoded === undefined) return;
+    const message = this.legacy && channel === "rpc" && isString(decoded) ? legacyAuthComplete(decoded) : decoded;
+    if (isString(message)) this.toHost.push({ channel, data: message });
+    if (this.holdPath && isString(message) && requestPath(message) === this.holdPath) {
+      this.held = message;
+      this.holdPath = null;
+      return;
+    }
     setTimeout(() => {
-      if (this.peerId === peerId) this.bridge.emit("data", peerId, channel, data);
+      if (this.peerId === peerId) this.bridge.emit("data", peerId, channel, message);
     }, ROUND_TRIP_MS / 2);
   }
 
   fromHost(peerId: string, channel: Channel, data: string | ArrayBuffer) {
     if (peerId !== this.peerId) return linkClosed();
-    const deliver = () => {
+    const deliver = (payload = data) => {
       if (this.peerId !== peerId) return;
       if (channel === "events" && this.#holding) this.earlyEvents += 1;
-      if (isString(data)) this.toClient.push({ channel, data, early: this.#holding });
+      if (isString(payload)) this.toClient.push({ channel, data: payload, early: this.#holding });
       const label = channel === "desktop" ? "openbot.remote-desktop.signal.v1" : TEAM_PROTOCOL_V2_CHANNELS[channel];
-      this.connection?.channels.get(label)?.onmessage?.({ data });
+      this.connection?.channels.get(label)?.onmessage?.({ data: payload });
     };
+    const changeAuthReady = this.changeAuthReady;
+    if (changeAuthReady && channel === "rpc" && isString(data) && authFrame(data)?.type === "auth-ready") {
+      this.changeAuthReady = null;
+      return Effect.sync(() => {
+        void changeAuthReady(data).then((payload) => setTimeout(() => deliver(payload), ROUND_TRIP_MS));
+      });
+    }
     if (this.holdConfirmation && channel === "rpc" && isString(data) && authFrame(data)?.type === "auth-confirmed") {
       this.holdConfirmation = false;
       return Effect.sync(() => {
@@ -583,7 +612,7 @@ class SharedHostLink {
       });
     }
     return Effect.sync(() => {
-      setTimeout(deliver, ROUND_TRIP_MS / 2);
+      setTimeout(() => deliver(), ROUND_TRIP_MS / 2);
     });
   }
 
@@ -593,7 +622,8 @@ class SharedHostLink {
 
   async close(): Promise<void> {
     this.peerId = null;
-    await Promise.all(this.peers.map((peer) => Effect.runPromise(peer.dispose()).catch(() => undefined)));
+    this.decoder.reset();
+    await Promise.all(this.peers.splice(0).map((peer) => Effect.runPromise(peer.dispose()).catch(() => undefined)));
   }
 }
 
@@ -698,6 +728,7 @@ interface FastSyncReport {
     desktop: Awaited<ReturnType<typeof measureDesktopEarlyEvents>>;
     shared: Awaited<ReturnType<typeof measureSharedPeerEarlyEvents>>;
   };
+  ticketChange?: Record<"valid" | "wrong", Awaited<ReturnType<typeof measureSharedPeerTicketChange>>>;
   inlineCapabilityAck?: Awaited<ReturnType<typeof measureSharedPeerInlineCapabilities>>;
   reductions?: { reconnectOpenToSynced: number; reconnectCutToSynced: number; coldConnect: number };
   security?: Awaited<ReturnType<typeof runSecurityCase>>[];
@@ -1054,6 +1085,96 @@ async function measureSharedPeerEarlyEvents(host: HostContext) {
   return outcome;
 }
 
+async function measureSharedPeerTicketChange(host: HostContext, hostSignature: "valid" | "wrong") {
+  const sockets = new Set<ServerWebSocket<{ id: number }>>();
+  const signal = Bun.serve<{ id: number }>({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(request, bunServer) {
+      if (bunServer.upgrade(request, { data: { id: 1 } })) return undefined;
+      return new Response("upgrade required", { status: 426 });
+    },
+    websocket: {
+      open(socket: ServerWebSocket<{ id: number }>) {
+        sockets.add(socket);
+      },
+      close(socket: ServerWebSocket<{ id: number }>) {
+        sockets.delete(socket);
+      },
+      message(socket: ServerWebSocket<{ id: number }>, message) {
+        const type = jsonRecord(String(message))?.type;
+        const connectionId = "shared-ticket-connection";
+        if (type === "hello")
+          socket.send(
+            JSON.stringify({
+              type: "ready",
+              version: 1,
+              connectionId,
+              resumeToken: "shared-ticket-resume",
+              iceServers: [{ urls: "stun:127.0.0.1:9" }],
+            }),
+          );
+        if (type === "offer")
+          socket.send(
+            JSON.stringify({
+              type: "answer",
+              version: 1,
+              connectionId,
+              channel: "team",
+              sdp: sdpWithFingerprint(SHARED_HOST_FINGERPRINT),
+            }),
+          );
+      },
+    },
+  });
+  const link = new SharedHostLink(host);
+  sharedLink = link;
+  const sessionId = randomUUID();
+  let tickets = 0;
+  const peer = createRemoteTeamPeer(
+    {
+      current: {
+        async getBootstrap(_hostId, clientPublicKey) {
+          tickets += 1;
+          const ticket = `ticket-${randomUUID()}`;
+          const claims = { ...ownerClaims(host, clientPublicKey), sessionId };
+          link.tickets.set(ticket, claims);
+          link.claims = claims;
+          return { sessionId, signalUrl: `ws://127.0.0.1:${signal.port}/`, ticket };
+        },
+        async endSession() {},
+        async onConnectionUpdate() {},
+        async onTeamEvent() {},
+        async onSyncEvent() {},
+      },
+    },
+    { clientKind: "phone" },
+  );
+  let ticketsAtAuthReady = 0;
+  link.changeAuthReady = async (data) => {
+    for (const socket of sockets) socket.send(JSON.stringify({ type: "go-away", version: 1, withinMs: 1 }));
+    await waitFor(() => tickets > 1, SECURITY_WAIT_MS);
+    ticketsAtAuthReady = tickets;
+    const frame = authFrame(data);
+    if (hostSignature === "valid" || frame?.type !== "auth-ready") return data;
+    return encodeTeamProtocolV2Frame({ ...frame, hostNonce: frame.clientNonce });
+  };
+  const connect = peer
+    .execute({ id: "shared-ticket-connect", type: "connect", hostId: host.serverId, hostPublicKey: host.publicKey })
+    .then(
+      (response) => (response.ok ? "connected" : "refused"),
+      () => "refused",
+    );
+  const connected = await Promise.race([connect, delay(EARLY_EVENT_WAIT_MS * 2).then(() => "timeout")]);
+  const completions = link.toHost.filter((frame) => authFrame(frame.data)?.type === "auth-complete").length;
+  const outcome = { connected, ticketsAtAuthReady, completions, opens: link.opens };
+  await Promise.race([peer.dispose().catch(() => undefined), delay(SECURITY_WAIT_MS)]);
+  await link.close();
+  sharedLink = null;
+  signal.stop(true);
+  return outcome;
+}
+
 async function measureSharedPeerInlineCapabilities(host: HostContext) {
   const signal = Bun.serve<{ id: number }>({
     port: 0,
@@ -1091,6 +1212,7 @@ async function measureSharedPeerInlineCapabilities(host: HostContext) {
   const link = new SharedHostLink(host);
   sharedLink = link;
   let knownProtocol: number | undefined = TEAM_PROTOCOL_V10;
+  let retainedChecks = 0;
   const peer = createRemoteTeamPeer(
     {
       current: {
@@ -1104,6 +1226,9 @@ async function measureSharedPeerInlineCapabilities(host: HostContext) {
         },
         async endSession() {},
         async onConnectionUpdate() {},
+        async onDiagnostic({ step, detail }) {
+          if (step === "path-check" && detail === "host answered another request") retainedChecks++;
+        },
         async onTeamEvent() {},
         async onSyncEvent() {},
       },
@@ -1122,12 +1247,14 @@ async function measureSharedPeerInlineCapabilities(host: HostContext) {
       },
     },
   );
-  const connected = await peer.execute({
-    id: "shared-inline-connect",
-    type: "connect",
-    hostId: host.serverId,
-    hostPublicKey: host.publicKey,
-  });
+  const connect = () =>
+    peer.execute({
+      id: "shared-inline-connect",
+      type: "connect",
+      hostId: host.serverId,
+      hostPublicKey: host.publicKey,
+    });
+  const connected = await connect();
   const firstRead = await peer.execute({
     id: "shared-inline-read",
     type: "request",
@@ -1143,6 +1270,130 @@ async function measureSharedPeerInlineCapabilities(host: HostContext) {
     rpcRequests: rpcRequests.length,
     requestsWithCapabilities: rpcRequests.filter((frame) => requestHasCapabilities(frame.data)).length,
   };
+  const request = (path: string) =>
+    peer.execute({ id: randomUUID(), type: "request", method: "GET", path, body: null, timeoutMs: 600 });
+  const hold = async (path: string) => {
+    link.holdPath = path;
+    link.held = null;
+    const answer = request(path);
+    await waitFor(() => link.held !== null, SECURITY_WAIT_MS);
+    const data = link.held;
+    const id = link.peerId;
+    if (!data || !id) throw new Error("The shared peer did not send the request.");
+    const { requestId } = decodeTeamProtocolV2RpcFrame(data);
+    return {
+      answer,
+      release: () => link.bridge.emit("data", id, "rpc", data),
+      reply: (value: { result: TeamProtocolV2Json } | { error: TeamProtocolV2Error }) =>
+        Effect.runPromise(
+          link.fromHost(id, "rpc", JSON.stringify({ version: 2, type: "response", requestId, ...value })),
+        ),
+    };
+  };
+  const compatibility = TEAM_API_ROUTES.compatibility;
+  const agentsPath = TEAM_API_ROUTES.agents.all;
+  const initial = await request(compatibility);
+  const busy = await hold(compatibility);
+  const live = await request(agentsPath);
+  const kept = await busy.answer;
+  check(
+    "a web peer with inline support keeps the connection after a successful read",
+    initial.status === 200 &&
+      live.status === 200 &&
+      kept.status === 200 &&
+      JSON.stringify(kept.body) === JSON.stringify(initial.body) &&
+      link.opens === 1,
+    JSON.stringify({ read: live.status, check: kept.status, opens: link.opens }),
+  );
+  busy.release();
+  const missing = await hold(agentsPath);
+  const retainedBefore = retainedChecks;
+  link.held = null;
+  link.holdPath = compatibility;
+  const timedOut = await missing.answer;
+  const sent = await waitFor(() => link.held !== null, SECURITY_WAIT_MS);
+  const concurrent = await request(agentsPath);
+  const retained = await waitFor(() => retainedChecks > retainedBefore, EARLY_EVENT_WAIT_MS);
+  check(
+    "an ordinary timeout fails the request but keeps a peer that answers during the automatic check",
+    !timedOut.ok && sent && concurrent.status === 200 && retained && link.opens === 1,
+    JSON.stringify({ timedOut: !timedOut.ok, sent, read: concurrent.status, retained, opens: link.opens }),
+  );
+  missing.release();
+  const older = await hold(agentsPath);
+  const stale = await hold(compatibility);
+  older.release();
+  const oldRead = await older.answer;
+  await older.reply({ result: { status: 200, body: oldRead.body ?? null } });
+  const refusal = { error: { code: "permission_denied", message: "Denied", retryable: false, status: 403 } };
+  const denied = await hold(agentsPath);
+  await denied.reply(refusal);
+  const rejected = await denied.answer;
+  const lost = await stale.answer;
+  check(
+    "a reply to an older request, a duplicate and a refusal do not keep a silent web peer online",
+    oldRead.status === 200 && !rejected.ok && !lost.ok && link.connection?.connectionState === "closed",
+    JSON.stringify({ oldRead: oldRead.status, rejected: !rejected.ok, closed: !lost.ok }),
+  );
+  link.legacy = true;
+  for (const previous of ["saved protocol", "incomplete support", "incompatible host", "refused check"]) {
+    knownProtocol = TEAM_PROTOCOL_V10;
+    const opened = await connect();
+    if (previous !== "saved protocol") {
+      const first = await hold(compatibility);
+      const protocol = previous === "incompatible host" ? { minimum: 1, maximum: 2 } : TEAM_WEB_CLIENT_PROTOCOL;
+      if (previous === "refused check") {
+        first.release();
+        const confirmed = await first.answer;
+        const refused = await hold(compatibility);
+        const read = await request(agentsPath);
+        await refused.reply(refusal);
+        const failure = await refused.answer;
+        check(
+          "a host refusal takes effect even after a successful read",
+          confirmed.status === 200 && read.status === 200 && !failure.ok && failure.error === "Denied",
+          JSON.stringify({ refused: !failure.ok, read: read.status }),
+        );
+      } else {
+        await first.reply({ result: { status: 200, body: { appVersion: APP_VERSION, protocol, capabilities: [] } } });
+        if ((await first.answer).status !== 200) throw new Error("The host support reply did not reach the web peer.");
+      }
+    }
+    const required = await hold(compatibility);
+    const fresh = await request(agentsPath);
+    const failed = await required.answer;
+    check(
+      `a successful read cannot replace negotiation after ${previous}`,
+      opened.ok && fresh.status === 200 && !failed.ok && link.connection?.connectionState === "closed",
+      JSON.stringify({ opened: opened.ok, read: fresh.status, closed: !failed.ok }),
+    );
+  }
+  link.legacy = false;
+  await connect();
+  await request(compatibility);
+  const connection = link.connection;
+  if (!connection) throw new Error("No web connection.");
+  connection.reportStats = true;
+  const sentBefore = connection.bytesSent;
+  const compressed = await hold(compatibility);
+  const wireBytes = connection.bytesSent - sentBefore;
+  const plainBytes = new TextEncoder().encode(link.held ?? "").length;
+  const read = await request(agentsPath);
+  const checked = await compressed.answer;
+  check(
+    "the web peer counts compressed bytes when it checks for a stalled send",
+    wireBytes < plainBytes &&
+      read.status === 200 &&
+      checked.status === 200 &&
+      connection.connectionState === "connected",
+    JSON.stringify({
+      wireBytes,
+      plainBytes,
+      read: read.status,
+      check: checked.status,
+      state: connection.connectionState,
+    }),
+  );
   await Promise.race([peer.dispose().catch(() => undefined), delay(SECURITY_WAIT_MS)]);
   await link.close();
   sharedLink = null;
@@ -1305,6 +1556,9 @@ try {
   const desktopEarly = await measureDesktopEarlyEvents(host);
   const sharedEarly = await measureSharedPeerEarlyEvents(host);
   const sharedInlineCaps = await measureSharedPeerInlineCapabilities(host);
+  const ticketChange = await measureSharedPeerTicketChange(host, "valid");
+  const wrongSignature = await measureSharedPeerTicketChange(host, "wrong");
+  result.ticketChange = { valid: ticketChange, wrong: wrongSignature };
   result.earlyEvents = { desktop: desktopEarly, shared: sharedEarly };
   result.inlineCapabilityAck = sharedInlineCaps;
   check(
@@ -1323,6 +1577,19 @@ try {
       sharedEarly.hostDisconnects === 0 &&
       !sharedEarly.states.includes("offline"),
     JSON.stringify(sharedEarly),
+  );
+
+  check(
+    "shared peer connects when it gets a new ticket during the handshake",
+    ticketChange.connected === "connected" && ticketChange.ticketsAtAuthReady === 2 && ticketChange.opens === 1,
+    JSON.stringify(ticketChange),
+  );
+  check(
+    "shared peer refuses a wrong host signature when it gets a new ticket during the handshake",
+    wrongSignature.connected !== "connected" &&
+      wrongSignature.ticketsAtAuthReady === 2 &&
+      wrongSignature.completions === 0,
+    JSON.stringify(wrongSignature),
   );
 
   const reconnectReduction = 1 - fast.fastestOpenToSyncedMs / legacy.fastestOpenToSyncedMs;

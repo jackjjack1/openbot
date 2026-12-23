@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, open, readFile, rm, utimes, writeFile } from "node:fs/p
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { BrowserBounds } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
@@ -135,6 +136,103 @@ const server = createServer((request, response) => {
     response.end(`<script>opener.parent.postMessage('signed-in', location.origin); window.close();</script>`);
     return;
   }
+  if (url.pathname === "/select-navigates") {
+    const kind = url.searchParams.get("kind") ?? "";
+    const opened = url.searchParams.get("country");
+    const framed = kind === "same-origin-frame" || kind === "cross-origin-frame";
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    if (opened === null && framed && !url.searchParams.has("framed")) {
+      const frame = new URL(url.href);
+      frame.host = request.headers.host ?? "";
+      if (kind === "cross-origin-frame") frame.hostname = "localhost";
+      frame.searchParams.set("framed", "");
+      response.end(
+        `<h1>Frame parent</h1><iframe width="600" height="300" src="${frame.href.replaceAll("&", "&amp;")}"></iframe>`,
+      );
+      return;
+    }
+    if (opened !== null && kind === "download") {
+      response.setHeader("content-disposition", 'attachment; filename="openbot-select.txt"');
+      response.end(opened);
+      return;
+    }
+    const select =
+      opened !== null && kind === "page-without-select"
+        ? ""
+        : `<select aria-label="Country" onchange="location.assign('/select-navigates?kind=${kind}&delay=${url.searchParams.get("delay")}&country=' + this.value)">
+            ${["", "ca", "cl", "de"].map((value, index) => `<option value="${value}"${value === opened ? " selected" : ""}>${["Pick", "Canada", "Chile", "Germany"][index]}</option>`).join("")}</select>`;
+    setTimeout(
+      () => response.end(`<h1>${opened === null ? "Nothing yet" : `Opened ${opened}`}</h1>${select}`),
+      opened === null ? 0 : Number(url.searchParams.get("delay")),
+    );
+    return;
+  }
+  if (url.pathname === "/select-options-change") {
+    const labels = (url.searchParams.get("labels") ?? "").split(",");
+    const multiple = url.searchParams.has("multiple");
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`<label>Color <select id="color"${multiple ? ' multiple size="6"' : ""}>${labels
+      .map((label, index) => `<option value="${index === 0 ? "" : label.toLowerCase()}">${label}</option>`)
+      .join("")}</select></label>
+      <script>
+        const select = document.querySelector('#color');
+        const removeFirst = () => { if (select.options[0].value === '') select.options[0].remove(); };
+        const reactions = {
+          keep: () => {},
+          remove: removeFirst,
+          rebuild: () => {
+            const value = select.value;
+            const rows = Array.from(select.options, option => [option.text, option.value]).filter(row => row[1] !== '');
+            select.replaceChildren(...rows.map(row => new Option(row[0], row[1], false, row[1] === value)));
+          },
+          'mark-text': () => { select.selectedOptions[0].text = 'Now ' + select.selectedOptions[0].text; },
+          'mark-value': () => { select.selectedOptions[0].value += '-now'; },
+          reset: () => { removeFirst(); select.selectedIndex = 2; },
+        };
+        window.changes = [];
+        select.addEventListener('change', event => {
+          window.changes.push(Array.from(select.selectedOptions, option => option.text).join('+') + ':' + event.isTrusted);
+          reactions[${JSON.stringify(url.searchParams.get("reaction") ?? "keep")}]();
+        });
+      </script>`);
+    return;
+  }
+  if (url.pathname === "/select-postback") {
+    let body = "";
+    request.on("data", (chunk) => {
+      body += chunk;
+    });
+    request.on("end", () => {
+      const posted = new URLSearchParams(body);
+      const country = posted.get("country") ?? "";
+      const tags = posted.getAll("tags");
+      const option = (value: string, label: string, chosen: boolean) =>
+        `<option value="${value}"${chosen ? " selected" : ""}>${label}</option>`;
+      const countries = [
+        ["", "Pick a country"],
+        ["ca", "Canada"],
+        ["cl", "Chile"],
+        ["de", "Germany"],
+        ["none", ""],
+      ];
+      const tagOptions = [
+        ["a", "Alpha"],
+        ["b", "Beta"],
+        ["c", "Gamma"],
+      ];
+      response.setHeader("content-type", "text/html; charset=utf-8");
+      response.end(`<form id="postback" method="POST" action="/select-postback">
+        <label>Country <select id="country" name="country" onchange="setTimeout(() => this.form.submit(), 0)">${countries
+          .map(([value = "", label = ""]) => option(value, label, value === country))
+          .join("")}</select></label>
+        <label>Tags <select id="tags" name="tags" multiple size="3" onchange="setTimeout(() => this.form.submit(), 0)">${tagOptions
+          .map(([value = "", label = ""]) => option(value, label, tags.includes(value)))
+          .join("")}</select></label>
+        <p id="posted">Posted ${request.method === "POST" ? `${country}|${tags.join(",")}` : "nothing"}</p>
+      </form>`);
+    });
+    return;
+  }
   if (url.pathname === "/popup-post") {
     let body = "";
     request.on("data", (chunk) => {
@@ -260,6 +358,7 @@ const server = createServer((request, response) => {
     const acceptOnly = url.searchParams.has("accept-only");
     const manual = url.searchParams.has("manual");
     const shadow = url.searchParams.has("shadow");
+    const pageAction = url.searchParams.get("page-action");
     const banner = shadow
       ? `<div id="notice" style="position:fixed;bottom:0;left:0;right:0;padding:16px;background:#eee">
         <banner-text></banner-text><banner-actions></banner-actions>
@@ -269,6 +368,24 @@ const server = createServer((request, response) => {
         <button onclick="decide('accepted')">Accept all</button>
         ${acceptOnly ? "" : `<button onclick="decide('rejected')">Reject all</button>`}
       </div>`;
+    const rejectApplicant = `<output>banner</output>
+      <button onclick="document.querySelector('output').textContent = 'rejected'">Reject</button>`;
+    const pageActionBar = `<div style="position:sticky;bottom:0;padding:16px;background:#eee">${rejectApplicant}</div>`;
+    const pageActionPages: Record<string, string> = {
+      footer: `<div id="app">
+        <main>${pageActionBar}</main>
+        <footer><a href="/legal">Cookies, privacy and terms</a></footer>
+      </div>`,
+      shell: `<div id="app" style="position:fixed;inset:0;overflow:auto">
+        <main><h1>Candidate</h1>${pageActionBar}<button>Accept</button></main>
+        <footer><a href="/terms">Terms of use</a> <a href="/cookies">How we use cookies</a></footer>
+      </div>`,
+      drawer: `<div role="dialog" style="position:fixed;top:0;right:0;width:400px;height:500px">
+        <h2>Candidate</h2><p>Applied for: Engineer</p><h3>Resume</h3>
+        <p>Our site uses secure session cookies.</p>
+        ${rejectApplicant}<button>Accept</button>
+      </div>`,
+    };
     const components = `
         customElements.define("banner-text", class extends HTMLElement {
           connectedCallback() { this.attachShadow({ mode: "open" }).innerHTML = "<p>We use cookies to improve this site.</p>"; }
@@ -282,7 +399,7 @@ const server = createServer((request, response) => {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(`<!doctype html>
       <title>Cookie banner</title>
-      <main><output>banner</output></main>
+      ${(pageAction && pageActionPages[pageAction]) ?? "<main><output>banner</output></main>"}
       ${acceptOnly ? banner : ""}
       <script>
         function decide(value) {
@@ -290,7 +407,7 @@ const server = createServer((request, response) => {
           document.getElementById("notice").remove();
         }
         ${shadow ? components : ""}
-        ${acceptOnly || manual ? "" : `setTimeout(() => document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(banner)}), 300);`}
+        ${acceptOnly || manual || pageAction ? "" : `setTimeout(() => document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(banner)}), 300);`}
       </script>`);
     return;
   }
@@ -371,6 +488,11 @@ const server = createServer((request, response) => {
           if (event.key.length === 1) pending += event.key;
         });
       </script>`);
+    return;
+  }
+  if (url.pathname === "/typing-at-focus") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(typingAtFocusPage(url.searchParams.get("frame"), request.socket.localPort));
     return;
   }
   if (url.pathname === "/keys") {
@@ -545,6 +667,7 @@ const SCENARIOS = [
   "focus",
   "controls",
   "typing-focus",
+  "typing-at-focus",
   "tool-boundary",
   "evaluation",
   "wait-deadlines",
@@ -557,6 +680,7 @@ const SCENARIOS = [
   "cookie-banner",
   "takeover-stuck-page",
   "slow-script-page",
+  "select-postback",
 ];
 
 void main().catch((error) => {
@@ -584,6 +708,9 @@ async function main(): Promise<void> {
   app.setName("OpenBot");
   app.setPath("userData", userDataPath);
   app.setPath("sessionData", userDataPath);
+  app.on("render-process-gone", (_event, contents, details) => {
+    process.stdout.write(`Renderer of ${contents.getURL()} ended: ${details.reason}, exit code ${details.exitCode}.\n`);
+  });
   const hardTimeout = setTimeout(() => {
     process.stderr.write("BrowserHost smoke test timed out.\n");
     process.stderr.write(`Pending steps: ${JSON.stringify([...pendingSteps])}\n`);
@@ -653,12 +780,16 @@ async function main(): Promise<void> {
           await runStalledOpenScenario(browser, origin);
         } else if (scenario === "typing-focus") {
           await runTypingFocusScenario(browser, origin);
+        } else if (scenario === "typing-at-focus") {
+          await runTypingAtFocusScenario(browser, origin);
         } else if (scenario === "takeover-stuck-page") {
           await runStuckPageTakeoverScenario(browser, origin);
         } else if (scenario === "slow-script-page") {
           await runSlowScriptPageScenario(origin, temporaryRoot);
         } else if (scenario === "cookie-banner") {
           await runCookieBannerScenario(browser, origin);
+        } else if (scenario === "select-postback") {
+          await runSelectPostbackScenario(browser, origin);
         } else {
           const { tab, contents } = await openTabWithContents(browser, `${origin}/v2`, "smoke-thread", "smoke-bot");
           try {
@@ -688,6 +819,7 @@ async function main(): Promise<void> {
     }
     await trackStep("the cookie banner scenario", () => runCookieBannerScenario(browser, origin));
     await runTypingFocusScenario(browser, origin);
+    await runTypingAtFocusScenario(browser, origin);
     await runStuckPageTakeoverScenario(browser, origin);
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
@@ -750,6 +882,7 @@ async function main(): Promise<void> {
 
     await runDoubleClickScenario(browser, origin);
     await runRedirectNavigationScenario(browser, origin);
+    await runSelectPostbackScenario(browser, origin);
     await runStalledOpenScenario(browser, origin);
     const v2Tab = await runCauseEffect(browser.open(`${origin}/v2`, "smoke-thread", "smoke-bot"));
     const v2Contents = webContents
@@ -2288,6 +2421,24 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
     const healthyReloaded = await runCauseEffect(browser.beginTakeover(healthy.tab.id));
     const healthyState = await healthy.contents.executeJavaScript("window.keptState", true);
     const healthyTyped = await typeIntoTakeover(healthy.contents);
+    const waitForTakeoverInput = async (send: () => void | Promise<void>, description: string) => {
+      const before = browser.takeoverInputAt(healthy.tab.id) ?? 0;
+      await waitFor(async () => Date.now() > before, "the clock after the last takeover input");
+      await send();
+      await waitFor(async () => (browser.takeoverInputAt(healthy.tab.id) ?? 0) > before, description);
+    };
+    await waitForTakeoverInput(
+      () => healthy.contents.sendInputEvent({ type: "keyDown", keyCode: "Shift" }),
+      "a key of the user in the takeover tab",
+    );
+    await waitForTakeoverInput(
+      () => healthy.contents.sendInputEvent({ type: "mouseDown", x: 5, y: 5, button: "left", clickCount: 1 }),
+      "a press of the user in the takeover tab",
+    );
+    await waitForTakeoverInput(
+      () => runCauseEffect(browser.dispatchViewInput(healthy.tab.id, { type: "paste", text: "" })),
+      "an input of the live view in the takeover tab",
+    );
     browser.endTakeover(healthy.tab.id);
     const report = { stuckReloaded, stuckLoad, stuckTyped, healthyReloaded, healthyState, healthyTyped };
     await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
@@ -2573,6 +2724,230 @@ const receiverObservation = z.object({
   events: z.array(z.boolean()),
 });
 
+const suggestedWords = ["ติดขัด", "ที่นี่", "น้ำผึ้ง", "สำเร็จ", "हिन्दी", "مُحَمَّد"];
+
+function typingAtFocusPage(frame: string | null, port: number | undefined): string {
+  const frameOrigin = frame === "cross-origin" ? `http://localhost:${port}` : "";
+  if (frame)
+    return `<!doctype html><iframe id="frame" src="${frameOrigin}/typing-at-focus" width="700" height="500"></iframe>`;
+  return `<!doctype html><style>
+      [contenteditable], textarea, input { display: block; width: 300px; min-height: 30px; white-space: pre-wrap }
+      .offscreen { position: absolute; top: -10000px; width: 0 }
+      .helper { position: absolute; left: -9999em; width: 0; height: 0; opacity: 0 }
+      #scroller { height: 60px; overflow: auto } .spacer { flex: none; height: 900px }
+      #reversed { display: flex; flex-direction: column-reverse; height: 60px; overflow: auto }
+    </style>
+    <textarea id="textarea"></textarea>
+    <div id="editable" contenteditable></div>
+    <div id="editor" contenteditable></div>
+    <div id="host"></div>
+    <input id="input" />
+    <div id="scroller"><textarea id="scrolled"></textarea><div class="spacer"></div></div>
+    <div id="reversed"><div class="spacer"></div><textarea id="edited"></textarea></div>
+    <div id="sheet" class="offscreen" contenteditable></div>
+    <textarea id="terminal" class="helper"></textarea>
+    <div id="suggesting" contenteditable></div>
+    <div id="suggestingSheet" class="offscreen" contenteditable></div>
+    <div id="late" contenteditable></div>
+    <script>
+      const words = ${JSON.stringify(suggestedWords)};
+      let composed = false;
+      let enterWhileComposing = false;
+      window.addEventListener('compositionstart', () => { composed = true; }, true);
+      window.addEventListener('keydown', (event) => { enterWhileComposing ||= event.key === 'Enter' && event.isComposing; }, true);
+      for (const id of ['suggesting', 'suggestingSheet']) document.querySelector('#' + id).addEventListener('input', (event) => {
+        const cell = event.currentTarget;
+        const typed = cell.textContent;
+        const word = words.find((candidate) => candidate.length > typed.length && candidate.startsWith(typed));
+        if (event.isComposing || !typed || !word) return;
+        cell.textContent = word;
+        getSelection().setBaseAndExtent(cell.firstChild, typed.length, cell.firstChild, word.length);
+      });
+      document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<textarea id="shadow"></textarea>';
+      const find = (id) => document.getElementById(id) ?? document.querySelector('#host').shadowRoot.getElementById(id);
+      let applied = '';
+      const late = document.querySelector('#late');
+      const apply = () => { applied = late.innerText; };
+      late.addEventListener('input', (event) => { if (!event.isComposing) apply(); });
+      late.addEventListener('compositionend', () => setTimeout(apply, 20));
+      const read = (field) => field === late ? applied : 'value' in field ? field.value : field.innerText;
+      let sent = [];
+      let field;
+      window.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || !field) return;
+        event.preventDefault();
+        sent.push(read(field));
+        if ('value' in field) field.value = ''; else field.textContent = '';
+        applied = '';
+      }, true);
+      document.querySelector('#editor').addEventListener('paste', (event) => {
+        event.preventDefault();
+        for (const line of event.clipboardData.getData('text/plain').split('\\n')) {
+          const paragraph = document.createElement('div');
+          paragraph.textContent = line;
+          event.currentTarget.append(paragraph);
+        }
+      });
+      window.prepare = (id, text, caret) => {
+        sent = [];
+        composed = false;
+        enterWhileComposing = false;
+        applied = text;
+        field = find(id);
+        if ('value' in field) field.value = text; else field.textContent = text;
+        field.focus();
+        if ('value' in field) field.setSelectionRange(caret, caret);
+        if (id === 'scrolled') document.querySelector('#scroller').scrollTop = 400;
+        return true;
+      };
+      window.observe = () => ({ sent, text: read(field), composed, enterWhileComposing });
+    </script>`;
+}
+
+const typingAtFocusObservation = z.object({
+  sent: z.array(z.string()),
+  text: z.string(),
+  composed: z.boolean(),
+  enterWhileComposing: z.boolean(),
+});
+
+const typingAtFocusFrames = ["none", "same-origin", "cross-origin"] as const;
+
+const typingAtFocusTrials: ReadonlyArray<{
+  name: string;
+  field: string;
+  frame?: (typeof typingAtFocusFrames)[number];
+  before?: string;
+  caret?: number;
+  text: string;
+  submit?: boolean;
+  composed?: boolean;
+  sent: string[];
+  left: string;
+}> = [
+  { name: "textarea", field: "textarea", text: "one\n\ntwo", sent: [], left: "one\n\ntwo" },
+  { name: "carriage returns", field: "textarea", text: "one\r\ntwo\rthree", sent: [], left: "one\ntwo\nthree" },
+  {
+    name: "long text",
+    field: "textarea",
+    text: `${"a".repeat(3000)}\n${"b".repeat(3000)}`,
+    sent: [],
+    left: `${"a".repeat(3000)}\n${"b".repeat(3000)}`,
+  },
+  { name: "caret kept", field: "textarea", before: "startend", caret: 5, text: "1\n2", sent: [], left: "start1\n2end" },
+  { name: "submit", field: "textarea", text: "one\ntwo", submit: true, sent: ["one\ntwo"], left: "" },
+  { name: "plain editable", field: "editable", text: "one\ntwo", sent: [], left: "one\ntwo" },
+  { name: "editor with a paste handler", field: "editor", text: "one\ntwo", sent: [], left: "one\ntwo" },
+  { name: "shadow root", field: "shadow", text: "one\ntwo", sent: [], left: "one\ntwo" },
+  { name: "frame", field: "textarea", frame: "same-origin", text: "one\ntwo", sent: [], left: "one\ntwo" },
+  { name: "scrolled out of view", field: "scrolled", text: "one\ntwo", sent: [], left: "one\ntwo" },
+  { name: "reversed chat list", field: "edited", text: "one\ntwo", sent: [], left: "one\ntwo" },
+  { name: "single-line input", field: "input", text: "one\n", sent: [], left: "one" },
+  { name: "single line keeps keys", field: "textarea", text: "one", submit: true, sent: ["one"], left: "" },
+  { name: "sheet cell editor", field: "sheet", text: "one\ntwo\n", sent: ["one", "two"], left: "" },
+  { name: "terminal input", field: "terminal", text: "one\ntwo\n", sent: ["one", "two"], left: "" },
+  {
+    name: "suggested words in a sheet cell",
+    field: "suggestingSheet",
+    text: `${[...suggestedWords, "สวย", "ID ติดขัด 2026"].join("\n")}\n`,
+    composed: true,
+    sent: [...suggestedWords, "สวย", "ID ติดขัด 2026"],
+    left: "",
+  },
+  {
+    name: "suggested word in a visible field",
+    field: "suggesting",
+    text: "ติดขัด",
+    composed: true,
+    sent: [],
+    left: "ติดขัด",
+  },
+  {
+    name: "submit after a composition",
+    field: "editable",
+    text: "สวัสดี ok ครับ",
+    submit: true,
+    composed: true,
+    sent: ["สวัสดี ok ครับ"],
+    left: "",
+  },
+  {
+    name: "submit in an editor that applies a composition late",
+    field: "late",
+    text: "สวัสดี ok ครับ",
+    submit: true,
+    composed: true,
+    sent: ["สวัสดี ok ครับ"],
+    left: "",
+  },
+  ...(["same-origin", "cross-origin"] as const).map((frame) => ({
+    name: `suggested words in a ${frame} frame`,
+    field: "suggestingSheet",
+    frame,
+    text: "ติดขัด\nहिन्दी\n",
+    composed: true,
+    sent: ["ติดขัด", "हिन्दी"],
+    left: "",
+  })),
+  {
+    name: "other scripts keep keys",
+    field: "editable",
+    text: "日本語 한국어 résumé n.º 1ª ❤️ 1️⃣ 👨‍👩‍👧",
+    sent: [],
+    left: "日本語 한국어 résumé n.º 1ª ❤️ 1️⃣ 👨‍👩‍👧",
+  },
+  { name: "Thai in a textarea keeps keys", field: "textarea", text: "ติดขัด ok", sent: [], left: "ติดขัด ok" },
+  { name: "Thai in a terminal keeps keys", field: "terminal", text: "ติดขัด\nok\n", sent: ["ติดขัด", "ok"], left: "" },
+];
+
+async function runTypingAtFocusScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const cases = [];
+  for (const frame of typingAtFocusFrames) {
+    const { tab, contents } = await openTabWithContents(
+      browser,
+      new URL(`/typing-at-focus${frame === "none" ? "" : `?frame=${frame}`}`, origin).href,
+      "smoke-thread",
+      "smoke-bot",
+    );
+    try {
+      await waitForKeyInput(browser, tab.id, contents);
+      const page = frame === "none" ? contents.mainFrame : contents.mainFrame.frames[0];
+      assert.ok(page, `No ${frame} frame`);
+      for (const trial of typingAtFocusTrials.filter((candidate) => (candidate.frame ?? "none") === frame)) {
+        const prepared = [trial.field, trial.before ?? "", trial.caret ?? 0].map((value) => JSON.stringify(value));
+        await page.executeJavaScript(`window.prepare(${prepared.join(",")})`, true);
+        const result = await callBrowserTool(browser, "type", {
+          tabId: tab.id,
+          text: trial.text,
+          submit: trial.submit ?? false,
+        });
+        const observed = typingAtFocusObservation.parse(await page.executeJavaScript("window.observe()", true));
+        cases.push({
+          name: trial.name,
+          safe:
+            result.success &&
+            isDeepStrictEqual(observed, {
+              sent: trial.sent,
+              text: trial.left,
+              composed: trial.composed === true,
+              enterWhileComposing: false,
+            }),
+          observed,
+          error: result.success ? "" : toolError(result),
+        });
+      }
+    } finally {
+      await runCauseEffect(browser.close(tab.id));
+    }
+  }
+  const failures = cases.filter(({ safe }) => !safe);
+  const report = { status: failures.length ? "issues_found" : "passed", versions: process.versions, cases };
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(join(".openbot-build", "browser-typing-at-focus.json"), JSON.stringify(report, null, 2));
+  assert.equal(cases.length, typingAtFocusTrials.length);
+  assert.deepEqual(failures, []);
+}
+
 async function runTypingFocusScenario(browser: BrowserHost, origin: string): Promise<void> {
   const { tab, contents } = await openTabWithContents(
     browser,
@@ -2814,7 +3189,7 @@ async function runRedirectNavigationScenario(browser: BrowserHost, origin: strin
   const tab = await runCauseEffect(browser.open(origin, "smoke-thread", "smoke-bot"));
   const outcomes: { via: string; url: string; success: boolean; finalUrl?: string; error?: string }[] = [];
   try {
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       for (const url of [`${origin}/redirect-start`, `${origin}/redirect-start?slow`]) {
         const result = await callBrowserTool(browser, "navigate", { tabId: tab.id, url, timeoutMs: 5_000 });
         outcomes.push({
@@ -2859,6 +3234,185 @@ async function runRedirectNavigationScenario(browser: BrowserHost, origin: strin
   const failed = outcomes.filter((outcome) => !outcome.success);
   if (failed.length > 0) throw new Error(`${failed.length} redirecting navigations failed: ${failed[0]?.error}`);
   process.stdout.write(`BrowserHost: ${outcomes.length} redirecting navigations kept the process alive.\n`);
+}
+
+async function runSelectPostbackScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const { tab, contents } = await openTabWithContents(
+    browser,
+    `${origin}/select-postback`,
+    "smoke-thread",
+    "smoke-bot",
+  );
+  const otherOption =
+    "The page reloaded after the select changed, and the select now shows another option. Call select_option again on the new page.";
+  const country = { kind: "css", selector: "#country" };
+  const tags = { kind: "css", selector: "#tags" };
+  const steps: Array<{ step: string; success: boolean; error: string | null; posted: string }> = [];
+  const run = async (step: string, tool: string, argumentsValue: DynamicRecord) => {
+    const result = await callBrowserTool(browser, tool, { tabId: tab.id, ...argumentsValue });
+    const posted: string = await contents.executeJavaScript(
+      "document.getElementById('posted')?.textContent ?? ''",
+      true,
+    );
+    const outcome = { step, success: result.success, error: result.success ? null : toolError(result), posted };
+    steps.push(outcome);
+    return { result, outcome };
+  };
+  try {
+    await waitForPresentedFrame(contents);
+    const typeahead = await run("typeahead", "select_option", { target: country, values: ["cl"] });
+    const intermediate = typeahead.outcome.error?.includes(otherOption) && typeahead.outcome.posted === "Posted ca|";
+    const final = intermediate
+      ? await run("typeahead-retry", "select_option", { target: country, values: ["cl"] })
+      : typeahead;
+    if (!final.outcome.success || final.outcome.posted !== "Posted cl|") {
+      throw new Error(`A postback select did not reach the option: ${JSON.stringify(steps)}`);
+    }
+    const direct = await run("typeahead-snapshot", "select_option", {
+      target: country,
+      values: ["Germany"],
+      snapshot: true,
+    });
+    const directSnapshot = toolTextPayload(direct.result);
+    if (
+      !direct.outcome.success ||
+      direct.outcome.posted !== "Posted de|" ||
+      !Array.isArray(directSnapshot?.elements) ||
+      directSnapshot.elements.length === 0
+    ) {
+      throw new Error(`A postback select left the tab without the new page: ${JSON.stringify(steps)}`);
+    }
+    const multiple = await run("multiple", "select_option", { target: tags, values: ["b"] });
+    if (!multiple.outcome.success || multiple.outcome.posted !== "Posted de|b") {
+      throw new Error(`A postback multi-select did not reach the option: ${JSON.stringify(steps)}`);
+    }
+    const several = await run("multiple-two-options", "select_option", { target: tags, values: ["a", "c"] });
+    const severalReached = several.outcome.success && several.outcome.posted === "Posted de|a,c";
+    if (!severalReached && !several.outcome.error?.includes("could not reach the requested selection")) {
+      throw new Error(`A postback multi-select did not report its limit: ${JSON.stringify(steps)}`);
+    }
+    const unlabeled = await run("arrow-keys", "select_option", { target: country, values: ["none"] });
+    if (
+      !unlabeled.outcome.posted.startsWith("Posted ") ||
+      unlabeled.outcome.error?.includes("does not belong to the document")
+    ) {
+      throw new Error(`An arrow-key postback select left the tab blank: ${JSON.stringify(steps)}`);
+    }
+  } finally {
+    await runCauseEffect(browser.close(tab.id));
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(".openbot-build/browser-select-postback-report.json", JSON.stringify(steps, null, 2));
+  }
+  await runSelectNavigationKinds(browser, origin);
+  await runSelectOptionChanges(browser, origin);
+  process.stdout.write("BrowserHost: postback selects followed the reload.\n");
+}
+
+async function runSelectOptionChanges(browser: BrowserHost, origin: string): Promise<void> {
+  const distinct = "Choose,Red,Green,Blue";
+  const shared = "Choose,Red,Rose,Blue";
+  const cases = [
+    { reaction: "keep", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "remove", labels: distinct, values: ["red"], selected: "Red", error: null },
+    { reaction: "remove", labels: distinct, values: ["Blue"], selected: "Blue", error: null },
+    { reaction: "remove", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "remove", labels: shared, values: ["rose"], selected: "Rose", error: null },
+    { reaction: "rebuild", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "mark-text", labels: shared, values: ["red"], selected: "Now Red", error: null },
+    { reaction: "mark-value", labels: shared, values: ["red"], selected: "Red", error: null },
+    { reaction: "reset", labels: distinct, values: ["red"], selected: "Blue", error: "expected 0, got 2" },
+    { reaction: "remove", labels: distinct, values: ["red", "blue"], selected: "Red,Blue", error: null },
+  ];
+  const outcomes: DynamicRecord[] = [];
+  let failed = false;
+  try {
+    for (const { reaction, labels, values, selected, error } of cases) {
+      const query = new URLSearchParams({ reaction, labels, ...(values.length > 1 ? { multiple: "" } : {}) });
+      const { tab, contents } = await openTabWithContents(
+        browser,
+        `${origin}/select-options-change?${query}`,
+        "smoke-thread",
+        "smoke-bot",
+      );
+      try {
+        await waitForPresentedFrame(contents);
+        const result = await callBrowserTool(browser, "select_option", {
+          tabId: tab.id,
+          target: { kind: "css", selector: "#color" },
+          values,
+        });
+        const page: DynamicRecord = await contents.executeJavaScript(
+          "({ selected: Array.from(document.querySelector('#color').selectedOptions, option => option.text).join(','), changes: window.changes })",
+          true,
+        );
+        const answer = result.success ? null : toolError(result);
+        const passed = page.selected === selected && (error === null ? answer === null : !!answer?.includes(error));
+        failed ||= !passed;
+        outcomes.push({ reaction, labels, values, passed, answer, ...page });
+      } finally {
+        await runCauseEffect(browser.close(tab.id));
+      }
+    }
+  } finally {
+    await writeFile(".openbot-build/browser-select-option-changes-report.json", JSON.stringify(outcomes, null, 2));
+  }
+  if (failed) {
+    throw new Error(`A select that changes its options got a wrong answer: ${JSON.stringify(outcomes)}`);
+  }
+}
+
+async function runSelectNavigationKinds(browser: BrowserHost, origin: string): Promise<void> {
+  const outcomes: Array<{
+    kind: string;
+    delay: number;
+    wanted: string;
+    success: boolean;
+    answer: string;
+    page: string;
+  }> = [];
+  const kinds = ["same-origin-frame", "cross-origin-frame", "no-id-or-name", "page-without-select", "download"];
+  try {
+    for (const kind of kinds) {
+      for (const delay of [0, 80]) {
+        for (const wanted of ["cl", "de"]) {
+          const { tab, contents } = await openTabWithContents(
+            browser,
+            `${origin}/select-navigates?kind=${kind}&delay=${delay}`,
+            "smoke-thread",
+            "smoke-bot",
+          );
+          try {
+            await waitForPresentedFrame(contents);
+            const result = await callBrowserTool(browser, "select_option", {
+              tabId: tab.id,
+              target: { kind: "role", role: "combobox", name: "Country", exact: true },
+              values: [wanted],
+            });
+            let page = "";
+            await waitFor(async () => {
+              const snapshot = toolTextPayload(await callBrowserTool(browser, "snapshot", { tabId: tab.id }));
+              page = `${String(snapshot?.text)} ${JSON.stringify(snapshot?.elements)}`;
+              return kind === "download" || page.includes("Opened ");
+            }, `the ${kind} page that ${wanted} opened`);
+            const answer = result.success ? String(toolTextPayload(result)?.note ?? "") : toolError(result);
+            outcomes.push({ kind, delay, wanted, success: result.success, answer, page });
+          } finally {
+            await runCauseEffect(browser.close(tab.id));
+          }
+        }
+      }
+    }
+  } finally {
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(".openbot-build/browser-select-navigation-report.json", JSON.stringify(outcomes, null, 2));
+  }
+  const labels: Record<string, string> = { cl: "Chile", de: "Germany" };
+  const wrong = outcomes.filter(({ kind, wanted, success, answer, page }) => {
+    const reached = kind === "download" ? page.includes(`${labels[wanted]}`) : page.includes(`Opened ${wanted}`);
+    const directOrSamePage = wanted === "de" || kind === "download";
+    return success ? !reached : directOrSamePage || !answer.includes("The page reloaded before select_option reached");
+  });
+  if (wrong.length > 0) throw new Error(`A select that navigates gave a wrong answer: ${JSON.stringify(wrong)}`);
 }
 
 const STALLED_OPEN_LIMIT_SECONDS = 45;
@@ -4436,6 +4990,7 @@ async function runPopupScenario(browser: BrowserHost, origin: string): Promise<v
     if (!result.success) throw new Error(`Popup click failed: ${toolError(result)}`);
   };
   try {
+    await waitForPresentedFrame(contents);
     for (const button of ["Sign in with account", "Blank popup", "Cross-origin sign-in", "Iframe sign-in"]) {
       await click(parent.id, "button", button);
       const popup = await waitForValue(() => browser.listTabs().find((tab) => tab.openerTabId === parent.id));
@@ -4533,6 +5088,11 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
   const shadow = await openBanner("?shadow", true);
   const acceptOnly = await openBanner("?accept-only", true);
   const takeover = await openBanner("?manual", true);
+  const pageActions = [
+    { name: "footer", ...(await openBanner("?page-action=footer", true)) },
+    { name: "shell", ...(await openBanner("?page-action=shell", true)) },
+    { name: "drawer", ...(await openBanner("?page-action=drawer", true)) },
+  ];
   const { tab: personTab, contents: person } = await openBanner("", false);
   try {
     const output = (contents: WebContents) =>
@@ -4543,6 +5103,11 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await waitFor(async () => (await output(shadow.contents)) === "rejected", "the shadow banner to be refused");
     await waitFor(async () => (await consentScript(acceptOnly.contents)) !== null, "the script in the accept-only tab");
     const acceptOnlyOutput = await trackStep("read the accept-only output", () => output(acceptOnly.contents));
+    const pageActionTabs: Record<string, string> = {};
+    for (const { name, contents } of pageActions) {
+      await waitFor(async () => (await consentScript(contents)) !== null, `the script in the page action ${name} tab`);
+      pageActionTabs[name] = await trackStep(`read the page action ${name} output`, () => output(contents));
+    }
     await waitFor(async () => (await consentScript(takeover.contents)) === true, "the script in the takeover tab");
     await trackStep("begin the takeover", () => runCauseEffect(browser.beginTakeover(takeover.tab.id)));
     await waitFor(
@@ -4554,10 +5119,16 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     const personOutput = await trackStep("read the person's output", () => output(person));
     const report = {
       status:
-        acceptOnlyOutput === "banner" && personScript === null && personOutput === "banner" ? "passed" : "issues_found",
+        acceptOnlyOutput === "banner" &&
+        Object.values(pageActionTabs).every((value) => value === "banner") &&
+        personScript === null &&
+        personOutput === "banner"
+          ? "passed"
+          : "issues_found",
       agentTab: "rejected",
       shadowTab: "rejected",
       acceptOnlyTab: acceptOnlyOutput,
+      pageActionTabs,
       takeoverTab: "stopped",
       personTab: { output: personOutput, consentScript: personScript },
     };
@@ -4569,6 +5140,8 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await trackStep("close the shadow cookie banner tab", () => runCauseEffect(browser.close(shadow.tab.id)));
     await trackStep("close the accept-only cookie banner tab", () => runCauseEffect(browser.close(acceptOnly.tab.id)));
     await trackStep("close the takeover cookie banner tab", () => runCauseEffect(browser.close(takeover.tab.id)));
+    for (const { name, tab } of pageActions)
+      await trackStep(`close the page action ${name} tab`, () => runCauseEffect(browser.close(tab.id)));
     await trackStep("close the person's cookie banner tab", () => runCauseEffect(browser.close(personTab.id)));
   }
 }

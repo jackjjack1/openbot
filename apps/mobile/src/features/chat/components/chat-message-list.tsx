@@ -88,6 +88,11 @@ import {
   RoutineRunGroupRow,
   routineGroupKind,
 } from "@/features/chat/components/chat-routine-marker";
+import {
+  ChatSkillSuggestion,
+  type SkillSuggestionReply,
+  SkillSuggestionReplyContext,
+} from "@/features/chat/components/chat-skill-suggestion";
 import { ChatSubagents } from "@/features/chat/components/chat-subagents";
 import { ChatTurnStepsRow } from "@/features/chat/components/chat-turn-steps-row";
 import { useActivityPresence, useHeldActivitySpace } from "@/features/chat/components/use-activity-presence";
@@ -109,6 +114,7 @@ import {
   chatRowIndex,
   firstChatRowOf,
   indexChatMessages,
+  stoppedReplyFailed,
 } from "@/features/chat/model/chat-messages";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { ChatCustomWidgetCard } from "@/features/custom-widgets/components/chat-custom-widget-card";
@@ -174,7 +180,8 @@ import {
   type ChatTimeReveal,
   ChatTimeRevealContext,
   ChatTimesMountedContext,
-  MESSAGE_TIME_WIDTH,
+  MESSAGE_TIME_MAX_FONT_SCALE,
+  useMessageTimeWidth,
 } from "./chat-swipe-gesture";
 import { ChatTagActionsContext, useTaggedTabOpener } from "./chat-tag-actions";
 import { CHAT_TEXT_STYLES } from "./chat-text-styles";
@@ -364,6 +371,7 @@ interface ChatMessageListProps {
   onOpenSubagents?: (messageId: string) => void;
   onOpenMemoryChanges?: (messageId: string) => void;
   onKeepWorking?: () => void;
+  onSendCardReply?: (text: string) => boolean;
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
   selectableQuestionIds?: ReadonlySet<string>;
@@ -390,6 +398,7 @@ interface ChatMessageListProps {
   showStarter: boolean;
   topInset: number;
   onRetryHistory: () => void;
+  onLoadPrompt?: ((byUser: boolean) => Promise<void>) | undefined;
   onReply?: (message: ChatBubbleMessage) => void;
   onBranch?: (message: ChatBubbleMessage) => void;
   onDeleteMessage?: (message: ChatBubbleMessage) => Promise<void>;
@@ -459,6 +468,7 @@ interface MessageRowShared {
   chatAttachments: () => AttachmentSummary[];
   openSubagents: ((messageId: string) => void) | undefined;
   openMemoryChanges: ((messageId: string) => void) | undefined;
+  loadPrompt: ((byUser: boolean) => Promise<void>) | undefined;
   keepWorking: (() => void) | undefined;
   openFile: (
     file: MessageFileTarget,
@@ -822,6 +832,19 @@ const MessageRow = memo(function MessageRow({
     };
     const chatAttachmentOf = (file: MessageFileTarget) =>
       onlyAttachmentNamed(chatAttachments(), messageTargetFileName(file));
+    const shownInMessage = (file: MessageFileTarget | null) =>
+      file !== null && fileAttachments?.some((attachment) => attachment.name === messageTargetFileName(file)) === true;
+    const link = (href: string) => {
+      const target = messageLinkFileTargets(href, fileAgentId);
+      if (!target) return null;
+      return () =>
+        void openFile(
+          target.file,
+          target.written,
+          (target.written && attachmentOf(target.written)) || attachmentOf(target.file),
+          (target.written && chatAttachmentOf(target.written)) || chatAttachmentOf(target.file),
+        );
+    };
     return {
       code: (text) => {
         const target = messageFileTarget(text, directory, fileAgentId);
@@ -829,16 +852,11 @@ const MessageRow = memo(function MessageRow({
           ? () => void openFile(target.file, target.written, attachmentOf(target.file), chatAttachmentOf(target.file))
           : null;
       },
-      link: (href) => {
+      link,
+      image: (href) => {
         const target = messageLinkFileTargets(href, fileAgentId);
-        if (!target) return null;
-        return () =>
-          void openFile(
-            target.file,
-            target.written,
-            (target.written && attachmentOf(target.written)) || attachmentOf(target.file),
-            (target.written && chatAttachmentOf(target.written)) || chatAttachmentOf(target.file),
-          );
+        if (!target || shownInMessage(target.file) || shownInMessage(target.written)) return null;
+        return link(href);
       },
     };
   }, [
@@ -963,6 +981,14 @@ const MessageRow = memo(function MessageRow({
       <ProactivitySetting key={message.id} serverId={serverId} />
     ) : message.kind === "mcp-sign-in" ? (
       <ChatMcpSignIn key={message.id} serverId={serverId} messageId={message.id} mcpServerId={message.mcpServerId} />
+    ) : message.kind === "skill-suggestion" ? (
+      <ChatSkillSuggestion
+        key={message.id}
+        serverId={serverId}
+        messageId={message.id}
+        suggestion={message.suggestion}
+        saved={message.saved}
+      />
     ) : message.kind === "custom-widget" ? (
       <ChatCustomWidgetCard
         key={message.id}
@@ -999,6 +1025,7 @@ const MessageRow = memo(function MessageRow({
         uiBlock={message.uiBlock}
         controller={questionForm}
         canSend={canAnswer}
+        onLoadPrompt={shared.loadPrompt}
         onActivate={
           shared.canSelectQuestion && (shared.selectableQuestionIds?.has(message.id) ?? true)
             ? () => actions.selectQuestion(message.id)
@@ -1207,7 +1234,7 @@ const MessageRow = memo(function MessageRow({
           {withReactions}
         </ChatMessageGesture>
       )}
-      {message.author === "user" && message.status === "failed" ? (
+      {message.author === "user" && message.status === "failed" && !message.failureOnReply ? (
         <TurnFailure
           reason={message.failureReason}
           link={message.failureLink}
@@ -1216,8 +1243,8 @@ const MessageRow = memo(function MessageRow({
           agentId={shared.fileAgentId}
         />
       ) : null}
-      {message.author === "agent" && replyStopped(message.status) ? (
-        <ReplyStoppedNotice onKeepWorking={canAnswer ? shared.keepWorking : undefined} />
+      {message.author === "agent" && replyStopped(message) ? (
+        <ReplyStoppedNotice reason={message.failureReason} onKeepWorking={canAnswer ? shared.keepWorking : undefined} />
       ) : null}
       {outbox ? <ChatOutboxStatus status={outbox} /> : null}
       {messageActions.open && shared.screenReaderEnabled ? (
@@ -1302,22 +1329,23 @@ const RowContext = createContext<RowContextValue | null>(null);
 
 const MESSAGE_TIME = { hour: "numeric", minute: "2-digit" } as const;
 
-function MessageTime({ createdAt, reveal }: { createdAt: string; reveal: SharedValue<number> }) {
+function MessageTime({ createdAt, reveal }: { createdAt: string; reveal: ChatTimeReveal }) {
   const mounted = useContext(ChatTimesMountedContext);
   return mounted ? <MessageTimeLabel createdAt={createdAt} reveal={reveal} /> : null;
 }
 
-function MessageTimeLabel({ createdAt, reveal }: { createdAt: string; reveal: SharedValue<number> }) {
+function MessageTimeLabel({ createdAt, reveal }: { createdAt: string; reveal: ChatTimeReveal }) {
+  const { offset, width } = reveal;
   const { format } = useText();
   const label = useMemo(() => {
     const at = messageTime(createdAt);
     return Number.isNaN(at) ? null : format.date(new Date(at), MESSAGE_TIME);
   }, [createdAt, format]);
   const style = useAnimatedStyle(() => {
-    const distance = reveal.get();
+    const distance = offset.get();
     return {
-      opacity: interpolate(distance, [MESSAGE_TIME_WIDTH * 0.25, MESSAGE_TIME_WIDTH], [0, 1], Extrapolation.CLAMP),
-      transform: [{ translateX: Math.max(0, MESSAGE_TIME_WIDTH - distance) * END_X }],
+      opacity: interpolate(distance, [width * 0.25, width], [0, 1], Extrapolation.CLAMP),
+      transform: [{ translateX: Math.max(0, width - distance) * END_X }],
     };
   });
   if (!label) return null;
@@ -1327,9 +1355,14 @@ function MessageTimeLabel({ createdAt, reveal }: { createdAt: string; reveal: Sh
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       className="absolute top-0 bottom-0 items-end justify-center"
-      style={[{ end: -(LIST_PADDING - 12), width: MESSAGE_TIME_WIDTH }, style]}
+      style={[{ end: -(LIST_PADDING - 12), width }, style]}
     >
-      <Typography.Paragraph type="body-xs" numberOfLines={1} className="text-muted">
+      <Typography.Paragraph
+        type="body-xs"
+        numberOfLines={1}
+        maxFontSizeMultiplier={MESSAGE_TIME_MAX_FONT_SCALE}
+        className="text-muted"
+      >
         {label}
       </Typography.Paragraph>
     </Animated.View>
@@ -1340,8 +1373,9 @@ function MessageWithTime({
   createdAt,
   reveal,
   children,
-}: PropsWithChildren<{ createdAt: string | undefined; reveal: SharedValue<number> }>) {
-  const moved = useAnimatedStyle(() => ({ transform: [{ translateX: -reveal.get() * END_X }] }));
+}: PropsWithChildren<{ createdAt: string | undefined; reveal: ChatTimeReveal }>) {
+  const { offset } = reveal;
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateX: -offset.get() * END_X }] }));
   return (
     <View>
       <Animated.View style={moved}>{children}</Animated.View>
@@ -1445,7 +1479,7 @@ const ChatRowBody = memo(function ChatRowBody({
       {unreadLine ? <UnreadLineRow rowId={message.id} color={unreadLine.color} animated={unreadLine.animated} /> : null}
       {turn ? <ChatTurnStepsRow summary={turn} muted={shared.themeMuted} onPress={openTurn} /> : null}
       {message.kind === "message" && timeReveal ? (
-        <MessageWithTime createdAt={message.createdAt} reveal={timeReveal.offset}>
+        <MessageWithTime createdAt={message.createdAt} reveal={timeReveal}>
           {messageRow}
         </MessageWithTime>
       ) : (
@@ -1588,13 +1622,13 @@ function messageCopyText(message: ChatBubbleMessage): string {
   ).trim();
 }
 
-function replyStopped(status: ChatBubbleMessage["status"]): boolean {
-  return status === "failed" || status === "interrupted";
+function replyStopped(message: ChatBubbleMessage): boolean {
+  return message.status === "interrupted" || stoppedReplyFailed(message);
 }
 
 function offersKeepWorking(message: ChatMessage): boolean {
   if (message.kind === "plan-stopped") return true;
-  return message.kind === "message" && message.author === "agent" && replyStopped(message.status);
+  return message.kind === "message" && message.author === "agent" && replyStopped(message);
 }
 
 function TurnFailure({
@@ -1865,14 +1899,26 @@ function PlanStoppedNotice({ text, onKeepWorking }: { text: string; onKeepWorkin
   );
 }
 
-function ReplyStoppedNotice({ onKeepWorking }: { onKeepWorking: (() => void) | undefined }) {
-  const { t } = useText();
+function ReplyStoppedNotice({
+  reason,
+  onKeepWorking,
+}: {
+  reason: string | undefined;
+  onKeepWorking: (() => void) | undefined;
+}) {
+  const { t, errorMessage } = useText();
+  const action = onKeepWorking ? { label: t("mobile.chat.keepWorking"), onPress: onKeepWorking } : null;
+  if (reason === undefined)
+    return <ChatAgentNotice icon={CirclePause} tone="muted" text={t("mobile.chat.replyStopped")} action={action} />;
+  const text = errorMessage(reason, t("mobile.chat.replyStopped"));
   return (
     <ChatAgentNotice
-      icon={CirclePause}
-      tone="muted"
-      text={t("mobile.chat.replyStopped")}
-      action={onKeepWorking ? { label: t("mobile.chat.keepWorking"), onPress: onKeepWorking } : null}
+      icon={CircleX}
+      tone="danger"
+      text={text}
+      accessibilityLabel={`${t("mobile.chat.failure.title")}. ${text}`}
+      alert
+      action={action}
     />
   );
 }
@@ -1943,6 +1989,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onOpenSubagents,
   onOpenMemoryChanges,
   onKeepWorking,
+  onSendCardReply,
   questionForm,
   onSelectQuestion,
   selectableQuestionIds,
@@ -1969,6 +2016,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   showStarter,
   topInset,
   onRetryHistory,
+  onLoadPrompt,
   onReply,
   onBranch,
   onDeleteMessage,
@@ -1998,10 +2046,11 @@ export const ChatMessageList = memo(function ChatMessageList({
   const { t, format, sourceText } = useText();
   const isFocused = useIsFocused();
   const timeOffset = useSharedValue(0);
+  const timeWidth = useMessageTimeWidth();
   const [timesMounted, setTimesMounted] = useState(false);
   const timeReveal = useMemo<ChatTimeReveal>(
-    () => ({ offset: timeOffset, mount: () => setTimesMounted(true) }),
-    [timeOffset],
+    () => ({ offset: timeOffset, width: timeWidth, mount: () => setTimesMounted(true) }),
+    [timeOffset, timeWidth],
   );
   const agentsById = useMemo(() => new Map(agents.map((agent) => [agent.id, agent])), [agents]);
   const rowAgents = useKeptValue(agents, sameRowAgents);
@@ -2344,6 +2393,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       chatAttachments,
       openSubagents: onOpenSubagents,
       openMemoryChanges: onOpenMemoryChanges,
+      loadPrompt: onLoadPrompt,
       keepWorking: onKeepWorking,
       openFile: messageFiles.open,
       actions,
@@ -2384,6 +2434,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       chatAttachments,
       onOpenSubagents,
       onOpenMemoryChanges,
+      onLoadPrompt,
       onKeepWorking,
       messageFiles.open,
       actions,
@@ -2458,6 +2509,16 @@ export const ChatMessageList = memo(function ChatMessageList({
     current.canManageAgentInstructions(target.serverId),
   );
   const canManageProviders = useMobileWorkspaceSelector((current) => current.canManageProviders(target.serverId));
+  const skillSuggestionTurnActive = Boolean(activeTurnId) || sending || awaitingTurn;
+  const skillSuggestionReply = useMemo<SkillSuggestionReply>(
+    () => ({
+      agentId: target.kind === "agent" ? target.id : null,
+      focused: isFocused,
+      turnActive: skillSuggestionTurnActive,
+      sendReply: target.kind === "agent" && canSend ? (onSendCardReply ?? null) : null,
+    }),
+    [target.kind, target.id, isFocused, skillSuggestionTurnActive, canSend, onSendCardReply],
+  );
   const eventActions = useMemo<ChatEventActions>(() => {
     const openProvider = canManageProviders
       ? (provider: AgentProviderId) =>
@@ -2505,7 +2566,11 @@ export const ChatMessageList = memo(function ChatMessageList({
   const highlight = useMemo(() => ({ color: highlightColor, shown: highlightShown }), [highlightColor, highlightShown]);
   const lastMessage = messages.findLast(
     (message) =>
-      message.kind !== "skill" && message.kind !== "site" && message.kind !== "notice" && message.kind !== "compaction",
+      message.kind !== "skill" &&
+      message.kind !== "skill-suggestion" &&
+      message.kind !== "site" &&
+      message.kind !== "notice" &&
+      message.kind !== "compaction",
   );
   const keepWorkingRowId =
     onKeepWorking &&
@@ -2947,7 +3012,9 @@ export const ChatMessageList = memo(function ChatMessageList({
                               <ListFooterContext value={listFooter}>
                                 <RoutineOpenContext value={routineChat}>
                                   <ChatEventActionsContext value={eventActions}>
-                                    <PreviewListContext value={listRef}>{list}</PreviewListContext>
+                                    <SkillSuggestionReplyContext value={skillSuggestionReply}>
+                                      <PreviewListContext value={listRef}>{list}</PreviewListContext>
+                                    </SkillSuggestionReplyContext>
                                   </ChatEventActionsContext>
                                 </RoutineOpenContext>
                               </ListFooterContext>

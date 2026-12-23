@@ -12,11 +12,10 @@ import type {
   HostTruthSnapshot,
 } from "./host-truth-object";
 import {
-  sendTruthCounts,
-  TRUTH_COUNTER_SEND_MS,
+  countTruthLater,
+  flushTruthCounts,
   type TruthCounterBindings,
   truthCounterDay,
-  truthCounterSink,
   truthCounterStatement,
 } from "./truth-counters";
 import {
@@ -164,11 +163,6 @@ const decodeSyncEvent = Schema.decodeUnknownOption(
 const decodeSessionEnded = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ type: Schema.Literal("remote-session-ended"), hostId: Schema.String })),
 );
-
-const pendingCounts: { readonly counts: Map<string, number>; flushedAt: number | null } = {
-  counts: new Map<string, number>(),
-  flushedAt: null,
-};
 
 const repairs = new Map<string, number>();
 
@@ -526,23 +520,8 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   });
 });
 
-function flushReadCounts(target: HostTruthTarget, now: number): Effect.Effect<void> {
-  if (pendingCounts.counts.size === 0) return Effect.void;
-  const counts = Object.fromEntries(pendingCounts.counts);
-  pendingCounts.counts.clear();
-  pendingCounts.flushedAt = now;
-  return sendTruthCounts(target.counters, target.database, "host", now, counts).pipe(
-    Effect.flatMap((counted) =>
-      counted ? Effect.void : Effect.sync(() => console.error("Host truth counter could not be written.")),
-    ),
-  );
-}
-
 function countRead(target: HostTruthTarget, now: number, kinds: readonly string[]): Effect.Effect<void> {
-  pendingCounts.flushedAt ??= now;
-  for (const kind of kinds) pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  const flushMs = truthCounterSink(target.counters) ? TRUTH_COUNTER_SEND_MS : HOST_TRUTH_COUNT_FLUSH_MS;
-  return now - pendingCounts.flushedAt >= flushMs ? flushReadCounts(target, now) : Effect.void;
+  return countTruthLater(target.counters, target.database, "host", now, kinds, HOST_TRUTH_COUNT_FLUSH_MS);
 }
 
 function claimRepair(hostId: string, now: number): boolean {
@@ -709,7 +688,7 @@ export const retryPendingHostTruthSyncs = Effect.fn("HostTruth.retry")(function*
 ) {
   const target = truthTarget(bindings);
   if (!target) return;
-  yield* flushReadCounts(target, now);
+  yield* flushTruthCounts(target.counters, target.database, now);
   const claimed = yield* attempt(() =>
     target.database
       .prepare(CLAIM_SYNCS)

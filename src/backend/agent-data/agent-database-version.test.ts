@@ -64,6 +64,7 @@ async function releasedFile(name: string, userVersion: number): Promise<{ shared
 function tables(sharedRoot: string): AgentTables {
   const agentTables = new AgentTables({
     sharedRoot,
+    agentExists: () => true,
     supervisor: new AgentDatabaseSupervisor({ spawnHost: stdioHost }),
   });
   opened.push(agentTables);

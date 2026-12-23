@@ -1,7 +1,9 @@
 import { type BillingServerPlan, serverStorageGb } from "@openbot/contracts/billing";
+import type { CancelFeedback } from "@openbot/contracts/cancel-feedback";
 import type { HostedServerSummary } from "@openbot/contracts/hosted-servers";
 import { createEffect, createSignal, createStore, Show } from "solid-js";
 import { useText } from "../../text";
+import { toast } from "../../toast";
 import type { SettingsHostedServersStore } from "../settings/stores/hosted-servers-store";
 import { BillingServerLifecycle, type BillingServerLifecycleAction } from "./BillingServerLifecycle";
 import { BillingStorageDialog } from "./BillingStorageDialog";
@@ -78,7 +80,7 @@ export function BillingManagedServer(props: {
       });
     },
   );
-  async function confirm() {
+  async function confirm(feedback: CancelFeedback | null) {
     const action = dialog.action;
     if (!action || dialog.pending) return;
     if (action === "delete" && dialog.name !== props.server.name) {
@@ -98,11 +100,14 @@ export function BillingManagedServer(props: {
         action,
         timing: "period-end",
         confirmName: dialog.name,
+        ...(action === "cancel" && feedback ? { feedback } : {}),
       });
       await props.billing.load();
       setDialog((draft) => {
         draft.action = null;
       });
+      if (action === "cancel")
+        toast.success(t(feedback ? "billing.cancelReason.thanks" : "billing.cancelReason.cancelled"));
     } catch (error) {
       await props.hosting.load();
       await props.billing.load();
@@ -200,7 +205,7 @@ export function BillingManagedServer(props: {
               draft.action = null;
             });
         }}
-        onConfirm={() => void confirm()}
+        onConfirm={(feedback) => void confirm(feedback)}
         onChangePlan={
           props.server.deletionScheduledAt == null && canChangePlan(props.plan)
             ? () => setChangingPlan("plans")

@@ -21,8 +21,10 @@ publishes.
   `claude` that you installed.
 - Connect on the Claude row runs `claude auth login --claudeai`, which opens Anthropic's sign-in
   page in your browser. You can also run `claude auth login` in a terminal. The CLI stores the
-  credentials; OpenBot does not read, copy or store them. OpenBot runs `claude auth status` to show
-  whether Claude is ready.
+  credentials; OpenBot does not copy or store them. To show whether Claude is ready and which plan
+  it uses, OpenBot reads the stored sign-in on the computer that runs Claude: the macOS Keychain,
+  Windows Credential Manager or the CLI's `.credentials.json` file. This check does not send the
+  credentials anywhere. If it finds no sign-in that it can use, OpenBot runs `claude auth status`.
 - On a Linux host with no browser, a host admin can sign in Claude from another computer: the host
   runs `claude auth login --claudeai`, and OpenBot sends the code that Anthropic's page shows to the
   CLI on the host. See [hosted servers](hosted-servers.md).

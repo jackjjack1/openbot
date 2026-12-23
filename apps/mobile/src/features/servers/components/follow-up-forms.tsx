@@ -18,11 +18,12 @@ import {
 } from "@openbot/team-client/follow-ups";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { RoutineDatePicker, RoutineTimePicker } from "@/features/agents/components/routine-schedule-time";
-import type { FollowUpsScreenState, usePersonalFollowUps } from "@/features/servers/model/use-follow-ups";
+import { ServerAvatar } from "@/features/servers/components/server-avatar";
+import type { FollowUpsScreenState, PersonalFollowUps } from "@/features/servers/model/use-follow-ups";
 import {
   SettingsContent,
   SettingsNote,
@@ -133,68 +134,58 @@ function ConfirmChange({
   );
 }
 
-export function PersonalFollowUpSettings({
-  state,
-  children,
-}: {
-  state: ReturnType<typeof usePersonalFollowUps>;
-  children: ReactNode;
-}) {
+export function FollowUpSourceList({ state }: { state: PersonalFollowUps }) {
   const { t, format } = useText();
-  const { preferences, groups, pending, failure, retry, change } = state;
+  const { preferences, groups, pending, retry, change } = state;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
-  const date = (value: string) => format.date(new Date(value), followUpDateFormat(value, preferences.timezone));
   const next = followUpSummary(groups).next;
   return (
-    <SettingsContent>
-      <SaveError failure={failure} />
-      {groups.map((server) => {
-        const snapshot = server.snapshot;
-        if (!server.online)
+    <>
+      {groups.map((group) => {
+        const { id, name, online, failed, snapshot } = group;
+        const leading = <ServerAvatar server={group.server} size={28} showStatus={false} />;
+        if (online && failed)
           return (
-            <SettingsNote key={server.id}>
-              {server.name} · {t(unavailableReason(server))}
-            </SettingsNote>
-          );
-        if (server.failed)
-          return (
-            <SettingsSection key={server.id} title={server.name}>
+            <SettingsSection key={id}>
               <SettingsRow
+                leading={leading}
                 disabled={pending}
                 supportingText={t("error.agent.followUpsRead")}
+                value={t("common.retry")}
                 disclosure={false}
                 onPress={retry}
               >
-                <Typography.Paragraph>{t("common.retry")}</Typography.Paragraph>
+                <Typography.Paragraph>{name}</Typography.Paragraph>
               </SettingsRow>
             </SettingsSection>
           );
-        if (!snapshot)
+        if (!online || !snapshot)
           return (
-            <SettingsNote key={server.id}>
-              {server.name} · {t("common.loading")}
-            </SettingsNote>
+            <SettingsSection key={id}>
+              <SettingsRow leading={leading} supportingText={t(online ? "common.loading" : unavailableReason(group))}>
+                <Typography.Paragraph>{name}</Typography.Paragraph>
+              </SettingsRow>
+            </SettingsSection>
           );
         return (
-          <SettingsSection key={server.id} title={server.name}>
+          <SettingsSection key={id}>
             <SettingsRow
-              description={followUpSourceStatus(server, t, format, now) ?? undefined}
+              leading={leading}
+              supportingText={followUpSourceStatus(group, t, format, now) ?? undefined}
               disabled={pending}
-              onPress={() =>
-                router.push({ pathname: "/settings/proactivity-sources", params: { serverId: server.id } })
-              }
+              onPress={() => router.push({ pathname: "/settings/proactivity-sources", params: { serverId: id } })}
             >
-              <Typography.Paragraph>{t("followUps.sources")}</Typography.Paragraph>
+              <Typography.Paragraph>{name}</Typography.Paragraph>
             </SettingsRow>
             {preferences.enabled && snapshot.settings.enabled ? (
               <SettingsRow
                 disclosure={false}
                 disabled={pending || snapshot.reviewing}
-                onPress={() => void change(server.id, { kind: "review" })}
+                onPress={() => void change(id, { kind: "review" })}
               >
                 <Typography.Paragraph>
                   {t(snapshot.reviewing ? "followUps.reviewing" : "followUps.review")}
@@ -204,10 +195,13 @@ export function PersonalFollowUpSettings({
           </SettingsSection>
         );
       })}
-      {next ? <SettingsNote>{t("followUps.next", { time: date(next) })}</SettingsNote> : null}
+      {next ? (
+        <SettingsNote>
+          {t("followUps.next", { time: format.date(new Date(next), followUpDateFormat(next, preferences.timezone)) })}
+        </SettingsNote>
+      ) : null}
       <SettingsNote>{t("followUps.sourceNotice")}</SettingsNote>
-      {children}
-    </SettingsContent>
+    </>
   );
 }
 

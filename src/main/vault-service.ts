@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
   cardBrand,
+  checkVaultCardLimit,
   VAULT_AGENT_SCOPE_LIMIT,
   VAULT_FILL_SITE_LIMIT,
   VAULT_NOTES_LIMIT,
   VAULT_PASSWORD_LIMIT,
   VAULT_TEXT_LIMIT,
+  type VaultCardPayment,
   type VaultContactFields,
   type VaultImportResult,
   type VaultItemScope,
@@ -42,6 +44,7 @@ import type {
   VaultAgentApiKey,
   VaultAgentChange,
   VaultAgentResult,
+  VaultCardCharge,
   VaultCardSecret,
   VaultEnteredItem,
   VaultItems,
@@ -252,6 +255,31 @@ function agentSaveInput(record: VaultRecord, change: VaultAgentChange): VaultSav
   }
 }
 
+function today(): string {
+  const now = new Date();
+  const part = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${part(now.getMonth() + 1)}-${part(now.getDate())}`;
+}
+
+function spentToday(card: StoredCard): number {
+  return card.spent?.day === today() ? card.spent.cents : 0;
+}
+
+function limitForAgent(card: StoredCard): { perPayment: number; perDay: number; leftToday: number } | null {
+  if (!card.limit) return null;
+  const { paymentCents, dayCents } = card.limit;
+  return {
+    perPayment: paymentCents / 100,
+    perDay: dayCents / 100,
+    leftToday: Math.max(0, dayCents - spentToday(card)) / 100,
+  };
+}
+
+function fillApproved(card: StoredCard, page: string, frames: readonly string[]): boolean {
+  const site = card.fillSites?.find((entry) => entry.page === page);
+  return site !== undefined && frames.every((frame) => site.frames.includes(frame));
+}
+
 function summary(record: VaultRecord): VaultItemSummary[] {
   return [
     ...record.logins.map(
@@ -281,6 +309,8 @@ function summary(record: VaultRecord): VaultItemSummary[] {
         expYear: card.expYear,
         billingContactId: card.billingContactId,
         fillSites: (card.fillSites ?? []).map(({ page }) => page),
+        ...(card.limit ? { limit: { ...card.limit } } : {}),
+        ...(spentToday(card) > 0 ? { spentTodayCents: spentToday(card) } : {}),
       }),
     ),
     ...record.contacts.map((item): VaultItemSummary => {
@@ -347,6 +377,7 @@ export class VaultService {
   #status: VaultStatus = "ready";
   readonly #loading = Semaphore.makeUnsafe(1);
   readonly #listeners = new Set<(state: VaultState) => void>();
+  readonly #cardPayments = new Map<string, VaultCardPayment>();
 
   constructor(options: VaultServiceOptions) {
     this.#store = options.store;
@@ -382,6 +413,8 @@ export class VaultService {
       status: this.#status,
       items: this.#status === "ready" ? summary(this.#store.read()) : [],
       agentScope: true,
+      cardLimits: true,
+      cardPayments: [...this.#cardPayments.values()],
     };
   }
 
@@ -584,6 +617,34 @@ export class VaultService {
     });
   });
 
+  readonly #chargeCard = Effect.fn("VaultService.chargeCard")(function* (this: VaultService, charge: VaultCardCharge) {
+    if (this.#status !== "ready") return false;
+    const outcome = { allowed: false };
+    yield* this.#change((record) => {
+      const card = this.#forAgent(record, charge.agentId).cards.find((item) => item.id === charge.cardId);
+      outcome.allowed = card !== undefined && fillApproved(card, charge.page, charge.frames);
+      if (!card || !outcome.allowed || charge.alreadyCharged) return record;
+      const spentTodayCents = spentToday(card);
+      outcome.allowed =
+        charge.ownerApproved ||
+        checkVaultCardLimit({ limit: card.limit, spentTodayCents }, charge.amountCents) === "allowed";
+      if (!outcome.allowed || charge.amountCents === null) return record;
+      const spent = { day: today(), cents: spentTodayCents + charge.amountCents };
+      return { ...record, cards: replaceOrAdd(record.cards, { ...card, spent }) };
+    });
+    return outcome.allowed;
+  });
+
+  #holdCardPayment(payment: VaultCardPayment): () => void {
+    this.#cardPayments.set(payment.requestId, payment);
+    this.#emit();
+    return () => {
+      if (this.#cardPayments.get(payment.requestId) !== payment) return;
+      this.#cardPayments.delete(payment.requestId);
+      this.#emit();
+    };
+  }
+
   readonly #saveTypedLogin = Effect.fn("VaultService.saveTypedLogin")(function* (
     this: VaultService,
     login: VaultTypedLogin,
@@ -691,7 +752,11 @@ export class VaultService {
   ) {
     const outcome: { saved: VaultAgentResult | null } = { saved: null };
     yield* this.#change((record) => {
-      const input: VaultSaveInput = { ...decodeVaultSaveInput(item), agents: null };
+      const entered = decodeVaultSaveInput(item);
+      const input: VaultSaveInput = {
+        ...(entered.kind === "card" ? { ...entered, limit: undefined } : entered),
+        agents: null,
+      };
       const next = this.#putNew(record, input, (login) => vaultItemAllows(login, agent.id), agent.name);
       outcome.saved = itemName(next.record, next.id);
       return next.record;
@@ -743,6 +808,7 @@ export class VaultService {
           expiry: `${String(card.expMonth).padStart(2, "0")}/${card.expYear}`,
           hasSecurityCode: card.securityCode !== "",
           billingContactId: card.billingContactId,
+          limitUsd: limitForAgent(card),
           ...origin(card, undefined),
         })),
         contacts: record.contacts.map(({ agents: _agents, ...contact }) => ({ ...contact })),
@@ -761,14 +827,8 @@ export class VaultService {
           }
         : null;
     },
-    cardFillApproved: (cardId, page, frames) => {
-      if (this.#status !== "ready") return false;
-      const site = this.#store
-        .read()
-        .cards.find((item) => item.id === cardId)
-        ?.fillSites?.find((entry) => entry.page === page);
-      return site !== undefined && frames.every((frame) => site.frames.includes(frame));
-    },
+    chargeCard: (charge) => this.#chargeCard(charge),
+    holdCardPayment: (payment) => this.#holdCardPayment(payment),
     approveCardFill: (cardId, page, frames) => this.#approveCardFill(cardId, page, frames),
     save: (change, agent) => this.#agentSave(change, agent),
     delete: (id, agentId) => this.#agentDelete(id, agentId),
@@ -876,6 +936,7 @@ export class VaultService {
     if (input.billingContactId !== null && !record.contacts.some(({ id }) => id === input.billingContactId))
       return refuse("error.vault.contactMissing");
     const kept = input.fillSites;
+    const limit = input.limit === undefined ? existing?.limit : input.limit;
     const fillSites = (existing?.fillSites ?? []).filter(({ page }) => kept === undefined || kept.includes(page));
     return {
       id: existing?.id ?? randomUUID(),
@@ -887,6 +948,8 @@ export class VaultService {
       securityCode: input.securityCode ?? existing?.securityCode ?? "",
       billingContactId: input.billingContactId,
       ...(fillSites.length > 0 ? { fillSites } : {}),
+      ...(limit ? { limit } : {}),
+      ...(existing?.spent ? { spent: existing.spent } : {}),
       ...origin(existing, addedBy),
       ...scope(existing, input),
     };

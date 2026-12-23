@@ -31,12 +31,17 @@ secret stops working immediately. Nobody copies the secret, and it does not show
 agent reads it from the key file (`openbot.list_api_keys` gives the path). When you regenerate the
 secret or use the sender's secret later, the host also updates the key. When you delete the
 routine or change its trigger to a schedule, the host deletes the key. A channel routine has no single agent, so it does not show the
-button.
+button. While a new secret shows, the button is hidden until you press **Done**, because giving makes
+another secret and the shown one stops working. When both the agent and you need the same secret,
+give it to the agent first, then regenerate it and copy the new secret.
 
 To change the event type or the filters from the chat, ask the agent: it calls
 `openbot.update_webhook_routine`. You can also change them on the card and press **Save**. The URL
 and the secret stay the same. Only a person's message can start these tools: a routine run or
-another agent's message cannot make or change a webhook routine.
+another agent's message cannot make or change a webhook routine. On a server, the message must come
+from the owner or an admin, as in the routine settings; a member's message cannot. A message in a
+thread that the agent started, in a channel or in a chat app cannot start them either. The agent
+gets the cause and the next step for the person, and does not try again.
 
 To replace the secret, make a new one in the routine editor and update the sender. The old secret
 stops working immediately. A secret has the format `whsec_<44 base64 characters>`, as the
@@ -74,8 +79,8 @@ the relay, so it does not show whether a sender can reach the URL.
 
 ## Send a request
 
-Send a `POST` request with `Content-Type: application/json` to the routine URL. The body has this
-shape:
+Send a `POST` request with `Content-Type: application/json` to the routine URL. A JSON type with a
+`+json` suffix, such as `application/cloudevents+json`, also works. The body has this shape:
 
 ```json
 {
@@ -154,7 +159,7 @@ if (response.status !== 200 && response.status !== 202) {
 | `401` | A header or the signature is not valid, or the timestamp is not within 5 minutes of the host clock. | No. Correct the secret, the headers, or the clock. |
 | `404` | The host does not know the route. | No |
 | `413` | The body is larger than 512 KiB (64 KiB on an older server), or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
-| `415` | `Content-Type` is not `application/json`. A request with the [URL token](#url-token-senders) can also use `application/x-www-form-urlencoded`. | No |
+| `415` | `Content-Type` is not `application/json` or an `application/` type that ends in `+json`. A request with the [URL token](#url-token-senders) can also use `application/x-www-form-urlencoded`. | No |
 | `429` | Too many requests to this route from your address. | Yes, later |
 | `503` | The host is offline or busy. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later, with the same delivery ID |
 | `504` | The relay sent the event to the host, but the host did not answer in 2.5 seconds. The host can have saved the event and started the run. | Yes, with the same delivery ID |
@@ -240,7 +245,8 @@ For a Tally form, open **Integrations** > **Webhooks** and paste the URL with se
 URL. Do not add a signing secret in Tally: OpenBot does not check the `Tally-Signature` header. Set
 the event type of the routine to `FORM_RESPONSE`, and use filters such as `/data/formName`.
 
-The body can be any JSON value or an `application/x-www-form-urlencoded` form. OpenBot reads the
+The body can be any JSON value, also with a `+json` content type such as
+`application/cloudevents+json`, or an `application/x-www-form-urlencoded` form. OpenBot reads the
 request as follows:
 
 | Event field | Value |

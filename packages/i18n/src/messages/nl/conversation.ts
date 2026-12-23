@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Privébericht versturen",
   "conversation.header.settings": "Agentinstellingen bekijken",
   "conversation.header.mainChat": "Hoofdchat openen",
+  "conversation.newChat.mainChatStarted": "Nieuwe chat gestart in de hoofdchat. Deze zijthread is niet veranderd.",
   "conversation.header.resumeRemote": "Bediening op afstand hervatten",
   "conversation.header.openRemote": "Bediening op afstand openen",
   "conversation.header.publish": "Agent publiceren",
@@ -51,6 +52,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Modellen zijn beschikbaar nadat een agent-CLI verbinding maakt.",
   "conversation.header.modelNextTurn": "Na deze beurt",
   "conversation.header.modelNextTurnDetail": "{running} maakt deze beurt af. {next} begint bij de volgende.",
+  "conversation.header.modelAfterThreads": "Na zijthreads",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} begint als de zijthreads klaar zijn. Tot dan wachten nieuwe berichten.",
+  "conversation.header.modelKeepRunning": "{running} houden",
   "conversation.sidePanel.label": "Zijpaneel",
   "conversation.sidePanel.open": "Zijpaneel openen",
   "conversation.sidePanel.close": "Zijpaneel sluiten",

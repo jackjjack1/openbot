@@ -174,6 +174,58 @@ async function liveChangeWithBuffer(levels: readonly number[]) {
   return { client, before, readings };
 }
 
+function countingLog(name: string, state: { last: number }, onSince = () => {}) {
+  const rows = (after: number): SyncLogRow[] =>
+    Array.from({ length: state.last - after }, (_, index) => {
+      const id = `m${after + index + 1}`;
+      return { key: id, order: String(after + index + 1).padStart(8, "0"), value: { id } };
+    });
+  const log: SyncHostLog<Viewer> = {
+    name,
+    latest: () => ({ rows: rows(0), cursor: String(state.last), olderCursor: null }),
+    since: (_viewer, _param, cursor) => {
+      onSince();
+      return { rows: rows(Number(cursor)), deletes: [], cursor: String(state.last) };
+    },
+    older: () => ({ rows: [], olderCursor: null }),
+    meta: () => ({ last: state.last }),
+  };
+  return log;
+}
+
+function gatedCollection(name: string) {
+  const gate = Promise.withResolvers<void>();
+  const collection: SyncHostCollection<Viewer> = {
+    name,
+    read: () => gate.promise.then(() => []),
+  };
+  return { collection, open: () => gate.resolve() };
+}
+
+async function twoChangesForBusyClient(
+  collections: SyncHostCollection<Viewer>[],
+  logs: SyncHostLog<Viewer>[],
+  subscribe: (client: TestClient) => void,
+  change: (hub: SyncHub<Viewer, object>, step: 1 | 2) => void,
+) {
+  const gated = gatedCollection("gated");
+  const { hub, connect, errors } = createHub([gated.collection, ...collections], logs);
+  const idle = connect();
+  const busy = connect();
+  subscribe(idle);
+  subscribe(busy);
+  await Promise.all([idle.barrier(), busy.barrier()]);
+  busy.subscribe("gated");
+  change(hub, 1);
+  hub.flush();
+  change(hub, 2);
+  hub.flush();
+  gated.open();
+  await Promise.all([idle.barrier(), busy.barrier()]);
+  assert.deepEqual(errors, []);
+  return { idle, busy };
+}
+
 export const syncHubCases: readonly { readonly name: string; run(): Promise<unknown> }[] = [
   {
     name: "hub log reset: a reset sends no more rows than the subscriber limit",
@@ -509,4 +561,80 @@ export const syncHubCases: readonly { readonly name: string; run(): Promise<unkn
       return { order: after.map((message) => message.type) };
     },
   },
+  {
+    name: "hub busy client: a log change during another read reaches a client that shares the earlier read",
+    async run() {
+      const state = { last: 1 };
+      const { idle, busy } = await twoChangesForBusyClient(
+        [],
+        [countingLog("messages", state)],
+        (client) => client.subscribeLog("messages:thread-1", null, 10),
+        (hub) => {
+          state.last += 1;
+          hub.changedLog("messages:thread-1");
+        },
+      );
+      for (const client of [idle, busy]) {
+        const changes = logChanges(client.messages);
+        assert.deepEqual(
+          changes.flatMap((change) => change.rows.map((row) => row.key)),
+          ["m1", "m2", "m3"],
+        );
+        assert.deepEqual(changes.at(-1)?.meta, { last: 3 });
+      }
+      return { rows: 3 };
+    },
+  },
+  {
+    name: "hub busy client: a barrier during another read keeps the shared read of the change",
+    async run() {
+      const state = { last: 1 };
+      let sinceReads = 0;
+      const gated = gatedCollection("gated");
+      const { hub, connect, errors } = createHub(
+        [gated.collection],
+        [
+          countingLog("messages", state, () => {
+            sinceReads += 1;
+          }),
+        ],
+      );
+      const clients = [connect(), connect(), connect()];
+      for (const client of clients) client.subscribeLog("messages:thread-1", null, 10);
+      await Promise.all(clients.map((client) => client.barrier()));
+      for (const client of clients) client.subscribe("gated");
+      state.last += 1;
+      hub.changedLog("messages:thread-1");
+      const settled = Promise.all(clients.map((client) => client.barrier()));
+      await new Promise((resolve) => setImmediate(resolve));
+      gated.open();
+      await settled;
+      for (const client of clients) assert.equal(logChanges(client.messages).at(-1)?.cursor, "2");
+      assert.equal(sinceReads, 1);
+      assert.deepEqual(errors, []);
+      return { sinceReads };
+    },
+  },
+  ...[true, false].map((keyed) => ({
+    name: `hub busy client: a ${keyed ? "keyed" : "whole"} collection change during another read reaches a client that shares the earlier read`,
+    async run() {
+      const rows = new Map<string, unknown>([["a", { id: "a", state: "idle" }]]);
+      const { idle, busy } = await twoChangesForBusyClient(
+        [tableCollection("items", rows).collection],
+        [],
+        (client) => client.subscribe("items"),
+        (hub, step) => {
+          rows.set("a", { id: "a", state: step === 1 ? "working" : "done" });
+          hub.changed("items", keyed ? ["a"] : undefined);
+        },
+      );
+      for (const client of [idle, busy]) {
+        const last = collectionChanges(client.messages)
+          .filter((change) => change.collection === "items")
+          .at(-1);
+        assert.deepEqual(last?.upserts[0]?.value, { id: "a", state: "done" });
+      }
+      return { state: "done" };
+    },
+  })),
 ];

@@ -9,6 +9,7 @@ import {
   type VaultLoginSummary,
   type VaultSaveInput,
 } from "@openbot/contracts/ipc";
+import { type VaultCardLimitDraft, vaultCardLimitDraft, vaultCardLimitOf } from "@openbot/contracts/vault-card-limit";
 import { vaultPrimaryWebsite } from "@openbot/contracts/vault-website";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import type { MobileText } from "@/shared/lib/text";
@@ -24,6 +25,21 @@ export function vaultLoginTitle(login: Pick<VaultLoginSummary, "website">): stri
 
 export function vaultCardTitle(card: VaultCardSummary, t: MobileText["t"]): string {
   return card.label || card.nameOnCard || t("mobile.server.vault.cardEnding", { last4: card.last4 });
+}
+
+export function vaultCardDetail(card: VaultCardSummary, cardLimits: boolean, { t, format }: MobileText): string {
+  const summary = t("mobile.server.vault.cardSummary", {
+    last4: card.last4,
+    date: `${String(card.expMonth).padStart(2, "0")}/${card.expYear}`,
+  });
+  if (!cardLimits) return summary;
+  const limit = card.limit
+    ? t("mobile.server.vault.cardSpent", {
+        spent: format.currencyUsd((card.spentTodayCents ?? 0) / 100),
+        limit: format.currencyUsd(card.limit.dayCents / 100),
+      })
+    : t("mobile.server.vault.cardAsks");
+  return `${summary} · ${limit}`;
 }
 
 export function vaultContactTitle(contact: VaultContactSummary, t: MobileText["t"]): string {
@@ -182,6 +198,8 @@ export interface VaultDraft extends VaultContactFields {
   securityCode: string;
   billingContactId: string;
   fillSites: string[];
+  payWithoutAsking: boolean;
+  limit: VaultCardLimitDraft;
   name: string;
   key: string;
   twoStepKey: string | null;
@@ -215,6 +233,8 @@ export function vaultDraft(item: VaultItemSummary | undefined): VaultDraft {
     securityCode: "",
     billingContactId: "",
     fillSites: [],
+    payWithoutAsking: false,
+    limit: vaultCardLimitDraft(undefined),
     name: "",
     key: "",
     twoStepKey: null,
@@ -232,6 +252,8 @@ export function vaultDraft(item: VaultItemSummary | undefined): VaultDraft {
         expYear: String(item.expYear),
         billingContactId: item.billingContactId ?? "",
         fillSites: [...item.fillSites],
+        payWithoutAsking: item.limit !== undefined,
+        limit: vaultCardLimitDraft(item.limit),
       };
     case "contact": {
       const { id: _id, kind: _kind, addedBy: _addedBy, agents: _agents, ...fields } = item;
@@ -268,11 +290,19 @@ export function vaultSaveInput(
   id: string | null,
   draft: VaultDraft,
   agentScope = false,
+  cardLimits = false,
 ): VaultSaveInput | null {
-  if (!agentScope) return vaultItemInput(kind, id, draft);
+  const item = cardLimits ? withCardLimit(vaultItemInput(kind, id, draft), draft) : vaultItemInput(kind, id, draft);
+  if (!agentScope) return item;
   if (draft.agents?.length === 0) return null;
-  const item = vaultItemInput(kind, id, draft);
   return item && { ...item, agents: draft.agents === null ? null : [...draft.agents] };
+}
+
+function withCardLimit(item: VaultSaveInput | null, draft: VaultDraft): VaultSaveInput | null {
+  if (item?.kind !== "card") return item;
+  if (!draft.payWithoutAsking) return { ...item, limit: null };
+  const limit = vaultCardLimitOf(draft.limit);
+  return limit && { ...item, limit };
 }
 
 function vaultItemInput(kind: VaultItemKind, id: string | null, draft: VaultDraft): VaultSaveInput | null {

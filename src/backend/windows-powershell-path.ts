@@ -5,6 +5,11 @@ const logger = createOpenBotLogger("provider-runtime");
 
 let reported = false;
 
+export function windowsPowerShellFolder(environment: NodeJS.ProcessEnv): string {
+  const systemRoot = Object.entries(environment).findLast(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
+  return win32.join(systemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0");
+}
+
 export function windowsPowerShellPathEnv(
   environment: NodeJS.ProcessEnv,
   platform: NodeJS.Platform = process.platform,
@@ -12,8 +17,7 @@ export function windowsPowerShellPathEnv(
   if (platform !== "win32") return {};
   const key = Object.keys(environment).findLast((name) => name.toUpperCase() === "PATH") ?? "Path";
   const path = environment[key] ?? "";
-  const systemRoot = Object.entries(environment).findLast(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
-  const folder = win32.join(systemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0");
+  const folder = windowsPowerShellFolder(environment);
   if (path.split(win32.delimiter).some((entry) => sameFolder(entry, folder))) return {};
   if (!reported) logger.info("An agent gets the Windows PowerShell folder, because PATH does not have it.");
   reported = true;

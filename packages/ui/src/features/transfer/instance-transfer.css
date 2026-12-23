@@ -16,6 +16,16 @@
   max-width: 320px;
 }
 
+.copy-agents-main > .settings-modal-card {
+  flex-shrink: 0;
+}
+
+.copy-agents-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-1-5);
+}
+
 .instance-transfer-upload-status {
   margin: 0;
   color: var(--openbot-text-muted);

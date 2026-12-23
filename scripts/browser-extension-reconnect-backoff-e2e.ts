@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { HostConnectionError } from "../apps/browser-extension/src/host-connection-error";
 import { createReconnectLoop, type ReconnectTimers } from "../apps/browser-extension/src/reconnect-loop";
+import { askPanels, onlineHostAfter, panelReply } from "../apps/browser-extension/src/x-panel-route";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "browser-extension-reconnect-backoff-e2e");
@@ -66,6 +67,85 @@ function createHarness(random: () => number) {
         open();
         await settle();
       };
+    },
+  };
+}
+
+const CONNECT_MS = 400;
+const HOUR_MS = 60 * 60_000;
+
+function createSharedSession(clients: number) {
+  let clock = 0;
+  let owner: number | null = null;
+  let connects = 0;
+  let focused: number | null = null;
+  let ownedSince = 0;
+  const ownedMs = Array.from({ length: clients }, () => 0);
+  let queue: { at: number; run: () => void }[] = [];
+  const at = (delayMs: number, run: () => void) => {
+    const entry = { at: clock + delayMs, run };
+    queue.push(entry);
+    return () => {
+      queue = queue.filter((queued) => queued !== entry);
+    };
+  };
+  const loops = Array.from({ length: clients }, (_, client) =>
+    createReconnectLoop({
+      connectAgain: (_hostId, connected) =>
+        new Promise<void>((done) => {
+          connects += 1;
+          at(CONNECT_MS, () => {
+            takeSession(client);
+            connected();
+            done();
+          });
+        }),
+      fail: () => undefined,
+      timers: (run, delayMs) => at(delayMs, run),
+      random: () => 0,
+      now: () => clock,
+      foreground: () => focused === client,
+    }),
+  );
+  function takeSession(client: number) {
+    const previous = owner;
+    settleOwner();
+    owner = client;
+    loops[client]?.online();
+    if (previous !== null && previous !== client) loops[previous]?.offline("host");
+  }
+  function settleOwner() {
+    if (owner !== null) ownedMs[owner] = (ownedMs[owner] ?? 0) + clock - ownedSince;
+    ownedSince = clock;
+  }
+  return {
+    loops,
+    takeSession,
+    focus(client: number | null) {
+      focused = client;
+    },
+    drop(client: number) {
+      settleOwner();
+      owner = null;
+      loops[client]?.offline("host");
+    },
+    ownedMs(client: number) {
+      settleOwner();
+      return ownedMs[client] ?? 0;
+    },
+    connects: () => connects,
+    owner: () => owner,
+    async run(durationMs: number) {
+      const end = clock + durationMs;
+      for (;;) {
+        await settle();
+        const next = queue.filter((entry) => entry.at <= end).sort((left, right) => left.at - right.at)[0];
+        if (!next) break;
+        queue = queue.filter((entry) => entry !== next);
+        clock = next.at;
+        next.run();
+      }
+      clock = end;
     },
   };
 }
@@ -185,6 +265,167 @@ async function run() {
     await fatal.loop.reconnect("host");
     check(`${problem} stops automatic retries`, fatal.failures.length === 1 && fatal.pending().length === 0);
   }
+
+  const shared = createSharedSession(2);
+  shared.takeSession(0);
+  shared.takeSession(1);
+  await shared.run(HOUR_MS);
+  const firstHour = shared.connects();
+  await shared.run(HOUR_MS);
+  const secondHour = shared.connects() - firstHour;
+  check("two windows with one session stop pushing each other off all the time", firstHour <= 60 && secondHour <= 30, {
+    firstHour,
+    secondHour,
+  });
+  const waiting = shared.owner() === 0 ? 1 : 0;
+  await shared.run(60_000);
+  const beforeThrottle = shared.connects();
+  shared.focus(waiting);
+  void shared.loops[waiting]?.retryNow("host", 24 * HOUR_MS);
+  await shared.run(CONNECT_MS);
+  check("a status check does not end a wait that is too new", shared.connects() === beforeThrottle);
+  const beforeFocus = shared.connects();
+  const ownedBefore = shared.ownedMs(waiting);
+  void shared.loops[waiting]?.retryNow("host");
+  await shared.run(CONNECT_MS);
+  check("the window that the user opens connects at once", shared.owner() === waiting);
+  await shared.run(10 * 60_000);
+  const focusConnects = shared.connects() - beforeFocus;
+  const focusShare = (shared.ownedMs(waiting) - ownedBefore) / (10 * 60_000);
+  check("the focused window keeps the session", focusShare > 0.95 && focusConnects <= 30, {
+    focusShare,
+    focusConnects,
+  });
+
+  const polled = createSharedSession(3);
+  for (const client of [0, 1, 2]) polled.takeSession(client);
+  await polled.run(HOUR_MS);
+  const answered: number[] = [];
+  const woken: number[] = [];
+  const windowIds = [10, 11, 12];
+  const askX = (preferred?: number) =>
+    askPanels(Boolean, windowIds, preferred, async (panel) => {
+      const replies = windowIds.map(async (windowId, client) => {
+        const reply = panelReply({ panel }, { online: polled.owner() === client, windowId });
+        if (reply === "silent") return;
+        if (reply === "wake") {
+          woken.push(client);
+          await polled.loops[client]?.retryNow("host");
+        }
+        answered.push(client);
+      });
+      await polled.run(panel === "online" ? 0 : CONNECT_MS);
+      await Promise.all(replies);
+      return answered.length ? { client: answered.at(-1) ?? null } : undefined;
+    });
+  await polled.run(60_000);
+  const online = polled.owner();
+  const beforePolls = polled.connects();
+  await askX(online === 0 ? 11 : 10);
+  check(
+    "an X request goes to the online panel and wakes no other panel",
+    woken.length === 0 && answered.length === 1 && answered[0] === online && polled.connects() === beforePolls,
+    { answered, online, connects: polled.connects() - beforePolls },
+  );
+  if (online !== null) polled.drop(online);
+  answered.length = 0;
+  const preferredClient = online === 0 ? 1 : 0;
+  await askX(windowIds[preferredClient]);
+  check(
+    "an X request with no online panel wakes only the panel of its window",
+    woken.join() === String(preferredClient) &&
+      answered.join() === String(preferredClient) &&
+      polled.owner() === preferredClient,
+    { woken, answered, preferredClient },
+  );
+  answered.length = 0;
+  woken.length = 0;
+  polled.drop(preferredClient);
+  await askX();
+  check("an X request with no window wakes one panel", woken.join() === "2" && answered.join() === "2", {
+    woken,
+    answered,
+  });
+
+  const routeAfter = (...states: ("connecting" | "online" | "offline")[]) => {
+    let onlineHostId: string | null = null;
+    for (const state of states) onlineHostId = onlineHostAfter(onlineHostId, { hostId: "host", state });
+    const panel = { online: onlineHostId === "host", windowId: 10 };
+    return `${panelReply({ panel: "online" }, panel)} ${panelReply({ panel: 10 }, panel)}`;
+  };
+  const routes = {
+    first: routeAfter("connecting"),
+    online: routeAfter("connecting", "online"),
+    offline: routeAfter("connecting", "online", "offline"),
+    again: routeAfter("connecting", "online", "offline", "connecting"),
+    moving: routeAfter("connecting", "online", "connecting"),
+  };
+  check(
+    "a panel that connects again waits for its connection before it answers an X request",
+    routes.online === "answer answer" &&
+      [routes.first, routes.offline, routes.again, routes.moving].every((route) => route === "silent wake"),
+    routes,
+  );
+  check(
+    "a late update of another server does not change the online server",
+    onlineHostAfter("host", { hostId: "old", state: "offline" }) === "host",
+  );
+
+  const twoFocused = createSharedSession(1);
+  twoFocused.focus(0);
+  twoFocused.takeSession(0);
+  for (let drop = 0; drop < 8; drop += 1) {
+    twoFocused.drop(0);
+    await twoFocused.run(4_800 + CONNECT_MS);
+  }
+  check("a focused window waits at most 4.8 s after short connections", twoFocused.connects() === 8, {
+    connects: twoFocused.connects(),
+  });
+
+  for (const focused of [true, false]) {
+    const healthy = createSharedSession(1);
+    healthy.focus(focused ? 0 : null);
+    healthy.takeSession(0);
+    let reconnected = 0;
+    for (let drop = 0; drop < 5; drop += 1) {
+      await healthy.run(60_000);
+      const before = healthy.connects();
+      healthy.drop(0);
+      await healthy.run(focused ? 0 : 500);
+      if (healthy.connects() === before + 1) reconnected += 1;
+    }
+    check(
+      focused
+        ? "a focused window reconnects at once after each drop of a healthy connection"
+        : "a window without focus reconnects in 0.5 s after each drop of a healthy connection",
+      reconnected === 5,
+      { reconnected },
+    );
+  }
+
+  let releaseLoad: () => void = () => {};
+  const midLoadTimers: number[] = [];
+  const midLoad = createReconnectLoop({
+    async connectAgain(_hostId, connected) {
+      connected();
+      midLoad.online();
+      await new Promise<void>((done) => {
+        releaseLoad = done;
+      });
+    },
+    fail: () => undefined,
+    timers: (_run, delayMs) => {
+      midLoadTimers.push(delayMs);
+      return () => undefined;
+    },
+    random: () => 0,
+  });
+  void midLoad.reconnect("host");
+  await settle();
+  midLoad.offline("host");
+  releaseLoad();
+  await settle();
+  check("a drop while the panel still loads schedules a new try", midLoadTimers.length === 1, { midLoadTimers });
 
   const passed = checks.every((entry) => entry.passed);
   await mkdir(OUT, { recursive: true });

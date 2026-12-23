@@ -33,10 +33,12 @@ export const ProgressiveSheetBlur = memo(function ProgressiveSheetBlur({
   style,
   edge = "top",
   surface = "sheet",
+  fadeStart = 0,
 }: {
   style: StyleProp<ViewStyle>;
   edge?: "top" | "bottom";
   surface?: "canvas" | "sheet";
+  fadeStart?: number;
 }) {
   const id = useId().replaceAll(":", "");
   const colorScheme = useColorScheme();
@@ -51,7 +53,9 @@ export const ProgressiveSheetBlur = memo(function ProgressiveSheetBlur({
       ? SHORT_BAND_BLUR_LAYER_COUNT
       : BLUR_LAYER_COUNT;
 
-  function fadeMask(maskId: string, end: number, { width, height }: { width: number; height: number }) {
+  function fadeMask(maskId: string, ratio: number, { width, height }: { width: number; height: number }) {
+    const start = Math.min(fadeStart / Math.max(1, height), OUTER_BLUR_LAYER_END);
+    const length = (OUTER_BLUR_LAYER_END - start) * ratio;
     return (
       <Svg key={`${width}x${height}`} width={width} height={height}>
         <Defs>
@@ -63,7 +67,7 @@ export const ProgressiveSheetBlur = memo(function ProgressiveSheetBlur({
             y2={edge === "top" ? "100%" : "0%"}
           >
             {FADE_STOPS.map(({ progress, opacity }) => (
-              <Stop key={progress} offset={progress * end} stopColor="#000000" stopOpacity={opacity} />
+              <Stop key={progress} offset={start + progress * length} stopColor="#000000" stopOpacity={opacity} />
             ))}
           </LinearGradient>
         </Defs>
@@ -84,9 +88,8 @@ export const ProgressiveSheetBlur = memo(function ProgressiveSheetBlur({
         ? null
         : BLUR_LAYER_END_RATIOS[layerCount].map((ratio, index) => {
             const maskId = `sheet-blur-${id}-${index}`;
-            const end = ratio * OUTER_BLUR_LAYER_END;
             return (
-              <MaskedView key={end} style={StyleSheet.absoluteFill} maskElement={fadeMask(maskId, end, size)}>
+              <MaskedView key={ratio} style={StyleSheet.absoluteFill} maskElement={fadeMask(maskId, ratio, size)}>
                 <BlurView
                   tint="systemUltraThinMaterial"
                   intensity={layerIntensity(layerCount)}
@@ -96,10 +99,7 @@ export const ProgressiveSheetBlur = memo(function ProgressiveSheetBlur({
             );
           })}
       {colorScheme === "dark" && size !== null ? (
-        <MaskedView
-          style={StyleSheet.absoluteFill}
-          maskElement={fadeMask(`sheet-tint-${id}`, OUTER_BLUR_LAYER_END, size)}
-        >
+        <MaskedView style={StyleSheet.absoluteFill} maskElement={fadeMask(`sheet-tint-${id}`, 1, size)}>
           <View
             className={surface === "sheet" ? "flex-1 bg-sheet" : "flex-1 bg-background"}
             style={{ opacity: DARK_SHEET_TINT_OPACITY }}

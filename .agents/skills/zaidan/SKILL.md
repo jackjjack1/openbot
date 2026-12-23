@@ -9,9 +9,6 @@ Use this skill for consumer-side work in a SolidJS application. Treat Zaidan as
 a source-code registry: configure the project, select suitable components, add
 them with the registry CLI, and verify the resulting SolidJS code.
 
-Use `shadcn-to-zaidan` instead when the task is to import, sync, transform, or
-maintain a shadcn-style React component inside the Zaidan registry.
-
 ## Load References
 
 - Read `references/installation.md` before installing, configuring, adding, or
@@ -99,6 +96,5 @@ loading, validation, or layout.
   runtime `zaidan` package.
 - Use SolidJS imports and syntax in consumer examples.
 - Prefer the registry CLI over copying source files by hand.
-- Keep registry-authoring, React-to-Solid transformation, release syncing,
-  Zaidan documentation, and registry manifest maintenance in
-  `shadcn-to-zaidan`.
+- This skill does not cover registry authoring, React-to-Solid transformation,
+  release syncing, Zaidan documentation, or registry manifest maintenance.

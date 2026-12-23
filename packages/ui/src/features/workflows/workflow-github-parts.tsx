@@ -10,6 +10,7 @@ import {
   type WorkflowGitHubEvent,
   type WorkflowGitHubFilter,
   type WorkflowGitHubItem,
+  type WorkflowGitHubRepository,
   type WorkflowGitHubSkipReason,
   workflowGitHubEventItemKind,
   workflowGitHubTriggerRepositories,
@@ -185,7 +186,7 @@ function OpenGitHubButton(props: { github: WorkflowGitHubCanvas; label: string }
   );
 }
 
-type AccessProblem = "missing" | "readOnly" | "eventsOff";
+type AccessProblem = "missing" | "readOnly" | "eventsOff" | "notReceiving";
 
 function accessProblem(
   github: WorkflowGitHubCanvas | undefined,
@@ -198,6 +199,7 @@ function accessProblem(
   if (!entry) return "missing";
   if (need.write && !entry.canWrite) return "readOnly";
   if (need.events && !entry.events) return "eventsOff";
+  if (need.events && entry.receiving === false) return "notReceiving";
   return undefined;
 }
 
@@ -205,6 +207,7 @@ const ACCESS_ALERT = {
   missing: "workflow.github.alert.missing",
   readOnly: "workflow.github.alert.readOnly",
   eventsOff: "workflow.github.alert.eventsOff",
+  notReceiving: "workflow.github.alert.notReceiving",
 } as const satisfies Record<AccessProblem, string>;
 
 function AccessAlerts(props: {
@@ -228,7 +231,9 @@ function AccessAlerts(props: {
       <For each={problems()}>
         {(entry) => <Warning>{t(ACCESS_ALERT[entry.problem], { repository: entry.repository })}</Warning>}
       </For>
-      <OpenGitHubButton github={props.github} label={buttonLabel()} />
+      <Show when={problems().some((entry) => entry.problem !== "notReceiving")}>
+        <OpenGitHubButton github={props.github} label={buttonLabel()} />
+      </Show>
     </Show>
   );
 }
@@ -246,16 +251,39 @@ function Connected(props: { children: JSX.Element }) {
   );
 }
 
+const sameRepository = (repository: WorkflowGitHubRepository, fullName: string) =>
+  repository.fullName.toLowerCase() === fullName.toLowerCase();
+
+const sameShownRepositories = (
+  before: readonly WorkflowGitHubRepository[],
+  after: readonly WorkflowGitHubRepository[],
+) =>
+  before.length === after.length &&
+  before.every((repository, index) => {
+    const other = after[index];
+    return (
+      repository.fullName === other?.fullName &&
+      repository.private === other.private &&
+      repository.events === other.events
+    );
+  });
+
+const createShownRepositories = (github: () => WorkflowGitHubCanvas | undefined) =>
+  createMemo((): readonly WorkflowGitHubRepository[] => github()?.catalog()?.repositories ?? [], {
+    equals: sameShownRepositories,
+  });
+
 function useRepositoryChoices() {
   const board = useBoard();
+  const shown = createShownRepositories(() => board.github());
   return (current: string): Choice<string>[] => {
-    const repositories = board.github()?.catalog()?.repositories ?? [];
+    const repositories = shown();
     const choices = repositories.map((repository) => ({
       value: repository.fullName,
       label: repository.fullName,
       icon: () => (repository.private ? <Lock aria-hidden="true" /> : <GitHubIcon />),
     }));
-    const known = repositories.some((repository) => repository.fullName.toLowerCase() === current.toLowerCase());
+    const known = repositories.some((repository) => sameRepository(repository, current));
     return current && current !== "trigger" && !known
       ? [{ value: current, label: current, icon: () => <GitHubIcon /> }, ...choices]
       : choices;
@@ -300,7 +328,8 @@ function RepositoriesRow(props: {
 }) {
   const { t } = useText();
   const name = () => (props.values.length > 1 ? t("workflow.github.repositories") : t("workflow.github.repository"));
-  const entry = (fullName: string) => githubRepository(props.github, fullName);
+  const repositories = createShownRepositories(() => props.github);
+  const entry = (fullName: string) => repositories().find((repository) => sameRepository(repository, fullName));
   const noEvents = (fullName: string) => entry(fullName)?.events === false;
   const icon = (fullName: string) => (entry(fullName)?.private ? <Lock aria-hidden="true" /> : <GitHubIcon />);
   const values = () => props.values.map((fullName) => entry(fullName)?.fullName ?? fullName);
@@ -312,7 +341,7 @@ function RepositoriesRow(props: {
   ];
   const unknown = createMemo(() => props.values.filter((fullName) => !entry(fullName)), { equals: sameNames });
   const groups = createMemo((): PickerGroup<string>[] => {
-    const known = props.github?.catalog()?.repositories.map((repository) => repository.fullName) ?? [];
+    const known = repositories().map((repository) => repository.fullName);
     const names = [...unknown(), ...known];
     return [...new Set(names.map(repositoryOwner))].map((owner) => ({
       label: owner,

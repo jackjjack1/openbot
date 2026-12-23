@@ -29,20 +29,17 @@ export interface SlackWebApiOptions {
   token: string;
   origin?: string | undefined;
   rateLimited?(retryAt: string): void;
-  delay?(milliseconds: number): Promise<void>;
 }
 
 export class SlackWebApi {
   readonly #token: string;
   readonly #origin: string;
   readonly #rateLimited: (retryAt: string) => void;
-  readonly #delay: ((milliseconds: number) => Promise<void>) | undefined;
 
   constructor(options: SlackWebApiOptions) {
     this.#token = options.token;
     this.#origin = options.origin ?? SLACK_API_ORIGIN;
     this.#rateLimited = options.rateLimited ?? (() => undefined);
-    this.#delay = options.delay;
   }
 
   readonly call = Effect.fnUntraced(function* (
@@ -58,27 +55,6 @@ export class SlackWebApi {
     }
     const { payload } = yield* this.#send(method, body, options.rateLimitRetries ?? RATE_LIMIT_RETRIES);
     return payload;
-  });
-
-  readonly upload = Effect.fnUntraced(function* (
-    this: SlackWebApi,
-    method: string,
-    params: Record<string, string>,
-    file: { field: string; name: string; type: string; bytes: Uint8Array },
-  ) {
-    const body = new FormData();
-    for (const [key, value] of Object.entries(params)) body.set(key, value);
-    body.set(file.field, new Blob([new Uint8Array(file.bytes)], { type: file.type }), file.name);
-    return yield* slackRequest(
-      `${this.#origin}/api/${method}`,
-      {
-        method: "POST",
-        headers: { authorization: `Bearer ${this.#token}` },
-        body,
-        redirect: "error",
-      },
-      (response) => slackPayload(method, response),
-    );
   });
 
   readonly authTest = Effect.fnUntraced(function* (this: SlackWebApi) {
@@ -123,8 +99,7 @@ export class SlackWebApi {
       );
       if (!result.retry) return { payload: result.payload, response: result.response };
       if (result.waitMs > RATE_LIMIT_NOTICE_MS) this.#rateLimited(new Date(Date.now() + result.waitMs).toISOString());
-      const delay = this.#delay;
-      yield* delay ? slackIo(() => delay(result.waitMs)) : Effect.sleep(result.waitMs);
+      yield* Effect.sleep(result.waitMs);
     }
   });
 

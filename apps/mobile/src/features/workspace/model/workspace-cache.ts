@@ -139,6 +139,17 @@ interface ScopeState {
 }
 
 const scopeStates = new Map<string, ScopeState>();
+let generation = 0;
+let deletion: Promise<void> = Promise.resolve();
+
+function scopeState(scope: string): ScopeState {
+  const known = scopeStates.get(scope);
+  if (known) return known;
+  const created: ScopeState = { queues: new Map(), written: new Map(), retired: new Set() };
+  scopeStates.set(scope, created);
+  return created;
+}
+
 let keyLoad: Promise<Crypto.AESEncryptionKey | null> | null = null;
 
 async function storedKey(): Promise<Crypto.AESEncryptionKey | null> {
@@ -258,7 +269,7 @@ function decodeWorkspaceFields(value: DynamicRecord) {
 }
 
 function releasedChannelPage(page: ChannelPage): ChannelPage {
-  const waits = page.waits?.filter((wait) => wait.reason !== "agent-working");
+  const waits = page.waits?.filter((wait) => wait.reason !== "agent-working" && wait.reason !== "queue-held");
   const { waits: _waits, ...rest } = page;
   return waits?.length ? { ...rest, waits } : rest;
 }
@@ -553,16 +564,12 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
     asciiBytes(asciiJson(part ? [SPLIT_FORMAT, await account, serverId, part] : [FORMAT, await account, serverId]));
   const pageBinding = async (serverId: string, page: Pick<PageFile, "kind" | "id" | "file">) =>
     asciiBytes(asciiJson([PAGE_FORMAT, await account, serverId, PAGE_PART, page.kind, page.id, page.file]));
-  const state = () => {
-    const known = scopeStates.get(scope);
-    if (known) return known;
-    const created: ScopeState = { queues: new Map(), written: new Map(), retired: new Set() };
-    scopeStates.set(scope, created);
-    return created;
-  };
+  const { queues, written, retired } = scopeState(scope);
+  const started = generation;
+  const deleted = deletion;
+  const openKey = () => (started === generation ? cacheKey() : Promise.resolve(null));
   const inOrder = <T>(serverId: string | null, operation: () => Promise<T>): Promise<T> => {
-    const { queues } = state();
-    const result = (queues.get(serverId) ?? Promise.resolve()).then(operation, operation);
+    const result = (queues.get(serverId) ?? deleted).then(operation, operation);
     const tail = result.catch(() => undefined);
     queues.set(serverId, tail);
     void tail.then(() => {
@@ -652,14 +659,13 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
   };
   const readPageFiles = (serverId: string, pageFiles: readonly PageFile[]) =>
     inOrder(serverId, async (): Promise<CachedPages | null> => {
-      const key = await cacheKey();
+      const key = await openKey();
       if (!key) return null;
       const directory = await folder();
       const pages = await Promise.all(pageFiles.map((page) => readPageFile(key, serverId, page, directory)));
       const conversations: ConversationPage[] = [];
       const channelPages: ChannelPage[] = [];
       const syncLogs = new Map<string, SyncSeedLog>();
-      const { written } = state();
       const known = written.get(serverId) ?? new Map<string, WrittenPage>();
       for (const [index, read] of pages.entries()) {
         const pageFile = pageFiles[index];
@@ -694,13 +700,13 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
     });
   const readPages = (serverId: string, pagesId: string) =>
     inOrder(serverId, async () => {
-      const key = await cacheKey();
+      const key = await openKey();
       return key ? unseal(key, serverId, PAGES_PART, pagesDecoder(pagesId)) : null;
     });
 
   const readServer = (serverId: string) =>
     inOrder(serverId, async (): Promise<CachedWorkspace | null> => {
-      const key = await cacheKey();
+      const key = await openKey();
       if (!key) return null;
       const legacy = await unseal(key, serverId, undefined, decodeLegacyServer);
       if (legacy) return legacy;
@@ -727,7 +733,7 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
   const earlyServers = new Map<string, Promise<CachedWorkspace | null>>();
   const readHostsNow = (withHeads: boolean) =>
     inOrder(null, async () => {
-      const key = await cacheKey();
+      const key = await openKey();
       const hosts = key ? await unseal(key, null, undefined, decodeCachedHosts) : null;
       if (withHeads)
         for (const host of hosts ?? [])
@@ -759,14 +765,14 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
     writeHosts: (hosts) => {
       earlyHosts = null;
       return inOrder(null, async () => {
-        const key = await cacheKey();
+        const key = await openKey();
         if (key) await seal(null, undefined, key, asciiJson({ format: FORMAT, hosts }));
       });
     },
     write: (serverId, value, warmed, sync) => {
       earlyServers.delete(serverId);
       return inOrder(serverId, async () => {
-        const key = await cacheKey();
+        const key = await openKey();
         if (!key) return false;
         const name = segment(serverId);
         const directory = await folder();
@@ -774,7 +780,6 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
           ...agent,
           provider: agent.provider ?? foreignProvider,
         }));
-        const { written, retired } = state();
         const previous = written.get(serverId) ?? new Map<string, WrittenPage>();
         const listing = FileSystem.readDirectoryAsync(directory).catch(() => null);
         const logOf = (base: string, param: string) => {
@@ -903,7 +908,8 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
     remove: (serverId) => {
       earlyServers.delete(serverId);
       return inOrder(serverId, async () => {
-        state().written.delete(serverId);
+        if (started !== generation) return;
+        written.delete(serverId);
         await deleteFiles(serverId);
         await deleteFiles(serverId, WORKSPACE_PART);
         await deleteFiles(serverId, PAGES_PART);
@@ -930,12 +936,24 @@ export function openWorkspaceCache(scope: string): WorkspaceCache | null {
   return shared.cache;
 }
 
-export async function deleteWorkspaceCaches(): Promise<void> {
+async function deleteKeyAndFiles(): Promise<void> {
+  await LockedKeychain.deleteItemAsync(KEY_NAME).catch(() => undefined);
+  const root = rootDirectory();
+  if (root) await FileSystem.deleteAsync(root, { idempotent: true }).catch(() => undefined);
+}
+
+export function deleteWorkspaceCaches(): Promise<void> {
+  const unfinished = [deletion, ...[...scopeStates.values()].flatMap(({ queues }) => [...queues.values()])];
+  generation += 1;
   shared = null;
   scopeStates.clear();
   earlyKey = null;
   keyLoad = null;
-  await LockedKeychain.deleteItemAsync(KEY_NAME).catch(() => undefined);
-  const root = rootDirectory();
-  if (root) await FileSystem.deleteAsync(root, { idempotent: true }).catch(() => undefined);
+  deletion = (async () => {
+    await deleteKeyAndFiles();
+    await Promise.all(unfinished);
+    await deleteKeyAndFiles();
+    earlyKey = null;
+  })();
+  return deletion;
 }

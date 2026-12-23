@@ -46,7 +46,6 @@ import {
   type AgentProviderId,
   type AgentRuntimeSnapshot,
   type AgentStatus,
-  type AgentSubmission,
   type AgentTask,
   type AgentTasksSnapshot,
   type AgentTemplatePublication,
@@ -153,7 +152,6 @@ import {
   type ExternalLinkPreference,
   type FilePreview,
   folderInside,
-  type HostedSiteSummary,
   type HostStatus,
   hostAgentMemoryLimit,
   hostBrowsingMemory,
@@ -165,7 +163,6 @@ import {
   isAgentSummary,
   isMemoryReviewInterval,
   isPromptCacheTtl,
-  isReleasedRoutineSchedule,
   isSkillLearningMode,
   LOCAL_SERVER_ID,
   type MachineAlertSettings,
@@ -233,6 +230,7 @@ import {
   savedCustomModelId,
   type TeamPresenceSnapshot,
   type TerminalOutput,
+  type UnreadableCustomProvider,
   type UpdateAgentInput,
   type UpdatePreference,
   type UpdateQueuedMessageInput,
@@ -270,7 +268,6 @@ import {
 } from "./agent-template-fixtures";
 import {
   STORY_AGENT_STATUS,
-  STORY_AGENT_SUBMISSIONS,
   STORY_AGENT_SUMMARIES,
   STORY_APP_INFO,
   STORY_FOREIGN_AGENT,
@@ -351,6 +348,8 @@ export interface MockOpenBotOptions
   agentStatus?: AgentStatus;
   usage?: AccountUsage;
   agents?: ClientAgentSummary[];
+  welcomeReply?: (initialMessage: string) => string;
+  welcomeReplyMs?: number;
   models?: ClientAgentModelOption[];
   snapshots?: Record<string, ConversationSnapshot>;
   queues?: Record<string, QueueDelivery[]>;
@@ -371,6 +370,7 @@ export interface MockOpenBotOptions
   dashboard?: DashboardSnapshot;
   dashboardPages?: DashboardPageView[];
   customProviders?: CustomProviderSummary[];
+  unreadableCustomProviders?: UnreadableCustomProvider[];
   conversationReads?: Record<string, ConversationReadState>;
   runtimeSnapshot?: AgentRuntimeSnapshot;
   storyForeignAgent?: boolean;
@@ -553,8 +553,15 @@ const PREVIEW_BROWSERS: ExternalLinkBrowsers = {
 const MOCK_MCP_TOOL_COUNTS: Record<string, number> = { "Local SQLite": 12, Linear: 1, Figma: 6 };
 const MOCK_MCP_SIGN_IN_URL = "https://mcp.granola.ai/mcp";
 const MOCK_THREAD_NAMING_MS = 2_400;
+const WELCOME_REPLY_MS = 400;
 
 export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBotControls {
+  const avatarUrls = new Map<string, string>();
+  function releaseAvatar(agentId: string) {
+    const url = avatarUrls.get(agentId);
+    if (url) URL.revokeObjectURL(url);
+    avatarUrls.delete(agentId);
+  }
   const appInfo = clone(options.appInfo ?? STORY_APP_INFO);
   let setupState = clone<AppSetupState>(
     options.setupState ?? { completed: true, preferredProvider: "codex", preferredModel: null },
@@ -903,6 +910,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   );
   const models = clone(options.models ?? STORY_MODELS);
   const snapshots = clone(options.snapshots ?? STORY_SNAPSHOTS);
+  let notificationPreference = { desktopNotifications: true, messagePreview: true };
   let updateStatus = clone(options.updateStatus ?? STORY_UPDATE_STATUS);
   let updatePreference: UpdatePreference = {
     autoDownload: true,
@@ -927,6 +935,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     installedVersion: null,
     customAgentId: null,
   };
+  let unreadableCustomProviders = clone(options.unreadableCustomProviders ?? []);
   let customProviders = clone(
     options.customProviders ?? [
       {
@@ -949,7 +958,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
     ],
   );
-  let marketplaceAgentSubmissions = clone(STORY_AGENT_SUBMISSIONS);
   const agentTemplatePublications = new Map<string, AgentTemplatePublication>();
   let messageCounter = 10;
   const sentReceipts = new Map<string, QueuedMessageReceipt>();
@@ -1462,6 +1470,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     return clone(snapshot);
   }
 
+  function setWelcomeQueue(agentId: string, welcome: boolean): void {
+    const snapshot: QueueSnapshot = { ...emptyQueue(agentId), ...(welcome ? { welcome: true } : {}) };
+    queues.set(agentId, snapshot);
+    emitAgentEvent({ type: "queue-changed", snapshot });
+  }
+
   function createAgentSummary(
     input: { [Key in keyof ClientAgentSummary]?: ClientAgentSummary[Key] | undefined } = {},
   ): ClientAgentSummary {
@@ -1471,6 +1485,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       id,
       provider: input.provider ?? "codex",
       name: input.name ?? "New agent",
+      ...(input.setupGuide ? { setupGuide: true } : {}),
       title: input.title ?? "Generalist agent",
       description: input.description ?? "A new agent ready to help with focused work.",
       notifications: input.notifications ?? true,
@@ -1485,6 +1500,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updatedAt: input.updatedAt ?? null,
       avatarSeed: input.avatarSeed ?? id,
       avatarHue: input.avatarHue ?? null,
+      ...(input.avatarColor ? { avatarColor: input.avatarColor } : {}),
       avatarUrl: input.avatarUrl ?? null,
       ...(input.marketplaceSource ? { marketplaceSource: input.marketplaceSource } : {}),
     };
@@ -1551,20 +1567,55 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
 
   async function createMockAgent(input: CreateAgentInput, welcome: boolean): Promise<ClientAgentSummary> {
     const agent = createAgentSummary({
+      setupGuide: input.setupGuide,
       name: input.name,
       title: "",
       description: input.description,
       avatarSeed: input.avatarSeed,
       avatarHue: input.avatarHue,
+      avatarColor: input.avatarColor,
       ...(input.provider === undefined ? {} : { provider: input.provider }),
-      ...(input.model === undefined ? {} : { model: input.model }),
+      model: input.model ?? defaultProviderModel(input.provider ?? "codex"),
       ...(input.reasoningEffort === undefined ? {} : { reasoningEffort: input.reasoningEffort }),
     });
     if (input.provider && input.model && input.providerAccountId) agent.providerAccountId = input.providerAccountId;
     agents = [...agents, agent];
     queues.set(agent.id, emptyQueue(agent.id));
     emitAgentEvent({ type: "agents-changed", agents });
+    if (input.quietStart) return clone(agent);
     try {
+      const greeting = welcome && options.welcomeReply?.(input.initialMessage);
+      if (greeting) {
+        const turnId = `mock-turn-${messageCounter++}`;
+        const turn = { turnId, createdAt: new Date().toISOString(), status: "completed" } as const;
+        updateSnapshot(agent.id, (snapshot) => {
+          snapshot.messages = [
+            {
+              ...turn,
+              id: `${turnId}-welcome`,
+              author: "user",
+              source: "user",
+              itemType: AGENT_WELCOME_ITEM_TYPE,
+              text: input.initialMessage,
+            },
+          ];
+        });
+        setWelcomeQueue(agent.id, true);
+        schedule(() => {
+          if (!queues.has(agent.id)) return;
+          updateSnapshot(agent.id, (snapshot) => {
+            snapshot.messages.push({
+              ...turn,
+              id: `${turnId}-reply`,
+              author: "assistant",
+              source: "assistant",
+              text: greeting,
+            });
+          });
+          setWelcomeQueue(agent.id, false);
+        }, options.welcomeReplyMs ?? WELCOME_REPLY_MS);
+        return clone(agent);
+      }
       await api.agent.sendMessage({ agentId: agent.id, text: input.initialMessage, attachmentDraftIds: [] });
       if (welcome)
         updateSnapshot(agent.id, (snapshot) => {
@@ -1590,6 +1641,27 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   const api: OpenBotDesktopApi = {
     getAppInfo: async () => clone(appInfo),
     getSetupState: async () => clone(setupState),
+    analyzeSetupHistory: async (provider) => ({
+      requests: 34,
+      matches:
+        provider === "claude"
+          ? [
+              { role: "design", count: 15, tools: ["Figma", "React"] },
+              { role: "review", count: 11, tools: ["TypeScript", "GitHub"] },
+              { role: "write", count: 6, tools: ["Notion"] },
+            ]
+          : provider === "codex"
+            ? [
+                { role: "debug", count: 13, tools: ["Python"] },
+                { role: "test", count: 8, tools: ["Playwright"] },
+                { role: "ship", count: 5, tools: ["Docker", "AWS"] },
+              ]
+            : [
+                { role: "data", count: 12, tools: ["Google Sheets", "SQL"] },
+                { role: "research", count: 10, tools: ["Google Docs"] },
+                { role: "inbox", count: 8, tools: ["Gmail"] },
+              ],
+    }),
     saveSetup: async ({ preferredProvider, preferredModel }) => {
       setupState = { completed: true, preferredProvider, preferredModel };
       return clone(setupState);
@@ -1816,12 +1888,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       startPermissionAppDrag: async () => undefined,
       revealPermissionApp: async () => undefined,
       onHighlightPlacement: () => () => undefined,
+      onStateChanged: () => () => undefined,
     },
     openExternal: async () => undefined,
     getSentMessageStats: async () => ({ firstSentAt: "2026-10-01T09:00:00.000Z", sentCount: 40 }),
     connectProvider: async () => clone(agentStatus),
     connectProviderInMainlandChina: async () => clone(agentStatus),
-    updateProviderCli: async () => clone(agentStatus),
     refreshAgentProviders: async () => clone(agentStatus),
     setProviderOn: async ({ provider, on }) => {
       if (!on && agents.some((agent) => agent.provider === provider))
@@ -2050,38 +2122,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         limit: 3,
         used: hostedSites.filter((site) => site.status === "active").length,
       }),
-      chooseDirectory: async () => "/mock/OpenBot/Sites/launch-notes",
-      publish: async (input) => {
-        const hostname = `${input.title.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-")}.openbot.site`;
-        const site: HostedSiteSummary = {
-          id: `site-${hostedSites.length + 1}`,
-          hostname,
-          url: `https://${hostname}`,
-          title: input.title,
-          description: input.description,
-          framework: "vanilla",
-          status: "active",
-          fileCount: 12,
-          size: 786_432,
-          expiresAt: null,
-          updatedAt: new Date().toISOString(),
-          serverId: "host-preview",
-        };
-        hostedSites = [site, ...hostedSites];
-        return clone(site);
-      },
-      replace: async (input) => {
-        const existing = hostedSites.find((site) => site.id === input.siteId);
-        if (!existing) throw new Error("Site not found");
-        const replaced: HostedSiteSummary = {
-          ...existing,
-          title: input.title,
-          description: input.description,
-          updatedAt: new Date().toISOString(),
-        };
-        hostedSites = hostedSites.map((site) => (site.id === input.siteId ? replaced : site));
-        return clone(replaced);
-      },
       delete: async ({ siteId }) => {
         hostedSites = hostedSites.filter((site) => site.id !== siteId);
       },
@@ -2101,6 +2141,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     hostedServers: createMockHostedServers(billingPlans),
     customProviders: {
       list: async () => clone(customProviders),
+      listUnreadable: async () => clone(unreadableCustomProviders),
+      removeUnreadable: async ({ key }) => {
+        unreadableCustomProviders = unreadableCustomProviders.filter((provider) => provider.key !== key);
+        return clone(unreadableCustomProviders);
+      },
       save: async (input) => {
         if (customProviders.some((provider) => provider.id === input.id)) {
           throw new Error("An endpoint with this provider ID is already saved. Remove it first, or use another ID.");
@@ -2319,6 +2364,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       saveCustomProvider: (input) => api.customProviders.save(input),
       updateCustomProvider: (input) => api.customProviders.update(input),
       deleteCustomProvider: (input) => api.customProviders.delete(input),
+      listUnreadableCustomProviders: () => api.customProviders.listUnreadable(),
+      removeUnreadableCustomProvider: (input) => api.customProviders.removeUnreadable(input),
       providerUse: async () => (agentStatus.providers ?? []).filter((row) => row.off).map((row) => row.id),
       setProviderUse: async (input) =>
         ((await api.setProviderOn(input)).providers ?? []).filter((row) => row.off).map((row) => row.id),
@@ -2387,57 +2434,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const detail = STORY_MARKETPLACE_AGENT_DETAILS[agentId];
         if (!detail) throw new Error("Agent not found");
         return clone(detail);
-      },
-      listMine: async () => clone(marketplaceAgentSubmissions),
-      preview: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
-        return clone({
-          agentId: agent.id,
-          name: agent.name,
-          title: agent.title,
-          description: agent.description,
-          avatarSeed: agent.avatarSeed,
-          avatarHue: agent.avatarHue,
-          avatarUrl: agent.avatarUrl,
-          skills: readInstalledSkills(agent.id).map((skill) => ({
-            skillId: skill.skillId,
-            versionId: `${skill.skillId}-v${skill.installedVersion}`,
-            slug: skill.slug,
-            name: skill.name,
-            version: skill.installedVersion,
-          })),
-          routines: (routines.get(agent.id) ?? []).flatMap(({ name, instruction, active, trigger }) =>
-            isReleasedRoutineSchedule(trigger.schedule)
-              ? [{ name, instruction, active, schedule: trigger.schedule }]
-              : [],
-          ),
-        });
-      },
-      submit: async (input) => {
-        const agent = agents.find((candidate) => candidate.id === input.agentId);
-        if (!agent) throw new Error("Agent not found");
-        const submission: AgentSubmission = {
-          id: `agent-submission-${agent.id}-${marketplaceAgentSubmissions.length + 1}`,
-          showCreatorAvatar: input.showCreatorAvatar ?? false,
-          category: input.category ?? "other",
-          listingId: input.listingId ?? `listing-${agent.id}`,
-          name: agent.name,
-          title: agent.title,
-          description: agent.description,
-          version: 1,
-          status: "pending",
-          rejectionNote: null,
-          avatarSeed: agent.avatarSeed,
-          avatarHue: agent.avatarHue,
-          avatarUrl: agent.avatarUrl,
-          skillCount: readInstalledSkills(agent.id).length,
-          routineCount: (routines.get(agent.id) ?? []).length,
-          activeRoutineCount: (routines.get(agent.id) ?? []).filter((routine) => routine.active).length,
-          createdAt: new Date().toISOString(),
-        };
-        marketplaceAgentSubmissions = [submission, ...marketplaceAgentSubmissions];
-        return clone(submission);
       },
       install: async ({ listingId, agentId, timezone }) => {
         const detail = STORY_MARKETPLACE_AGENT_DETAILS[listingId];
@@ -3211,14 +3207,6 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         emitAgentEvent({ type: "sidebar-layout-changed", layout: sidebarLayout });
         return clone(sidebarLayout);
       },
-      generateProfile: async (input) => ({
-        name: input.draft?.name ?? "Research partner",
-        title: input.draft?.title ?? "Research assistant",
-        description: input.prompt.slice(0, 2000),
-        avatarSeed: input.draft?.avatarSeed ?? "profile:research",
-        avatarHue: input.draft?.avatarHue ?? 215,
-        sectionId: input.draft?.sectionId ?? null,
-      }),
       askSideQuestion: async (input) => `You asked: ${input.question}`,
       saveSkillSuggestion: async () => ({ saved: false }),
       saveProfile: async (input) => {
@@ -3239,7 +3227,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       duplicateAgent: async (agentId) => {
         const source = agents.find((agent) => agent.id === agentId);
         if (!source) throw new Error("Agent not found");
-        const { id: _sourceId, workspacePath: _sourceWorkspacePath, ...copied } = source;
+        const { id: _sourceId, workspacePath: _sourceWorkspacePath, setupGuide: _setupGuide, ...copied } = source;
         const agent = {
           ...createAgentSummary({
             ...copied,
@@ -3361,15 +3349,20 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setAvatar: async (input: SetAgentAvatarInput) => {
         const current = agents.find((agent) => agent.id === input.agentId);
         if (!current) throw new Error("Agent not found");
-        const updated = {
-          ...current,
-          avatarUrl: input.image ? `mock-avatar://${input.agentId}` : null,
-        };
+        const avatarUrl = input.image
+          ? URL.createObjectURL(new Blob([new Uint8Array(input.image.bytes)], { type: input.image.mimeType }))
+          : null;
+        releaseAvatar(input.agentId);
+        if (avatarUrl) avatarUrls.set(input.agentId, avatarUrl);
+        const updated = { ...current, avatarUrl };
         agents = agents.map((agent) => (agent.id === updated.id ? updated : agent));
         emitAgentEvent({ type: "agents-changed", agents });
         return clone(updated);
       },
       deleteAgent: async (agentId) => {
+        if (agents.find((agent) => agent.id === agentId)?.setupGuide)
+          throw new Error(sourceText("error.agent.setupGuideProtected"));
+        releaseAvatar(agentId);
         agents = agents.filter((agent) => agent.id !== agentId);
         queues.delete(agentId);
         memories.delete(agentId);
@@ -3798,6 +3791,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return mockFilePreview(input.path, "workspace-file");
       },
       listWorkspaceDirectory: async (input: OpenWorkspaceFileInput) => mockWorkspaceDirectory(input.path),
+      findWorkspacePath: async () => ({ path: null }),
       readSpreadsheetCell: async () => {
         throw new Error("Spreadsheet editing is available in the desktop app.");
       },
@@ -4247,6 +4241,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           turnId: `${input.turnId}-retry`,
         });
       },
+      stopBackgroundWork: async () => {},
       clearContext: async (agentId: string) => {
         updateSnapshot(agentId, (snapshot) => {
           snapshot.messages.push({
@@ -4359,8 +4354,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onPreference: () => () => undefined,
     },
     notifications: {
-      getPreference: async () => ({ desktopNotifications: true, messagePreview: true }),
-      setPreference: async (input) => ({ ...input }),
+      getPreference: async () => ({ ...notificationPreference }),
+      setPreference: async (input) => {
+        notificationPreference = { ...input };
+        return { ...notificationPreference };
+      },
       test: async () => undefined,
       openSettings: async () => undefined,
       onOpened: () => () => undefined,
@@ -4390,6 +4388,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     marketplace: {
       takePendingListing: async () => null,
       onOpenListing: (listener) => {
+        void listener;
+        return () => undefined;
+      },
+      takePendingMcpInstall: async () => null,
+      onOpenMcpInstall: (listener) => {
         void listener;
         return () => undefined;
       },
@@ -4717,6 +4720,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return clone({ agents: copied, skipped: [], signIn: ["claude"], warnings: [] });
       },
       onUploadProgress: () => () => undefined,
+      onDownloadProgress: () => () => undefined,
     },
     remoteDesktop: mockTeam.remoteDesktop,
   };
@@ -4755,6 +4759,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     emitHostStatus: mockTeam.emitHostStatus,
     emitRemoteDesktopSessions: mockTeam.emitRemoteDesktopSessions,
     dispose: () => {
+      for (const id of avatarUrls.keys()) releaseAvatar(id);
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
       mockProviderRuntimes.dispose();

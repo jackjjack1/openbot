@@ -14,10 +14,23 @@ export interface BrowserDynamicToolHooks {
   cardVault?: BrowserCardVault | undefined;
 }
 
+export interface BrowserCardFill {
+  cardId: string;
+  page: string;
+  frames: readonly string[];
+  amountCents: number | null;
+  item: string;
+}
+
 export interface BrowserCardVault {
   secret(cardId: string): VaultCardSecret | null;
-  approved(cardId: string, page: string, frames: readonly string[]): boolean;
-  approve(cardId: string, page: string, frames: readonly string[]): Effect.Effect<boolean, BrowserOperationError>;
+  allow(fill: BrowserCardFill, alreadyCharged: boolean): Effect.Effect<boolean, BrowserOperationError>;
+  approve(fill: BrowserCardFill): Effect.Effect<boolean, BrowserOperationError>;
+  charged?(fill: BrowserCardFill): void;
+}
+
+export function cardFillKey({ cardId, page, amountCents, item }: BrowserCardFill): string {
+  return JSON.stringify([cardId, page, amountCents, item]);
 }
 
 export type BrowserInputCall = Extract<
@@ -34,6 +47,7 @@ interface BrowserInputAction {
     engine: BrowserCdpEngine,
     deadline: number,
     markDispatched: () => void,
+    keepPageLoading: () => void,
   ): Effect.Effect<void, BrowserOperationError>;
 }
 
@@ -108,8 +122,8 @@ export function browserInputAction(call: BrowserInputCall, hooks: BrowserDynamic
       return {
         name: "select-option",
         target: args.target,
-        run: (engine, deadline, markDispatched) =>
-          engine.selectOption(args.target, args.values, deadline, markDispatched),
+        run: (engine, deadline, markDispatched, keepPageLoading) =>
+          engine.selectOption(args.target, args.values, deadline, markDispatched, keepPageLoading),
       };
     }
     case "set_checked": {

@@ -82,6 +82,8 @@ export const messages = {
   "import.review.selected": "共 {total} 项，已选 {selected} 项",
   "import.review.importItem": "导入“{name}”",
   "import.review.importing": "导入中…",
+  "import.review.waitForResult":
+    "OpenBot 还未导入完文件、技能、记忆和频道时，智能体就可能出现在列表中。请等待导入结果，不要重复导入。",
   "import.review.channelNeedsMember": "至少选择它的一个助手，才能导入它。",
   "import.review.channelWithout": "导入时不含 {names}。",
   "import.review.nameExists": "已有名为 {name} 的助手。导入会再添加一个。",
@@ -112,6 +114,8 @@ export const messages = {
   "import.source.grokNote": "在云端。那里的导出助手会生成一个 .zip 文件。",
   "import.source.transfer": "其他的 OpenBot 电脑",
   "import.source.transferNote": "使用“传输”可一并迁移助手和设置。",
+  "import.hermes.waitForResult":
+    "OpenBot 还未导入完技能和记忆时，智能体就可能出现在列表中。请等待导入结果，不要重复导入。",
   "import.hermes.reading": "正在读取 Hermes 的配置文件…",
   "import.hermes.readFailed": "Hermes 文件夹读取失败",
   "import.hermes.notFound": "这台电脑上找不到 Hermes 配置文件",

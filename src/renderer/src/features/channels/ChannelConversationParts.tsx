@@ -98,6 +98,37 @@ function useWaitText(channelId: string) {
         sentence: t("channel.conversation.waitWork", { name }),
         reason: t("channel.conversation.waitReasonWork"),
       };
+    if (wait.reason === "queue-held") {
+      if (wait.hold === "agent-busy" || wait.hold === "task-limit")
+        return {
+          name,
+          sentence: t("channel.conversation.waitWork", { name }),
+          reason: t("channel.conversation.waitReasonWork"),
+        };
+      if (wait.hold === "agent-restarting")
+        return {
+          name,
+          sentence: t("channel.conversation.waitRestart", { name }),
+          reason: t("channel.conversation.waitReasonRestart"),
+        };
+      if (wait.hold === "server-busy")
+        return {
+          name,
+          sentence: t("channel.conversation.waitServerBusy", { name }),
+          reason: t("channel.conversation.waitReasonServerBusy"),
+        };
+      if (wait.hold === "one-turn")
+        return {
+          name,
+          sentence: t("channel.conversation.waitOneTurn", { name }),
+          reason: t("channel.conversation.waitReasonOneTurn"),
+        };
+      return {
+        name,
+        sentence: t("channel.conversation.waitStart", { name }),
+        reason: t("channel.conversation.waitReasonStart"),
+      };
+    }
     return wait.channelId === channelId
       ? {
           name,

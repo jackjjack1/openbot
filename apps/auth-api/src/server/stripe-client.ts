@@ -7,8 +7,10 @@ import {
   parseStorageTierPrice,
 } from "@openbot/contracts/billing";
 import { type BillingAddress, type BillingBusiness, parseBillingAddress } from "@openbot/contracts/billing-details";
+import { CANCEL_COMMENT_LIMIT, CANCEL_REASONS, type CancelFeedback } from "@openbot/contracts/cancel-feedback";
 import { LICENSE_LOOKUP_KEYS, LICENSE_METADATA, LICENSE_METADATA_KIND } from "@openbot/contracts/license";
 import { isOneOf } from "@openbot/contracts/runtime-values";
+import { redactText } from "@openbot/logging";
 import { Effect, Option, Result, Schema } from "effect";
 import type { CheckoutTax } from "./billing-tax";
 import { constantTimeEqual, hexToBytes, importHmacSha256Key } from "./crypto";
@@ -174,6 +176,14 @@ const subscriptionSchema = Schema.Struct({
   cancel_at_period_end: Schema.Boolean,
   cancel_at: Schema.optional(Schema.NullOr(Schema.Int)),
   canceled_at: Schema.optional(Schema.NullOr(Schema.Int)),
+  cancellation_details: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        feedback: Schema.optional(Schema.NullOr(Schema.String)),
+        comment: Schema.optional(Schema.NullOr(Schema.String)),
+      }),
+    ),
+  ),
   metadata: Metadata,
   current_period_end: Schema.optional(Schema.Int),
   start_date: Schema.optional(Schema.Int),
@@ -403,8 +413,15 @@ export class StripeClient {
     this: StripeClient,
     subscriptionId: string,
     cancelAtPeriodEnd: boolean,
+    feedback?: CancelFeedback,
   ): Effect.fn.Return<StripeSubscription, StripeRequestError | StripeTransportError> {
     const body = new URLSearchParams(cancelAtPeriodEnd ? { cancel_at_period_end: "true" } : { cancel_at: "" });
+    if (cancelAtPeriodEnd && feedback) {
+      body.set("cancellation_details[feedback]", feedback.reason);
+      if (feedback.comment) {
+        body.set("cancellation_details[comment]", redactText(feedback.comment).slice(0, CANCEL_COMMENT_LIMIT));
+      }
+    }
     body.set("expand[]", "latest_invoice");
     return yield* this.#requestEffect(
       "POST",
@@ -1216,6 +1233,14 @@ function subscriptionMainItem(subscription: StripeSubscription): StripeSubscript
 export function subscriptionPeriodEnd(subscription: StripeSubscription): number | null {
   const seconds = subscriptionMainItem(subscription)?.current_period_end ?? subscription.current_period_end;
   return seconds === undefined ? null : seconds * 1_000;
+}
+
+export function subscriptionCancelFeedback(subscription: StripeSubscription): CancelFeedback | null {
+  const details = subscription.cancellation_details;
+  const comment = details?.comment?.trim();
+  if (!details?.feedback && !comment) return null;
+  const reason = isOneOf(CANCEL_REASONS, details?.feedback) ? details.feedback : "other";
+  return { reason, ...(comment ? { comment } : {}) };
 }
 
 export function subscriptionAmount(subscription: StripeSubscription): number | null {

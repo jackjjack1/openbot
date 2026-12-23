@@ -51,7 +51,7 @@ export function ServerStoragePanel(
   const noRuntimes: RemovableRuntimes = { bytes: 0, providers: [] };
   const [removableRuntimes, setRemovableRuntimes] = createSignal<RemovableRuntimes>(noRuntimes);
   createEffect(
-    () => [storage.state.usage, runtimes()] as const,
+    () => [storage.state.usage?.scannedAt, runtimes()] as const,
     ([scan, port]) => {
       if (!scan || !port) return;
       let current = true;
@@ -79,9 +79,9 @@ export function ServerStoragePanel(
     }
   }
 
-  const [disk, setDisk] = createSignal<{ scan: unknown; disk: StorageDisk } | null>(null);
+  const [disk, setDisk] = createSignal<{ scan: string; disk: StorageDisk } | null>(null);
   createEffect(
-    () => [storage.state.usage, props.storageGb, calls().storage.getDisk] as const,
+    () => [storage.state.usage?.scannedAt, props.storageGb, calls().storage.getDisk] as const,
     ([scan, storageGb, getDisk]) => {
       if (!scan || !storageGb || !getDisk) return;
       let current = true;
@@ -101,7 +101,7 @@ export function ServerStoragePanel(
     const scan = storage.state.usage;
     const read = disk();
     if (!scan) return null;
-    return props.storageGb && read?.scan === scan
+    return props.storageGb && read?.scan === scan.scannedAt
       ? hostedPlanDisk(read.disk, props.storageGb).freeBytes
       : scan.freeBytes;
   };

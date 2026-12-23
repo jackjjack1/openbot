@@ -12,6 +12,8 @@ export const messages = {
     "履歴の引数が正しくありません: {detail} 引数を修正して再試行してください。スキーマは openbot.tool_describe で取得できます。",
   "error.agent.toolRequestInvalid":
     "ツール検出の引数が無効です。宣言されたスキーマと、元の修飾されたツール名を使用してください。",
+  "error.agent.mcpTaskToolsOff":
+    "ツールは実行されませんでした。別のサーバーまたはアプリが送ったタスクでは、OpenBot のツールはオフです。送信者のアクセスが許可する場合の委任だけが実行されます。このタスクでは他の OpenBot のツールを試さないでください。回答はテキストで返してください。タスクを送ったサーバーのツールがファイルを受け付ける場合は、そのツールでファイルを送れます。",
   "error.agent.toolCallArgumentsNotObject":
     "ツールは実行されませんでした。tool_call の arguments はテキストではなく JSON オブジェクトにする必要があります。arguments をオブジェクトにして、もう一度呼び出してください。",
   "error.agent.toolCallDiscoveryTool":
@@ -94,6 +96,8 @@ export const messages = {
     "モデル「{model}」は推論レベル「{effort}」に対応していません。対応している推論レベル: {efforts}。",
   "error.agent.reasoningEffortNotConfigurable":
     "モデル「{model}」には推論レベルの設定がないため、推論レベルを変更できません。",
+  "error.agent.providerNotConnected":
+    "{provider} が接続されていません。サーバー設定 → プロバイダーで接続してください。",
   "error.agent.noStartingModelInSettings":
     "{provider} に使用できるモデルがなく、サインイン済みのほかのプロバイダーにもありません。プロバイダーにサインインするか、サーバー設定 → プロバイダーでデフォルトのプロバイダーを変更してください。",
   "error.agent.noStartingModel":
@@ -159,8 +163,13 @@ export const messages = {
   "error.agent.profileNotStarted": "プロバイダーはプロフィールの生成を開始できませんでした。",
   "error.agent.deletionBusy": "エージェントの削除はすでに実行中です。",
   "error.agent.stopBeforeDelete": "削除する前に、エージェントを停止し、キュー内のメッセージをキャンセルしてください。",
+  "error.agent.setupGuideProtected": "OpenBot エージェントは非表示にしたり移動したりできます。削除はできません。",
   "error.agent.deleteIncomplete":
     "エージェントのデータを完全には削除できませんでした。エージェントの削除を再試行してください。",
+  "error.agent.deleteDataDamaged":
+    "このエージェントが動いているコンピューターの OpenBot のデータが破損しているため、エージェントを削除できませんでした。もう一度試しても解決しません。このエージェントの一部のファイルはすでに削除されている可能性があります。そのコンピューターの OpenBot のデータフォルダーのコピーを保管してください。",
+  "error.agent.deleteRepairLater":
+    "このエージェントが動いているコンピューターの OpenBot のデータが破損しており、OpenBot は今それを修復できませんでした。エージェントは削除されていませんが、一部のファイルはすでに削除されている可能性があります。そのコンピューターのディスクに空き容量があり、負荷が高くないことを確認してから、後でもう一度エージェントを削除してください。",
   "error.agent.deleteFolderInUse":
     "別のエージェントの作業がまだこのエージェントのフォルダを使っています。その作業が終わったとき、または OpenBot を再起動したあとに、もう一度削除してください。",
   "error.agent.deleteFolderLocked":
@@ -168,7 +177,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot には、このエージェントのフォルダにある一部のファイルを削除する権限がありません。このエージェントが動いているコンピューターの管理者にそれらのファイルを削除してもらってから、もう一度エージェントを削除してください。",
   "error.agent.deleteWhenFolderFree":
-    "別のエージェントの作業がまだこのエージェントのフォルダを使っています。その作業が終わると、OpenBot がこのエージェントを削除します。",
+    "OpenBot の別の作業がまだこのエージェントのフォルダを使っています。その作業が終わると、OpenBot がこのエージェントを削除します。その前に OpenBot が終了または再起動した場合は、このエージェントをもう一度削除してください。",
   "error.agent.duplicationBusy": "このエージェントはすでに複製中です。",
   "error.agent.waitBeforeDuplicate": "複製する前に、エージェントが終わるまで待ち、キューを空にしてください。",
   "error.agent.saveOtherAgent": "この保存は別のエージェントのものです。",
@@ -216,6 +225,10 @@ export const messages = {
     "「ワークスペースのみ」には {tool} が必要ですが、OpenBot は見つけられませんでした。インストールするか、エージェントの設定で「フルアクセス」を選んでください。",
   "error.agent.codexSandboxUnavailable":
     "「ワークスペースのみ」には Codex のサンドボックスが必要ですが、このコンピューターでは Codex がサンドボックスを開始できないため、エージェントのコマンドが失敗します。エージェントの設定で「事前に確認」か「フルアクセス」を選んでください。",
+  "error.agent.codexSandboxFolderRefused":
+    "「ワークスペースのみ」ではフォルダー「{folder}」を使えません。Windows が Codex による保護を許可しませんでした。OpenBot が除外したので、メッセージをもう一度送ってください。エージェントがそこでファイルを変更できるようにするには、エージェントの設定で「事前に確認」か「フルアクセス」を選んでください。",
+  "error.agent.codexSandboxFoldersFailed":
+    "「ワークスペースのみ」でこのエージェントのフォルダーを準備できなかったため、コマンドが失敗します。エージェントの設定で、このコンピューターのディスクにないフォルダーを削除するか、「事前に確認」か「フルアクセス」を選んでください。",
   "error.agent.codexSandboxLinkRefused":
     "このエージェントのフォルダーの1つは、「ワークスペースのみ」のエージェントが変更できるリンクを経由しているため、「ワークスペースのみ」では使えません。そのリンクを削除するか、エージェント設定で「事前に確認」または「フルアクセス」を選んでください。",
   "error.agent.claudeSandboxUnavailable":
@@ -224,6 +237,10 @@ export const messages = {
     "このコンピューターでは Claude がサンドボックスを使えないため、「ワークスペースのみ」は使えません。エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
   "error.agent.claudeSandboxBlocked":
     "「ワークスペースのみ」には Claude のサンドボックスが必要ですが、このコンピューターでは Claude がサンドボックスを開始できないため、エージェントのコマンドが失敗します。エージェントの設定で「フルアクセス」か別のプロバイダーを選んでください。",
+  "error.agent.claudeModelRestricted":
+    "組織で {requested} が許可されていないため、Claude は {effective} を使用します。",
+  "error.agent.claudeSkillsBlocked":
+    "組織の Claude 設定により、このコンピューターではこのエージェントのスキルを使えません。エージェントはチャットとほかのツールを引き続き使えます。",
   "error.agent.screenCaptureOff":
     "このエージェントでは画面キャプチャがオフです。ユーザーはエージェントの設定で Computer Use をオンにできます。",
   "error.agent.screenCaptureUnavailable": "このコンピューターでは画面キャプチャを利用できません。",
@@ -250,6 +267,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
   "error.agent.screenCaptureDenied":
     "デスクトップが OpenBot のスクリーンショットを許可しませんでした。デスクトップのプライバシー設定で OpenBot のスクリーンショットを許可してから、もう一度お試しください。",
+  "error.agent.screenCaptureMonitorUnknown":
+    "システムがどのモニターをキャプチャしたか、OpenBot では判別できません。代わりにスクリーンショットをチャットに添付してください。",
   "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
   "error.agent.retryUnavailable": "このターンは今は再試行できません。",

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -22,6 +22,7 @@ const CONCURRENT_SEARCHES = 4;
 const TICK_MS = 10;
 const CANCEL_AFTER_MS = 20;
 const QUEUED_SEARCHES = 12;
+const IDLE_STOP_MS = 400;
 const BUSY_QUEUE_LIMIT_MS = 20;
 const MAIN_START_AT = Date.parse("2026-11-01T00:00:00.000Z");
 const TASK_START_AT = Date.parse("2026-12-01T00:00:00.000Z");
@@ -54,6 +55,7 @@ const report: {
   queue: { deadlineMs: number; searches: number; wallMs: number; busyTag: string };
   close: { closeMs: number; inFlightFailed: boolean; closedDuringStartWalLeft: boolean };
   retry: { firstStartFailed: boolean; laterStartRan: boolean };
+  idle: { stoppedAfterMs: number; warmSearchMs: number; searchAfterStopMs: number };
   checks: string[];
   passed: boolean;
 } = {
@@ -64,6 +66,7 @@ const report: {
   queue: { deadlineMs: 0, searches: QUEUED_SEARCHES, wallMs: 0, busyTag: "" },
   close: { closeMs: 0, inFlightFailed: false, closedDuringStartWalLeft: true },
   retry: { firstStartFailed: false, laterStartRan: false },
+  idle: { stoppedAfterMs: 0, warmSearchMs: 0, searchAfterStopMs: 0 },
   checks: [],
   passed: false,
 };
@@ -136,6 +139,28 @@ function failingFirstWorker(workerPath: string, failFlag: string, startedFlag: s
     ].join("\n"),
   );
   return path;
+}
+
+function loggedWorker(workerPath: string, log: string): string {
+  const path = join(OUT, "logged-worker.cjs");
+  writeFileSync(
+    path,
+    [
+      'const fs = require("node:fs");',
+      `fs.appendFileSync(${JSON.stringify(log)}, "start\\n");`,
+      `process.on("exit", () => fs.appendFileSync(${JSON.stringify(log)}, "stop\\n"));`,
+      `require(${JSON.stringify(workerPath)});`,
+      "",
+    ].join("\n"),
+  );
+  return path;
+}
+
+async function untilLines(log: string, lines: readonly string[]): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  const read = () => readFileSync(log, "utf8").split("\n").filter(Boolean);
+  while (read().length < lines.length && Date.now() < deadline) await new Promise((done) => setTimeout(done, TICK_MS));
+  assert.deepEqual(read(), lines);
 }
 
 function median(values: readonly number[]): number {
@@ -475,6 +500,24 @@ try {
   assert.ok(report.retry.firstStartFailed, "The first worker start did not fail.");
   assert.ok(report.retry.laterStartRan, "The service did not start the worker again after a failed start.");
   check("a worker that fails to start once starts again on a later search");
+
+  const idleLog = join(OUT, "logged-worker.log");
+  writeFileSync(idleLog, "");
+  const idle = await runCreate(database, loggedWorker(workerPath, idleLog), { idleStopMs: IDLE_STOP_MS });
+  await run(idle, { query: "quorra", limit: 20 });
+  report.idle.warmSearchMs = Math.round((await longestGapWhile(() => run(idle, { query: "quorra", limit: 20 }))).ms);
+  const idleSince = performance.now();
+  await untilLines(idleLog, ["start"]);
+  await untilLines(idleLog, ["start", "stop"]);
+  report.idle.stoppedAfterMs = Math.round(performance.now() - idleSince);
+  assert.ok(report.idle.stoppedAfterMs >= IDLE_STOP_MS / 2, "The worker stopped before it was idle long enough.");
+  const afterStop = await longestGapWhile(() => run(idle, { query: "quorra", limit: 20 }));
+  report.idle.searchAfterStopMs = Math.round(afterStop.ms);
+  assert.deepEqual(afterStop.value, expectedQuorra);
+  await untilLines(idleLog, ["start", "stop", "start"]);
+  await Effect.runPromise(idle.close());
+  await untilLines(idleLog, ["start", "stop", "start", "stop"]);
+  check("an idle worker stops and the next search starts it again");
 
   database.connection.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   const copyPath = join(dir, "close-during-start.db");

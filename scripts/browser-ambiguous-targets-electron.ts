@@ -181,6 +181,13 @@ async function main(): Promise<void> {
       assert.equal(await clicks(contents), 0);
       assert.deepEqual(calendar.registrations, []);
       recordCases("partial-ref-sends-no-input-and-explains-how-to-retry");
+      const chromeTabRef = refusal(
+        await call("click", { tabId, target: { kind: "ref", ref: "e2", revision: Number(ref[1]) } }),
+      );
+      assert.match(chromeTabRef, /fresh snapshot/u);
+      assert.equal(await clicks(contents), 0);
+      assert.deepEqual(calendar.registrations, []);
+      recordCases("chrome-tab-ref-sends-no-input-and-asks-for-a-snapshot");
       const clicked = await call("click", {
         tabId,
         target: { kind: "ref", ref: `${ref[1]}:${ref[2]}`, revision: Number(ref[1]) },

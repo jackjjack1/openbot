@@ -1,7 +1,9 @@
 import { addCalendarDays, type CalendarDay } from "@openbot/team-client/routine-calendar-dates";
 import { Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { type FlatList, Pressable, View } from "react-native";
+import { FlatList as GestureFlatList } from "react-native-gesture-handler";
+import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 
@@ -33,6 +35,7 @@ export function DayStrip({
   onSelectDay,
   onStartChange,
 }: DayStripProps) {
+  const { openingGesture } = useAppDrawer();
   const reducedMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
   const column = width / DAY_STRIP_LENGTH;
@@ -57,7 +60,8 @@ export function DayStrip({
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {column ? (
-        <FlatList
+        <GestureFlatList
+          block={openingGesture}
           ref={list}
           horizontal
           showsHorizontalScrollIndicator={false}

@@ -1,3 +1,4 @@
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
 import {
   type AgentTask,
   type ChannelTask,
@@ -36,7 +37,9 @@ export function agentAwaitingReplies(input: AgentAwaitingInput): AwaitingReplyIt
       agent,
       name: agent?.name ?? t("chat.activity.agentFallback"),
       state,
-      ...(reply ? { preview: previewText(replyResult(reply.text)), detail: readsNext, deliveryId: reply.id } : {}),
+      ...(reply
+        ? { preview: previewText(replyResult(reply.text), input.agents), detail: readsNext, deliveryId: reply.id }
+        : {}),
     };
   };
   const lastUserIndex = input.messages.findLastIndex((message) => message.author === "you");
@@ -162,7 +165,7 @@ export function channelAwaitingReplies(input: ChannelAwaitingInput): AwaitingRep
         agent: input.agents.find((candidate) => candidate.id === task.ownerAgentId),
         name: input.name(task.ownerAgentId),
         state,
-        preview: previewText(task.instruction),
+        preview: previewText(task.instruction, input.agents),
         ...(state === "replied" && parent.ownerAgentId
           ? { detail: t("chat.awaiting.readsNext", { name: input.name(parent.ownerAgentId) }) }
           : {}),
@@ -184,6 +187,7 @@ function replyResult(text: string): string {
   return result || text;
 }
 
-function previewText(text: string): string {
-  return markdownPreviewText(markdownPreviewSource(text)).slice(0, PREVIEW_LIMIT);
+function previewText(text: string, agents: readonly AgentProfile[]): string {
+  const current = withCurrentAgentNames(text, (agentId) => agents.find((agent) => agent.id === agentId)?.name);
+  return markdownPreviewText(markdownPreviewSource(current)).slice(0, PREVIEW_LIMIT);
 }

@@ -3,6 +3,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.relayHint": "請求和回覆會經過 OpenBot。OpenBot 不會儲存它們。",
   "mobile.server.drawer.local": "本機",
   "mobile.server.remoteDesktop.title": "控制電腦",
   "mobile.server.remoteDesktop.unlockPrompt": "解鎖以控制電腦",
@@ -377,7 +378,7 @@ export const messages = {
   "mobile.server.settings.leave": "離開該伺服器",
   "mobile.server.settings.removeTitle": "要移除 {name} 嗎？",
   "mobile.server.settings.removeBody":
-    "這會把該伺服器從帳戶服務中為所有成員移除。其所在電腦上的檔案和聊天會保留。如需再次使用，請在那台電腦上重新註冊。",
+    "這會在你的所有裝置上為所有成員從你的帳號中移除該伺服器。其所在電腦上的檔案和對話會保留。如需再次使用，請在那台電腦的 OpenBot 應用中開啟伺服器選項 > 成員管理，然後開啟「發布此伺服器」。如果那台電腦沒有 OpenBot 視窗，請在其上執行 openbot mobile-connect。其他成員需要新的邀請。",
   "mobile.server.settings.remove": "移除該伺服器",
   "mobile.server.settings.hide": "隱藏伺服器",
   "mobile.server.settings.show": "顯示伺服器",
@@ -771,6 +772,14 @@ export const messages = {
   "mobile.server.browserProxies.choiceHint": "「自動」使用執行伺服器的電腦的代理設定。更改會關閉該設定檔開啟的分頁。",
   "mobile.server.browserProxies.shareHint": "要使用你的電腦，請在 OpenBot 桌面應用中共享它。",
   "mobile.server.vault.importFailedTitle": "無法匯入密碼",
+  "mobile.server.vault.payWithoutAsking": "無需詢問即付款",
+  "mobile.server.vault.cardLimitPayment": "單筆付款限額（美元）",
+  "mobile.server.vault.cardLimitDay": "每日限額（美元）",
+  "mobile.server.vault.cardLimitInvalid": "請輸入大於 0 的金額，例如 50 或 12.50。",
+  "mobile.server.vault.cardLimitOverDay": "超過了每日限額。",
+  "mobile.server.vault.cardSpent": "今日 {spent} / {limit}",
+  "mobile.server.vault.cardAsks": "助手每次付款前都會詢問",
+  "mobile.server.vault.fillSitesFooter": "智慧體在其他網站使用此卡之前會先詢問所有者。",
   "mobile.server.route.connectors": "聯結器",
   "mobile.server.connectors.unavailable": "以所有者或管理員身份連線到此伺服器，才能管理其聯結器。",
   "mobile.server.connectors.unsupported": "請更新此伺服器上的 OpenBot，才能在這裡管理其聯結器。",
@@ -1049,6 +1058,8 @@ export const messages = {
     "你的「給自己發訊息」聊天和你允許的人可以聯絡 OpenBot。其他人會收到一個程式碼，需要把它交給你。",
   "mobile.server.connectors.whatsapp.helpLoggedOut": "WhatsApp 已把這台伺服器從已關聯的裝置中移除。請重新關聯該號碼。",
   "mobile.server.connectors.whatsapp.helpError": "OpenBot 無法透過該號碼連線 WhatsApp。請重新連線，或斷開該號碼。",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot 與 WhatsApp 的連線已斷開，正在自動重新連線。助手的訊息會等待幾分鐘。",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable": "OpenBot 無法讀取該號碼已儲存的金鑰。請重新關聯該號碼。",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp 要求 OpenBot 等待，將於 {time} 重試。",
   "mobile.server.connectors.whatsapp.linkAgain": "重新關聯",
@@ -1341,6 +1352,8 @@ export const messages = {
   "mobile.server.providers.disconnectTitle": "斷開 {name}？",
   "mobile.server.providers.disconnectBody":
     "OpenBot 會在伺服器上登出 {provider}。其智慧體會等待，直到你重新連線 {provider}。",
+  "mobile.server.providers.disconnectUsesKeyBody":
+    "OpenBot 會在伺服器上登出 {provider}。之後其助手會使用已儲存的 API 金鑰，Anthropic 從該金鑰的 API 額度計費。",
   "mobile.server.providers.resetUsage": "重置用量",
   "mobile.server.providers.resettingUsage": "正在重置…",
   "mobile.server.providers.resetUsageTitle": "重置 {name} 的用量？",
@@ -1364,10 +1377,13 @@ export const messages = {
   "mobile.server.providers.keyOptional": "可選。新增金鑰後可使用付費模型。",
   "mobile.server.providers.geminiKeyInUse": "Gemini 使用該金鑰，而不是你的 Google AI 方案。不顯示該方案的用量。",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic 從該金鑰的 API 額度計費，而不是你的 Claude 方案。在助手的模型選單中選擇 API 金鑰帳戶。Claude 未登入時，所有助手都使用該金鑰。",
+    "Anthropic 從該金鑰的 API 額度計費，而不是你的 Claude 方案。在助手的模型選單中選擇 API 金鑰帳戶。如果你從未登入 Claude，或斷開了它的連線，所有助手都使用該金鑰。如果你的 Claude 登入過期，該帳戶上的助手會停止，直到你再次登入。",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT 使用該金鑰，而不是你的 ChatGPT 方案。OpenAI 按每個請求向該金鑰計費。不顯示方案用量。",
   "mobile.server.providers.codexKeyAlternative": "或使用 OpenAI API 金鑰登入。OpenAI 按每個請求向該金鑰計費。",
+  "mobile.server.providers.claudeKeyAlternative":
+    "或使用 Anthropic API 金鑰。沒有 Claude 方案也能用，Anthropic 按金鑰對每個請求計費。",
+  "mobile.server.providers.claudePlanHint": "登入 Claude 需要包含 Claude Code 的 Claude 方案。",
   "mobile.server.providers.museKeyInUse": "Muse 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
   "mobile.server.providers.sectionUse": "使用",
   "mobile.server.providers.useProvider": "使用 {name}",
@@ -1383,6 +1399,10 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "無法移除執行環境",
   "mobile.server.acpRegistry.cancelFailedTitle": "無法取消安裝",
   "mobile.server.customProviders.removeFailedTitle": "無法移除端點",
+  "mobile.server.customProviders.unreadableUnnamed": "未命名的端點",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot 無法讀取這個已儲存的端點，因此助手無法使用它的模型。請移除它，然後重新新增。",
+  "mobile.server.customProviders.unreadableRemoveBody": "它已儲存的地址、模型和 API 金鑰會被刪除。你無法撤銷此操作。",
   "mobile.server.mcp.unsupported": "請更新此伺服器上的 OpenBot，才能在這裡管理其 MCP 伺服器。",
   "mobile.server.mcp.accessUnsupported": "請更新該伺服器上的 OpenBot，才能選擇誰獲得其 MCP 伺服器。",
   "mobile.server.mcp.loading": "MCP 伺服器載入中…",
@@ -1390,6 +1410,7 @@ export const messages = {
   "mobile.server.mcp.gone": "此 MCP 伺服器已不在該伺服器上。",
   "mobile.server.mcp.addTitle": "新增 MCP 伺服器",
   "mobile.server.mcp.addConfirm": "新增",
+  "mobile.server.mcp.fromLink": "這些值來自外部連結。新增伺服器前，請檢查名稱和地址。",
   "mobile.server.mcp.name": "名字",
   "mobile.server.mcp.namePlaceholder": "MCP 伺服器的名字",
   "mobile.server.mcp.nameReserved": "OpenBot 已在使用名稱 {name}。",
@@ -1445,6 +1466,32 @@ export const messages = {
   "mobile.server.mcp.signInHere": "此 MCP 伺服器要求你登入。點按登入，然後再次測試。",
   "mobile.server.mcp.signInNotOffered":
     "此伺服器不允許 OpenBot 登入。在地址或請求標頭中接受金鑰的伺服器無需登入：點按測試連線，檢視它能否找到工具。如果找不到任何工具，請使用其他方式連線，例如本機 MCP 伺服器。",
+  "mobile.server.mcp.signInApp.needed":
+    "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。請開啟此頁面上的「登入用應用」，新增你自己的應用，然後點按「登入」。",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。請先儲存此伺服器。然後重新開啟它，點按「測試一下連線」，並新增登入用應用。",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。請在電腦上的 OpenBot 中，在 市場、應用 中開啟此伺服器，點選 測試連線，然後新增登入用應用。之後在這裡登入。",
+  "mobile.server.mcp.signInApp.title": "登入用應用",
+  "mobile.server.mcp.signInApp.description":
+    "使用你在伺服器提供方處註冊的 OAuth 應用。當伺服器無法自行註冊 OpenBot 時，OpenBot 會使用它。留空則由 OpenBot 自行註冊。",
+  "mobile.server.mcp.signInApp.loadFailed": "登入用應用讀取失敗。",
+  "mobile.server.mcp.signInApp.callbackUrl": "回呼網址",
+  "mobile.server.mcp.signInApp.callbackUrlHint": "將此 URL 原樣新增到應用允許的重定向 URL 中。",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "沒有可用的回呼網址。",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "複製回呼網址",
+  "mobile.server.mcp.signInApp.clientId": "用戶端編號",
+  "mobile.server.mcp.signInApp.clientSecret": "用戶端金鑰",
+  "mobile.server.mcp.signInApp.clientSecretHint": "可選。僅適用於帶有金鑰的應用。",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "金鑰已儲存。輸入新金鑰即可替換。",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "儲存應用時會移除該金鑰。",
+  "mobile.server.mcp.signInApp.removeClientSecret": "刪除金鑰",
+  "mobile.server.mcp.signInApp.scopes": "範圍",
+  "mobile.server.mcp.signInApp.scopesHint": "可選。多個範圍用空格分隔。",
+  "mobile.server.mcp.signInApp.save": "儲存此應用",
+  "mobile.server.mcp.signInApp.remove": "刪除此應用",
+  "mobile.server.mcp.signInApp.removeTitle": "要移除登入用應用嗎？",
+  "mobile.server.mcp.signInApp.removeBody": "這也會讓 OpenBot 登出此 MCP 伺服器的登入。",
   "mobile.server.mcp.signedInDescription": "{server} 已登入此 MCP 伺服器。",
   "mobile.server.mcp.signOut": "登出",
   "mobile.server.mcp.saveFailed": "無法儲存更改。請重試。",
@@ -1745,6 +1792,8 @@ export const messages = {
   "mobile.server.import.importAgents": "匯入{agents}",
   "mobile.server.import.importBoth": "匯入{agents}和{channels}",
   "mobile.server.import.importing": "正在匯入…",
+  "mobile.server.import.waitForResult":
+    "OpenBot 還未匯入完檔案、技能、記憶和頻道時，智慧體就可能出現在清單中。請等待匯入結果，不要重複匯入。",
   "mobile.server.import.applyFailed": "匯入未完成。",
   "mobile.server.import.duplicatesTitle": "匯入重複的助手？",
   "mobile.server.import.duplicatesBody":
@@ -1776,7 +1825,7 @@ export const messages = {
   "mobile.server.transfer.loading": "正在讀取助手…",
   "mobile.server.transfer.loadFailed": "無法讀取該伺服器的助手。",
   "mobile.server.transfer.contains": "檔案內容",
-  "mobile.server.transfer.filesSize": "{size} 的檔案",
+  "mobile.server.transfer.filesSize": "{size} 的工作區檔案",
   "mobile.server.transfer.noFiles": "無檔案",
   "mobile.server.transfer.settings": "伺服器設定",
   "mobile.server.transfer.noSettings": "無伺服器設定",
@@ -1898,6 +1947,11 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "自動更新",
   "mobile.server.dashboard.autoUpdateFailed": "上次自動更新失敗",
   "mobile.server.dashboard.source": "{agent} · 「{request}」",
+  "mobile.server.dashboard.updatedNow": "剛剛更新",
+  "mobile.server.dashboard.updatedMinutes": { other: "{count} 分鐘前更新" },
+  "mobile.server.dashboard.updatedHours": { other: "{count} 小時前更新" },
+  "mobile.server.dashboard.updatedDays": { other: "{count} 天前更新" },
+  "mobile.server.dashboard.updatedOn": "更新於 {date}",
   "mobile.server.dashboard.askUpdatePrompt": "請用最新資料更新儀表板卡片「{title}」（ID {id}）。",
   "mobile.server.dashboard.changeFailed": "儀表板更改未儲存。",
   "mobile.server.dashboard.tryAgain": "請重試。",

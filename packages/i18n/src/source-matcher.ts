@@ -120,7 +120,7 @@ export function createSourceLocalizer(input: {
 
   return {
     localize: (text, locale) => {
-      if (locale === "en" || !input.translation(locale)) return text;
+      if (locale === "en") return text;
       const cacheKey = `${locale}\u0000${text}`;
       const cached = cache.get(cacheKey);
       if (cached !== undefined) {
@@ -128,6 +128,7 @@ export function createSourceLocalizer(input: {
         cache.set(cacheKey, cached);
         return cached;
       }
+      if (!input.translation(locale)) return text;
       const localized = localize(text, locale, 0);
       cache.set(cacheKey, localized);
       if (cache.size > CACHE_LIMIT) {

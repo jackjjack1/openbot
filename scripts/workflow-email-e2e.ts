@@ -41,7 +41,8 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
   report.checks.push(name);
 };
 
-let answer: "posted" | "hang" | WorkflowEmailFailure = "posted";
+let answer: "posted" | "hang" | "defect" | WorkflowEmailFailure = "posted";
+let textDefect = false;
 
 const node = (id: string, kind: WorkflowNode["kind"], fields: WorkflowNode["fields"], x: number): WorkflowNode => ({
   id,
@@ -133,7 +134,10 @@ async function open() {
       turnAnswer: () => null,
       sendHandoff: () => Effect.fail({ cause: new Error("No agent step runs in this test.") }),
       stopDelivery: () => Effect.void,
-      generateText: () => Effect.succeed(ANSWER_TEXT),
+      generateText: () =>
+        Effect.suspend(() =>
+          textDefect ? Effect.die(new Error("The model step has a defect.")) : Effect.succeed(ANSWER_TEXT),
+        ),
       notify: () => {},
       connectionOn: () => false,
       post: () => Effect.succeed({ failure: "refused" as const }),
@@ -148,6 +152,7 @@ async function open() {
             draft: send.draft,
           });
           if (answer === "hang") return Effect.never;
+          if (answer === "defect") return Effect.die(new Error("The email step has a defect."));
           return Effect.succeed(answer === "posted" ? { posted: true as const } : { failure: answer });
         }),
       changed: () => {},
@@ -296,7 +301,44 @@ try {
       failed.steps,
     );
   }
+  const beforeEmailDefect = (await runCauseEffect(workflows.runs({ workflowId: support, limit: 1 }))).runs[0]?.run.id;
+  answer = "defect";
+  await receive(workflows, arrivalOf("order 51"));
+  const emailDefect = await newestRun(
+    workflows,
+    support,
+    (detail) => detail.run.id !== beforeEmailDefect && ended(detail),
+  );
+  check(
+    "a defect in an email step fails the step and ends the run",
+    emailDefect.run.status === "failed" &&
+      stepOf(emailDefect, "reply")?.error === sourceText("error.workflow.emailUncertain") &&
+      stepOf(emailDefect, "brief")?.error === sourceText("error.workflow.emailUncertain"),
+    emailDefect,
+  );
   answer = "posted";
+  textDefect = true;
+  await receive(workflows, arrivalOf("order 52"));
+  const textDefectRun = await newestRun(
+    workflows,
+    support,
+    (detail) => detail.run.id !== emailDefect.run.id && ended(detail),
+  );
+  check(
+    "a defect in a model step fails the step and ends the run",
+    textDefectRun.run.status === "failed" &&
+      stepOf(textDefectRun, "answer")?.error === sourceText("error.workflow.interrupted"),
+    textDefectRun,
+  );
+  textDefect = false;
+
+  const listed = await runCauseEffect(workflows.runs({ workflowId: support, limit: 10 }));
+  database.connection.prepare("UPDATE workflow_runs SET graph_json = '{}' WHERE run_id = ?").run(textDefectRun.run.id);
+  const listedWithUnreadable = await runCauseEffect(workflows.runs({ workflowId: support, limit: 10 }));
+  check(
+    "a run with an unreadable graph does not change the list of runs",
+    JSON.stringify(listedWithUnreadable) === JSON.stringify(listed),
+  );
 
   const hook = await workflowWith(workflows, "Hook", graphOf(webhookTrigger));
   const now = new Date().toISOString();

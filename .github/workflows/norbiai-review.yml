@@ -64,7 +64,7 @@ jobs:
       TRIGGER_COMMENT_ID: ${{ github.event.comment.id || '' }}
       FULL_REVIEW: ${{ github.event_name == 'issue_comment' && contains(github.event.comment.body, '/norbiai full review') }}
       STATUS_CONTEXT: NorbiAI review
-      MODEL: gemini-4-neon
+      MODEL: claude-opus-5-6
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

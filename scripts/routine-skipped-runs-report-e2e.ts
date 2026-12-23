@@ -14,6 +14,8 @@ const OUT = join(ROOT, ".openbot-build", "routine-skipped-runs-report-e2e");
 const STEP = 5 * 60_000;
 const NOTE_START = "OpenBot note, not from the user:";
 const RUN_OPEN_REASON = sourceText("status.agent.routineSkippedRunOpen");
+const RUN_QUEUED_REASON = sourceText("status.agent.routineSkippedRunQueued");
+const RUN_WAITS_USAGE_LIMIT_REASON = sourceText("status.agent.routineSkippedRunWaitsUsageLimit");
 const UNKNOWN_CAUSE_REASON =
   "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 
@@ -21,7 +23,7 @@ type Fixture = Awaited<ReturnType<typeof openFixture>>;
 
 interface CaseDetails {
   skipped: SkippedRoutineRuns;
-  note: string;
+  note?: string;
 }
 
 interface CaseResult {
@@ -34,12 +36,13 @@ interface CaseResult {
 const ownedRoots: string[] = [];
 const cases: CaseResult[] = [];
 
-async function openFixture() {
+async function openFixture(queueHold: () => string | null = () => null, waitsForBackup = false) {
   const root = await mkdtemp(join(tmpdir(), "openbot-routine-skipped-"));
   ownedRoots.push(root);
   return openRoutineFixture(root, {
     newAgent: true,
     profile: { name: "Skipped runs fixture", description: "Synthetic routine fixture", avatarSeed: "routine-skipped" },
+    hooks: { queueHold, waitsForBackup: () => waitsForBackup },
   });
 }
 
@@ -104,11 +107,11 @@ async function skippedWhileRunOpen(): Promise<CaseDetails> {
     assert.equal(firstNote, null, "A run with no skips before it gets no note.");
     const skipped = fixture.scheduler.skippedBefore(second);
     assert.ok(skipped, "The skipped runs before the second run are found.");
-    assert.deepEqual(skipped, { count: 6, complete: true, reasons: [RUN_OPEN_REASON] });
+    assert.deepEqual(skipped, { count: 6, complete: true, reasons: [RUN_QUEUED_REASON] });
     const note = skipNote(routineTaskText(fixture, second));
     assert.ok(note, "The run after the skips gets the skip note.");
     assert.match(note, /6 scheduled runs of this routine did not happen/);
-    assert.ok(note.includes(RUN_OPEN_REASON), "The note gives the stored reason.");
+    assert.ok(note.includes(RUN_QUEUED_REASON), "The note gives the stored reason.");
     assert.match(routineTaskText(fixture, second), /do not call the routine_no_update tool in this run/);
     fixture.runs.updateRunStatus(second.id, "succeeded");
     await runCauseEffect(fixture.scheduler.processDue(new Date(start.getTime() + 8 * STEP)));
@@ -121,6 +124,56 @@ async function skippedWhileRunOpen(): Promise<CaseDetails> {
   } finally {
     fixture.close();
   }
+}
+
+async function skippedBehindFirstRun(
+  hold: string | null,
+  started: boolean,
+  waitsForBackup = false,
+): Promise<CaseDetails> {
+  const fixture = await openFixture(() => hold, waitsForBackup);
+  try {
+    const routine = everyFiveMinutes(fixture);
+    const start = new Date(routine.trigger.nextRunAt);
+    await runCauseEffect(fixture.scheduler.processDue(start));
+    const [first] = deliveredRuns(fixture, routine);
+    assert.ok(first?.deliveryId, "The first occurrence starts a run.");
+    if (started) {
+      await runCauseEffect(fixture.mailbox.markStarting(first.deliveryId));
+      await runCauseEffect(fixture.mailbox.markRunning(first.deliveryId, "turn-routine-skipped-fixture"));
+    }
+    for (let step = 1; step <= 2; step += 1) {
+      await runCauseEffect(fixture.scheduler.processDue(new Date(start.getTime() + step * STEP)));
+    }
+    fixture.runs.updateRunStatus(first.id, "succeeded");
+    await runCauseEffect(fixture.scheduler.processDue(new Date(start.getTime() + 3 * STEP)));
+    const second = deliveredRuns(fixture, routine)[1];
+    assert.ok(second, "The next occurrence after the open run ends starts a run.");
+    const skipped = fixture.scheduler.skippedBefore(second);
+    assert.ok(skipped, "The skipped runs before the second run are found.");
+    assert.deepEqual(fixture.errors, []);
+    return { skipped };
+  } finally {
+    fixture.close();
+  }
+}
+
+async function skippedWhileRunRan(): Promise<CaseDetails> {
+  const details = await skippedBehindFirstRun("usage-limit", true);
+  assert.deepEqual(details.skipped, { count: 2, complete: true, reasons: [RUN_OPEN_REASON] });
+  return details;
+}
+
+async function skippedWhileRunWaitedForBackupModel(): Promise<CaseDetails> {
+  const details = await skippedBehindFirstRun("usage-limit", false, true);
+  assert.deepEqual(details.skipped, { count: 2, complete: true, reasons: [RUN_QUEUED_REASON] });
+  return details;
+}
+
+async function skippedWhileRunWaitedForUsageLimit(): Promise<CaseDetails> {
+  const details = await skippedBehindFirstRun("usage-limit", false);
+  assert.deepEqual(details.skipped, { count: 2, complete: true, reasons: [RUN_WAITS_USAGE_LIMIT_REASON] });
+  return details;
 }
 
 async function skippedAtStartup(): Promise<CaseDetails> {
@@ -167,11 +220,14 @@ async function runCase(name: string, work: () => Promise<CaseDetails>): Promise<
 }
 
 try {
-  await runCase("skipped while the last run was open", skippedWhileRunOpen);
+  await runCase("skipped while the last run was queued", skippedWhileRunOpen);
+  await runCase("skipped while the last run ran", skippedWhileRunRan);
+  await runCase("skipped while the last run waited for the usage limit", skippedWhileRunWaitedForUsageLimit);
+  await runCase("skipped while the last run waited for a backup model", skippedWhileRunWaitedForBackupModel);
   await runCase("skipped runs found at start-up", skippedAtStartup);
 } finally {
   for (const root of ownedRoots) await rm(root, { recursive: true, force: true });
-  const passed = cases.length === 2 && cases.every((row) => row.passed);
+  const passed = cases.length === 5 && cases.every((row) => row.passed);
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${safe(JSON.stringify({ passed, cases }, null, 2))}\n`);
   process.stdout.write(`${passed ? "PASS" : "FAIL"}: report in ${join(OUT, "report.json")}\n`);

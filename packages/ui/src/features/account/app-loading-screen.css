@@ -182,6 +182,26 @@
   -webkit-app-region: no-drag;
 }
 
+.server-connection-notice-other {
+  flex-wrap: wrap;
+}
+.server-connection-notice-other > div:first-child {
+  flex: 1 1 260px;
+}
+.server-connection-notice-other .server-connection-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.server-connection-open-other {
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+}
+.server-connection-open-other > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .server-connection-toast-host {
   width: var(--width);
 }

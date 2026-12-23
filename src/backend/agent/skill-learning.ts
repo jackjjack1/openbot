@@ -1,4 +1,5 @@
 import type { AgentSummary, ConversationMessage, SkillConversationEvent } from "@openbot/contracts/ipc";
+import { MASKED_VALUE } from "@openbot/contracts/masked-text";
 import { type Effect, Schema } from "effect";
 import type { SkillReviewSuggestion } from "./memory-review-prompt";
 import { chatTranscript, promptJson } from "./side-question";
@@ -17,9 +18,15 @@ export type LearnedSkillDraft =
   | { action: "create"; name: string; description: string; instructions: string }
   | { action: "update"; skillId: string; expectedRevision: number; description: string; instructions: string };
 
+export type SkillInstallSource = "automatic" | "manual";
+
 export interface SkillLearner {
   read(skillId: string): Effect.Effect<LearnedSkillSource, unknown>;
-  save(agentId: string, draft: LearnedSkillDraft): Effect.Effect<SkillConversationEvent, unknown>;
+  save(
+    agentId: string,
+    draft: LearnedSkillDraft,
+    source: SkillInstallSource,
+  ): Effect.Effect<SkillConversationEvent, unknown>;
 }
 
 const LESSON_ROOM_CHARACTERS = 2_000;
@@ -42,6 +49,16 @@ export function revisionKeepsSkill(current: LearnedSkillSource, instructions: st
 
 function keeps(before: number, after: number, dropped: number): boolean {
   return before - after <= Math.max(before * DROPPED_SHARE, dropped);
+}
+
+const FILTER_MARKER = new RegExp(String.raw`${MASKED_VALUE}|\[redacted(?:-unscanned|-email)?\]`, "giu");
+
+export function addsFilterMarker(before: string, after: string): boolean {
+  return filterMarkers(after) > filterMarkers(before);
+}
+
+function filterMarkers(text: string): number {
+  return text.match(FILTER_MARKER)?.length ?? 0;
 }
 
 function nonAsciiLetters(text: string): number {

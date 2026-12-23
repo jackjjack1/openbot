@@ -15,7 +15,7 @@ import {
   type StoredThreadQueueEdit,
   storeThreadQueueEdit,
 } from "../composer-draft";
-import { conversationRuntime } from "../conversation-runtime";
+import { conversationRuntime, discardDraft } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps } from "../conversation-types";
 import { currentConversationTarget } from "./composer-store";
 
@@ -50,7 +50,7 @@ export function createThreadQueue(deps: ThreadQueueDeps) {
   }
 
   function discard(ids: Iterable<string>, serverId: string): void {
-    for (const id of ids) void runtime().discardDraftAttachment(id, serverId);
+    for (const id of ids) discardDraft(runtime(), id, serverId);
   }
 
   function editOf(taskId: string | undefined): ThreadQueueEdit | null {

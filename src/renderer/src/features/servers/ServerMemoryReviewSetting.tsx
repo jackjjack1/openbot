@@ -12,7 +12,8 @@ import {
   SelectValue,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { Show } from "solid-js";
+import { defineServerSettingStore, type RunServerSettingAction } from "./server-setting-store";
 
 export type HostMemoryReviewCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getMemoryReview" | "setMemoryReview">;
 
@@ -20,46 +21,24 @@ export interface ServerMemoryReviewOptions {
   calls?: HostMemoryReviewCalls;
 }
 
-const lastSettings = new Map<string, HostMemoryReview>();
+const createSetting = defineServerSettingStore<HostMemoryReview>();
 
 export function ServerMemoryReviewSetting(
   props: ServerMemoryReviewOptions & {
     serverId: string;
     disabled: boolean;
     menuMount: HTMLElement | undefined;
-    run: (key: string, action: () => Promise<void>) => Promise<boolean>;
+    run: RunServerSettingAction;
   },
 ) {
-  const { t, errorMessage } = useText();
+  const { t } = useText();
   const calls = (): HostMemoryReviewCalls => props.calls ?? window.openbot.hostAdmin;
-  const [settings, setSettings] = createSignal<HostMemoryReview | null>(null);
-  const [loadError, setLoadError] = createSignal<string | null>(null);
-  let generation = 0;
-
-  createEffect(
-    () => props.serverId,
-    (serverId) => {
-      const current = ++generation;
-      setSettings(lastSettings.get(serverId) ?? null);
-      setLoadError(null);
-      untrack(calls)
-        .getMemoryReview(serverId)
-        .then(
-          (next) => {
-            if (current !== generation) return;
-            lastSettings.set(serverId, next);
-            setSettings(next);
-          },
-          (error: unknown) => {
-            if (current === generation) {
-              lastSettings.delete(serverId);
-              setSettings(null);
-              setLoadError(errorMessage(error, t("server.settings.memoryReviewLoadFailed")));
-            }
-          },
-        );
-    },
-  );
+  const { settings, loadError, save } = createSetting({
+    serverId: () => props.serverId,
+    read: (serverId) => calls().getMemoryReview(serverId),
+    loadFailed: () => t("server.settings.memoryReviewLoadFailed"),
+    run: (key, action) => props.run(key, action),
+  });
 
   const label = (interval: number | null) =>
     interval === null
@@ -71,13 +50,7 @@ export function ServerMemoryReviewSetting(
   function choose(interval: number | null): void {
     const current = settings();
     if (interval === null || !current || interval === current.interval) return;
-    const serverId = props.serverId;
-    const request = ++generation;
-    void props.run("memoryReview", async () => {
-      const next = await calls().setMemoryReview(interval, serverId);
-      lastSettings.set(serverId, next);
-      if (request === generation) setSettings(next);
-    });
+    save("memoryReview", (serverId) => calls().setMemoryReview(interval, serverId));
   }
 
   return (

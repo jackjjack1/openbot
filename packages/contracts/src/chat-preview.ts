@@ -23,14 +23,30 @@ export const CHAT_HTML_PREVIEW_POLICY = [
   "base-uri 'none'",
 ].join("; ");
 
-export function chatHtmlPreviewDocument(html: string): string {
+export const CHAT_HTML_PREVIEW_TEXT_PROPERTIES = {
+  fontFamily: "--openbot-preview-font-family",
+  fontSize: "--openbot-preview-font-size",
+  lineHeight: "--openbot-preview-line-height",
+} as const;
+
+const SYSTEM_TEXT_STYLE = "body{margin:0;padding:12px;font-family:system-ui,sans-serif}";
+
+const CHAT_TEXT_STYLE = [
+  ":where(html){",
+  `font-family:var(${CHAT_HTML_PREVIEW_TEXT_PROPERTIES.fontFamily},system-ui,sans-serif);`,
+  `font-size:var(${CHAT_HTML_PREVIEW_TEXT_PROPERTIES.fontSize},medium);`,
+  `line-height:var(${CHAT_HTML_PREVIEW_TEXT_PROPERTIES.lineHeight},normal)}`,
+  "body{margin:0;padding:12px}",
+].join("");
+
+export function chatHtmlPreviewDocument(html: string, options: { chatText?: boolean } = {}): string {
   return [
     "<!doctype html>",
     '<html><head><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${CHAT_HTML_PREVIEW_POLICY}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<base target="_blank">',
-    "<style>html{color-scheme:light;background:Canvas;color:CanvasText}body{margin:0;padding:12px;font-family:system-ui,sans-serif}</style>",
+    `<style>html{color-scheme:light;background:Canvas;color:CanvasText}${options.chatText ? CHAT_TEXT_STYLE : SYSTEM_TEXT_STYLE}</style>`,
     "</head><body>",
     html,
     "</body></html>",

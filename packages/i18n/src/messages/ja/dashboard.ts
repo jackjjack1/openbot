@@ -119,10 +119,10 @@ export const messages = {
   "dashboard.doc.prompt.ask": "ダッシュボードのページ「{title}」(ページ ID {id})について: {request}",
   "dashboard.doc.prompt.comments":
     "ダッシュボードのページ「{title}」(ページ ID {id})を、次のコメントのとおりに変更してください:\n\n{comments}",
-  "dashboard.doc.prompt.comment": "この部分:\n\n{block}\n\nコメント: {comment}",
-  "dashboard.doc.prompt.commentQuote":
-    "この部分:\n\n{block}\n\nこのテキストについて:「{quote}」\n\nコメント: {comment}",
-  "dashboard.doc.prompt.choice": "この部分:\n\n{block}\n\n選択: {choice}(アクション {action})",
+  "dashboard.doc.prompt.part": "この部分:\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "コメント: {comment}",
+  "dashboard.doc.prompt.commentQuote": "このテキストについて:「{quote}」\n\nコメント: {comment}",
+  "dashboard.doc.prompt.choice": "選択: {choice}(アクション {action})",
   "dashboard.doc.prompt.notes":
     "ダッシュボードのページ「{title}」(ページ ID {id})で、次の選択とコメントのとおりに作業してください。その後、結果がわかるようにページを書き直してください:\n\n{notes}",
   "dashboard.doc.prompt.request": "ページ全体について: {request}",

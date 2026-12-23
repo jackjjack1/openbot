@@ -2,7 +2,7 @@ import { type AppLanguage, formatLocale, resolveLocale, type TranslatedLocale } 
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useAppLanguage } from "@/features/settings/model/app-language";
-import { phoneCalendar, phoneLanguages } from "./phone-languages";
+import { phoneCalendar, phoneLanguages, phoneUses24HourClock } from "./phone-languages";
 import { type MobileText, textFor } from "./text-value";
 
 export type { MobileText } from "./text-value";
@@ -10,14 +10,25 @@ export type { MobileText } from "./text-value";
 interface PhoneSettings {
   locale: string;
   calendar: string | null;
+  uses24HourClock: boolean | null;
 }
 
 function readPhoneSettings(): PhoneSettings {
-  return { locale: phoneLanguages()[0] ?? "en", calendar: phoneCalendar() };
+  return {
+    locale: phoneLanguages()[0] ?? "en",
+    calendar: phoneCalendar(),
+    uses24HourClock: phoneUses24HourClock(),
+  };
 }
 
 let phoneSettings: PhoneSettings | null = null;
 const phoneSettingsListeners = new Set<() => void>();
+
+function samePhoneSettings(left: PhoneSettings, right: PhoneSettings | null): boolean {
+  return (
+    left.locale === right?.locale && left.calendar === right.calendar && left.uses24HourClock === right.uses24HourClock
+  );
+}
 
 function phoneSettingsNow(): PhoneSettings {
   if (phoneSettings === null) {
@@ -25,7 +36,7 @@ function phoneSettingsNow(): PhoneSettings {
     AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       const next = readPhoneSettings();
-      if (next.locale === phoneSettings?.locale && next.calendar === phoneSettings?.calendar) return;
+      if (samePhoneSettings(next, phoneSettings)) return;
       phoneSettings = next;
       for (const notify of phoneSettingsListeners) notify();
     });
@@ -40,9 +51,8 @@ function subscribePhoneSettings(listener: () => void) {
   };
 }
 
-function withPhoneCalendar(tag: string, calendar: string | null): string {
-  if (!calendar || calendar === "iso8601" || tag.includes("-ca-")) return tag;
-  const extended = tag.includes("-u-") ? tag.replace("-u-", `-u-ca-${calendar}-`) : `${tag}-u-ca-${calendar}`;
+function withLocaleSetting(tag: string, setting: string): string {
+  const extended = tag.includes("-u-") ? tag.replace("-u-", `-u-${setting}-`) : `${tag}-u-${setting}`;
   try {
     return Intl.getCanonicalLocales(extended)[0] ?? tag;
   } catch {
@@ -50,12 +60,28 @@ function withPhoneCalendar(tag: string, calendar: string | null): string {
   }
 }
 
+function withPhoneCalendar(tag: string, calendar: string | null): string {
+  if (!calendar || calendar === "iso8601" || tag.includes("-ca-")) return tag;
+  return withLocaleSetting(tag, `ca-${calendar}`);
+}
+
+const HOUR_CYCLE_SETTING = /-hc-h\d\d/u;
+
+function withPhoneClock(tag: string, uses24HourClock: boolean | null): string {
+  if (uses24HourClock === null) return tag;
+  const setting = uses24HourClock ? "hc-h23" : "hc-h12";
+  return HOUR_CYCLE_SETTING.test(tag)
+    ? tag.replace(HOUR_CYCLE_SETTING, `-${setting}`)
+    : withLocaleSetting(tag, setting);
+}
+
 let lastDateFormatLocale: { language: AppLanguage; settings: PhoneSettings; tag: string } | null = null;
 
 function dateFormatLocale(language: AppLanguage, settings: PhoneSettings): string {
   const last = lastDateFormatLocale;
   if (last && last.language === language && last.settings === settings) return last.tag;
-  const tag = withPhoneCalendar(formatLocale(language, settings.locale), settings.calendar);
+  const calendarTag = withPhoneCalendar(formatLocale(language, settings.locale), settings.calendar);
+  const tag = withPhoneClock(calendarTag, settings.uses24HourClock);
   lastDateFormatLocale = { language, settings, tag };
   return tag;
 }

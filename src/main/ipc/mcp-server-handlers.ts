@@ -93,12 +93,14 @@ export interface McpToolRuntimePreparation {
   startToolRuntimes: () => void;
   ensureToolRuntimesReady: OmitThisParameter<ProviderRuntimeManager["ensureToolRuntimesReady"]>;
   toolRuntimes: () => McpToolRuntimes;
+  loadCatalogApp?: (config: McpServerConfig) => Effect.Effect<void>;
 }
 
 export const prepareToolRuntimeForTest = Effect.fn("Mcp.prepareToolRuntimeForTest")(function* (
   config: McpServerConfig,
   preparation: McpToolRuntimePreparation,
 ) {
+  if (preparation.loadCatalogApp) yield* preparation.loadCatalogApp(config);
   if (yield* needsManagedRuntime(config, preparation.toolRuntimes())) {
     yield* preparation.ensureToolRuntimesReady().pipe(
       Effect.timeout(TOOL_RUNTIME_TEST_WAIT_MS),

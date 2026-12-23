@@ -45,4 +45,23 @@ export const messages = {
   "mobile.link.template.error.title": "ไม่สามารถโหลดเอเจนต์ได้",
   "mobile.link.template.error.loadFailed": "ไม่สามารถอ่านเอเจนต์ที่แชร์ได้ ลองอีกครั้ง",
   "mobile.link.template.error.unsupported": "เซิร์ฟเวอร์นี้ไม่สามารถเพิ่มเอเจนต์ที่แชร์ได้ อัปเดต OpenBot บนคอมพิวเตอร์ที่รันเซิร์ฟเวอร์",
+  "mobile.link.mcpInstall.signInTitle": "ลงชื่อเข้าใช้เพื่อเพิ่มเซิร์ฟเวอร์ MCP นี้",
+  "mobile.link.mcpInstall.signInDescription":
+    "สแกนคิวอาร์โค้ดใน OpenBot บนคอมพิวเตอร์ จากนั้นคุณจะตรวจสอบเซิร์ฟเวอร์ MCP ได้ก่อนเพิ่ม",
+  "mobile.link.mcpInstall.description": "ลิงก์ภายนอกขอเพิ่มเซิร์ฟเวอร์ MCP {name} ที่ {url}",
+  "mobile.link.mcpInstall.notSaved":
+    "OpenBot จะไม่บันทึกอะไรจนกว่าคุณจะตรวจสอบรายละเอียดและแตะเพิ่มในหน้าถัดไป ดำเนินการต่อเมื่อคุณเชื่อถือลิงก์นี้เท่านั้น",
+  "mobile.link.mcpInstall.server.title": "เพิ่มไปยังเซิร์ฟเวอร์",
+  "mobile.link.mcpInstall.server.footer": "แสดงเฉพาะเซิร์ฟเวอร์ที่คุณจัดการเซิร์ฟเวอร์ MCP ได้",
+  "mobile.link.mcpInstall.server.none":
+    "คุณเพิ่มเซิร์ฟเวอร์ MCP ในเซิร์ฟเวอร์ของคุณไม่ได้ ขอให้เจ้าของหรือผู้ดูแลช่วย หรืออัปเดต OpenBot บนเซิร์ฟเวอร์",
+  "mobile.link.mcpInstall.refused.title": "เพิ่มเซิร์ฟเวอร์ MCP นี้ไม่ได้",
+  "mobile.link.mcpInstall.refused.config": "ลิงก์นี้เสียหายหรือมีรูปแบบที่ OpenBot อ่านไม่ได้",
+  "mobile.link.mcpInstall.refused.name": "ลิงก์นี้ไม่มีชื่อเซิร์ฟเวอร์ที่ถูกต้อง",
+  "mobile.link.mcpInstall.refused.stdio":
+    "ลิงก์นี้ขอให้เรียกใช้คำสั่ง ลิงก์เพิ่มได้เฉพาะเซิร์ฟเวอร์ MCP ระยะไกล (HTTP) หากต้องการเพิ่มคำสั่ง ให้เพิ่มเซิร์ฟเวอร์เองในการตั้งค่าเซิร์ฟเวอร์",
+  "mobile.link.mcpInstall.refused.transport": "ลิงก์นี้ใช้การรับส่งแบบ SSE ลิงก์เพิ่มได้เฉพาะเซิร์ฟเวอร์ MCP ที่ใช้ Streamable HTTP",
+  "mobile.link.mcpInstall.refused.credentials":
+    "ลิงก์นี้มีส่วนหัวหรือค่าสภาพแวดล้อม เช่น คีย์ OpenBot จะไม่รับค่าเหล่านี้จากลิงก์ ให้เพิ่มเซิร์ฟเวอร์เอง",
+  "mobile.link.mcpInstall.refused.url": "ลิงก์นี้ไม่มีที่อยู่เซิร์ฟเวอร์ http หรือ https ที่ถูกต้อง",
 } as const satisfies PartialTranslation<typeof source>;

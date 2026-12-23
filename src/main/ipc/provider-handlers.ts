@@ -93,10 +93,6 @@ export function providerIpcHandlers({
         signInPages.forget(provider);
         return runCauseEffect(service.cancelProviderSignIn(provider));
       }),
-      updateProviderCli: payloadHandler(parseManagedProviderId, async (provider) => {
-        await runCauseEffect(providerRuntimes.downloadAndWait(provider));
-        return service.getStatus();
-      }),
       refreshAgentProviders: payloadHandler(optionalPayload(parseRefreshProvidersInput), (input) =>
         runCauseEffect(service.refreshProviders({ automatic: input?.automatic === true })),
       ),

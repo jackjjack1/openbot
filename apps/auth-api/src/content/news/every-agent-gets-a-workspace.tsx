@@ -22,9 +22,10 @@ export function EveryAgentGetsAWorkspace() {
 
       <h2>What a workspace is not</h2>
       <p>
-        A workspace organizes work. It does not limit what an agent can touch. Agents run with full access to your
-        files, your programs and the network, so an agent can read or change a file outside its directory, including one
-        in another agent's workspace.
+        A workspace organizes work. By itself, it does not limit what an agent can touch. With Full access, an agent can
+        read or change a file outside its directory, including one in another agent's workspace. To limit that, set
+        Access to Workspace only, which limits where the agent can write, or to Ask first. Workspace only does not block
+        all file reads or network access.
       </p>
       <p>
         Say in an agent's instructions where its work belongs, and keep backups or version control for anything you

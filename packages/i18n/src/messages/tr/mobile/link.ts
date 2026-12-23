@@ -51,4 +51,24 @@ export const messages = {
   "mobile.link.template.error.loadFailed": "Paylaşılan ajan okunamadı. Yeniden deneyin.",
   "mobile.link.template.error.unsupported":
     "Bu sunucu paylaşılan ajan ekleyemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "mobile.link.mcpInstall.signInTitle": "Bu MCP sunucusunu eklemek için giriş yap",
+  "mobile.link.mcpInstall.signInDescription":
+    "Bilgisayarındaki OpenBot'ta QR kodunu tara. Ardından MCP sunucusunu eklemeden önce inceleyebilirsin.",
+  "mobile.link.mcpInstall.description": "Harici bir bağlantı, {url} adresindeki {name} MCP sunucusunu eklemek istiyor.",
+  "mobile.link.mcpInstall.notSaved":
+    "Bilgileri kontrol edip sonraki sayfada Ekle'ye dokunana kadar OpenBot hiçbir şey kaydetmez. Yalnızca bu bağlantıya güveniyorsan devam et.",
+  "mobile.link.mcpInstall.server.title": "Sunucuya ekle",
+  "mobile.link.mcpInstall.server.footer": "Yalnızca MCP sunucularını yönetebildiğin sunucular listelenir.",
+  "mobile.link.mcpInstall.server.none":
+    "Sunucularına MCP sunucusu ekleyemezsin. Bir sahibe veya yöneticiye sor ya da sunucudaki OpenBot'u güncelle.",
+  "mobile.link.mcpInstall.refused.title": "Bu MCP sunucusu eklenemiyor",
+  "mobile.link.mcpInstall.refused.config": "Bu bağlantı bozuk veya OpenBot'un okuyamadığı bir biçimde.",
+  "mobile.link.mcpInstall.refused.name": "Bu bağlantıda geçerli bir sunucu adı yok.",
+  "mobile.link.mcpInstall.refused.stdio":
+    "Bu bağlantı bir komut çalıştırmak istiyor. Bağlantılar yalnızca uzak (HTTP) MCP sunucuları ekleyebilir. Komut eklemek için sunucuyu sunucu ayarlarından elle ekle.",
+  "mobile.link.mcpInstall.refused.transport":
+    "Bu bağlantı SSE aktarımını kullanıyor. Bağlantılar yalnızca Streamable HTTP kullanan MCP sunucuları ekleyebilir.",
+  "mobile.link.mcpInstall.refused.credentials":
+    "Bu bağlantı başlıklar veya ortam değerleri, örneğin anahtarlar içeriyor. OpenBot bunları bağlantıdan almaz. Sunucuyu elle ekle.",
+  "mobile.link.mcpInstall.refused.url": "Bu bağlantıda geçerli bir http veya https sunucu adresi yok.",
 } as const satisfies PartialTranslation<typeof source>;

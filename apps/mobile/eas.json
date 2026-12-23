@@ -29,7 +29,15 @@
       "channel": "production",
       "environment": "production",
       "env": {
-        "EXPO_PUBLIC_APP_ENV": "production"
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "OPENBOT_ANDROID_AUTO": "0"
+      }
+    },
+    "production-android-auto": {
+      "extends": "production",
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "OPENBOT_ANDROID_AUTO": "1"
       }
     },
     "wear-production": {

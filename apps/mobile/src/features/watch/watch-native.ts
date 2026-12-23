@@ -9,7 +9,7 @@ import { type NativeModule, requireOptionalNativeModule } from "expo";
 import { useSyncExternalStore } from "react";
 import { endWatchWake, startWatchWake } from "./model/watch-awake";
 import { revokeWatchSession, type WatchAccountCredential } from "./model/watch-pairing";
-import { resetWatchServerPictures } from "./model/watch-pictures";
+import { resetWatchPictures } from "./model/watch-pictures";
 
 interface WatchLinkState {
   supported: boolean;
@@ -39,6 +39,8 @@ let linkState: WatchLinkState = NO_WATCH;
 const stateListeners = new Set<() => void>();
 let handler: WatchCommandHandler | null = null;
 const waiting: { id: string; command: string }[] = [];
+const FAILED: WatchResult = { ok: false, error: "failed", message: "" };
+let generation = 0;
 let installed = false;
 
 function readState(): WatchLinkState {
@@ -69,15 +71,20 @@ function reply(id: string, result: WatchResult) {
 function run(id: string, text: string) {
   const command = decodeWatchCommand(text);
   if (!command || !handler) {
-    reply(id, { ok: false, error: "failed", message: "" });
+    reply(id, FAILED);
     return;
   }
   const execute = handler;
+  const started = generation;
   startWatchWake();
   execute(command)
-    .catch((): WatchResult => ({ ok: false, error: "failed", message: "" }))
-    .then((result) => reply(id, result))
+    .catch(() => FAILED)
+    .then((result) => reply(id, started === generation ? result : FAILED))
     .finally(endWatchWake);
+}
+
+export function watchGeneration() {
+  return generation;
 }
 
 export function installWatch(): void {
@@ -113,8 +120,8 @@ export function useWatchInstalled(): boolean {
 
 let sent: string | null = null;
 
-export function sendWatchSnapshot(snapshot: WatchSnapshot): void {
-  if (!native) return;
+export function sendWatchSnapshot(snapshot: WatchSnapshot, started: number): void {
+  if (!native || started !== generation) return;
   const { generatedAt: _generatedAt, ...content } = snapshot;
   const key = JSON.stringify(content);
   if (key === sent) return;
@@ -137,7 +144,19 @@ export function knownWatchKey(serverId: string): string | undefined {
   return watchKeys.get(serverId);
 }
 
-export function rememberWatchSession(credential: WatchAccountCredential, watchSessionId: string): void {
+function endWatchSession(credential: WatchAccountCredential, watchSessionId: string) {
+  void revokeWatchSession(credential, watchSessionId).catch(() => undefined);
+}
+
+export function rememberWatchSession(
+  credential: WatchAccountCredential,
+  watchSessionId: string,
+  started: number,
+): void {
+  if (started !== generation) {
+    endWatchSession(credential, watchSessionId);
+    return;
+  }
   pairedSessions.set(watchSessionId, { apiUrl: credential.apiUrl, sessionToken: credential.sessionToken });
 }
 
@@ -145,17 +164,16 @@ function forgetWatchSessions() {
   watchKeys.clear();
   const paired = [...pairedSessions];
   pairedSessions.clear();
-  for (const [watchSessionId, credential] of paired) {
-    void revokeWatchSession(credential, watchSessionId).catch(() => undefined);
-  }
+  for (const [watchSessionId, credential] of paired) endWatchSession(credential, watchSessionId);
 }
 
 export function resetWatch(): void {
+  generation += 1;
   forgetWatchSessions();
-  resetWatchServerPictures();
+  resetWatchPictures();
   if (!native) return;
   handler = null;
-  for (const entry of waiting.splice(0)) reply(entry.id, { ok: false, error: "failed", message: "" });
+  for (const entry of waiting.splice(0)) reply(entry.id, FAILED);
   sent = null;
   native.updateContext(
     JSON.stringify({

@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { isDynamicRecord, type DynamicRecord as RpcRecord } from "@openbot/contracts/runtime-values";
@@ -8,7 +8,10 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 
-let sessionFile = join(process.env.FAKE_DIR ?? process.cwd(), `pi-${process.pid}.jsonl`);
+const sessionArgument = process.argv.indexOf("--session");
+let sessionFile =
+  (sessionArgument < 0 ? undefined : process.argv[sessionArgument + 1]) ??
+  join(process.env.FAKE_DIR ?? process.cwd(), `pi-${process.pid}.jsonl`);
 const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 
 function log(entry: RpcRecord): void {
@@ -41,15 +44,43 @@ function refuseUnreadBodyOnce(): boolean {
   return true;
 }
 
-function toolStep(): void {
-  const toolCallId = "call_read";
-  const args = { path: "notes.txt" };
-  write({ type: "tool_execution_start", toolCallId, toolName: "read", args });
-  assistant([{ type: "toolCall", id: toolCallId, name: "read", arguments: args }], "toolUse");
+const guardrailMarker = join(process.env.FAKE_DIR ?? process.cwd(), "guardrail-sessions");
+
+function guardrailError(text: string): string | null {
+  const sessions = existsSync(guardrailMarker) ? readFileSync(guardrailMarker, "utf8").split("\n") : [];
+  if (text.includes("GUARDRAIL-TRIGGER")) appendFileSync(guardrailMarker, `${sessionFile}\n`);
+  else if (!sessions.includes(sessionFile)) return null;
+  const body = { code: 403, message: "Request blocked: prompt injection patterns detected" };
+  return `403: ${JSON.stringify(text.includes("NO-PATTERNS") ? body : { ...body, metadata: { patterns: ["role_tag_injection"] } })}`;
+}
+
+const reactionSavedMarker = join(process.env.FAKE_DIR ?? process.cwd(), "reaction-saved");
+
+function reactOnly(toolName: string, note?: string): void {
+  if (!existsSync(reactionSavedMarker)) {
+    setTimeout(() => reactOnly(toolName, note), 10);
+    return;
+  }
+  rmSync(reactionSavedMarker);
+  const reaction = { emoji: "👍" };
+  toolStep(
+    toolName,
+    toolName.endsWith("__tool_call") ? { name: "openbot.react_to_user_message", arguments: reaction } : reaction,
+    note,
+  );
+  assistant([]);
+  write({ type: "agent_settled" });
+}
+
+function toolStep(toolName = "read", args: RpcRecord = { path: "notes.txt" }, note?: string): void {
+  const toolCallId = `call_${toolName}`;
+  const call = { type: "toolCall", id: toolCallId, name: toolName, arguments: args };
+  assistant(note === undefined ? [call] : [{ type: "text", text: note }, call], "toolUse");
+  write({ type: "tool_execution_start", toolCallId, toolName, args });
   write({
     type: "tool_execution_end",
     toolCallId,
-    toolName: "read",
+    toolName,
     args,
     isError: false,
     result: { content: [{ type: "text", text: "Read." }] },
@@ -57,7 +88,13 @@ function toolStep(): void {
 }
 
 function turn(text: string): void {
-  if (text.includes("UNREAD-BODY")) {
+  const reactionTool = /REACT-WITH (\S+)/u.exec(text)?.[1];
+  const answeredTool = /ANSWER-AFTER (\S+)/u.exec(text)?.[1];
+  const blocked = guardrailError(text);
+  if (blocked) assistant([], "error", blocked);
+  else if (text.includes("OTHER-REFUSAL"))
+    assistant([], "error", '403: {"code":403,"message":"This model is not available in your region"}');
+  else if (text.includes("UNREAD-BODY")) {
     if (!refuseUnreadBodyOnce()) done();
   } else if (text.includes("EMPTY-TURN")) assistant([]);
   else if (text.includes("KEY-CAP"))
@@ -74,6 +111,12 @@ function turn(text: string): void {
   else if (text.includes("STEP-THEN-EMPTY")) {
     toolStep();
     assistant([]);
+  } else if (reactionTool) {
+    reactOnly(reactionTool, text.includes("NOTE-FIRST") ? "Enjoy your day." : undefined);
+    return;
+  } else if (answeredTool) {
+    toolStep(answeredTool, { query: "notes" });
+    done();
   } else done();
   write({ type: "agent_settled" });
 }

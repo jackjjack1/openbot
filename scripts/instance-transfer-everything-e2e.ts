@@ -27,6 +27,7 @@ import {
   type UpdateHostIdentityInput,
   WORKFLOW_UNLINKED_CONNECTION,
 } from "@openbot/contracts/ipc";
+import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -540,8 +541,120 @@ async function checkIncompleteTransfer(file: string, archive: Record<string, Uin
   );
 }
 
+async function checkRoutineThreads() {
+  const { unzipSync, zipSync } = await import("fflate");
+  const reader = "local";
+  const source = profile("routine-source");
+  await runCauseEffect(source.agents.initialize());
+  const agent = await runCauseEffect(
+    source.agents.createAgentProfile({
+      name: "Reporter",
+      description: "Reporter agent.",
+      avatarSeed: "reporter",
+      avatarHue: null,
+    }),
+  );
+  const threadOf = async (name: string) => {
+    const routine = source.agents.createRoutine({
+      agentId: agent.id,
+      name,
+      instruction: "Write the report.",
+      active: true,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "08:00" },
+    });
+    const run = await runCauseEffect(source.agents.testRoutine({ agentId: agent.id, routineId: routine.id }));
+    await waitFor(`the run of ${name}`, () =>
+      source.agents
+        .listRoutineRuns({ agentId: agent.id, routineId: routine.id }, true)
+        .find((item) => item.id === run.id && item.status === "succeeded"),
+    );
+    return waitFor(`the archived thread of ${name}`, () =>
+      source.agents.listTasks(agent.id).tasks.find((task) => task.routineId === routine.id && task.state === "closed"),
+    );
+  };
+  const opened = await threadOf("Opened report");
+  source.agents.reopenTask({ agentId: agent.id, taskId: opened.id });
+  source.agents.readTask(agent.id, opened.id, "chat", reader);
+  await runCauseEffect(
+    source.agents.sendMessage({ agentId: agent.id, taskId: opened.id, text: "Please add the weather." }),
+  );
+  await idle(source.agents, agent.id);
+  const waiting = await threadOf("Waiting report");
+  source.agents.reopenTask({ agentId: agent.id, taskId: waiting.id });
+  await threadOf("Archived report");
+
+  const listed = (host: ReturnType<typeof profile>, agentId: string) =>
+    host.agents
+      .tasksForReader(host.agents.listTasks(agentId), reader)
+      .tasks.filter(isAgentTaskListed)
+      .map((task) => `${task.title}:${task.state}`)
+      .sort();
+  const expectListed = (name: string, actual: string[], expected: string[]) =>
+    pass(name, JSON.stringify(actual) === JSON.stringify(expected), JSON.stringify(actual));
+  expectListed("source lists only the opened routine thread", listed(source, agent.id), ["Opened report:idle"]);
+
+  const file = join(root, "routine-threads.zip");
+  await runCauseEffect(
+    source.transfer.exportTo(file, {
+      agentIds: [agent.id],
+      includeFiles: false,
+      includeSettings: false,
+      includeHistory: true,
+    }),
+  );
+  const importInto = async (name: string, path: string) => {
+    const host = profile(name);
+    await runCauseEffect(host.agents.initialize());
+    const preview = await runCauseEffect(host.transfer.stage(path));
+    const result = await runCauseEffect(
+      host.transfer.apply({
+        token: preview.token,
+        keys: preview.agents.map((item) => item.key),
+        includeSettings: false,
+      }),
+    );
+    const moved = result.agents[0];
+    assert.ok(moved, `${name} has no imported agent.`);
+    return { host, agentId: moved.id };
+  };
+  const target = await importInto("routine-target", file);
+  pass(
+    "each routine thread is imported",
+    target.host.agents.listTasks(target.agentId).tasks.filter((task) => task.routineId).length === 3,
+  );
+  expectListed(
+    "an imported routine thread keeps its place in or out of the list",
+    listed(target.host, target.agentId),
+    ["Opened report:idle"],
+  );
+  await runCauseEffect(target.host.agents.stop());
+  const restarted = profile("routine-target");
+  await runCauseEffect(restarted.agents.initialize());
+  expectListed("the opened routine thread stays in the list after a restart", listed(restarted, target.agentId), [
+    "Opened report:idle",
+  ]);
+
+  const entries = unzipSync(new Uint8Array(await readFile(file)));
+  for (const [name, bytes] of Object.entries(entries)) {
+    if (!name.endsWith("/history/index.json")) continue;
+    const index: { threads: { listed?: boolean }[] } = JSON.parse(new TextDecoder().decode(bytes));
+    for (const thread of index.threads) delete thread.listed;
+    entries[name] = new TextEncoder().encode(JSON.stringify(index));
+  }
+  const olderFile = join(root, "routine-threads-older.zip");
+  await writeFile(olderFile, zipSync(entries));
+  const older = await importInto("routine-older-file", olderFile);
+  expectListed(
+    "a file from an older OpenBot lists each routine thread that is not archived",
+    listed(older.host, older.agentId),
+    ["Opened report:idle", "Waiting report:idle"],
+  );
+}
+
 try {
   await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+  await checkRoutineThreads();
   const source = profile("source");
   const target = profile("target");
   const released = profile("released");
@@ -637,7 +750,11 @@ try {
     ),
   );
   const sourceThreads = source.agents.readTransferHistory(writer.id);
-  pass("source has its chat and a side thread", sourceThreads.length === 2, `${sourceThreads.length} chats`);
+  pass(
+    "source has its chat, a routine thread and a side thread",
+    sourceThreads.length === 3,
+    `${sourceThreads.length} chats`,
+  );
 
   const channel = await runCauseEffect(
     source.agents.channels.command(
@@ -1364,6 +1481,7 @@ try {
     authorId: "author-1",
     authorName: "Ada",
     text: "@agent hello",
+    direct: false,
     receivedAt: new Date().toISOString(),
   });
   pass(

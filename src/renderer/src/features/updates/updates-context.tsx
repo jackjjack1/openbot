@@ -1,7 +1,9 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
+import { needsManualDownload } from "@openbot/ui/features/updates/update-status";
 import { createSignal, flush, onSettled } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { FALLBACK_UPDATE_STATUS } from "../../app-defaults";
+import { appPort } from "../../app-port";
 import { createSimpleContext } from "../../simple-context";
 import { useSettings } from "../settings/settings-context";
 import { createIdleRestartToast } from "./idle-restart-toast";
@@ -29,8 +31,13 @@ const Updates = createSimpleContext({
       const current = status();
       if (current.managedByHost === true) return;
       const phase = current.phase;
+      if (needsManualDownload(current)) {
+        await appPort().openExternal("download");
+        return;
+      }
       if (phase === "ready") {
         try {
+          idleRestartToast.showAfterNextRequest();
           const next = await updatesPort().update.install();
           setStatus(next);
           analytics.track("update_action", { action: "install", result: "succeeded", phase: next.phase });
@@ -78,6 +85,7 @@ const Updates = createSimpleContext({
     createScheduledUpdateToast({ status, cancel: cancelScheduledRestart });
 
     async function restartWhenIdle(): Promise<void> {
+      idleRestartToast.showAfterNextRequest();
       setStatus(await updatesPort().update.restartWhenIdle(idleRestartTarget(status())));
     }
 
@@ -90,13 +98,22 @@ const Updates = createSimpleContext({
     }
 
     const { openAppSettings } = useSettings();
-    createIdleRestartToast({
+    const openUpdateSettings = (trigger?: HTMLElement) => openAppSettings(trigger ?? null, "updates");
+    const idleRestartToast = createIdleRestartToast({
       status,
       cancel: cancelIdleRestart,
-      openSettings: () => openAppSettings(null, "updates"),
+      openSettings: () => openUpdateSettings(),
     });
 
-    return { status, runAction, cancelScheduledRestart, restartWhenIdle, cancelIdleRestart, restartNow };
+    return {
+      status,
+      runAction,
+      openUpdateSettings,
+      cancelScheduledRestart,
+      restartWhenIdle,
+      cancelIdleRestart,
+      restartNow,
+    };
   },
 });
 

@@ -52,6 +52,7 @@ export function dashboardModelPicker(input: {
     modelOptions: input.modelOptions,
     agentStatus: input.agentStatus,
     accountChoice: true,
+    confirmsSelection: true,
     providerAccountId: agentNextProviderAccountId(agent),
     onChange: (model, provider, accountId, effort) => {
       const option = findModelOption(input.modelOptions, input.agentStatus.providers, provider, model);

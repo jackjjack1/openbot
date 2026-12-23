@@ -91,6 +91,12 @@ export function RoutineWebhookSecretField(props: RoutineWebhookSecretFieldProps)
     setAgent({ pending: false, error: null, given: false });
     setAgentConfirm(false);
   });
+  createEffect(
+    () => props.secret,
+    (secret) => {
+      if (secret !== null) setAgentConfirm(false);
+    },
+  );
 
   async function giveToAgent(): Promise<void> {
     const action = props.agentSecret;
@@ -185,7 +191,7 @@ export function RoutineWebhookSecretField(props: RoutineWebhookSecretFieldProps)
               />
             )}
           </Show>
-          <Show when={props.agentSecret}>
+          <Show when={props.secret ? undefined : props.agentSecret}>
             {(action) => (
               <IconButton
                 variant="ghost"

@@ -23,7 +23,7 @@ import {
   AgentMemoryStore,
 } from "../agent-memory-store";
 import type { AgentStore } from "../agent-store";
-import { normalizeMemorySite, normalizeMemoryText } from "../memory-store";
+import { memorySitesForHost, normalizeMemorySite, normalizeMemoryText } from "../memory-store";
 import { type DynamicToolCallParams, isRecord } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { MemoryReviewOperation } from "./memory-review-prompt";
@@ -83,6 +83,10 @@ export interface AgentMemoriesOptions {
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string): void;
   limit?: () => number;
+}
+
+function securityCheckMemoryText(site: string): string {
+  return `The user allows you to solve the security checks (CAPTCHAs) of ${site} on tasks that the user asked for.`;
 }
 
 export class AgentMemories {
@@ -146,6 +150,18 @@ export class AgentMemories {
     const memory = this.#memories.createManual(input.agentId, input.text);
     this.stateChanged(input.agentId);
     return memory;
+  }
+
+  securityChecksAllowed(agentId: string, hostname: string): boolean {
+    const allowed = new Set(memorySitesForHost(hostname).map(securityCheckMemoryText));
+    return this.#memories.list(agentId).some(({ text }) => allowed.has(text));
+  }
+
+  allowSecurityChecks(agentId: string, hostname: string): void {
+    const site = normalizeMemorySite(hostname);
+    if (!site) return;
+    this.#memories.createManual(agentId, securityCheckMemoryText(site), site);
+    this.stateChanged(agentId);
   }
 
   update(input: UpdateAgentMemoryInput): AgentMemory {

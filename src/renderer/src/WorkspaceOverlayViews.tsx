@@ -1,5 +1,6 @@
 import type { AddedAgent, McpSignInState, ServerSummary } from "@openbot/contracts/ipc";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import { MAC_APPS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/mac-apps-limit-v1";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import type { MarketplaceAppsBlock } from "@openbot/ui/features/marketplace/marketplace-model";
@@ -67,6 +68,8 @@ export function MarketplaceOverlay(props: {
   onPluginSlugConsumed: () => void;
   marketplaceListing?: MarketplaceListingLink | null | undefined;
   onMarketplaceListingConsumed?: (() => void) | undefined;
+  mcpInstall?: McpInstallServer | null | undefined;
+  onMcpInstallConsumed?: (() => void) | undefined;
   connectors?: ConnectorRegistry | undefined;
   calls?: MarketplaceCalls | undefined;
   browserRuntime?: BrowserViewRuntime | undefined;
@@ -161,6 +164,7 @@ export function MarketplaceOverlay(props: {
             if (!open) {
               props.onPluginSlugConsumed();
               props.onMarketplaceListingConsumed?.();
+              props.onMcpInstallConsumed?.();
             }
             props.onOpenChange(open);
           }}
@@ -182,6 +186,8 @@ export function MarketplaceOverlay(props: {
           onInitialPluginSlugConsumed={props.onPluginSlugConsumed}
           initialListing={props.marketplaceListing ?? undefined}
           onInitialListingConsumed={props.onMarketplaceListingConsumed}
+          initialMcpInstall={pluginServerId() ? (props.mcpInstall ?? undefined) : undefined}
+          onInitialMcpInstallConsumed={props.onMcpInstallConsumed}
           pluginServerId={pluginServerId()}
           pluginsBlocked={pluginsBlocked()}
           pluginSignInApp={serverSupportsCapability(props.server, "mcp-sign-in-app-v1")}

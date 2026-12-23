@@ -14,7 +14,10 @@ export const deleteSectionToolSchema = z.object({ sectionId }).strict();
 export const assignAgentSectionToolSchema = z
   .object({
     agentId: z.string().min(1).max(INPUT_LIMITS.identifier),
-    sectionId: sectionId.nullable(),
+    sectionId: z
+      .string()
+      .nullable()
+      .refine((id) => id === null || sectionId.safeParse(id).success, "sectionId needs a section id, or null."),
   })
   .strict();
 

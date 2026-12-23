@@ -303,7 +303,7 @@ function ImportReview({
   };
 
   return (
-    <SettingsContent>
+    <SettingsContent key={importing ? "importing" : "review"}>
       <SheetSaveAction
         dirty
         canSave={selected.length > 0 && !reading}
@@ -312,6 +312,7 @@ function ImportReview({
         pendingLabel={t("mobile.server.import.importing")}
         onSave={confirmAndStart}
       />
+      {importing && <SettingsNote>{t("mobile.server.import.waitForResult")}</SettingsNote>}
       <SettingsSection title={t("mobile.server.import.reviewTitle", { source: sourceName })} footer={importLabel}>
         <SettingsRow disclosure={false} supportingText={caption}>
           <Typography.Paragraph>{importCount(t, "agent", preview.agents.length)}</Typography.Paragraph>

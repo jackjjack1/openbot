@@ -66,12 +66,18 @@ export const Route = createFileRoute("/v1/marketplace/agents/")({
             if (!isString(snapshotText)) return apiError(400, "invalid_submission", "An agent snapshot is required.");
             if (avatar !== null && !(avatar instanceof File))
               return apiError(400, "invalid_avatar", "The avatar is invalid.");
+            let snapshot: unknown;
+            try {
+              snapshot = JSON.parse(snapshotText);
+            } catch {
+              return apiError(400, "invalid_agent", "Invalid agent snapshot.");
+            }
             yield* requestCopyCreatorProfile(user.id);
             return json(
               yield* requestAgentMarketplace().submit({
                 user,
                 ...(showCreatorAvatar !== null ? { showCreatorAvatar: showCreatorAvatar === "true" } : {}),
-                snapshot: JSON.parse(snapshotText),
+                snapshot,
                 ...(category ? { category } : {}),
                 avatar:
                   avatar instanceof File

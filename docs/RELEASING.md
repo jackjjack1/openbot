@@ -767,9 +767,9 @@ The publish jobs wait for every platform job, so a failed attempt publishes noth
   when its checks pass. First compare its hashes with the `SHA256SUMS*.txt` files of the release.
 - When the release changed the database schema, run `bun scripts/released-schema-fixtures.ts` with
   the tags fetched, and open a PR with `src/backend/released-schemas/releases.json` and the
-  `no-changelog` label. Do it before a Worker change that must deploy. Until it merges,
-  `Check released database schemas` fails on each push to `main`, so `Deploy Cloudflare production`
-  does not run, also for a PR that was green.
+  `no-changelog` label. Until it merges, the `Released database schemas` job fails on each push to
+  `main` and on each PR that changes the database schema. It does not stop `Deploy Cloudflare
+  production`.
 
 Before a tag, run the release path without publishing:
 

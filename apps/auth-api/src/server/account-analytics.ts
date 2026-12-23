@@ -7,6 +7,7 @@ import {
   type BillingPlanId,
   isBillingAmount,
 } from "@openbot/contracts/billing";
+import { CANCEL_REASONS, type CancelFeedback } from "@openbot/contracts/cancel-feedback";
 import {
   CREDIT_MEDIA_KINDS,
   CREDIT_MEDIA_WALLETS,
@@ -37,9 +38,19 @@ import {
   type CreditCodeOutcome,
 } from "./credit-codes";
 import type { HostedPoolGroup } from "./hosted-pool-snapshot";
+import { OBJECT_FAILURES, type ObjectFailure } from "./object-failure";
+import {
+  MAX_OBJECT_FAILURE_MESSAGE,
+  OBJECT_FAILURE_COLO_PATTERN,
+  OBJECT_FAILURE_METHOD_PATTERN,
+  OBJECT_FAILURE_MINUTE_PATTERN,
+  OBSERVED_OBJECTS,
+  type ObservedObject,
+  objectFailureMessage,
+} from "./observed-objects";
 
 const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
-export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 30;
+export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 33;
 const SEND_TIMEOUT_MS = 5_000;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACTIVITY_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -53,6 +64,7 @@ const BILLING_ACTIONS = [
   "payment_failed",
   "plan_changed",
   "cancel_scheduled",
+  "cancel_reason_given",
   "cancel_withdrawn",
   "plan_ended",
   "portal_opened",
@@ -199,6 +211,8 @@ export type AccountAnalyticsEvent =
       flow?: (typeof PORTAL_FLOWS)[number];
       reactivated?: boolean;
       endReason?: PlanEndReason;
+      beforeFirstPayment?: boolean;
+      cancelFeedback?: CancelFeedback | null;
     }
   | { name: "account_created"; surface: AccountSurface; firstTouch: FirstTouch | null }
   | { name: "account_attributed"; via: AttributionSource; firstTouch: FirstTouch }
@@ -224,6 +238,17 @@ export type AccountAnalyticsEvent =
       aiTasks: number;
       activeMembers: number;
       clients: ServerUsageClients;
+    }
+  | {
+      name: "object_call_failed";
+      object: ObservedObject;
+      method: string;
+      kind: ObjectFailure;
+      colo: string;
+      message: string;
+      count: number;
+      firstMinute: string;
+      lastMinute: string;
     }
   | CreditActionEvent
   | CreditCodeRedeemEvent;
@@ -374,6 +399,13 @@ function accountEventProperties(event: AccountAnalyticsEvent): AnalyticsProperti
       properties.reactivated = event.reactivated;
     if (event.action === "plan_ended" && isOneOf(PLAN_END_REASONS, event.endReason))
       properties.end_reason = event.endReason;
+    if (event.action === "plan_ended" && typeof event.beforeFirstPayment === "boolean")
+      properties.before_first_payment = event.beforeFirstPayment;
+    if (event.action === "cancel_scheduled" || event.action === "cancel_reason_given") {
+      const reason = event.cancelFeedback?.reason;
+      properties.cancel_reason = isOneOf(CANCEL_REASONS, reason) ? reason : "not_given";
+      properties.cancel_comment = Boolean(event.cancelFeedback?.comment);
+    }
     return properties;
   }
   if (event.name === "account_created") {
@@ -404,6 +436,7 @@ function accountEventProperties(event: AccountAnalyticsEvent): AnalyticsProperti
   if (event.name === "server_usage_day") return serverUsageProperties(properties, event);
   if (event.name === "credit_action") return creditActionProperties(properties, event);
   if (event.name === "credit_code_redeem") return creditCodeRedeemProperties(properties, event);
+  if (event.name === "object_call_failed") return objectCallFailedProperties(properties, event);
   if (event.name !== "hosted_server_action" || !isOneOf(HOSTED_SERVER_ACTIONS, event.action)) return null;
   properties.action = event.action;
   if (isOneOf(BILLING_PLAN_IDS, event.plan)) properties.plan = event.plan;
@@ -543,6 +576,39 @@ function creditCodeRedeemProperties(
   if (event.outcome === "redeemed" && isAnalyticsCredits(event.credits))
     result.credits = analyticsCredits(event.credits);
   return result;
+}
+
+const MAX_OBJECT_FAILURE_COUNT = 1_000_000;
+
+function objectCallFailedProperties(
+  properties: AnalyticsProperties,
+  event: Extract<AccountAnalyticsEvent, { name: "object_call_failed" }>,
+): AnalyticsProperties | null {
+  if (
+    !isOneOf(OBSERVED_OBJECTS, event.object) ||
+    !OBJECT_FAILURE_METHOD_PATTERN.test(event.method) ||
+    !isOneOf(OBJECT_FAILURES, event.kind) ||
+    !OBJECT_FAILURE_COLO_PATTERN.test(event.colo) ||
+    typeof event.message !== "string" ||
+    event.message.length > MAX_OBJECT_FAILURE_MESSAGE ||
+    !Number.isInteger(event.count) ||
+    event.count < 1 ||
+    event.count > MAX_OBJECT_FAILURE_COUNT ||
+    !OBJECT_FAILURE_MINUTE_PATTERN.test(event.firstMinute) ||
+    !OBJECT_FAILURE_MINUTE_PATTERN.test(event.lastMinute)
+  )
+    return null;
+  return {
+    ...properties,
+    object: event.object,
+    method: event.method,
+    kind: event.kind,
+    colo: event.colo,
+    message: objectFailureMessage(event.message),
+    count: event.count,
+    first_minute: event.firstMinute,
+    last_minute: event.lastMinute,
+  };
 }
 
 const POOL_LOCATION_PATTERN = /^(?:[A-Z]{3}-\d{2}|all|unknown)$/u;

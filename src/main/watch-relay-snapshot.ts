@@ -15,7 +15,11 @@ import {
   sidebarFolderParents,
   sidebarFolderPath,
 } from "@openbot/contracts/ipc";
-import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import {
+  markdownPlainText,
+  markdownPreviewSource,
+  markdownPreviewText,
+} from "@openbot/contracts/markdown-preview-text";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import {
   WATCH_APPROVAL_LIMIT,
@@ -388,6 +392,10 @@ function updatedLabel(value: string | null, format: AppFormat, now: number): str
     : format.date(date, { month: "short", day: "numeric", year: "numeric" });
 }
 
+function watchAgentReply(text: string): string | null {
+  return watchText(markdownPlainText(markdownPreviewSource(text)), WATCH_REPLY_LIMIT);
+}
+
 export function buildHostWatchSnapshot(input: HostWatchSnapshotInput): WatchSnapshot {
   const { runtime, text } = input;
   const unreadCounts = new Map(
@@ -416,11 +424,11 @@ export function buildHostWatchSnapshot(input: HostWatchSnapshotInput): WatchSnap
       position,
       unread: unreadCounts.get(agent.id) ?? 0,
       state,
-      detail: watchText(state === "working" ? null : agent.preview, 160),
+      detail: state === "working" ? null : watchText(markdownPreviewText(agent.preview), 160),
       updated: updatedLabel(agent.updatedAt, text.format, input.now),
       ...watchTimestamp(agent.updatedAt),
       turnId,
-      reply: watchText(latest, WATCH_REPLY_LIMIT) ?? watchText(agent.preview, WATCH_REPLY_LIMIT),
+      reply: (latest ? watchAgentReply(latest) : null) ?? watchAgentReply(agent.preview),
       wait: waiting?.wait ?? null,
     });
   }

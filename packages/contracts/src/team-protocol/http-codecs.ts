@@ -1,5 +1,6 @@
 import { TEAM_API_ROUTES } from "../team-api-routes";
 import { decodeAgentCreateOperation } from "./agent-create-operation-v1";
+import { decodeAgentQuietStart } from "./agent-quiet-start-v1";
 import { decodeApprovalAnswerScope } from "./approval-request-scope-v1";
 import { isAgentCreateRoute } from "./current";
 import { withQueueResponseWelcome } from "./queue-welcome-v1";
@@ -68,6 +69,7 @@ export interface TeamHttpCodecOptions {
   usageReadFailed?: boolean;
   usageReadFailedReason?: boolean;
   agentPendingRuntime?: boolean;
+  agentSetupGuide?: boolean;
   memoryChanges?: boolean;
   turnStartedAt?: boolean;
   queueHold?: boolean;
@@ -165,13 +167,14 @@ const V9_CODEC: TeamHttpCodec = {
 const V10_CODEC: TeamHttpCodec = {
   ...V9_CODEC,
   encodeRequest: (method, path, value, options) => {
-    const scope = decodeApprovalAnswerScope(method, path, value);
+    const added = { ...decodeApprovalAnswerScope(method, path, value), ...decodeAgentQuietStart(method, path, value) };
     const encoded = V9_CODEC.encodeRequest(method, path, value, options);
-    return scope.scope ? JSON.stringify({ ...JSON.parse(encoded), ...scope }) : encoded;
+    return Object.keys(added).length ? JSON.stringify({ ...JSON.parse(encoded), ...added }) : encoded;
   },
   decodeRequest: (method, path, value, options) => ({
     ...V9_CODEC.decodeRequest(method, path, value, options),
     ...decodeApprovalAnswerScope(method, path, value),
+    ...decodeAgentQuietStart(method, path, value),
   }),
   encodeResponse: (method, path, status, value, options) =>
     isCompatibilityRead(method, path, status)

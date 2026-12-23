@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { googleAppsMonth, googleAppsTierChanged } from "@openbot/contracts/google-apps-usage";
+import { GOOGLE_MCP_SCOPES } from "@openbot/contracts/google-mcp";
 import {
   GOOGLE_APPS_RECEIPT_AUDIENCE,
   GOOGLE_MCP_DAILY_UNITS_HEADER,
@@ -18,10 +19,11 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { exportJWK, SignJWT } from "jose";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { GOOGLE_MCP_SCOPES } from "../src/backend/google-mcp-sign-in";
 import type { GoogleAppsMeter } from "../src/backend/google-mcp-usage";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
-import { type GoogleHost, googleSignIn } from "../src/main/google-token-broker";
+import { CentralAuthOperationError } from "../src/main/central-auth-effects";
+import { type GoogleHost, type GoogleHostOptions, googleHost } from "../src/main/google-host";
+import { googleSignIn } from "../src/main/google-token-broker";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".openbot-build/mcp-google-broker-e2e");
@@ -215,6 +217,96 @@ async function openPage(oauth: McpOAuth, opened: string[], url = SERVER_URL) {
   const page = opened.at(-1);
   expect(pageOpened && page !== undefined, "No authorization page opened.");
   return { attempt, page: new URL(page) };
+}
+
+function refusal(code: string): Error {
+  return Object.assign(new Error("The account service refused the request."), { code });
+}
+
+function fakeHost(setup: {
+  stored: string | null;
+  signedIn?: boolean;
+  ticketFailure?: Error;
+  registerFailure?: Error;
+  registerKeepsCredential?: boolean;
+  registerEndsSession?: boolean;
+}) {
+  let credential = setup.stored;
+  let signedIn = setup.signedIn ?? true;
+  let accepted = "good";
+  const calls = { registrations: 0, tickets: 0, warnings: 0 };
+  const options: GoogleHostOptions = {
+    hostId: () => HOST_ID,
+    credential: () => credential,
+    signedIn: () => signedIn,
+    register: () =>
+      Effect.gen(function* () {
+        calls.registrations += 1;
+        yield* Effect.promise(() => Promise.resolve());
+        if (setup.registerEndsSession) {
+          signedIn = false;
+          credential = null;
+        }
+        if (setup.registerFailure)
+          return yield* Effect.fail(new CentralAuthOperationError({ cause: setup.registerFailure }));
+        if (setup.registerKeepsCredential) accepted = credential ?? accepted;
+        else credential = accepted;
+      }),
+    issueTicket: () =>
+      Effect.gen(function* () {
+        calls.tickets += 1;
+        const failure = setup.ticketFailure ?? (credential === accepted ? null : refusal("host_unauthorized"));
+        if (failure) return yield* Effect.fail(new CentralAuthOperationError({ cause: failure }));
+        return { ticket: yield* Effect.promise(() => hostTicket()), signalUrl };
+      }),
+    warn: () => {
+      calls.warnings += 1;
+    },
+  };
+  const refuse = () => {
+    accepted = "replaced";
+  };
+  return Object.assign(calls, { host: googleHost(options), refuse });
+}
+
+function ticketOutcome(host: GoogleHost): Promise<string> {
+  return host.ticket(new AbortController().signal).then(
+    () => "ticket",
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+}
+
+async function refusedBeforePage(host: GoogleHost): Promise<string> {
+  const pages: string[] = [];
+  const oauth = oauthWith(new Map(), host, pages);
+  try {
+    const attempt = oauth.signIn(SERVER_URL);
+    expect(attempt !== null, "No sign-in.");
+    const failure = await runCauseEffect(attempt.begin()).then(
+      () => "The page opened.",
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    attempt.abandon();
+    expect(pages.length === 0, `${pages.length} pages opened.`);
+    return failure;
+  } finally {
+    await runCauseEffect(oauth.close());
+  }
+}
+
+async function completeSignIn(host: GoogleHost): Promise<string> {
+  const pages: string[] = [];
+  const oauth = oauthWith(new Map(), host, pages);
+  try {
+    const { attempt, page } = await openPage(oauth, pages);
+    expect(oauth.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");
+    return await runCauseEffect(attempt.complete()).then(
+      () => "signed in",
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+  } finally {
+    await runCauseEffect(oauth.close());
+  }
 }
 
 const [signalPort, healthPort, googlePort, oldSignalPort] = await Promise.all([
@@ -612,7 +704,7 @@ try {
       new Map(),
       {
         prepare: () => Effect.fail(new Error(needsAccount)),
-        ticket: async () => null,
+        ticket: () => Promise.reject(new Error("No ticket was expected.")),
       },
       pages,
     );
@@ -647,7 +739,10 @@ try {
               }),
             ),
           ),
-        ticket: async () => (setUp ? { ticket: await hostTicket(), signalUrl } : null),
+        ticket: async () => {
+          expect(setUp, "A ticket was asked before the host was set up.");
+          return { ticket: await hostTicket(), signalUrl };
+        },
       },
       pages,
     );
@@ -698,23 +793,76 @@ try {
     }
   });
 
-  await check("A host with no ticket gets the account sentence", async () => {
-    const pages: string[] = [];
-    const calls = googleCalls.length;
-    const none = oauthWith(new Map(), { prepare: () => Effect.void, ticket: async () => null }, pages);
-    try {
-      const { attempt, page } = await openPage(none, pages);
-      expect(none.receiveAuthorizationCode(page.searchParams.get("state") ?? "", CODE), "No sign-in waited.");
-      const failure = await runCauseEffect(attempt.complete()).then(
-        () => null,
-        (error: unknown) => (error instanceof Error ? error.message : String(error)),
-      );
-      expect(failure?.includes(sourceText("error.backend.googleSignInNeedsAccount")) === true, `error: ${failure}`);
-      expect(googleCalls.length === calls, "Google got a request.");
-      return failure;
-    } finally {
-      await runCauseEffect(none.close());
-    }
+  await check("A signed-in host with a refused credential registers once and completes the sign-in", async () => {
+    const state = fakeHost({ stored: "refused" });
+    const outcome = await completeSignIn(state.host);
+    expect(outcome === "signed in", `outcome: ${outcome}`);
+    expect(state.registrations === 1 && state.tickets === 3, `calls: ${JSON.stringify(state)}`);
+    return `1 registration and 2 ticket requests before the page, 1 ticket for the code exchange; ${outcome}`;
+  });
+
+  await check("A credential that is refused after the sign-in is replaced for the next token request", async () => {
+    const state = fakeHost({ stored: "good" });
+    const first = await ticketOutcome(state.host);
+    state.refuse();
+    const second = await ticketOutcome(state.host);
+    expect(first === "ticket" && second === "ticket", `outcomes: ${first}, ${second}`);
+    expect(state.registrations === 1 && state.tickets === 3, `calls: ${JSON.stringify(state)}`);
+    return "1 registration between the two tickets";
+  });
+
+  await check("A registration that confirms the stored credential asks for the ticket again", async () => {
+    const state = fakeHost({ stored: "kept", registerKeepsCredential: true });
+    const outcome = await ticketOutcome(state.host);
+    expect(outcome === "ticket", `outcome: ${outcome}`);
+    expect(state.registrations === 1 && state.tickets === 2, `calls: ${JSON.stringify(state)}`);
+    return "1 registration with no new credential, then a ticket";
+  });
+
+  await check("A session that ends during the registration gets the account sentence", async () => {
+    const state = fakeHost({ stored: "refused", registerEndsSession: true, registerFailure: refusal("unauthorized") });
+    const outcome = await refusedBeforePage(state.host);
+    expect(outcome.includes(sourceText("error.backend.googleSignInNeedsAccount")), `outcome: ${outcome}`);
+    return outcome;
+  });
+
+  await check("Token requests that run together replace a refused credential once", async () => {
+    const state = fakeHost({ stored: "refused" });
+    const { signal } = new AbortController();
+    const tickets = await Promise.all([1, 2, 3].map(() => state.host.ticket(signal)));
+    expect(tickets.length === 3 && state.registrations === 1, `registrations: ${state.registrations}`);
+    return `3 tickets with ${state.registrations} registration`;
+  });
+
+  await check("A signed-in host whose credential was lost after the setup gets a new one for its ticket", async () => {
+    const state = fakeHost({ stored: null });
+    await state.host.ticket(new AbortController().signal);
+    expect(state.registrations === 1 && state.tickets === 1, `calls: ${JSON.stringify(state)}`);
+    return "1 registration, then 1 ticket request";
+  });
+
+  await check("A ticket that fails for another reason does not register and does not blame the account", async () => {
+    const state = fakeHost({ stored: "good", ticketFailure: new Error("The network is not available.") });
+    const outcome = await refusedBeforePage(state.host);
+    expect(outcome.includes(sourceText("error.backend.googleSignInUnavailable")), `outcome: ${outcome}`);
+    expect(state.registrations === 0 && state.warnings === 1, `calls: ${JSON.stringify(state)}`);
+    return outcome;
+  });
+
+  await check("A refused credential that cannot be replaced is tried once and does not blame the account", async () => {
+    const state = fakeHost({ stored: "refused", registerFailure: refusal("host_removed") });
+    const outcome = await refusedBeforePage(state.host);
+    expect(outcome.includes(sourceText("error.backend.googleSignInUnavailable")), `outcome: ${outcome}`);
+    expect(state.registrations === 1 && state.tickets === 1, `calls: ${JSON.stringify(state)}`);
+    return outcome;
+  });
+
+  await check("A host with no account and no credential gets the account sentence for its ticket", async () => {
+    const state = fakeHost({ stored: null, signedIn: false });
+    const failure = await ticketOutcome(state.host);
+    expect(failure === sourceText("error.backend.googleSignInNeedsAccount"), `error: ${failure}`);
+    expect(state.registrations === 0 && state.tickets === 0, `calls: ${JSON.stringify(state)}`);
+    return failure;
   });
 } catch (error) {
   checks.push({

@@ -113,7 +113,7 @@ export function narrationRows(
   return rows;
 }
 
-function sameRow(left: AgentMessage, right: AgentMessage | undefined): boolean {
+export function sameRow(left: AgentMessage, right: AgentMessage | undefined): boolean {
   return (
     right !== undefined &&
     left.id === right.id &&

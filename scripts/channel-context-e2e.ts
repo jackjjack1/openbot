@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_PROVIDERS,
   type AgentEvent,
@@ -1084,6 +1085,31 @@ try {
         () => null,
         (error: unknown) => String(error),
       );
+    const memoryStore = channels().memories;
+    const fillers: string[] = [];
+    while (memoryStore.count(channelId) < INPUT_LIMITS.channelMemories)
+      fillers.push(
+        memoryStore.saveFromTool(channelId, `FILLER-MEMORY ${fillers.length}`, scopedTurn, `filler:${fillers.length}`)
+          .id,
+      );
+    const scopedRemember = (args: { text: string; forgetMemoryIds?: string[] }) =>
+      runCauseEffect(channels().tool(channelId, tester.id, scopedTurn, randomUUID(), "channel_remember", args)).then(
+        (result) => JSON.stringify(result),
+      );
+    const forgetRefusal = await scopedRemember({
+      text: "SCOPED-NEW: a new fact.",
+      forgetMemoryIds: fillers.slice(0, 1),
+    });
+    const fullRefusal = await scopedRemember({ text: "SCOPED-NEW: a new fact." });
+    pass(
+      "channel_remember in a scoped request at the cap forgets no memory and lists no ids",
+      forgetRefusal.includes('"accepted":false') &&
+        fullRefusal.includes("leaves out the saved memories, so do not forget any") &&
+        fillers.every((id) => !fullRefusal.includes(id) && memoryStore.get(channelId, id) !== null) &&
+        memoryStore.count(channelId) === INPUT_LIMITS.channelMemories,
+      `${forgetRefusal} ${fullRefusal}`.slice(0, 400),
+    );
+    for (const id of fillers) memoryStore.delete(channelId, id);
     const scopedPage = await scopedHistory({});
     assert.ok(isPage(scopedPage), "channel_history gave no scoped page.");
     pass(

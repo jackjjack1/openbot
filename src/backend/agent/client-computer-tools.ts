@@ -45,12 +45,21 @@ export interface ClientComputer {
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed>;
 }
 
-const NOT_SHARED =
-  "The person who sent this message does not share a computer with this server now. Tell the person to open OpenBot on their computer and turn on Server Settings > General > Share this computer with agents. Do not try another way to reach their computer.";
+const SHARING_STEPS =
+  "in the OpenBot desktop app on that computer, open the server that runs you, then Server settings > General > Your computer, and make sure that Share this computer with agents is on. The desktop app and this server must be version 0.90.0 or later. The web app and the phone app do not have this switch.";
+
+const NOT_REACHABLE = `This server cannot reach a computer of the person who sent this message now. Sharing can be off for this server, or the computer can be offline or have OpenBot closed. Tell the person: ${SHARING_STEPS} If it is already on, they can try again in a minute. That section does not show for a server that runs on the same computer, because its agents already run there: when the person means the computer that runs you, use your own shell, files and browser for it, with no sharing. When you do not know which computer they mean, ask. Do not try another way to reach another computer.`;
+
+const NOT_PERSON_TURN =
+  "This turn cannot use the person's computer, and sharing is not the cause. A shared computer works only in a turn whose messages all come from the one person who shares it, and this turn did not come only from that person (for example, it also holds a message from another agent, a routine or another person). Tell the person to send the request again in their own message. Do not try another way to reach their computer.";
+
+const IN_CHANNEL = `${USER_COMPUTER_TOOL} does not work in a channel, because all members read it. Ask the person to send this request to you in your direct chat, where you can use the computer that they share. Do not try another way to reach their computer.`;
+
+const SENT_HERE = `The person sent this message from OpenBot on the computer that runs you, so you already run on that computer: use your own shell, files and browser for it, with no sharing. No other computer of theirs is shared with this server now. When they mean another computer, tell them: ${SHARING_STEPS} Do not try another way to reach that computer.`;
 
 const FAILURES: Record<ClientComputerFailureCode, string> = {
   denied: "The person denied this action on their computer. Do not try it again in another way; tell the person.",
-  "not-shared": NOT_SHARED,
+  "not-shared": NOT_REACHABLE,
   "not-found": "The file or folder does not exist on the person's computer.",
   timeout: "The person's computer sent no answer in time. The person may not have answered the approval request.",
   failed: "The action failed on the person's computer.",
@@ -65,8 +74,8 @@ function failure(text: string): DynamicToolResult {
   return { success: false, contentItems: [{ type: "inputText", text }] };
 }
 
-function computerRequester(requesters: readonly string[]): string | null {
-  return requesters.length === 1 ? (requesters[0] ?? null) : null;
+function personTurn(requesters: readonly string[] | null): requesters is readonly string[] {
+  return requesters !== null && requesters.length <= 1;
 }
 
 function optionalText(value: unknown): string | null {
@@ -203,6 +212,9 @@ function renameCheck(
 
 const COMPUTER_USE_NOTE = `A computer marked Computer Use also lets you control its apps with the mouse and keyboard through two more ${USER_COMPUTER_TOOL} actions (they are not separate tools): first action computer_tools once, for the Computer Use tool names; then action computer_use with tool (one of those names) and arguments (an object), such as get_window_state before click or type_text. For their signed-in Chrome, use get_guide topic browser and get_browser_state on that computer. Use browser_prepare with existing_profile only on request. Only the person can enable access in Settings > Computer Use there. The person sees your cursor and glow on their screen and can stop you.`;
 
+const WINDOWS_COVERED_BROWSER_NOTE =
+  "On a Windows computer, a window picture of Chrome, Edge or another Chromium app can show a blank page while other windows cover the app, with no error. Take it without screenshot_out_file, and look at it before you attach or describe it. When the page is blank, use get_browser_state with include_screenshot true, or bring_to_front and a new window picture; the app needs about a second to draw, so try that picture twice. When it stays blank, do not send it: ask the person to uncover that window.";
+
 function computerUseMissing(computer: ClientComputerInfo): string {
   return `Computer Use is not available on "${computer.name}". The person must update OpenBot on that computer and set up Computer Use there. You can still use the other actions.`;
 }
@@ -218,18 +230,28 @@ export function userComputerTurnNote(computers: readonly ClientComputerInfo[]): 
     `To use it, call openbot.tool_call with tool "openbot.${USER_COMPUTER_TOOL}" and an action: run (a shell command), read_file, write_file, list_directory, open (a URL or a file in the person's apps), screenshot, list_machines, or rename_machine (with name) when the person asks to rename a computer.`,
     "Your own shell, files and browser are on the server, not on these computers. Use user_computer when the person asks about their computer, its files, apps or browser. A denied action is final.",
     ...(computers.some((computer) => computer.computerUse) ? [COMPUTER_USE_NOTE] : []),
+    ...(computers.some((computer) => computer.computerUse && computer.platform === "win32")
+      ? [WINDOWS_COVERED_BROWSER_NOTE]
+      : []),
   ].join(" ");
 }
 
 export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   computer: ClientComputer | null,
-  requesters: readonly string[],
+  requesters: readonly string[] | null,
   agent: { id: string; name: string },
   args: unknown,
+  place: "chat" | "channel" = "chat",
+  sentHere = false,
 ) {
-  const memberId = computerRequester(requesters);
-  const computers = computer && memberId ? computer.computers(memberId) : [];
-  if (!computer || !memberId || computers.length === 0) return failure(NOT_SHARED);
+  if (place === "channel") return failure(IN_CHANNEL);
+  if (!computer) return failure(NOT_REACHABLE);
+  if (!personTurn(requesters)) return failure(NOT_PERSON_TURN);
+  const [memberId] = requesters;
+  const computers = memberId === undefined ? [] : computer.computers(memberId);
+  const namesComputer = isRecord(args) && optionalText(args.machine) !== null;
+  if (sentHere && computers.length === 0 && !namesComputer) return failure(SENT_HERE);
+  if (memberId === undefined || computers.length === 0) return failure(NOT_REACHABLE);
   if (isRecord(args) && args.action === "list_machines")
     return { success: true, contentItems: [{ type: "inputText", text: machinesText(computers) }] };
   const command = userComputerCommand(args);

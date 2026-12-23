@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Zmień plan serwera {name} na {plan}",
   "billing.planChange.keepTitle": "Zachowaj plan {plan} dla {name}",
   "billing.planChange.moveNote":
-    "Serwer przenosi się na większą maszynę, gdy nikt z niego nie korzysta. Przez kilka minut jest offline.",
+    "Serwer przenosi się na większą maszynę, gdy nikt z niego nie korzysta. Zwykle jest offline od 5 do 30 minut.",
   "billing.planChange.keepsUntil": "{name} ma plan {plan} do {date}.",
   "billing.planChange.keepDescription": "Zmiana na {plan} zaplanowana na {date} została anulowana.",
   "billing.planChange.restOfPeriod": "{plan}, reszta tego okresu",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Nie udało się wczytać ceny. Spróbuj ponownie.",
   "billing.planChange.moveTitle": "Przenieś {name} na maszynę {plan}",
   "billing.planChange.moveChoice":
-    "Przenieś go teraz albo przeniesie się sam, gdy nikt z niego nie korzysta. Podczas przenoszenia będzie offline przez kilka minut.",
+    "Przenieś go teraz albo przeniesie się sam, gdy nikt z niego nie korzysta. Podczas przenoszenia będzie offline zwykle od 5 do 30 minut.",
   "billing.planChange.moveNow": "Przenieś teraz",
   "billing.planChange.moveLater": "Później",
   "billing.planChange.movingDescription":
-    "Serwer będzie offline przez kilka minut. Możesz zamknąć to okno: przenoszenie trwa dalej.",
+    "Serwer będzie offline zwykle od 5 do 30 minut. Możesz zamknąć to okno: przenoszenie trwa dalej.",
   "billing.planChange.moveWaiting": "Czekanie na rozpoczęcie przenoszenia",
   "billing.planChange.movedTitle": "{name} działa na maszynie {plan}",
   "billing.planChange.movedDescription": "Twoi agenci, czaty i pliki są na nowej maszynie.",
@@ -86,14 +86,10 @@ export const messages = {
   "billing.storage.failed": "Nie udało się dodać miejsca.",
   "billing.lifecycle.cancelRenewal": "Anuluj odnawianie",
   "billing.lifecycle.cancelTitle": "Anulować odnawianie serwera {name}?",
-  "billing.lifecycle.cancelDescription":
-    "Ten serwer działa do końca opłaconego okresu. Potem się zatrzyma. Jego agenci, rozmowy i pliki zostaną. Inne serwery nie są objęte tą zmianą.",
   "billing.lifecycle.resumeDescription":
     "Automatyczne odnawianie zostanie wznowione dla tego serwera. Jego agenci, rozmowy i pliki zostaną.",
   "billing.lifecycle.dataStays": "Odnawianie jest wyłączone. Twoje dane zostaną po zakończeniu planu.",
   "billing.lifecycle.deleteServer": "Usuń serwer…",
-  "billing.lifecycle.planEndsLabel": "Koniec planu",
-  "billing.lifecycle.plansDescription": "Zarządzaj każdym serwerem osobno. Anulowanie odnawiania zachowuje jego dane.",
   "billing.lifecycle.actions": "Działania: {name}",
   "billing.lifecycle.serverLabel": "Serwer",
   "billing.lifecycle.renewalLabel": "Następne odnowienie",
@@ -115,8 +111,6 @@ export const messages = {
   "billing.lifecycle.deleteTitle": "Usunąć serwer {name}?",
   "billing.lifecycle.saving": "Zapisywanie…",
   "billing.lifecycle.failed": "Nie udało się potwierdzić zmiany. Odśwież Rozliczenia i spróbuj ponownie.",
-  "billing.lifecycle.label": "Podgląd projektu · Tylko pozorowane działania",
-  "billing.lifecycle.reset": "Resetuj podgląd",
   "billing.license.title": "Licencja",
   "billing.license.description": "Do pracy w firmie. Nie obejmuje serwera.",
   "billing.license.loadFailed": "Nie udało się wczytać licencji.",
@@ -311,6 +305,13 @@ export const messages = {
   "billing.license.invite.description":
     "To zaproszenie dodaje 1 użytkownika do twojej licencji: {price} więcej miesięcznie.",
   "billing.license.invite.confirm": "Dodaj i zaproś",
+  "billing.license.invite.linkDescription":
+    "Aby nowa osoba mogła dołączyć przez ten link, dodaj 1 użytkownika do licencji: {price} więcej miesięcznie.",
+  "billing.license.invite.linkOneUser":
+    "Twoja licencja obejmuje 1 użytkownika. Aby nowa osoba mogła dołączyć przez ten link, zmień ją na Team dla {users} użytkowników: {price} więcej miesięcznie.",
+  "billing.license.invite.linkNote":
+    "Osoby, które już korzystają z twoich serwerów, mogą dołączyć przez link bez dodatkowych kosztów. Dopóki licencja jest pełna, nowa osoba nie może przez niego dołączyć.",
+  "billing.license.invite.linkOnly": "Tylko utwórz link",
   "billing.license.invite.oneUser":
     "Twoja licencja obejmuje 1 użytkownika. To zaproszenie zmienia ją na Team dla {users} użytkowników: {price} więcej miesięcznie.",
   "billing.license.invite.confirmTeam": "Zmień na Team i zaproś",
@@ -377,4 +378,23 @@ export const messages = {
   "billing.credits.explainer.next": "Dalej",
   "billing.credits.explainer.gotIt": "Rozumiem",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil": "Serwer działa do {date}. Potem się zatrzyma. Jego agenci, rozmowy i pliki zostaną.",
+  "billing.cancelReason.title": "Powiedz zespołowi OpenBot, dlaczego",
+  "billing.cancelReason.optional": "(opcjonalnie)",
+  "billing.cancelReason.price": "To kosztuje za dużo",
+  "billing.cancelReason.priceQuestion": "Jaka cena jest dla Ciebie odpowiednia?",
+  "billing.cancelReason.unused": "Za rzadko z tego korzystam",
+  "billing.cancelReason.unusedQuestion": "Do czego chcesz tego używać?",
+  "billing.cancelReason.missing": "Brakuje funkcji, której potrzebuję",
+  "billing.cancelReason.missingQuestion": "Jakiej funkcji potrzebujesz?",
+  "billing.cancelReason.quality": "Działało wolno lub niepoprawnie",
+  "billing.cancelReason.qualityQuestion": "Co poszło nie tak?",
+  "billing.cancelReason.complex": "To jest zbyt trudne w użyciu",
+  "billing.cancelReason.complexQuestion": "Co było trudne?",
+  "billing.cancelReason.switched": "Używam teraz innego narzędzia",
+  "billing.cancelReason.switchedQuestion": "Jakiego narzędzia teraz używasz?",
+  "billing.cancelReason.other": "Inny powód",
+  "billing.cancelReason.otherQuestion": "Jaki jest powód?",
+  "billing.cancelReason.thanks": "Odnawianie anulowane. Dziękujemy za odpowiedź.",
+  "billing.cancelReason.cancelled": "Odnawianie anulowane.",
 } as const satisfies PartialTranslation<typeof source>;

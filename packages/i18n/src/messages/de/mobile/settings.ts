@@ -194,7 +194,11 @@ export const messages = {
     "Zeigt die Notizen, die Gemini, Grok und andere ACP-Agenten zwischen den Schritten schreiben, als Chatnachrichten. Manche Notizen enthalten die Überlegungen des Agenten.",
   "mobile.settings.appearance.fullVisuals": "Ganze visuelle Vorschauen zeigen",
   "mobile.settings.appearance.fullVisualsFooter":
-    "Ein Visual eines Agenten erscheint im Chat in voller Höhe. Wenn dies aus ist, wird ein hohes Visual abgeschnitten. Tippe darauf, um alles zu sehen.",
+    "Ein Visual, eine HTML-Vorschau oder ein Diagramm eines Agenten erscheint im Chat in voller Höhe. Wenn dies aus ist, wird ein hohes Element abgeschnitten. Tippe darauf, um alles zu sehen.",
+  "mobile.settings.gestures.title": "Gesten",
+  "mobile.settings.gestures.drawerSwipe": "Zurückwischen öffnet die Seitenleiste",
+  "mobile.settings.gestures.drawerSwipeFooter":
+    "Ist diese Option aus, kommst du durch Zurückwischen in einem Haupttab zu „Agenten“ zurück.",
   "mobile.settings.animations.title": "Animationen",
   "mobile.settings.animations.fullMotion": "Volle Bewegung",
   "mobile.settings.animations.reduced": "Reduziert",
@@ -660,6 +664,7 @@ export const messages = {
   "mobile.settings.voice.server.dictation": "Diktieren",
   "mobile.settings.voice.server.speech": "Gesprochene Antworten",
   "mobile.settings.voice.server.missing": "Nicht auf diesem Server",
+  "mobile.settings.voice.server.other": "Weitere Modelle auf diesem Server",
   "mobile.settings.voice.server.saveFailed": "Der Sprachserver konnte nicht gespeichert werden.",
   "mobile.settings.voice.server.remove": "Sprachserver entfernen",
   "mobile.settings.voice.server.removeTitle": "Sprachserver entfernen?",
@@ -721,6 +726,29 @@ export const messages = {
     "Halte das OpenBot-Symbol gedrückt, um diese Aktionen zu sehen. Du kannst bis zu {count} aktivieren.",
   "mobile.settings.quickActions.latestChat": "Letzter Chat",
   "mobile.settings.quickActions.secondChat": "Vorletzter Chat",
+  "mobile.settings.assistant.title": "Digitaler Assistent",
+  "mobile.settings.assistant.set": "Als Standardassistent festlegen",
+  "mobile.settings.assistant.selected": "OpenBot ist dein Standardassistent.",
+  "mobile.settings.assistant.choose":
+    "Wähle unter Standard-Apps die App für den digitalen Assistenten und dann OpenBot.",
+  "mobile.settings.assistant.voice": "Sprachchat automatisch starten",
+  "mobile.settings.assistant.panel": "Über anderen Apps anzeigen",
+  "mobile.settings.assistant.screen": "Screenshot anbieten",
+  "mobile.settings.assistant.screenDetail":
+    "Wenn diese Option aktiviert ist, kann Android beim Öffnen des Fensters einen Screenshot und App-Daten an OpenBot übergeben. OpenBot ignoriert die App-Daten. Nur Screenshots, die du anhängst und sendest, gehen an den Agenten.",
+  "mobile.settings.assistant.direct": "Die Assistenztaste oder -geste öffnet den Chat in OpenBot.",
+  "mobile.settings.assistant.attach": "Screenshot anhängen",
+  "mobile.settings.assistant.askScreen": "Zum Bildschirm fragen",
+  "mobile.settings.assistant.screenshot": "Screenshot",
+  "mobile.settings.assistant.ready": "Bereit zum Senden",
+  "mobile.settings.assistant.followUp": "Weiterfragen",
+  "mobile.settings.assistant.screenUnavailable":
+    "Kein Screenshot verfügbar. Prüfe den Bildschirmzugriff in den Android-Assistenzeinstellungen. Manche Apps blockieren Screenshots.",
+  "mobile.settings.assistant.detail":
+    "Aktiviere diese Option, um das Mikrofon mit der Assistenztaste oder -geste einzuschalten.",
+  "mobile.settings.assistant.chatOnly":
+    "Android öffnet nur den Chat. Wähle für den Sprachchat erst einen anderen Assistenten und dann wieder OpenBot.",
+  "mobile.settings.shortcuts.setup": "Siri und Aktionstaste",
   "mobile.settings.shortcuts.title": "Kurzbefehle",
   "mobile.settings.shortcuts.agent": "Agent",
   "mobile.settings.shortcuts.none": "Keiner",
@@ -755,9 +783,10 @@ export const messages = {
   "mobile.settings.shortcuts.list.detail": "Alle Agenten, mit Sprach- und Nachrichtentasten",
   "mobile.settings.shortcuts.useWith": "Nutzen mit",
   "mobile.settings.shortcuts.actionButton.title": "Aktionstaste",
-  "mobile.settings.shortcuts.actionButton.detail": "Einstellungen > Aktionstaste > Kurzbefehl",
+  "mobile.settings.shortcuts.actionButton.detail":
+    "Einstellungen > Aktionstaste > Kurzbefehl > OpenBot > Talk to Agent",
   "mobile.settings.shortcuts.siri.title": "Siri",
-  "mobile.settings.shortcuts.siri.detail": "Bitte Siri, mit deinem Agenten zu sprechen",
+  "mobile.settings.shortcuts.siri.detail": "“Siri, talk to my agent in OpenBot”",
   "mobile.settings.shortcuts.app.title": "Kurzbefehle-App",
   "mobile.settings.shortcuts.app.detail": "Füge OpenBot-Aktionen zu deinen Kurzbefehlen hinzu",
   "mobile.settings.shortcuts.send.sent": "Gesendet",
