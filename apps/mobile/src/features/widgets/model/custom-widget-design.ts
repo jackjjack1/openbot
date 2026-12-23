@@ -181,6 +181,7 @@ interface DesignFamilyProps {
 
 export interface CustomWidgetDesignProps {
   background: DesignPaint;
+  seeThrough?: Ground;
   picture: string;
   dim: number;
   families: Record<WidgetDesignFamily, DesignFamilyProps>;
@@ -403,12 +404,37 @@ function iconValue(value: WidgetValue): WidgetIconName | undefined {
   return isIconName(value) ? value : undefined;
 }
 
+const FIRST_WIDE_CHARACTER = 0x2e80;
+
 function textWidth(text: string, size: number): number {
-  return Math.ceil(text.length * size * 0.55);
+  const characters = [...text];
+  const wide = characters.filter((character) => (character.codePointAt(0) ?? 0) >= FIRST_WIDE_CHARACTER).length;
+  return Math.ceil((wide + (characters.length - wide) * 0.55) * size);
 }
 
 function box(key: string, w: number, h: number, flexH: boolean, flexV: boolean): DesignBox {
   return { key, w, h, flexH, flexV };
+}
+
+function growsTall(node: DesignNode): boolean {
+  if (node.type === "picture") return node.flexV;
+  if (node.type !== "stack") return false;
+  if (node.children.some(growsTall)) return true;
+  return node.h <= node.padding * 2 && node.children.some((child) => child.type !== "spacer" && child.flexV);
+}
+
+function stackSizers(axis: DesignAxis, children: DesignNode[]): DesignNode[] {
+  if (axis !== "z") return children;
+  const sizers = children.filter((child) => !(child.flexH && child.flexV) || growsTall(child));
+  return sizers.length > 0 ? sizers : children;
+}
+
+function yieldSpacers(axis: DesignAxis, fill: boolean, children: DesignNode[]): DesignNode[] {
+  if (axis === "z") return children;
+  const flexible = children.filter((child) => child.type !== "spacer" && (axis === "h" ? child.flexH : child.flexV));
+  const keepsSpacers = fill && flexible.some((child) => child.type !== "stack" || child.fill);
+  if (flexible.length === 0 || keepsSpacers) return children;
+  return children.map((child) => (child.type === "spacer" ? { ...child, flexH: false, flexV: false } : child));
 }
 
 function chartShares(values: readonly number[]): number[] {
@@ -449,14 +475,16 @@ function resolveNode(
       const axis: DesignAxis = node.type === "vstack" ? "v" : node.type === "hstack" ? "h" : "z";
       const background = node.background ? paintOf(node.background, ground, "back") : null;
       const inner = background ? groundOf(background) : ground;
-      const children = node.children.flatMap((child, index) => {
+      const fill = node.fill === true;
+      const resolvedChildren = node.children.flatMap((child, index) => {
         const resolved = resolveNode(child, `${key}.${index}`, inner, axis, context);
         return resolved ? [resolved] : [];
       });
+      const children = yieldSpacers(axis, fill, resolvedChildren);
       const padding = node.padding ?? 0;
       const spacing = node.spacing ?? WIDGET_STACK_SPACING;
       const gaps = spacing * Math.max(0, children.length - 1);
-      const fill = node.fill === true;
+      const wide = fill || stackSizers(axis, children).some((child) => child.type !== "spacer" && child.flexH);
       const width =
         axis === "h"
           ? children.reduce((sum, child) => sum + child.w, 0) + gaps
@@ -465,8 +493,8 @@ function resolveNode(
         axis === "v"
           ? children.reduce((sum, child) => sum + child.h, 0) + gaps
           : Math.max(0, ...children.map((child) => child.h));
-      return {
-        ...box(key, width + padding * 2, height + padding * 2, fill, fill),
+      const stack: DesignStack = {
+        ...box(key, width + padding * 2, height + padding * 2, wide, fill),
         type: "stack",
         axis,
         align: node.align ?? (axis === "v" ? "start" : "center"),
@@ -479,6 +507,7 @@ function resolveNode(
         pinned: !fill && axis !== "z" && children.some((child) => child.type === "spacer"),
         children,
       };
+      return { ...stack, flexV: fill || growsTall(stack) };
     }
     case "text": {
       const style = WIDGET_TEXT_STYLES[node.style];
@@ -645,6 +674,7 @@ function share(total: number, fixed: number, count: number): number {
 }
 
 function place(node: DesignNode, width: number, height: number): void {
+  if (node.type === "text") return;
   node.w = Math.max(0, Math.round(node.flexH ? width : Math.min(node.w, width)));
   node.h = Math.max(0, Math.round(node.flexV ? height : Math.min(node.h, height)));
   if (node.type !== "stack") return;
@@ -815,6 +845,13 @@ function isPictureBackground(value: WidgetBackground): value is WidgetPictureBac
   return typeof value !== "string" && "picture" in value;
 }
 
+function seeThroughColors(value: WidgetBackground): Ground | undefined {
+  if (typeof value !== "string" && ("picture" in value || "gradient" in value)) return undefined;
+  if (isSemantic(value)) return undefined;
+  const { light, dark } = typeof value === "string" ? { light: value, dark: value } : value;
+  return [light, dark].some((color) => channels(color)[3] < 1) ? { light, dark } : undefined;
+}
+
 function hasRefreshIcon(node: DesignNode): boolean {
   if (node.type === "icon") return node.url !== "";
   return "children" in node && node.children.some(hasRefreshIcon);
@@ -829,7 +866,9 @@ function familyProps(
   dim: number,
 ): DesignFamilyProps {
   const size = WIDGET_FAMILY_SIZES[family];
-  const resolved = resolveNode(input.design.families[family], family, groundOf(background), "v", context);
+  const design = input.design.families[family];
+  const filled = "children" in design ? { ...design, fill: true } : design;
+  const resolved = resolveNode(filled, family, groundOf(background), "v", context);
   const root = rootStack(
     resolved ?? { ...box(`${family}.empty`, 0, 0, false, true), type: "spacer", size: 0, axis: "v" },
     `${family}.root`,
@@ -857,9 +896,11 @@ export function resolveCustomWidgetDesign(input: DesignResolveInput): CustomWidg
   const dim = isPictureBackground(base) ? (base.dim ?? 0) : 0;
   const tone = isPictureBackground(base) ? dimmed(PICTURE_TONES[base.tone], dim) : "";
   const background = isPictureBackground(base) ? solid(tone, tone, "quaternary") : paintOf(base, neutral, "back");
+  const seeThrough = seeThroughColors(base);
   const family = (name: WidgetDesignFamily) => familyProps(input, name, context, background, picture, dim);
   return {
     background,
+    ...(seeThrough ? { seeThrough } : {}),
     picture,
     dim,
     families: {

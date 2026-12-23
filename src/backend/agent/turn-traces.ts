@@ -17,6 +17,7 @@ export interface ToolOutcome {
   tool: string | null;
   result: string | null;
   evidence: string | null;
+  folder: string | null;
 }
 
 interface RunningTrace {
@@ -99,6 +100,7 @@ export class TurnTraces {
       tool?: string | null;
       result?: string | null;
       evidence?: string | null;
+      folder?: string | null;
     },
   ): void {
     const trace = this.#turns.get(turnId);
@@ -128,12 +130,13 @@ export class TurnTraces {
     if (kind === "tool" && step.error === undefined && event.error) step.error = event.error;
     if (event.completed && step.endedAt === null) step.endedAt = now;
     if (event.completed && event.failed) step.failed = true;
-    if (step.kind === "tool" && (event.tool || event.result || event.evidence)) {
+    if (step.kind === "tool" && (event.tool || event.result || event.evidence || event.folder)) {
       const outcome = trace.outcomes.get(itemId);
       trace.outcomes.set(itemId, {
         tool: outcome?.tool ?? event.tool ?? null,
         result: event.result ?? outcome?.result ?? null,
         evidence: event.evidence ?? outcome?.evidence ?? null,
+        folder: outcome?.folder ?? event.folder ?? null,
       });
     }
   }

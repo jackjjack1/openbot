@@ -87,6 +87,7 @@ export const messages = {
   "app.rail.providers": "المزوّدون",
   "app.rail.crm": "CRM",
   "app.rail.email": "البريد",
+  "app.rail.emailNotice": "البريد. بريد جديد",
   "app.rail.dashboard": "لوحة المعلومات",
   "app.rail.marketplace": "المتجر",
   "app.rail.settings": "الإعدادات",

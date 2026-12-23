@@ -107,6 +107,10 @@ export class ModelRecovery {
     return this.#states.get(key)?.needsProof === false;
   }
 
+  seen(key: string): boolean {
+    return this.#states.has(key) || this.#known.has(key);
+  }
+
   holds(key: string): boolean {
     return this.#states.get(key)?.spent === true;
   }
@@ -253,13 +257,20 @@ export function refusedWindowReset(
   provider: AgentProvider,
   usage: AccountUsage,
   knownReset: number | null,
+  creditsRefused = false,
 ): number | null {
-  const fullReset = spentWindowReset(usage);
+  const fullReset = spentWindowReset(
+    provider === "claude" && !creditsRefused ? withoutCreditCoveredLimits(usage) : usage,
+  );
   if (fullReset !== null || provider !== "antigravity") return fullReset;
   const nearlyFullResets = futureResets(usage, ANTIGRAVITY_REFUSED_WINDOW_PERCENT);
   if (nearlyFullResets.length === 0) return null;
   if (knownReset === null) return Math.min(...nearlyFullResets);
   return knownReset * 1_000 + RESET_GRACE_MS > Date.now() ? knownReset : null;
+}
+
+function withoutCreditCoveredLimits(usage: AccountUsage): AccountUsage {
+  return { limits: usage.limits.filter((limit) => limit.creditsAvailable !== true) };
 }
 
 export function spentWindowReset(usage: AccountUsage): number | null {

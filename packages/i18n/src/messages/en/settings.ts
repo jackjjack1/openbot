@@ -1007,6 +1007,10 @@ export const messages = defineMessages("settings", {
   "settings.voice.live.accountAutomatic": "Automatic",
   "settings.voice.live.accountDescription":
     "The ChatGPT account that live voice uses. Choose an account whose plan includes voice.",
+  "settings.voice.live.model": "Model",
+  "settings.voice.live.modelAutomatic": "Automatic",
+  "settings.voice.live.modelDescription":
+    "Applies to your next voice conversation. Automatic keeps the standard model. A server on an older OpenBot version also uses the standard model.",
   "settings.voice.server.section": "Voice server",
   "settings.voice.server.title": "OpenAI-compatible server",
   "settings.voice.server.notSetUp": "Not set up",

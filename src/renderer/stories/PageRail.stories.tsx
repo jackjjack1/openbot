@@ -190,11 +190,17 @@ function RailPreview(props: {
   onCreditMove?: PageRailProps["onCreditMove"];
   hiddenItems?: readonly PageRailHideableItem[];
   crm?: boolean;
+  email?: boolean;
+  emailNotice?: boolean;
   serverLoad?: ServerLoad;
 }) {
   const { t } = useText();
   const [current, setCurrent] = createSignal<PageRailPage | null>("agents");
-  const [pinned, setPinned] = createSignal<readonly PageRailPinnablePage[]>(props.crm ? ["usage", "crm"] : ["usage"]);
+  const [pinned, setPinned] = createSignal<readonly PageRailPinnablePage[]>([
+    "usage",
+    ...(props.crm ? (["crm"] as const) : []),
+    ...(props.email ? (["email"] as const) : []),
+  ]);
   const [creditAgents, setCreditAgents] = createSignal(props.creditAgents);
   const [creditAsk, setCreditAsk] = createSignal(props.creditAsk);
   const [hidden, setHidden] = createSignal<readonly PageRailHideableItem[]>(props.hiddenItems ?? []);
@@ -202,6 +208,10 @@ function RailPreview(props: {
   function crmAction(): (() => void) | undefined {
     if (!props.crm) return undefined;
     return () => setCurrent("crm");
+  }
+  function emailAction(): (() => void) | undefined {
+    if (!props.email) return undefined;
+    return () => setCurrent("email");
   }
   function crmConnectorsAction(): (() => void) | undefined {
     if (!props.crm) return undefined;
@@ -251,6 +261,8 @@ function RailPreview(props: {
           onUsage={() => setCurrent("usage")}
           onCrm={crmAction()}
           onCrmConnectors={crmConnectorsAction()}
+          onEmail={emailAction()}
+          emailNotice={props.emailNotice}
           onCredits={creditsAction()}
           creditWallet={wallet()}
           creditAgents={creditAgents()}
@@ -339,6 +351,10 @@ export const Default: Story = {};
 
 export const SettingsNotice: Story = {
   args: { updateReady: true },
+};
+
+export const EmailNotice: Story = {
+  args: { email: true, emailNotice: true },
 };
 
 export const CustomAgentUsage: Story = {

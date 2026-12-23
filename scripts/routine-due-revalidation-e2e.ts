@@ -278,6 +278,7 @@ async function clockCorrection(): Promise<void> {
   try {
     const { runs, agentId, scheduler } = fixture;
     scheduler.skipMissed(start);
+    assert.deepEqual(runs.listRuns(agentId, routine.id, 50, true), []);
     const other = runs.create(
       { ...input, agentId, name: "Another routine", schedule: { kind: "hourly", minute: 2 } },
       start,
@@ -285,19 +286,332 @@ async function clockCorrection(): Promise<void> {
     const now = new Date("2026-09-11T00:02:00Z");
     await runCauseEffect(scheduler.processDue(now));
     assert.deepEqual(fixture.errors, []);
-    assert.deepEqual(runs.listRuns(agentId, routine.id, 50, true), history);
+    assert.equal(deliveryCount(fixture, routine), 1, "The run that the wrong clock recorded as missed starts.");
     assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, "2026-09-11T01:01:00.000Z");
     assert.equal(deliveryCount(fixture, other), 1);
+    const [firstRun] = runs.listRuns(agentId, routine.id);
+    assert.ok(firstRun);
+    runs.updateRunStatus(firstRun.id, "succeeded");
     await runCauseEffect(scheduler.processDue(new Date("2026-09-11T01:01:00Z")));
-    assert.equal(deliveryCount(fixture, routine), 1);
+    assert.equal(deliveryCount(fixture, routine), 2);
     scheduler.skipMissed(start);
     await runCauseEffect(scheduler.processDue(new Date("2026-09-11T01:01:00Z")));
-    assert.equal(deliveryCount(fixture, routine), 1);
+    assert.equal(deliveryCount(fixture, routine), 2, "A run that really started does not start again.");
     assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, "2026-09-11T02:01:00.000Z");
     assert.deepEqual(fixture.errors, []);
   } finally {
     fixture.close();
   }
+}
+
+const WEEKLY_DUE = "2026-12-21T12:00:00.000Z";
+const NEXT_WEEKLY_DUE = "2026-12-28T12:00:00.000Z";
+const WRONG_CLOCK = new Date("2038-02-21T15:00:00Z");
+const weekly = {
+  name: "Weekly",
+  instruction: "Confirm the weekly run.",
+  active: true,
+  timezone: "America/Sao_Paulo",
+  schedule: { kind: "weekly", weekday: 1, time: "09:00" },
+} as const;
+
+function recordWrongClockMiss(fixture: Fixture, missedPolicy: "skip" | "run-once") {
+  const { runs, scheduler, agentId } = fixture;
+  const routine = runs.create({ ...weekly, agentId, missedPolicy }, new Date("2026-12-15T15:00:00Z"));
+  assert.equal(routine.trigger.nextRunAt, WEEKLY_DUE);
+  scheduler.skipMissed(WRONG_CLOCK);
+  const [miss] = runs.listRuns(agentId, routine.id, 1, true);
+  assert.equal(miss?.scheduledFor, WEEKLY_DUE);
+  assert.deepEqual(
+    miss?.missed,
+    missedPolicy === "run-once"
+      ? { count: 582, until: "2038-02-08T12:00:00.000Z" }
+      : { count: 583, until: "2038-02-15T12:00:00.000Z" },
+  );
+  return routine;
+}
+
+async function wrongClockBeforeDue(missedPolicy: "skip" | "run-once"): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { runs, scheduler, agentId } = fixture;
+    const routine = recordWrongClockMiss(fixture, missedPolicy);
+    scheduler.skipMissed(new Date("2026-12-21T11:00:00Z"));
+    assert.deepEqual(runs.listRuns(agentId, routine.id, 50, true), []);
+    assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, WEEKLY_DUE);
+    await runCauseEffect(scheduler.processDue(new Date("2026-12-21T12:00:30Z")));
+    assert.equal(deliveryCount(fixture, routine), 1);
+    assert.equal(runs.listRuns(agentId, routine.id)[0]?.scheduledFor, WEEKLY_DUE);
+    assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, NEXT_WEEKLY_DUE);
+    assert.deepEqual(fixture.errors, []);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function wrongClockAfterDue(missedPolicy: "skip" | "run-once"): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { runs, scheduler, agentId } = fixture;
+    const routine = recordWrongClockMiss(fixture, missedPolicy);
+    const corrected = new Date("2026-12-21T12:10:00Z");
+    scheduler.skipMissed(corrected);
+    await runCauseEffect(scheduler.processDue(corrected));
+    const all = runs.listRuns(agentId, routine.id, 50, true);
+    assert.equal(all.length, 1);
+    assert.equal(all[0]?.scheduledFor, WEEKLY_DUE);
+    assert.deepEqual(all[0]?.missed, missedPolicy === "skip" ? { count: 1, until: null } : undefined);
+    assert.equal(deliveryCount(fixture, routine), missedPolicy === "skip" ? 0 : 1);
+    assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, NEXT_WEEKLY_DUE);
+    scheduler.skipMissed(corrected);
+    await runCauseEffect(scheduler.processDue(corrected));
+    assert.equal(runs.listRuns(agentId, routine.id, 50, true).length, 1, "Another start repeats nothing.");
+    assert.deepEqual(fixture.errors, []);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function editAfterWrongClock(): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { runs, scheduler, agentId } = fixture;
+    const routine = recordWrongClockMiss(fixture, "run-once");
+    const resumed = new Date("2026-12-22T12:00:00Z");
+    runs.update({ agentId, routineId: routine.id, active: false }, resumed);
+    runs.update({ agentId, routineId: routine.id, active: true }, resumed);
+    scheduler.skipMissed(resumed);
+    await runCauseEffect(scheduler.processDue(resumed));
+    assert.equal(deliveryCount(fixture, routine), 0, "A time before the last edit does not start.");
+    assert.deepEqual(runs.listRuns(agentId, routine.id, 50, true), []);
+    assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, NEXT_WEEKLY_DUE);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function pausedDuringCorrection(repair: "start" | "recheck"): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { runs, scheduler, agentId } = fixture;
+    const routine = recordWrongClockMiss(fixture, "skip");
+    const corrected = new Date("2026-12-21T11:00:00Z");
+    runs.update({ agentId, routineId: routine.id, active: false }, corrected);
+    if (repair === "start") scheduler.skipMissed(corrected);
+    else scheduler.clockMovedBack(corrected);
+    assert.deepEqual(runs.listRuns(agentId, routine.id, 50, true), []);
+    assert.equal(runs.get(agentId, routine.id)?.active, false);
+    runs.update({ agentId, routineId: routine.id, active: true }, corrected);
+    await runCauseEffect(scheduler.processDue(new Date("2026-12-21T12:00:30Z")));
+    assert.equal(deliveryCount(fixture, routine), 1);
+    assert.deepEqual(fixture.errors, []);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function lateCorrectionWhileOpen(missedPolicy: "skip" | "run-once"): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { runs, scheduler, agentId } = fixture;
+    const routine = recordWrongClockMiss(fixture, missedPolicy);
+    const corrected = new Date("2026-12-21T15:00:00Z");
+    scheduler.clockMovedBack(corrected);
+    await runCauseEffect(scheduler.processDue(corrected));
+    const all = runs.listRuns(agentId, routine.id, 50, true);
+    assert.equal(all.length, 1);
+    assert.deepEqual(all[0]?.missed, missedPolicy === "skip" ? { count: 1, until: null } : undefined);
+    assert.equal(deliveryCount(fixture, routine), missedPolicy === "skip" ? 0 : 1);
+    assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, NEXT_WEEKLY_DUE);
+    assert.deepEqual(fixture.errors, []);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function dueDuringCorrection(): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { scheduler } = fixture;
+    const routine = recordWrongClockMiss(fixture, "skip");
+    const noticed = new Date("2026-12-21T12:00:50Z");
+    scheduler.clockMovedBack(noticed);
+    await runCauseEffect(scheduler.processDue(noticed));
+    assert.equal(deliveryCount(fixture, routine), 1, "A run that is due during the check starts.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function startWithClockBehind(repair: "start" | "recheck", evidence: "created" | "last run"): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { runs, scheduler, agentId } = fixture;
+    const input = { ...weekly, agentId, missedPolicy: "skip" } as const;
+    const created = new Date("2026-12-01T15:00:00Z");
+    const active = runs.create(input, created);
+    const paused = runs.create({ ...input, name: "Paused" }, created);
+    await runCauseEffect(scheduler.processDue(new Date("2026-12-07T12:00:30Z")));
+    for (const { id } of [active, paused])
+      for (const run of runs.activeRuns(agentId, id)) runs.updateRunStatus(run.id, "succeeded");
+    scheduler.skipMissed(new Date("2026-12-22T15:00:00Z"));
+    runs.update({ agentId, routineId: paused.id, active: false }, new Date("2026-12-22T15:00:00Z"));
+    const history = () => [active, paused].map(({ id }) => runs.listRuns(agentId, id, 50, true));
+    const before = history();
+    for (const rows of before) assert.deepEqual(rows[0]?.missed, { count: 2, until: WEEKLY_DUE });
+    const behind = new Date(evidence === "created" ? "2020-01-01T00:00:00Z" : "2026-12-05T00:00:00Z");
+    if (repair === "start") scheduler.skipMissed(behind);
+    else scheduler.clockMovedBack(behind);
+    assert.deepEqual(history(), before, "A clock that is behind keeps the real missed runs.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function ranBeforeWrongClockMiss(repair: "start" | "recheck"): Promise<void> {
+  const fixture = await openFixture(await newRoot());
+  try {
+    const { runs, scheduler, agentId } = fixture;
+    const routine = runs.create({ ...weekly, agentId, missedPolicy: "skip" }, new Date("2026-12-15T15:00:00Z"));
+    await runCauseEffect(scheduler.processDue(WRONG_CLOCK));
+    const [wrongRun] = runs.activeRuns(agentId, routine.id);
+    assert.equal(wrongRun?.scheduledFor, "2038-02-15T12:00:00.000Z");
+    runs.updateRunStatus(wrongRun.id, "succeeded");
+    scheduler.skipMissed(new Date("2038-03-10T15:00:00Z"));
+    assert.equal(runs.listRuns(agentId, routine.id, 50, true).filter((run) => run.missed).length, 1);
+    const corrected = new Date("2026-12-21T11:00:00Z");
+    if (repair === "start") scheduler.skipMissed(corrected);
+    else scheduler.clockMovedBack(corrected);
+    assert.equal(runs.get(agentId, routine.id)?.trigger.nextRunAt, WEEKLY_DUE);
+    await runCauseEffect(scheduler.processDue(new Date("2026-12-21T12:00:30Z")));
+    assert.equal(deliveryCount(fixture, routine), 2, "The real run starts after a run at the wrong time.");
+    assert.deepEqual(fixture.errors, []);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function oneTimerAfterCorrection(): Promise<void> {
+  await withClock(async (setClock) => {
+    const { setTimeout: startTimer, clearTimeout: stopTimer } = globalThis;
+    const live = new Set<NodeJS.Timeout>();
+    globalThis.setTimeout = new Proxy(startTimer, {
+      apply: (target, _self, input: Parameters<typeof startTimer>) => {
+        const timer: NodeJS.Timeout = target(...input);
+        live.add(timer);
+        return timer;
+      },
+    });
+    globalThis.clearTimeout = new Proxy(stopTimer, {
+      apply: (target, _self, input: [NodeJS.Timeout]) => {
+        live.delete(input[0]);
+        return target(...input);
+      },
+    });
+    let rechecks = 0;
+    const timer: RoutineTimer = new RoutineTimer(
+      () => [
+        {
+          nextDueAt: () => "2039-01-01T00:00:00.000Z",
+          processDue: () => Effect.void,
+          clockMovedBack: () => {
+            rechecks++;
+            timer.arm();
+          },
+        },
+      ],
+      () => true,
+      (code) => assert.fail(code),
+    );
+    try {
+      setClock(WRONG_CLOCK);
+      timer.arm();
+      setClock(new Date("2026-12-21T11:59:00Z"));
+      timer.arm();
+      assert.equal(rechecks, 1);
+      assert.equal(live.size, 1, "A source that arms the timer during the check leaves one timer.");
+      timer.dispose();
+      assert.equal(live.size, 0);
+    } finally {
+      for (const leftover of live) stopTimer(leftover);
+      globalThis.setTimeout = startTimer;
+      globalThis.clearTimeout = stopTimer;
+    }
+  });
+}
+
+async function withClock(run: (setClock: (at: Date) => void) => Promise<void>): Promise<void> {
+  const RealDate = Date;
+  const realNow = Date.now;
+  let shift = 0;
+  RealDate.now = () => realNow() + shift;
+  globalThis.Date = new Proxy(RealDate, {
+    construct: (target, input) => Reflect.construct(target, input.length ? input : [target.now()]),
+  });
+  try {
+    await run((at) => {
+      shift = at.getTime() - realNow();
+    });
+  } finally {
+    globalThis.Date = RealDate;
+    RealDate.now = realNow;
+  }
+}
+
+async function correctedWhileOpen(): Promise<void> {
+  await withClock(async (setClock) => {
+    const fixture = await openFixture(await newRoot());
+    const { agentId, scheduler, runs, database, errors } = fixture;
+    const channelRuns = new ChannelRoutineStore(database);
+    const channelsChanged: string[] = [];
+    const channelSource = {
+      nextDueAt: () => null,
+      processDue: () => Effect.void,
+      clockMovedBack: (now: Date) => {
+        channelsChanged.push(...channelRuns.recheckAfterClockMovedBack(now));
+      },
+    };
+    const timer = new RoutineTimer(
+      () => [scheduler, channelSource],
+      () => true,
+      (code) => errors.push(code),
+    );
+    try {
+      const next = (id: string) => runs.get(agentId, id)?.trigger.nextRunAt;
+      setClock(WRONG_CLOCK);
+      const routine = recordWrongClockMiss(fixture, "skip");
+      const channelId = randomUUID();
+      database.connection
+        .prepare("INSERT INTO projection_channels (channel_id, channel_json) VALUES (?, '{}')")
+        .run(channelId);
+      const channelRoutine = channelRuns.create({ ...weekly, channelId }, new Date("2026-12-15T15:00:00Z"));
+      channelRuns.skipMissed(WRONG_CLOCK);
+      timer.arm();
+      assert.equal(next(routine.id), "2038-02-22T12:00:00.000Z");
+      setClock(new Date(WRONG_CLOCK.getTime() - 2_000));
+      timer.arm();
+      assert.equal(next(routine.id), "2038-02-22T12:00:00.000Z", "A small clock step changes nothing.");
+      setClock(new Date("2026-12-21T11:59:00Z"));
+      timer.arm();
+      assert.equal(next(routine.id), WEEKLY_DUE, "The next run returns without a restart.");
+      assert.deepEqual(runs.listRuns(agentId, routine.id, 50, true), []);
+      assert.equal(channelRuns.get(channelId, channelRoutine.id)?.trigger.nextRunAt, WEEKLY_DUE);
+      assert.deepEqual(channelRuns.listRuns(channelId, channelRoutine.id, 50, true), []);
+      assert.deepEqual(channelsChanged, [channelId]);
+      setClock(new Date("2026-12-21T12:00:01Z"));
+      await runCauseEffect(scheduler.processDue());
+      assert.equal(deliveryCount(fixture, routine), 1);
+      setClock(new Date("2026-12-21T11:58:00Z"));
+      timer.arm();
+      await runCauseEffect(scheduler.processDue(new Date("2026-12-21T12:00:01Z")));
+      assert.equal(deliveryCount(fixture, routine), 1, "A run that started does not start again.");
+      assert.equal(next(routine.id), NEXT_WEEKLY_DUE);
+      assert.deepEqual(errors, []);
+    } finally {
+      timer.dispose();
+      fixture.close();
+    }
+  });
 }
 
 async function reactivatedOnce(): Promise<void> {
@@ -734,6 +1048,22 @@ async function verify() {
   }
   try {
     await runCase("clock correction after a restart", clockCorrection);
+    for (const policy of ["skip", "run-once"] as const) {
+      await runCase(`wrong clock, restart before the due time, ${policy}`, () => wrongClockBeforeDue(policy));
+      await runCase(`wrong clock, restart after the due time, ${policy}`, () => wrongClockAfterDue(policy));
+      await runCase(`wrong clock, late correction while open, ${policy}`, () => lateCorrectionWhileOpen(policy));
+    }
+    await runCase("wrong clock, due during the correction", dueDuringCorrection);
+    await runCase("wrong clock, paused routine at the next start", () => pausedDuringCorrection("start"));
+    await runCase("wrong clock, paused routine at the correction", () => pausedDuringCorrection("recheck"));
+    await runCase("wrong clock, edit before the next start", editAfterWrongClock);
+    await runCase("clock correction while OpenBot stays open", correctedWhileOpen);
+    await runCase("one timer after a clock correction", oneTimerAfterCorrection);
+    for (const repair of ["start", "recheck"] as const) {
+      await runCase(`wrong clock, a run before the miss, ${repair}`, () => ranBeforeWrongClockMiss(repair));
+      for (const evidence of ["created", "last run"] as const)
+        await runCase(`clock behind the ${evidence} time, ${repair}`, () => startWithClockBehind(repair, evidence));
+    }
     await runCase("a reactivated one-time trigger finishes at its recorded time", reactivatedOnce);
     await runCase("clock correction with grouped skips", () => groupedSkips("skip"));
     await runCase("one catch-up run after grouped skips", () => groupedSkips("run-once"));
@@ -758,7 +1088,7 @@ async function verify() {
     }
   } finally {
     for (const path of ownedRoots) await rm(path, { force: true, recursive: true });
-    const passed = cases.length === 25 && cases.every(({ passed }) => passed);
+    const passed = cases.length === 43 && cases.every(({ passed }) => passed);
     const path = join(OUT, "report.json");
     await mkdir(OUT, { recursive: true });
     const json = fixtureText(JSON.stringify({ passed, cases }, null, 2), ownedRoots);

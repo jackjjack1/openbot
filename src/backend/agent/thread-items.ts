@@ -223,6 +223,13 @@ function isUnsendableOpenCodeMedia(provider: AgentProvider, message: string): bo
   );
 }
 
+export function cancelledImageRequestFailure(provider: AgentProvider, message: string): string | null {
+  return provider === "opencode" &&
+    /\bProvider request failed with HTTP 499\b|\bThe operation was cancelled\./u.test(message)
+    ? sourceText("error.provider.opencodeImageRequestCancelled")
+    : null;
+}
+
 function isMuseMcpStartupFault(provider: AgentProvider, message: string): boolean {
   return provider === "muse" && /\bMCP startup audit failed\b/i.test(message);
 }
@@ -244,6 +251,10 @@ function isMissingOpenCodeSession(provider: AgentProvider, message: string): boo
 
 function reachedSessionTurnLimit(message: string): boolean {
   return /\bsession_turn_limit_exceeded\b|\bhas reached \d+ model turns\b/iu.test(message);
+}
+
+function isClaudeCompactionStop(provider: AgentProvider, message: string): boolean {
+  return provider === "claude" && /^Autocompact is thrashing\b/u.test(message);
 }
 
 function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
@@ -341,6 +352,7 @@ export function refusedSessionFailure(
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
   if (isRefusedClaudeMcpHistory(provider, message)) return sourceText("error.provider.claudeMcpHistoryRefused");
   if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
+  if (isClaudeCompactionStop(provider, message)) return sourceText("error.provider.claudeCompactionStopped");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
   if (isPiContextOverflow(provider, message))
     return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });

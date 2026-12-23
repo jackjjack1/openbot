@@ -72,6 +72,8 @@ function actionWords(ask: BrowserAsk, t: ReturnType<typeof useText>["t"]): strin
       return t("extension.browser.action.click", { detail });
     case "type":
       return t("extension.browser.action.type", { detail });
+    case "select":
+      return t("extension.browser.action.select", { detail });
     case "press":
       return t("extension.browser.action.press", { detail });
     case "scroll":

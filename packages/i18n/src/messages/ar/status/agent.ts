@@ -30,6 +30,7 @@ export const messages = {
   "status.agent.routineSkippedRunWaitsProvider": "تشغيل متخطى: ينتظر التشغيل السابق بدء المزوّد",
   "status.agent.routineSkippedUsageLimit": "تشغيل متخطى: تم بلوغ حد الاستخدام",
   "status.agent.modelSwitchedForError": "خطأ في المزوّد. تم التبديل إلى {model}.",
+  "status.agent.modelSwitchedForNoAnswer": "أنهى {previous} الدور بدون إجابة. تم التبديل إلى {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "لم يتبق رصيد في {previous}. تم التبديل إلى {model}. لاستخدامه مرة أخرى، أضف رصيدًا ثم اختره.",
   "status.agent.modelSwitchedForNoLicense":

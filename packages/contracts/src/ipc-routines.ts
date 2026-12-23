@@ -248,6 +248,7 @@ export interface RoutineRunFields {
   status: RoutineRunStatus;
   error: string | null;
   missed?: RoutineMissedRuns;
+  quiet?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -274,6 +275,7 @@ export function isRoutineRunFields(value: unknown): value is RoutineRunFields {
     ) &&
     (value.error === null || isString(value.error)) &&
     (value.missed === undefined || isRoutineMissedRuns(value.missed)) &&
+    (value.quiet === undefined || typeof value.quiet === "boolean") &&
     isString(value.createdAt) &&
     isString(value.updatedAt)
   );

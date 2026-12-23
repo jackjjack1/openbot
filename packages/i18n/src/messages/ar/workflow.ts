@@ -105,6 +105,7 @@ export const messages = {
   "workflow.node.result.title": "النتيجة",
   "workflow.node.result.copy": "نسخ النتيجة",
   "workflow.node.result.empty": "لا توجد مخرجات",
+  "workflow.node.result.inputShortened": "كان الإدخال طويلاً جداً. لم تحصل هذه الخطوة عليه كاملاً.",
   "workflow.node.result.yes": "نعم",
   "workflow.node.result.no": "لا",
   "workflow.node.result.list": "النتائج",

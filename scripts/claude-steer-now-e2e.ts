@@ -194,7 +194,8 @@ const turn = (message) => {
   const content = message.message.content;
   const bashNote = Array.isArray(content) && content[0]?.text?.startsWith("<openbot_steer>") &&
     content[1]?.text?.includes(${JSON.stringify(STEERED_MESSAGE)});
-  fs.appendFileSync(${JSON.stringify(priorityLog)}, JSON.stringify({ uuid: message.uuid, priority: message.priority ?? null, stage, bashNote }) + "\\n");
+  const noteNamesOpenBot = bashNote && content[0].text.includes("OpenBot did it");
+  fs.appendFileSync(${JSON.stringify(priorityLog)}, JSON.stringify({ uuid: message.uuid, priority: message.priority ?? null, stage, bashNote, noteNamesOpenBot }) + "\\n");
   if (held && stage && message.priority === "now") {
     const stopped = held;
     held = null;
@@ -377,7 +378,13 @@ interface TurnRow {
 
 const report: {
   steerDeliveryId?: string;
-  priorities?: Array<{ uuid: string; priority: string | null; stage?: string | null; bashNote: boolean }>;
+  priorities?: Array<{
+    uuid: string;
+    priority: string | null;
+    stage?: string | null;
+    bashNote: boolean;
+    noteNamesOpenBot: boolean;
+  }>;
   backgroundMoves?: Array<string | null>;
   turns?: TurnRow[];
   deliveries?: Array<{ id: string; status: string }>;
@@ -537,6 +544,7 @@ try {
   assert.equal(report.priorities.length, 2, "Claude gets the first message and the steer.");
   assert.equal(report.priorities[0]?.priority, null, "The first message has no priority.");
   assert.equal(report.priorities[1]?.bashNote, HELD_BASH, "Only a Bash steer gets a separate command reminder.");
+  assert.equal(report.priorities[1]?.noteNamesOpenBot, HELD_BASH, "The reminder says that OpenBot moved the command.");
   if (HELD_STREAM) {
     assert.equal(report.priorities[1]?.priority, "now", "The steer stops the model step.");
     assert.equal(

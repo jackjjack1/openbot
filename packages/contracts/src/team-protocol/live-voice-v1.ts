@@ -2,6 +2,7 @@ import { isDynamicRecord, isOneOf, isString } from "../runtime-values";
 import { adminRoute, empty, fields, identifier, type OptionalRouteCodec, oneOf, string } from "./admin-wire";
 
 export const LIVE_VOICE_CAPABILITY = "live-voice-v1";
+export const LIVE_VOICE_MODEL_CAPABILITY = "live-voice-model-v1";
 
 export const LIVE_VOICE_ROUTES = {
   start: "/v1/live-voice/start",
@@ -11,6 +12,8 @@ export const LIVE_VOICE_ROUTES = {
 export const LIVE_VOICE_EVENT = "live-voice";
 
 const SDP_LIMIT = 65_536;
+const MODEL_LIMIT = 64;
+const LIVE_VOICE_MODEL = /^gpt-live-[a-z0-9.-]+$/;
 export const LIVE_VOICE_TRANSCRIPT_LIMIT = 100_000;
 export const LIVE_VOICE_REASON_LIMIT = 4_000;
 
@@ -52,7 +55,10 @@ export const LIVE_VOICE_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Ma
   [
     LIVE_VOICE_ROUTES.start,
     adminRoute(
-      fields({ agentId: identifier, sdp: string(SDP_LIMIT) }, { voice: oneOf(...LIVE_VOICE_NAMES) }),
+      fields(
+        { agentId: identifier, sdp: string(SDP_LIMIT) },
+        { voice: oneOf(...LIVE_VOICE_NAMES), model: string(MODEL_LIMIT) },
+      ),
       fields({ sessionId: identifier, sdp: string(SDP_LIMIT) }),
     ),
   ],
@@ -63,6 +69,7 @@ export interface LiveVoiceStartRequest {
   agentId: string;
   sdp: string;
   voice?: LiveVoiceName;
+  model?: string;
 }
 
 export interface LiveVoiceSessionResponse {
@@ -74,7 +81,13 @@ export function decodeLiveVoiceStartRequest(value: unknown): LiveVoiceStartReque
   if (!isDynamicRecord(value) || !isIdentifier(value.agentId) || !isText(value.sdp, SDP_LIMIT))
     throw new Error("Invalid live voice start.");
   if (value.voice !== undefined && !isLiveVoiceName(value.voice)) throw new Error("Invalid live voice start.");
-  return { agentId: value.agentId, sdp: value.sdp, ...(value.voice ? { voice: value.voice } : {}) };
+  if (value.model !== undefined && !isLiveVoiceModel(value.model)) throw new Error("Invalid live voice start.");
+  return {
+    agentId: value.agentId,
+    sdp: value.sdp,
+    ...(value.voice ? { voice: value.voice } : {}),
+    ...(value.model ? { model: value.model } : {}),
+  };
 }
 
 export function decodeLiveVoiceStopRequest(value: unknown): string {
@@ -123,6 +136,10 @@ export function liveVoiceEvent(value: unknown): LiveVoiceEvent | null {
 
 function isIdentifier(value: unknown): value is string {
   return isString(value) && value.length > 0 && value.length <= 128;
+}
+
+function isLiveVoiceModel(value: unknown): value is string {
+  return isText(value, MODEL_LIMIT) && LIVE_VOICE_MODEL.test(value);
 }
 
 function isText(value: unknown, maximum: number): value is string {

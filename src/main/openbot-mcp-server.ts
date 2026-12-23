@@ -14,6 +14,7 @@ import {
 } from "@openbot/contracts/openbot-mcp";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { MCP_RELAY_HOST_STATUSES, MCP_RELAY_RESPONSE_BYTES_LIMIT } from "@openbot/contracts/signal-protocol/mcp-relay";
+import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Cause, Effect, Exit, Scope } from "effect";
 import { mcpTaskSenderId, readMcpTaskGrant } from "../backend/agent/mcp-task-access";
@@ -44,6 +45,44 @@ function jsonMessage(body: string) {
 function reject(response: ServerResponse, status: number): void {
   response.writeHead(status);
   response.end();
+}
+
+type LinkCallFailure =
+  | "error.mcp.linkCallNotSent"
+  | "error.mcp.linkCallUnconfirmed"
+  | "error.mcp.linkCallUnlinked"
+  | "error.mcp.linkDataTooLarge";
+
+function linkFailed(cause: Cause.Cause<unknown>, failure: LinkCallFailure): LinkCallFailure {
+  const error = Cause.squash(cause);
+  const reason = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  logger.warn("A call to a linked server failed.", {
+    reason: reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason),
+  });
+  return reason instanceof Error && "code" in reason && reason.code === "link_removed"
+    ? "error.mcp.linkCallUnlinked"
+    : failure;
+}
+
+function emptyLinkAnswer(status: number): LinkCallFailure {
+  if (status === 401) return "error.mcp.linkCallUnlinked";
+  if (status === 403) return "error.mcp.linkCallNotSent";
+  return status === 502 ? "error.mcp.linkDataTooLarge" : "error.mcp.linkCallUnconfirmed";
+}
+
+function rejectLinkCall(
+  response: ServerResponse,
+  message: DynamicRecord | null,
+  status: number,
+  failure: LinkCallFailure,
+): void {
+  if (message?.method !== "tools/call" || message.id === undefined) {
+    reject(response, status);
+    return;
+  }
+  const result = { isError: true, content: [{ type: "text", text: sourceText(failure) }] };
+  response.writeHead(200, { "content-type": "application/json" });
+  response.end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
 }
 
 const answerJson = Effect.fn("OpenBotMcpServer.answerJson")(function* (
@@ -148,20 +187,22 @@ export class OpenBotMcpServer {
     if (!forward || !expected || !token || !sameToken(token, expected)) return reject(response, 401);
     if (request.method !== "POST") return reject(response, 405);
     const body = yield* mcpCall(() => readBodyWithin(request, LINK_BODY_LIMIT));
-    if (!body) return reject(response, 413);
-    const result = yield* forward(hostId, body.toString("utf8")).pipe(
-      Effect.catchCause((cause) =>
-        Effect.sync((): McpLinkResponse => {
-          const failure = Cause.squash(cause);
-          const reason = failure instanceof Error && failure.cause instanceof Error ? failure.cause : failure;
-          logger.warn("A call to a linked server failed.", {
-            reason: reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason),
-          });
-          return { status: 502, body: "" };
-        }),
-      ),
-    );
-    if (!result.body) return reject(response, result.status);
+    if (!body) {
+      response.writeHead(413, { "content-type": "text/plain; charset=utf-8" });
+      response.end(sourceText("error.mcp.linkDataTooLarge"));
+      return;
+    }
+    const text = body.toString("utf8");
+    const message = yield* jsonMessage(text);
+    const joinExpiringSession = message?.method !== "tools/call";
+    const connected = yield* Effect.exit(this.#options.linkConnect?.(hostId, joinExpiringSession) ?? Effect.void);
+    if (Exit.isFailure(connected))
+      return rejectLinkCall(response, message, 502, linkFailed(connected.cause, "error.mcp.linkCallNotSent"));
+    const answered = yield* Effect.exit(forward(hostId, text, joinExpiringSession));
+    if (Exit.isFailure(answered))
+      return rejectLinkCall(response, message, 502, linkFailed(answered.cause, "error.mcp.linkCallUnconfirmed"));
+    const result = answered.value;
+    if (!result.body) return rejectLinkCall(response, message, result.status, emptyLinkAnswer(result.status));
     response.writeHead(result.status, { "content-type": "application/json" });
     response.end(result.body);
   }).bind(this);

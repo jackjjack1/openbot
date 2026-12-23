@@ -201,8 +201,8 @@ jobs:
         with:
           bun-version: 1.4.2
 
-      - name: Set up Windows Node.js
-        if: runner.os == 'Windows' && steps.runtime-cache.outputs.cache-hit != 'true'
+      - name: Set up Node.js
+        if: runner.os != 'Linux' && steps.runtime-cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
@@ -223,8 +223,9 @@ jobs:
         env:
           CMAKE_VERSION: 4.1.2
           CMAKE_SHA256: 3be85f5b999e327b1ac7d804cbc9acd767059e9f603c42ec2765f6ab68fbd367
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: |
-          brew install ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus
+          brew install ninja pkgconf icu4c@78 miniupnpc openssl@3 opus
           if brew list openssl@4 >/dev/null 2>&1; then brew unlink openssl@4; fi
           brew link --force --overwrite openssl@3
           cmake_archive="$RUNNER_TEMP/cmake-$CMAKE_VERSION.tar.gz"

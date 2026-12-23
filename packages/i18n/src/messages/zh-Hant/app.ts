@@ -74,6 +74,7 @@ export const messages = {
   "app.rail.providers": "供應商",
   "app.rail.crm": "CRM",
   "app.rail.email": "郵件",
+  "app.rail.emailNotice": "郵件，有新郵件",
   "app.rail.dashboard": "儀表板",
   "app.rail.marketplace": "市場",
   "app.rail.settings": "設定",

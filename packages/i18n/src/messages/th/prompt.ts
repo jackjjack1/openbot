@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "ส่งคำตอบแล้ว",
   "prompt.question.skipped": "ข้ามแล้ว",
   "prompt.question.privateAnswer": "คำตอบส่วนตัว",
+  "prompt.question.copyUnsent": "คัดลอกคำตอบที่ยังไม่ได้ส่ง",
   "prompt.question.next": "ถัดไป",
   "prompt.question.cancel": "ยกเลิกคำถาม",
   "prompt.question.privatePlaceholder": "ป้อนคำตอบส่วนตัว",

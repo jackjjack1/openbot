@@ -1,7 +1,7 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import { ROUTINE_MINIMUM_INTERVAL_MINUTES } from "@openbot/contracts/ipc";
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
-import { useQueries } from "@tanstack/react-query";
+import { type UseQueryResult, useQueries, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { useCSSVariable } from "uniwind";
 import { useAppLock } from "@/features/app-lock/model/app-lock";
@@ -13,6 +13,7 @@ import { supportLog, supportLogValue } from "@/features/support/model/support-lo
 import { buildWatchSnapshot, WATCH_SNAPSHOT_LIVE_KEYS } from "@/features/watch/model/watch-snapshot";
 import { useMobileWorkspaceActions, useMobileWorkspaceSelector } from "@/features/workspace/context/workspace-store";
 import { phoneSidebarPins } from "@/features/workspace/model/agent-pins";
+import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
@@ -90,6 +91,11 @@ function sendWidgets(kit: WidgetKit, set: Partial<WidgetPropsSet>, now: number):
   }
 }
 
+function keepsRoutines(query: UseQueryResult): boolean {
+  if (!query.isError || query.isFetching || isConnectionStop(query.error)) return true;
+  return Date.now() - query.dataUpdatedAt < ROUTINE_REFRESH_MS;
+}
+
 type AgentOption = { name: string; value: string };
 
 function firstAgentOption(t: MobileText["t"]): AgentOption {
@@ -158,6 +164,7 @@ function WidgetKitSync({
   const shortcutTarget = useShortcutAgent((state) => (shortcutsSupported ? state.target : null));
   const lastShortcutRef = useRef<MobileAgent | null>(null);
   const scope = useQueryScope();
+  const queryClient = useQueryClient();
   const routines = useQueries({
     queries:
       locked || !serversReady
@@ -187,11 +194,12 @@ function WidgetKitSync({
           })),
     combine: (queries) =>
       queries.flatMap((query) =>
-        query.data && !query.isError
+        query.data && keepsRoutines(query)
           ? [{ ...query.data, updatedAt: query.dataUpdatedAt, refreshing: query.isFetching }]
           : [],
       ),
   });
+  const routinesLoadedAt = routines.map((item) => item.updatedAt).join();
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
   const sentWidgets = useRef<SentWidgets>({});
@@ -325,9 +333,21 @@ function WidgetKitSync({
     sentAt.current = now;
   }, [kit]);
 
+  const wasForeground = useRef(foreground);
   useEffect(() => {
-    if (!foreground && (serversReady || locked)) send();
-  }, [foreground, serversReady, locked, send]);
+    if (foreground && !wasForeground.current)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.widgetRoutines(scope, "").slice(0, -1) });
+    wasForeground.current = foreground;
+  }, [foreground, queryClient, scope]);
+
+  const sentInBackground = useRef<string | null>(null);
+  useEffect(() => {
+    if (foreground) sentInBackground.current = null;
+    else if ((serversReady || locked) && sentInBackground.current !== routinesLoadedAt) {
+      sentInBackground.current = routinesLoadedAt;
+      send();
+    }
+  }, [foreground, serversReady, locked, send, routinesLoadedAt]);
 
   const sentLock = useRef<boolean | null>(null);
   useEffect(() => {

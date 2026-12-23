@@ -33,6 +33,18 @@ export const messages = {
   "mobile.widget.actions.photos": "Fotoğraf ekle",
   "mobile.widget.actions.dictate": "Dikte et",
   "mobile.widget.actions.voice": "Sesli konuşma başlat",
+  "mobile.widget.gallery.needsYou": "Onayını veya yanıtını bekleyen agent'ları gör.",
+  "mobile.widget.gallery.agents": "Sabitlenmiş bir agent'ın sohbetini aç ve durumunu gör.",
+  "mobile.widget.gallery.agentChoice": "Küçük widget'ın göstereceği agent'ı seç.",
+  "mobile.widget.gallery.chats": "Agent'larının en yeni yanıtlarını oku.",
+  "mobile.widget.gallery.routines": "Sonraki rutin çalışmalarını ve başarısız olan son çalışmayı gör.",
+  "mobile.widget.gallery.custom": "Özel widget",
+  "mobile.widget.gallery.customDetail":
+    "Bir agent'ın senin için yaptığı widget'ı göster. Sohbette bir agent'tan widget yapmasını iste.",
+  "mobile.widget.gallery.customChoice": "Gösterilecek widget'ı seç.",
+  "mobile.widget.gallery.ask": "Agent'ına sor",
+  "mobile.widget.gallery.askDetail":
+    "Ayarlar > Kestirmeler bölümünde seçtiğin agent'a sor, fotoğraf ekle, dikte et veya sesli konuşma başlat.",
   "mobile.widget.custom.unsupported": "Bu sunucuda Ana Ekran widget’ı yok. Kullanmak için sunucuyu güncelleyin.",
   "mobile.widget.custom.trend": "Eğilim: {values}",
   "mobile.widget.custom.progress": "{value} / {max}",
@@ -45,6 +57,7 @@ export const messages = {
   "mobile.widget.custom.goneDetail":
     "Başka birini seçmek için bu widget’ı düzenleyin ya da bir ajandan yenisini isteyin.",
   "mobile.widget.custom.newest": "En yeni widget",
+  "mobile.widget.custom.choose": "Widget seçin",
   "mobile.widget.custom.settings.title": "Widget’lar",
   "mobile.widget.custom.settings.detailTitle": "Widget",
   "mobile.widget.custom.settings.emptyTitle": "Henüz widget yok",
@@ -75,12 +88,12 @@ export const messages = {
   "mobile.widget.custom.settings.openChat": "Sohbeti aç",
   "mobile.widget.custom.settings.androidUse": "Android widget’ında göster",
   "mobile.widget.custom.settings.androidFooter":
-    "Ana Ekranınızdaki Özel widget bu widget’ı gösterir. Seçmezseniz en yeni widget’ı gösterir.",
+    "Bu seçim, ana ekranınızda kendi seçimi olmayan özel widget’lar içindir. Seçmezseniz en yeni widget’ı gösterirler.",
   "mobile.widget.custom.settings.howTitle": "Nasıl eklenir",
   "mobile.widget.custom.settings.howIos":
-    "Ana Ekran’a dokunup basılı tutun, Düzenle’ye ve ardından Widget Ekle’ye dokunun. OpenBot’u bulun ve Custom widget’ı ekleyin. Sonra widget’a dokunup basılı tutun, Widget’ı Düzenle’ye dokunun ve bu widget’ı seçin.",
+    "Ana Ekran’a dokunup basılı tutun, Düzenle’ye ve ardından Widget Ekle’ye dokunun. OpenBot’u bulun ve “{widget}” öğesini ekleyin. Sonra widget’a dokunup basılı tutun, Widget’ı Düzenle’ye dokunun ve bu widget’ı seçin.",
   "mobile.widget.custom.settings.howAndroid":
-    "Ana ekrana dokunup basılı tutun ve Widget’lar’a dokunun. OpenBot’u bulun ve Custom widget’ı ana ekrana sürükleyin. Bu widget’ı göstermek için yukarıda Android widget’ında göster’i seçin.",
+    "Ana ekrana dokunup basılı tutun ve Widget’lar’a dokunun. OpenBot’u bulun, Custom widget’ı ana ekrana sürükleyin ve bu widget’ı seçin. Android 12 veya sonraki sürümlerde daha sonra değiştirmek için widget’a dokunup basılı tutun ve ayarlarını açın.",
   "mobile.widget.custom.refresh.title": "Güncellemeler",
   "mobile.widget.custom.refresh.auto": "Otomatik güncelle",
   "mobile.widget.custom.refresh.interval": "Güncelle",

@@ -25,6 +25,7 @@ import {
   type CuaInputOutcome,
   type ObservedAction,
   type ObservedPointer,
+  type ToolCallWait,
 } from "./cua-driver-action-tap";
 import { CUA_DRIVER_VENDOR_CALLS_OFF } from "./cua-driver-artifact";
 import { CuaDriverFailure, cuaIO, cuaSync, toCuaDriverFailure } from "./cua-driver-effects";
@@ -251,6 +252,10 @@ export class CuaDriverRuntime {
 
   onToolCall(listener: () => void): () => void {
     return this.#tap.onToolCall(listener);
+  }
+
+  waitBeforeToolCall(wait: ToolCallWait): void {
+    this.#tap.waitBeforeToolCall(wait);
   }
 
   computerUseSessions(): ComputerUseAgentSession[] {

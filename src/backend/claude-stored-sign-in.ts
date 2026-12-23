@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, lstat, readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir, platform, userInfo } from "node:os";
 import { join } from "node:path";
@@ -243,6 +244,21 @@ export const readClaudeSavedKeySignIn = Effect.fn("ClaudeStoredSignIn.readSavedK
     apiProvider: "firstParty",
     apiKeySource: "ANTHROPIC_API_KEY",
   });
+});
+
+export type ClaudeConfigFolderProblem = "unavailable" | "readOnly";
+
+const pathCheck = <A>(operation: () => Promise<A>) =>
+  Effect.tryPromise({ try: operation, catch: (cause) => new ClaudeStoredSignInFailed({ cause }) }).pipe(Effect.option);
+
+export const findClaudeConfigFolderProblem = Effect.fn("ClaudeStoredSignIn.findConfigFolderProblem")(function* (
+  directory: string,
+) {
+  if (Option.isNone(yield* pathCheck(() => lstat(directory)))) return null;
+  const target = yield* pathCheck(() => stat(directory));
+  if (Option.isNone(target) || !target.value.isDirectory()) return "unavailable" satisfies ClaudeConfigFolderProblem;
+  const writable = yield* pathCheck(() => access(directory, constants.W_OK));
+  return Option.isSome(writable) ? null : ("readOnly" satisfies ClaudeConfigFolderProblem);
 });
 
 export const readClaudeStoredSignIn = Effect.fn("ClaudeStoredSignIn.read")(function* (environment: NodeJS.ProcessEnv) {

@@ -234,6 +234,7 @@
   ~ .app-frame-edge-layout[data-window-page-kind="agents"].app-frame-sidebar-compact
   :is(
     .conversation-panel > :is(.conversation-header, .first-agent-setup-header),
+    .side-panel-overlay > .side-panel-header,
     .direct-conversation > .direct-conversation-header
   ) {
   --conversation-header-shift: max(0px, calc(var(--top-row-tabs-start) - var(--left-panel-width)));
@@ -298,6 +299,7 @@
   ~ .app-frame-edge-layout[data-window-page-kind="agents"].app-frame-sidebar-closed
   :is(
     .conversation-panel > :is(.conversation-header, .first-agent-setup-header),
+    .side-panel-overlay > .side-panel-header,
     .direct-conversation > .direct-conversation-header
   ) {
   --conversation-header-shift: var(--top-row-tabs-start);
@@ -362,6 +364,15 @@
 
 .app-window > .app-frame-edge-layout .conversation-panel.side-panel-overlay > .side-panel-header:dir(rtl) {
   clip-path: inset(-100vh -100vw -100vh var(--side-panel-slide));
+}
+
+@media (min-width: 721px) {
+  .app-window > .app-frame-edge-layout .side-panel-overlay > .side-panel-header {
+    padding-inline-start: calc(
+      var(--openbot-space-2) +
+      max(0px, var(--conversation-header-shift, 0px) - (100% - var(--side-panel-width, 380px)))
+    );
+  }
 }
 
 .app-window > .app-frame-edge-layout > .sidebar {
@@ -958,6 +969,8 @@
   flex: 1 1 auto;
   overflow-y: auto;
   padding-bottom: var(--openbot-space-3);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--openbot-text-primary) 24%, transparent) transparent;
 }
 
 @property --settings-page-fade-start {
@@ -1527,6 +1540,13 @@
 
 .app-frame-chat-window.app-frame-platform-darwin .conversation-header {
   padding-inline-start: calc(76px * var(--window-buttons-scale, 1));
+}
+
+.app-frame-chat-window.app-frame-platform-darwin .side-panel-overlay > .side-panel-header {
+  padding-inline-start: calc(
+    var(--openbot-space-2) +
+    max(0px, 76px * var(--window-buttons-scale, 1) - (100% - var(--side-panel-width, 380px)))
+  );
 }
 
 .quit-shortcut-backdrop {

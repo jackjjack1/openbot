@@ -352,7 +352,7 @@ export interface WhatsAppLinkState {
   qr: string | null;
   code: string | null;
   workspaceId: string | null;
-  error: "timeout" | "refused" | "busy" | "unavailable" | null;
+  error: "timeout" | "refused" | "busy" | "unavailable" | "declined" | null;
 }
 
 export interface WhatsAppGroup {
@@ -553,7 +553,7 @@ export function isWhatsAppLinkState(value: unknown): value is WhatsAppLinkState 
   );
 }
 
-const WHATSAPP_LINK_ERRORS = ["timeout", "refused", "busy", "unavailable"] as const;
+const WHATSAPP_LINK_ERRORS = ["timeout", "refused", "busy", "unavailable", "declined"] as const;
 
 export function decodeHostWhatsAppOverview(value: unknown): WhatsAppOverview {
   const overview = { ...decodeHostMessagingOverview(value), accounts: isDynamicRecord(value) ? value.accounts : null };

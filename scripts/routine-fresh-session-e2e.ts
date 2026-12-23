@@ -1331,11 +1331,13 @@ try {
   await waitFor("quiet completion", () => runStatus(quietRoutine.id, quietRun.id) === "succeeded");
   pass("Removing a quiet card keeps a later reply unread", unreadAfterCard() === 1);
   pass(
-    "A quiet run stays in History and leaves no card or answer",
-    !(await mainMessages()).some(
-      (message) =>
-        message.id === routineCardMessageId(quietRun.id) || message.id === routineReportMessageId(quietRun.id),
-    ),
+    "A quiet run stays in History as nothing new and leaves no card or answer",
+    agents.listRoutineRuns({ agentId: agent.id, routineId: quietRoutine.id }).find((run) => run.id === quietRun.id)
+      ?.quiet === true &&
+      !(await mainMessages()).some(
+        (message) =>
+          message.id === routineCardMessageId(quietRun.id) || message.id === routineReportMessageId(quietRun.id),
+      ),
   );
   pass(
     "Quiet runs archive their workers without an unread entry",

@@ -622,6 +622,10 @@ export const messages = {
   "mobile.settings.voice.gptLive.automatic": "Otomatik",
   "mobile.settings.voice.gptLive.choiceFooter":
     "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Otomatik seçeneğinde sesi OpenAI seçer. Sesli konuşma ayarında kendi sesi olan bir ajan o sesi kullanır.",
+  "mobile.settings.voice.gptLive.model": "Model",
+  "mobile.settings.voice.gptLive.modelAutomatic": "Otomatik",
+  "mobile.settings.voice.gptLive.modelFooter":
+    "Bir sonraki sesli konuşmanızda geçerli olur. Otomatik, standart modeli korur. Daha eski bir OpenBot sürümü kullanan sunucu da standart modeli kullanır.",
   "mobile.settings.voice.gptLive.serversTitle": "Sunucular",
   "mobile.settings.voice.gptLive.serversFooter":
     "Codex'i bir ChatGPT hesabına bağlamak için oturum açması gereken bir sunucuya dokunun. Bir sunucunun oturumunu yalnızca sahip veya yönetici görür.",
@@ -752,20 +756,31 @@ export const messages = {
   "mobile.settings.shortcuts.unavailable": "Ajan kullanılamıyor",
   "mobile.settings.shortcuts.search": "Ajan ara",
   "mobile.settings.shortcuts.noMatches": "Bu aramayla eşleşen ajan yok.",
-  "mobile.settings.shortcuts.talk.title": "Talk to Agent",
+  "mobile.settings.shortcuts.talk.title": "Ajanla konuş",
   "mobile.settings.shortcuts.talk.detail": "Sesli konuşma başlatır: {name}",
   "mobile.settings.shortcuts.talk.detailAny": "Sesli konuşma başlatır",
-  "mobile.settings.shortcuts.message.title": "Send Message",
+  "mobile.settings.shortcuts.message.title": "Mesaj gönder",
   "mobile.settings.shortcuts.message.detail": "Uygulamayı açmadan gönderir: {name}",
   "mobile.settings.shortcuts.message.detailAny": "Uygulamayı açmadan mesaj gönderir",
-  "mobile.settings.shortcuts.open.title": "Open Agent",
+  "mobile.settings.shortcuts.open.title": "Ajanı aç",
   "mobile.settings.shortcuts.open.detail": "Sohbeti açar: {name}",
   "mobile.settings.shortcuts.open.detailAny": "Sohbeti açar",
-  "mobile.settings.shortcuts.list.title": "List Agents",
+  "mobile.settings.shortcuts.list.title": "Ajanları göster",
   "mobile.settings.shortcuts.list.detail": "Tüm ajanlar, ses ve mesaj düğmeleriyle",
+  "mobile.settings.shortcuts.talk.description":
+    "OpenBot Ayarlar > Kestirmeler bölümünde seçtiğin ajanla sesli konuşma başlatır.",
+  "mobile.settings.shortcuts.message.description":
+    "OpenBot Ayarlar > Kestirmeler bölümünde seçtiğin ajana mesaj gönderir. Uygulama açılmaz.",
+  "mobile.settings.shortcuts.open.description":
+    "OpenBot Ayarlar > Kestirmeler bölümünde seçtiğin ajanın sohbetini açar.",
+  "mobile.settings.shortcuts.list.description":
+    "OpenBot ajanlarını gösterir. Bir ajana dokununca sohbeti açılır. Mesaj düğmesi, uygulamayı açmadan mesaj gönderir.",
+  "mobile.settings.shortcuts.message.parameter": "Mesaj",
+  "mobile.settings.shortcuts.message.question": "Mesajda ne yazsın?",
+  "mobile.settings.shortcuts.message.summary": "Ajanıma {message} gönder",
   "mobile.settings.shortcuts.useWith": "Şununla kullan",
   "mobile.settings.shortcuts.actionButton.title": "Eylem düğmesi",
-  "mobile.settings.shortcuts.actionButton.detail": "Ayarlar > Eylem Düğmesi > Kestirme > OpenBot > Talk to Agent",
+  "mobile.settings.shortcuts.actionButton.detail": "Ayarlar > Eylem Düğmesi > Kestirme > OpenBot > {shortcut}",
   "mobile.settings.shortcuts.siri.title": "Siri",
   "mobile.settings.shortcuts.siri.detail": "“Siri, talk to my agent in OpenBot”",
   "mobile.settings.shortcuts.app.title": "Kestirmeler uygulaması",

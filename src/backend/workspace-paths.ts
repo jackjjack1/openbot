@@ -195,7 +195,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   return { workspaceRoot, mayAccess, resolvedPath, insideWorkspace, metadata };
 });
 
-function realRoots(roots: readonly string[]) {
+export function realRoots(roots: readonly string[]) {
   return Effect.forEach(roots, (root) => attachmentCall(() => realpath(root)).pipe(Effect.orElseSucceed(() => null)), {
     concurrency: "unbounded",
   }).pipe(Effect.map((found) => found.filter((root): root is string => root !== null)));

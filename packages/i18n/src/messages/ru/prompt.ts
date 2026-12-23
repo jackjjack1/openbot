@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "Ответы переданы",
   "prompt.question.skipped": "Пропущен",
   "prompt.question.privateAnswer": "Приватный ответ",
+  "prompt.question.copyUnsent": "Скопировать неотправленный ответ",
   "prompt.question.next": "Далее",
   "prompt.question.cancel": "Отменить опрос",
   "prompt.question.privatePlaceholder": "Введите приватный ответ",

@@ -470,11 +470,13 @@ export function useVoiceDictation({
   onDraft,
   endsOnPause = false,
   background = false,
+  readRetryDraft,
 }: {
   enabled: boolean;
   onDraft: (text: string) => void;
   endsOnPause?: boolean;
   background?: boolean;
+  readRetryDraft?: () => string;
 }): VoiceDictation {
   const active = useActiveRecognition();
   const engine = active === "system" && background && isIOS && speechCaptureAvailable() ? "speech" : active;
@@ -486,6 +488,7 @@ export function useVoiceDictation({
     endsOnPause,
     background,
     speechLocale: speechCaptureLocale,
+    readRetryDraft,
   });
   return engine === "system" ? system : model;
 }

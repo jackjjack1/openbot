@@ -77,7 +77,7 @@ how the CLI runs.
   faults that come from a signed-in account, the user's `~/.gemini` settings or other software on
   the computer. For such a fault, get the bridge request log or the CLI log from the user's computer.
 - **"User location is not supported".** First search the CLI log for the country that Google
-  detected: `Detected location: <country>` in `~/.gemini/antigravity-acp/log/acp-server-*.log`.
+  detected: `Detected location: <country>` in `~/.gemini/openbot-acp/log/acp-server-*.log`.
   The `"GL"` value on `https://www.youtube.com/` is not sufficient: on a Leaseweb server in the US,
   it was `US` for IPv4 and IPv6, but Gemini detected `IR` for the IPv6 address and refused each
   turn. To find the address family that causes the refusal, run the CLI in print mode once over

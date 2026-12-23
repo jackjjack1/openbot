@@ -95,6 +95,13 @@ const EFFORT_MODEL = "effort-model";
 const SAVED_EFFORTS = ["low", "high", "max"] as const;
 const NO_EFFORT_MODEL = "no-effort-model";
 const PLAIN_MODEL = "plain-model";
+const GATEWAY_ENDPOINT = "gateway";
+const GATEWAY_PATH = "/gateway/";
+const LISTED_MODEL = "listed-model";
+const NONE_FIRST_MODEL = "none-first-model";
+const UNLISTED_MODEL = "unlisted-model";
+const CHOSEN_MODEL = "chosen-model";
+const LISTED_EFFORTS: readonly string[] = ["low", "high", "max"];
 const VISION_MODEL = "vision-model";
 const TEXT_MODEL = "text-model";
 const VENDOR_MODELS = ["@cf/openai/gpt-oss-120b", "OpenAI GPT OSS 120B"] as const;
@@ -121,11 +128,18 @@ interface Request {
   userText: string | null;
 }
 
+interface ModelEfforts {
+  default: string | null;
+  efforts: string[];
+}
+
 interface Report {
   passed: boolean;
   openCodeVersion?: string;
   models?: string[];
   efforts?: Record<string, string[]>;
+  effortsBeforeList?: Record<string, ModelEfforts>;
+  effortsAfterList?: Record<string, ModelEfforts>;
   requests: Request[];
   ollamaRequests: string[];
   turns: { reply: string; error: string | null; status: string | null }[];
@@ -213,6 +227,34 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
             ? { version: "0.0.0-e2e" }
             : { capabilities: model === PLAIN_MODEL ? ["completion", "tools"] : ["completion", "tools", "thinking"] },
         ),
+      );
+      return;
+    }
+    if (path.startsWith(GATEWAY_PATH) && request.method === "GET") {
+      const listed = path === `${GATEWAY_PATH}v1/models`;
+      response.writeHead(listed ? 200 : 404, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          data: [
+            ...Array.from({ length: 300 }, (_, index) => ({ id: `other-model-${index}` })),
+            { id: LISTED_MODEL, reasoning_efforts: LISTED_EFFORTS },
+            { id: NONE_FIRST_MODEL, reasoning_efforts: ["none", "low", "high"] },
+            { id: UNLISTED_MODEL },
+            { id: CHOSEN_MODEL, reasoning_efforts: LISTED_EFFORTS },
+          ],
+        }),
+      );
+      return;
+    }
+    if (path.startsWith(GATEWAY_PATH) && read.reasoningEffort && !LISTED_EFFORTS.includes(read.reasoningEffort)) {
+      report.requests.push({ path, ...read });
+      response.writeHead(400, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          error: {
+            message: `Unsupported thinking_effort='${read.reasoningEffort}'; supported values are ['high', 'low', 'max']`,
+          },
+        }),
       );
       return;
     }
@@ -333,7 +375,7 @@ try {
     { changed: true, unreachable: false },
     "The first answer must count as a change.",
   );
-  assert.deepEqual(reasoning.configs()[0]?.withoutReasoning, [PLAIN_MODEL]);
+  assert.deepEqual([...(reasoning.configs()[0]?.endpointEfforts ?? [])], [[PLAIN_MODEL, []]]);
   assert.deepEqual(
     await Effect.runPromise(reasoning.refresh()),
     { changed: false, unreachable: false },
@@ -341,7 +383,7 @@ try {
   );
   const down = createModelReasoningSupport(() => [{ ...endpoint, baseUrl: "http://127.0.0.1:9/v1" }]);
   assert.deepEqual(await Effect.runPromise(down.refresh()), { changed: false, unreachable: true });
-  assert.equal(down.configs()[0]?.withoutReasoning, undefined);
+  assert.equal(down.configs()[0]?.endpointEfforts, undefined);
   assert.equal(
     report.ollamaRequests.filter((path) => path === "/api/show").length,
     2 * endpoint.models.filter((model) => model.reasoningEfforts === undefined).length,
@@ -580,6 +622,99 @@ try {
     assert.ok(length > 0 && length <= CHAT_ERROR_LIMIT, `The chat cuts the longest refusal in ${locale}: ${length}.`);
   const missing = await keyedTurn(keyedClient(null));
   assert.equal(missing.error, sourceText("error.provider.customEndpointKeyMissing", { provider: "Vault" }));
+
+  const gateway: CustomProviderConfig = {
+    id: GATEWAY_ENDPOINT,
+    name: "Gateway",
+    baseUrl: `${origin}${GATEWAY_PATH}v1`,
+    apiKey: null,
+    headers: [],
+    models: [
+      { id: LISTED_MODEL, name: "Listed model" },
+      { id: NONE_FIRST_MODEL, name: "None first model" },
+      { id: UNLISTED_MODEL, name: "Unlisted model" },
+      { id: CHOSEN_MODEL, name: "Chosen model", reasoningEfforts: ["high"] },
+    ],
+  };
+  const gatewayReasoning = createModelReasoningSupport(() => [gateway]);
+  const startGateway = () => {
+    const started = requireProviderDriver("opencode").createClient(cli, 60_000, {
+      apiKey: () => null,
+      customProviders: () => gatewayReasoning.configs(),
+      mcpServers: () => [],
+      providerStateDirectory: join(root, "gateway-state"),
+    });
+    clients.push(started);
+    started.start();
+    return started;
+  };
+  const gatewayEfforts = async (from: AgentClient) =>
+    Object.fromEntries(
+      getArray(await runCauseEffect(from.request("model/list", {}, (value) => value)), "data")
+        .filter((model) => getString(model, "model")?.startsWith(`${GATEWAY_ENDPOINT}/`))
+        .map((model) => [
+          (getString(model, "model") ?? "").slice(GATEWAY_ENDPOINT.length + 1),
+          {
+            default: getString(model, "defaultReasoningEffort"),
+            efforts: getArray(model, "supportedReasoningEfforts").flatMap(
+              (effort) => getString(effort, "reasoningEffort") ?? [],
+            ),
+          },
+        ]),
+    );
+  const gatewayModel = `${GATEWAY_ENDPOINT}/${LISTED_MODEL}`;
+  const usual = { default: "medium", efforts: ["low", "medium", "high"] };
+  const chosen = { default: "high", efforts: ["high"] };
+
+  const beforeList = startGateway();
+  report.effortsBeforeList = await gatewayEfforts(beforeList);
+  assert.deepEqual(report.effortsBeforeList, {
+    [LISTED_MODEL]: usual,
+    [NONE_FIRST_MODEL]: usual,
+    [UNLISTED_MODEL]: usual,
+    [CHOSEN_MODEL]: chosen,
+  });
+  const mediumThread = await startThread(beforeList, { cwd: workspace, model: gatewayModel });
+  const refusedTurn = await runTurn(beforeList, mediumThread, { effort: "medium", timeoutMs: 60_000 });
+  report.turns.push(refusedTurn);
+  assert.equal(
+    refusedTurn.error,
+    sourceText("error.provider.customEndpointEffortRefused", { provider: gateway.name }),
+    "A refusal that names thinking_effort must show the effort message.",
+  );
+  await stopClients([beforeList]);
+
+  const brokenKey = createModelReasoningSupport(() => [{ ...gateway, apiKey: "sk-\u2026" }]);
+  assert.deepEqual(await Effect.runPromise(brokenKey.refresh()), { changed: false, unreachable: false });
+  assert.deepEqual(await Effect.runPromise(gatewayReasoning.refresh()), { changed: true, unreachable: false });
+  assert.deepEqual(await Effect.runPromise(gatewayReasoning.refresh()), { changed: false, unreachable: false });
+  const afterList = startGateway();
+  report.effortsAfterList = await gatewayEfforts(afterList);
+  assert.deepEqual(report.effortsAfterList, {
+    [LISTED_MODEL]: { default: "low", efforts: LISTED_EFFORTS },
+    [NONE_FIRST_MODEL]: { default: "low", efforts: ["low", "high"] },
+    [UNLISTED_MODEL]: usual,
+    [CHOSEN_MODEL]: chosen,
+  });
+  await runCauseEffect(
+    afterList.request(
+      "thread/resume",
+      { threadId: mediumThread, cwd: workspace, model: gatewayModel },
+      (value) => value,
+    ),
+  );
+  for (const [effort, sent] of [
+    ["medium", null],
+    ["max", "max"],
+  ] as const) {
+    const turnStart = report.requests.length;
+    const listedTurn = await runTurn(afterList, mediumThread, { effort, timeoutMs: 60_000 });
+    report.turns.push(listedTurn);
+    assert.equal(listedTurn.error, null, `The turn with the effort ${effort} failed: ${listedTurn.error}`);
+    const sentEfforts = report.requests.slice(turnStart).filter(({ model }) => model === LISTED_MODEL);
+    assert.ok(sentEfforts.length > 0, "The endpoint got no request for the resumed chat.");
+    for (const request of sentEfforts) assert.equal(request.reasoningEffort, sent);
+  }
 
   const paid = requireProviderDriver("opencode").createClient(cli, 60_000, {
     apiKey: () => null,

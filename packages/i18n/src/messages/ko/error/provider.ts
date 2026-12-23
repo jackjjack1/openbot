@@ -20,6 +20,7 @@ export const messages = {
   "error.provider.acpServerLostEnded": "{provider}의 연결이 끊겨 OpenBot이 프로세스를 종료했습니다.",
   "error.provider.acpModelLimited":
     "{provider}에서 지금 이 모델을 실행할 수 없습니다. 잠시 후 다시 시도하거나 다른 모델을 선택하세요.",
+  "error.provider.acpStopUnfinished": "{provider}가 중지된 턴을 끝내지 않아 OpenBot이 프로세스를 종료했습니다.",
   "error.provider.acpSettingsTimedOut": "{provider}가 제시간에 응답하지 않았습니다. 잠시 후 다시 시도하세요.",
   "error.provider.acpPlanUsedUp":
     "{provider} 요금제 사용량을 모두 사용했습니다. 다른 모델을 선택하거나 {provider} 요금제를 업그레이드하세요.",
@@ -235,6 +236,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "이 컴퓨터의 Codex는 다른 모델 제공자를 사용하고, 이 제공자는 ChatGPT 로그인이나 OpenAI API 키를 사용하지 않아요. ChatGPT 에이전트는 지금 이 제공자를 사용할 수 있어요. ChatGPT 계정을 사용하려면 Codex의 모델 제공자를 OpenAI로 다시 설정하세요.",
   "error.provider.signInExpired": "{provider} 로그인이 만료되었어요. 계속하려면 다시 로그인하세요.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude 폴더 {path}을(를) 사용할 수 없어서 Claude가 로그인을 갱신할 수 없습니다. 이 폴더가 있는 드라이브를 연결하거나, Claude가 새 폴더를 만들 수 있도록 링크 이름을 바꾼 다음 다시 시도하세요.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude 폴더 {path}에 쓸 수 없어서 Claude가 로그인을 갱신할 수 없습니다. 사용자 계정에 이 폴더의 쓰기 권한을 준 다음 메시지를 다시 보내세요.",
   "error.provider.cliActivateFailed": "OpenBot이 관리형 CLI를 활성화할 수 없었어요.",
   "error.provider.noMainlandChinaSignIn": "{provider}에는 중국 본토용 로그인이 없습니다.",
   "error.provider.cliNewVersionNotStarted": "새 버전이 시작되지 않았어요.",
@@ -361,6 +366,8 @@ export const messages = {
     "{provider}이(가) 몇 가지 단계를 실행한 뒤 답변 없이 턴을 끝냈어요. 같은 요청을 다시 보내기 전에 에이전트에게 무엇을 했는지 물어보세요.",
   "error.provider.stepsWithoutAnswer":
     "{provider}이(가) 몇 가지 단계를 실행했지만 답변하지 않았어요. 다시 시도하기 전에 에이전트에게 무엇을 했는지 물어보세요.",
+  "error.provider.routineNoReport":
+    "{provider}이(가) 몇 가지 단계를 실행했지만 보고서를 보내지 않았어요. 루틴을 다시 실행하기 전에 이 실행을 열어 에이전트가 무엇을 했는지 확인하세요.",
   "error.provider.acpRefusedNoReason": "{provider}이(가) 답변 없이 멈췄어요. 메시지를 다시 보내 주세요.",
   "error.provider.channelNoAnswer":
     "{provider}이(가) 답변 없이 턴을 끝냈어요. 채널에서 '계속'을 눌러 작업을 다시 실행하거나, '다시 배정'을 눌러 다른 멤버에게 넘겨 주세요.",
@@ -499,6 +506,8 @@ export const messages = {
   "error.provider.usageLimitReached": "계정이 사용 한도에 도달했어요.",
   "error.provider.claudeContextFull":
     "이 채팅이 Claude가 처리하기에 너무 길어졌어요. OpenBot이 채팅 기록으로 새 Claude Code 세션을 시작했어요. 다시 시도해 주세요.",
+  "error.provider.claudeCompactionStopped":
+    "Claude가 이 채팅을 계속 압축했지만 여전히 너무 가득 차 있었어요. 다음 메시지는 여기에서 새 Claude 세션을 시작해요. 에이전트가 세부 정보를 잊을 수 있으니 중요한 내용은 다시 알려 주세요. 다시 발생하고 모델이 지원한다면 서버 설정 → 제공자의 “채팅 압축 크기”에서 더 큰 크기를 선택하세요.",
   "error.provider.codexContextFull":
     "이 채팅이 {provider}에 비해 너무 길어졌습니다. OpenBot이 최근 채팅 기록으로 새 {provider} 세션을 시작했습니다. 메시지를 다시 보내세요. 이 메시지가 다시 표시되면 에이전트 설정을 열고 새 채팅을 시작하세요.",
   "error.provider.codexContextRestarted":
@@ -575,6 +584,8 @@ export const messages = {
     "OpenCode가 원인을 알리지 않고 요청을 거부했어요. 긴 채팅이나 모델 변경 후에 발생할 수 있어요. OpenBot이 채팅 기록으로 새 OpenCode 세션을 시작했어요. 다시 시도해 주세요. 오류가 계속되면 다른 모델이나 낮은 강도를 선택하세요.",
   "error.provider.opencodeInputRefused":
     "모델이 원인을 알리지 않고 이 채팅의 내용을 거부했어요. PDF나 이미지 같은 채팅 속 파일 때문일 수 있어요. OpenBot이 채팅 기록으로 새 OpenCode 세션을 시작했어요. 파일 없이 메시지를 다시 보내거나 다른 모델을 선택하세요.",
+  "error.provider.opencodeImageRequestCancelled":
+    "모델 제공업체가 원인을 알리지 않고 이미지가 포함된 요청을 중단했어요. OpenBot이 이미지 없이 이 채팅을 이어 가요. 이미지 없이 메시지를 다시 보내거나 이미지를 읽을 수 있는 모델을 선택하세요.",
   "error.provider.opencodeCompactionFailed":
     "모델이 이 긴 채팅을 요약하지 못해 컨텍스트 창에 공간을 만들지 못했어요. OpenBot이 채팅 기록으로 새 OpenCode 세션을 시작했어요. 다시 시도해 주세요. 오류가 계속되면 더 강력한 모델을 선택하세요.",
   "error.provider.museMcpStartupFault":
@@ -699,6 +710,10 @@ export const messages = {
   "error.provider.accountAlreadyAdded": "이 {provider} 계정은 이미 연결되어 있어요.",
   "error.provider.accountAlreadyAddedFromBrowser":
     "Google이 이미 연결된 {provider} 계정으로 로그인했어요. Google은 웹 브라우저에 로그인된 계정을 사용해요. 다른 계정을 추가하려면 코드로 계정 추가를 선택한 다음 Google 페이지에서 계정을 선택하세요.",
+  "error.provider.accountNeedsSignIn":
+    "이 {provider} 계정은 이미 목록에 있지만({account}) 다시 로그인해야 해요. 서버 설정 → 제공자에서 이 계정의 다시 로그인을 선택하세요.",
+  "error.provider.accountNeedsSignInFromBrowser":
+    "Google이 이미 목록에 있는 {provider} 계정({account})으로 로그인했지만, 이 계정은 다시 로그인해야 해요. 이 계정의 다시 로그인을 선택하세요. 다른 계정을 추가하려면 코드로 계정 추가를 선택한 다음 Google 페이지에서 계정을 선택하세요.",
   "error.provider.accountDefault": "첫 번째 {provider} 계정은 제거할 수 없어요.",
   "error.provider.accountUsesKey":
     "이 {provider} 계정은 저장된 API 키를 사용하므로 로그인이 없어요. 키는 서버 설정 → 제공자에서 변경하세요.",

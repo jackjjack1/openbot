@@ -180,10 +180,12 @@ function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string)
   };
   const late = () => lateStart(props.run);
   const failure = () => (props.run.status === "failed" && props.run.error ? text.sourceText(props.run.error) : null);
+  const nothingNew = () => props.run.status === "succeeded" && props.run.quiet === true;
   const reasonId = createUniqueId();
+  const nothingNewId = createUniqueId();
   const content = (
     <>
-      <Show when={late() || failure()} fallback={<span>{label()}</span>}>
+      <Show when={late() || failure() || nothingNew()} fallback={<span>{label()}</span>}>
         <span class="agent-routine-run-text">
           <span>{label()}</span>
           <Show when={late()}>
@@ -199,6 +201,11 @@ function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string)
                 {reason()}
               </span>
             )}
+          </Show>
+          <Show when={nothingNew()}>
+            <span id={nothingNewId} class="agent-routine-run-note">
+              {t("routine.history.nothingNew")}
+            </span>
           </Show>
         </span>
       </Show>
@@ -216,7 +223,7 @@ function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string)
           type="button"
           class="agent-routine-run-row agent-routine-run-link"
           aria-label={t("routine.history.openRun", { run: label() })}
-          aria-describedby={failure() ? reasonId : undefined}
+          aria-describedby={failure() ? reasonId : nothingNew() ? nothingNewId : undefined}
           data-cuelume-tap="navigate"
           onClick={() => props.onOpenRun?.(messageId())}
         >

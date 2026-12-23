@@ -160,6 +160,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     waitedUsageLimits,
     setWaitedUsageLimits,
     failedModels,
+    agentFailedModels,
     queues,
   } = useTurns();
 
@@ -415,7 +416,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   const usageLimited = (choice: AgentModelChoice) =>
     usageLimitedModels().some((limited) => sameAgentModelChoice(limited, choice));
   const providerFailed = (choice: AgentModelChoice) =>
-    failedModels().some((failed) => sameAgentModelChoice(failed, choice));
+    failedModels().some((failed) => sameAgentModelChoice(failed, choice)) ||
+    agentFailedModels().some((failed) => failed.agentId === activeAgent()?.id && sameAgentModelChoice(failed, choice));
 
   const isOwnSender = (senderId: string) => {
     const state = auth.centralAuth();

@@ -76,6 +76,7 @@ export const messages = {
   "app.rail.providers": "Anbieter",
   "app.rail.crm": "CRM",
   "app.rail.email": "E-Mail",
+  "app.rail.emailNotice": "E-Mail. Neue Nachricht",
   "app.rail.dashboard": "Dashboard",
   "app.rail.marketplace": "Marktplatz",
   "app.rail.settings": "Einstellungen",

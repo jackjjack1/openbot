@@ -4,7 +4,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { SETUP_HISTORY_LIMIT, type SetupHistoryProvider, type SetupHistorySummary } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isString, isValueArray } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
-import { antigravityGeminiHome } from "../backend/acp-flavor-antigravity";
+import { antigravityGeminiHome } from "../backend/antigravity-app-data";
 import { claudeUserConfigDirectory } from "../backend/claude-user-config";
 import { isMissingFileError } from "../backend/file-errors";
 import { codexHomeDirectory } from "../backend/process-confinement";

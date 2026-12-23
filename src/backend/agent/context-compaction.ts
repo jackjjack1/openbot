@@ -417,6 +417,16 @@ export class ContextCompaction {
     this.#reported(threadId, afterTokens === null ? report : { ...report, afterTokens });
   }
 
+  clearRunningCompaction(threadId: string): void {
+    const display = this.#display.get(threadId);
+    if (display?.compaction?.status !== "running") return;
+    display.compaction = null;
+    this.#triggers.delete(threadId);
+    this.#usageWhileCompacting.delete(threadId);
+    this.#estimating.delete(threadId);
+    this.#emitChanged();
+  }
+
   abandonCompaction(threadId: string): void {
     if (this.#display.get(threadId)?.compaction?.status === "running") this.observeCompaction(threadId, "failed");
   }

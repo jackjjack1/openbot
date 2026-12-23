@@ -1,3 +1,4 @@
+import { activeDashboardPageId } from "@openbot/contracts/dashboard-page-document";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   applyDashboardChange,
@@ -9,7 +10,6 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { DashboardView } from "@openbot/ui/features/dashboard/DashboardView";
-import { activeDashboardPageId } from "@openbot/ui/features/dashboard/dashboard-pages";
 import { currentText } from "@openbot/ui/text";
 import { createSignal, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";

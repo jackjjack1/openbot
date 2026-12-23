@@ -27,6 +27,7 @@ export interface WorkflowNodeResult {
   value: string;
   failed?: boolean;
   branch?: string;
+  inputShortened?: boolean;
 }
 
 export interface WorkflowNodePending {
@@ -96,7 +97,10 @@ export function indexRunView(view: WorkflowRunView, focusRunId?: string): Readon
 function resultOf(step: WorkflowStep, run: number | undefined): WorkflowNodeResult | undefined {
   const at = step.endedAt ?? step.startedAt;
   if (!at) return undefined;
-  const base = run === undefined ? { id: step.id, at } : { id: step.id, run, at };
+  const base = {
+    ...(run === undefined ? { id: step.id, at } : { id: step.id, run, at }),
+    ...(step.inputShortened ? { inputShortened: true } : {}),
+  };
   if (step.status === "done" && step.output !== null)
     return step.branch ? { ...base, value: step.output, branch: step.branch } : { ...base, value: step.output };
   if (step.status === "failed") return { ...base, value: step.error ?? "", failed: true };
@@ -116,7 +120,8 @@ export const sameWorkflowStep = (left: WorkflowStep, right: WorkflowStep): boole
   left.error === right.error &&
   left.startedAt === right.startedAt &&
   left.endedAt === right.endedAt &&
-  left.waiting === right.waiting;
+  left.waiting === right.waiting &&
+  left.inputShortened === right.inputShortened;
 
 const sameResult = (left: WorkflowNodeResult, right: WorkflowNodeResult | undefined): boolean =>
   left.id === right?.id &&
@@ -124,7 +129,8 @@ const sameResult = (left: WorkflowNodeResult, right: WorkflowNodeResult | undefi
   left.at === right.at &&
   left.value === right.value &&
   left.failed === right.failed &&
-  left.branch === right.branch;
+  left.branch === right.branch &&
+  left.inputShortened === right.inputShortened;
 
 const samePending = (left: WorkflowNodePending, right: WorkflowNodePending | undefined): boolean =>
   left.id === right?.id && left.at === right.at;

@@ -27,7 +27,7 @@ import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
-import { currentText, type MobileText, useText } from "@/shared/lib/text";
+import { currentText, type MobileText, systemNamesText, useText } from "@/shared/lib/text";
 import { Check, LayoutGrid, MessageCircle, RefreshCw, Trash2 } from "@/shared/ui/icons";
 import { CUSTOM_WIDGET_SIZES, CustomWidgetPreview, customWidgetPreviewSize } from "../components/custom-widget-preview";
 import { openCustomWidgetChat } from "../model/custom-widget-templates";
@@ -356,7 +356,11 @@ export function CustomWidgetScreen() {
       <SettingsSection title={t("mobile.widget.custom.settings.howTitle")}>
         <SettingsRow>
           <Typography.Paragraph type="body-sm">
-            {isAndroid ? t("mobile.widget.custom.settings.howAndroid") : t("mobile.widget.custom.settings.howIos")}
+            {isAndroid
+              ? t("mobile.widget.custom.settings.howAndroid")
+              : t("mobile.widget.custom.settings.howIos", {
+                  widget: systemNamesText().t("mobile.widget.gallery.custom"),
+                })}
           </Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>

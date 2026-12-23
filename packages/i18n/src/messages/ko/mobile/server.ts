@@ -343,12 +343,12 @@ export const messages = {
   "mobile.server.threads.stop": "스레드 중지",
   "mobile.server.threads.close": "보관",
   "mobile.server.threads.reopen": "복원",
-  "mobile.server.threads.closedNote": "이 스레드는 보관되었어요. 메시지를 보내려면 복원하세요.",
   "mobile.server.threads.queued": "이 스레드에서 대기 중인 메시지",
   "mobile.server.threads.failedTitle": "스레드가 실패했어요",
   "mobile.server.threads.failedBody": "제공자가 이유를 알려주지 않았어요. 메시지를 보내 다시 시도해 주세요.",
   "mobile.server.threads.messagePlaceholder": "스레드에 메시지",
   "mobile.server.threads.continuePlaceholder": "스레드 계속하기",
+  "mobile.server.threads.restorePlaceholder": "메시지를 보내면 이 스레드가 복원돼요",
   "mobile.server.threads.notFound": "이 스레드는 더 이상 서버에 없어요.",
   "mobile.server.threads.error.start": "스레드를 시작할 수 없어요.",
   "mobile.server.threads.error.send": "스레드에 메시지를 보낼 수 없어요.",
@@ -1144,6 +1144,8 @@ export const messages = {
     "다른 연결이 진행 중이에요. 끝날 때까지 기다린 다음 다시 시도해 주세요.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "OpenBot이 WhatsApp에 연결할 수 없어요. 인터넷 연결을 확인하세요.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "WhatsApp이 OpenBot의 연결을 받아들이지 않았어요. 몇 분 기다린 다음 다시 시도해 주세요.",
   "mobile.server.connectors.whatsapp.tryAgain": "다시 시도",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "이 새 에이전트가 {number} 및 이후에 연결하는 모든 번호에서 OpenBot에게 오는 메시지에 답해요.",
@@ -1301,6 +1303,7 @@ export const messages = {
   "mobile.server.providers.addAccountWithCode": "코드로 계정 추가",
   "mobile.server.providers.addAccountWithKey": "API 키로 계정 추가",
   "mobile.server.providers.accountFailedTitle": "계정을 변경할 수 없어요",
+  "mobile.server.providers.accountSignInAgain": "다시 로그인",
   "mobile.server.providers.accountSignInWithCode": "코드로 로그인",
   "mobile.server.providers.accountsKeyHint":
     "에이전트마다 계정 하나를 사용해요. 에이전트 설정에서 선택하세요. 새 계정에는 해당 계정의 API 키가 필요해요.",
@@ -2008,6 +2011,9 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "대시보드 카드 “{title}”(ID {id})을 최신 데이터로 업데이트해 주세요.",
   "mobile.server.dashboard.changeFailed": "대시보드 변경 사항이 저장되지 않았습니다.",
   "mobile.server.dashboard.tryAgain": "다시 시도하세요.",
+  "mobile.server.dashboard.dataTable": "데이터 표",
+  "mobile.server.dashboard.pageStatic": "이 서버에서 원격 콘텐츠가 꺼져 있어 스크립트와 원격 콘텐츠 없이 표시합니다.",
+  "mobile.server.dashboard.quote": "인용",
   "mobile.server.providers.updateAllFailedTitle": "일부 업데이트가 시작되지 않았어요",
   "mobile.server.route.googleApps": "Google 앱",
   "mobile.server.googleApps.unsupported":

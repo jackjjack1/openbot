@@ -117,6 +117,8 @@ interface AccountLogin {
   organization: string | null;
 }
 
+type LoginHolder = "connected" | StoredProviderAccount;
+
 interface AccountState {
   state: ProviderAccountState;
   email: string | null;
@@ -1066,20 +1068,13 @@ export class ProviderAccounts {
         Effect.gen({ self: this }, function* () {
           const email = signedIn.email ?? null;
           const organization = signedIn.organization ?? null;
-          if (
-            afterSignIn &&
-            email &&
-            this.#loginTaken(provider, account.id, { email, organization }, yield* this.#ownLogin(provider))
-          ) {
+          const holder =
+            afterSignIn && email
+              ? this.#loginHolder(provider, account.id, { email, organization }, yield* this.#ownLogin(provider))
+              : null;
+          if (holder) {
             this.#forgetUsage(account.id);
-            return yield* accountFailure(
-              sourceText(
-                addedFromBrowserAccount
-                  ? "error.provider.accountAlreadyAddedFromBrowser"
-                  : "error.provider.accountAlreadyAdded",
-                { provider: providerLabel(provider) },
-              ),
-            );
+            return yield* accountFailure(this.#loginTakenText(provider, holder, addedFromBrowserAccount));
           }
           const keySignIn = homeSupport(provider)?.keySignIn;
           const usesApiKey = ownKey !== null || signedIn.type === keySignIn?.accountType;
@@ -1389,11 +1384,44 @@ export class ProviderAccounts {
     return readOwnEmail().pipe(Effect.map((email) => (email ? { email, organization: null } : login)));
   }
 
-  #loginTaken(provider: AgentProviderId, accountId: string, login: AccountLogin, own: AccountLogin | null): boolean {
+  #loginHolder(
+    provider: AgentProviderId,
+    accountId: string,
+    login: AccountLogin,
+    own: AccountLogin | null,
+  ): LoginHolder | null {
     const same = (other: AccountLogin | null | undefined) =>
       other?.email?.toLowerCase() === login.email?.toLowerCase() && other?.organization === login.organization;
-    if (same(own)) return true;
-    return this.#store.list(provider).some((other) => other.id !== accountId && same(this.#states.get(other.id)));
+    if (same(own)) return "connected";
+    const holders = this.#store
+      .list(provider)
+      .filter((other) => other.id !== accountId && same(this.#states.get(other.id)));
+    if (holders.some((holder) => !this.#offersSignInAgain(holder))) return "connected";
+    return same(this.#states.get(accountId)) ? null : (holders[0] ?? null);
+  }
+
+  #offersSignInAgain(account: StoredProviderAccount): boolean {
+    const state = this.#states.get(account.id)?.state;
+    return (state === "signed-out" || state === "error") && !this.#usesKey(account);
+  }
+
+  #loginTakenText(provider: AgentProviderId, holder: LoginHolder, fromBrowser: boolean): string {
+    const name = providerLabel(provider);
+    if (holder === "connected")
+      return sourceText(
+        fromBrowser ? "error.provider.accountAlreadyAddedFromBrowser" : "error.provider.accountAlreadyAdded",
+        { provider: name },
+      );
+    return sourceText(
+      fromBrowser ? "error.provider.accountNeedsSignInFromBrowser" : "error.provider.accountNeedsSignIn",
+      { provider: name, account: this.#nameInList(holder) },
+    );
+  }
+
+  #nameInList(account: StoredProviderAccount): string {
+    if (account.label && this.#host.redact(account.label) === account.label) return account.label;
+    const rows = this.rows(account.provider, null, null) ?? [];
+    return `#${rows.findIndex((row) => row.id === account.id) + 1}`;
   }
 
   #interrupt(accountId: string): Effect.Effect<void> {

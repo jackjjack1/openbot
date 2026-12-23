@@ -5,6 +5,18 @@ export function isStreamingReply(message: ChatMessage): boolean {
   return message.kind === "message" && message.author === "agent" && message.streaming;
 }
 
+function isShortenedReply(message: ChatMessage): boolean {
+  return message.kind === "message" && message.shortened === true;
+}
+
+export function isReplyInProgress(message: ChatMessage): boolean {
+  return isStreamingReply(message) && !isShortenedReply(message);
+}
+
+export function savedChatWorks(messages: readonly ChatMessage[], activeTurnId: string | null): boolean {
+  return messages.some(isReplyInProgress) || (activeTurnId !== null && !messages.some(isShortenedReply));
+}
+
 export function replyWordDelay(word: string): number {
   if (/[.!?…]["'”’)]*\s*$/u.test(word)) return 180;
   if (/[,;:]["'”’)]*\s*$/u.test(word)) return 100;
@@ -40,6 +52,7 @@ function isWholeWord(token: Token): boolean {
     token.type === "skillMention" ||
     token.type === "tabMention" ||
     token.type === "code" ||
+    token.type === "chatPage" ||
     token.type === "inlineMath" ||
     token.type === "blockMath"
   );

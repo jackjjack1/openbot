@@ -96,6 +96,11 @@ export function PanelResizer(props: PanelResizerProps) {
   let dragStartValue = 0;
   let dragSide: "left" | "right" | "bottom" = "left";
   const fromDelta = (delta: number) => dragStartValue + (dragSide === "left" ? delta : -delta);
+  const keepsPreferredValue = (value: number, shown: number) =>
+    props.onParentResize !== undefined && resolve(value).value === shown;
+  const moveTo = (value: number) => {
+    if (!keepsPreferredValue(value, props.value)) resize(value);
+  };
   const drag = createPointerDrag({
     axis: vertical ? "y" : "x",
     rootClass: "panel-resizing",
@@ -103,8 +108,12 @@ export function PanelResizer(props: PanelResizerProps) {
       dragStartValue = displayedValue();
       dragSide = panelSide();
     },
-    onMove: (delta) => resize(fromDelta(delta)),
-    onEnd: (delta) => commit(fromDelta(delta)),
+    onMove: (delta) => moveTo(fromDelta(delta)),
+    onEnd: (delta) => {
+      const value = fromDelta(delta);
+      if (keepsPreferredValue(value, dragStartValue)) moveTo(value);
+      else commit(value);
+    },
   });
 
   const handleKeyDown = (event: KeyboardEvent) => {

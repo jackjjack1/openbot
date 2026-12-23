@@ -13,8 +13,9 @@ import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentStore } from "../agent-store";
 import type { AgentThreadRecord, ThreadListPosition } from "../agent-threads/agent-thread-store";
-import { HistoryReferenceUnavailable } from "../database/agent-history-queries";
+import { HistoryReferenceUnavailable, type TurnProgressNote } from "../database/agent-history-queries";
 import type { ProviderSession } from "../database/provider-sessions";
+import { capturedNote } from "./handoff-tool-steps";
 import { openBotToolResult } from "./routine-tools";
 import { type ToolOperationFailed, toolStep } from "./tool-operation";
 
@@ -43,16 +44,41 @@ function toolStatus(step: ConversationTraceStep): "failed" | "unfinished" | "com
   return step.failed ? "failed" : step.endedAt === null ? "unfinished" : "completed";
 }
 
-function traceSteps(trace: ConversationTurnTrace): string | null {
-  const steps = trace.steps.flatMap((step) => {
+const STEPS_START = "[work steps]";
+const STEPS_END = "[end work steps]";
+
+function fullNote(note: TurnProgressNote): string {
+  return `note: ${note.text.trim()}`;
+}
+
+function traceSteps(trace: ConversationTurnTrace | null, notes: readonly TurnProgressNote[]): string | null {
+  const unplaced = new Map(notes.map((note) => [note.id, fullNote(note)]));
+  const steps = (trace?.steps ?? []).flatMap((step) => {
+    const note = unplaced.get(step.id);
+    if (note !== undefined) {
+      unplaced.delete(step.id);
+      return [note];
+    }
     if (step.kind !== "tool") return [];
     const label = [step.toolName, step.text].filter(Boolean).join(" ");
     const name = step.command ? `$ ${step.command}` : `tool ${label || "step"}`;
     return [[`${name} (${toolStatus(step)})`, ...(step.error ? [step.error] : [])].join("\n")];
   });
-  if (!steps.length) return null;
-  const cut = trace.steps.length >= CONVERSATION_TRACE_STEP_LIMIT ? ["(later steps left out)"] : [];
-  return ["[work steps]", ...steps, ...cut, "[end work steps]"].join("\n");
+  if (!steps.length && !unplaced.size) return null;
+  const cut =
+    steps.length && (trace?.steps.length ?? 0) >= CONVERSATION_TRACE_STEP_LIMIT ? ["(later steps left out)"] : [];
+  return [STEPS_START, ...steps, ...cut, ...unplaced.values(), STEPS_END].join("\n");
+}
+
+function capturedStepsWithNotes(captured: string, notes: readonly TurnProgressNote[]): string {
+  let steps = captured;
+  const missing: string[] = [];
+  for (const note of notes) {
+    const line = `\n${capturedNote(note.text)}\n`;
+    if (steps.includes(line)) steps = steps.replace(line, () => `\n${fullNote(note)}\n`);
+    else missing.push(fullNote(note));
+  }
+  return missing.length ? steps.replace(STEPS_START, () => [STEPS_START, ...missing].join("\n")) : steps;
 }
 
 const id = z.string().min(1).max(512);
@@ -169,6 +195,8 @@ const searchSchema = z
         "A cursor continues the call that gave it. Send a history_search cursor with the same query, a chat list cursor with no query, and a history_read cursor to history_read as before.",
     },
   );
+const PROGRESS_NOTE_HINT =
+  "A progress note from inside the turn, not its answer. history_read lists leave it out; read it by messageId.";
 const READ_CURSOR_HINT = "Send nextCursor to history_read as before for older messages.";
 const readSchema = z
   .strictObject(readShape, {
@@ -243,13 +271,13 @@ export const HISTORY_TOOL_DEFINITIONS = [
   {
     name: "history_search",
     description:
-      'No query: list chats, newest first (main chat is taskId "main"). Query: newest match per chat first, or one by taskId. after: 24h, 7d or a date. history_read gives more.',
+      'No query: list chats, newest first (main chat: taskId "main"). Query: newest match per chat first, progress notes too, or one by taskId. after: 24h, 7d or a date. history_read gives more.',
     shape: searchShape,
   },
   {
     name: "history_read",
     description:
-      "Read this chat, or one by taskId. Read a messageId with offset for large text; for older messages, before is nextCursor or a messageId. Optional captured work steps contain no raw reasoning; continue them with workStepsOffset from nextWorkStepsOffset. Channels use channel_history.",
+      "Read this chat, or one by taskId. messageId with offset reads large text; for older ones, before is nextCursor or a messageId. Work steps hold progress notes, not raw reasoning; continue with workStepsOffset from nextWorkStepsOffset. Channels use channel_history.",
     shape: readShape,
   },
 ];
@@ -323,6 +351,7 @@ interface HistoryEntry {
   matchedTools?: string[];
   page?: string;
   quiet?: string;
+  progress?: string;
 }
 
 export class HistoryTools {
@@ -534,7 +563,9 @@ export class HistoryTools {
     if (cursor && (cursor.threadId !== threadId || cursor.query !== (query ?? null)))
       throw new Error(sourceText("error.agent.historyUnavailable"));
     const scanLimit = search ? SEARCH_SCAN_ROWS : limit;
+    const progressNotes = Boolean(search || read?.messageId);
     const selection = {
+      progressNotes,
       outgoing: true,
       notices: true,
       acrossResets: true,
@@ -575,17 +606,33 @@ export class HistoryTools {
     const maximum = search ? 8000 : 16000;
     const sessions = read?.includeWorkSteps ? store.database.listProviderSessions(threadId) : [];
     const captures = new Map<string, Map<string, string> | null>();
-    const traces = new Map<string, string | null>();
-    let more = page.messages.length > scanLimit;
-    for (const row of page.messages.slice(0, scanLimit)) {
+    const turnSteps = new Map<string, string | null>();
+    if (page.notesCutAt !== null) result.nextCursor = nextCursor(page.notesCutAt);
+    let turnKey: string | null = null;
+    let turnIsRecent = false;
+    const older = page.messages.filter((row) => !row.progressNote).length > scanLimit;
+    let more = older || page.notesCutAt !== null;
+    for (const row of older ? page.messages.slice(0, -1) : page.messages) {
       if (result.messages.length === limit) {
         more = true;
         break;
       }
       const message = row.message;
-      if (after !== null && message.createdAt < after) {
-        more = false;
-        break;
+      if (after !== null) {
+        const key = message.turnId ?? message.id;
+        if (turnKey !== key) {
+          if (turnKey !== null && !turnIsRecent) {
+            more = false;
+            break;
+          }
+          turnKey = key;
+          turnIsRecent = false;
+        }
+        if (message.createdAt < after) {
+          result.nextCursor = nextCursor(message.id);
+          continue;
+        }
+        turnIsRecent = true;
       }
       const visual = chatVisualReply(message);
       const pageText = visual && read?.messageId ? yield* this.#options.pageText(visual.attachment.id) : null;
@@ -639,18 +686,24 @@ export class HistoryTools {
             }
           : {}),
       };
+      if (row.progressNote) entry.progress = PROGRESS_NOTE_HINT;
       if (read?.includeWorkSteps) {
         const session = sessions.find((candidate) => candidate.id === row.providerSessionId);
         if (session && !captures.has(session.id)) captures.set(session.id, yield* this.#options.capturedSteps(session));
         const turnId = isNoAnswerNotice(message) ? undefined : message.turnId;
-        let steps = session && turnId ? captures.get(session.id)?.get(turnId) : undefined;
-        if (!steps && turnId) {
-          if (!traces.has(turnId)) {
-            const trace = yield* toolStep(() => store.database.readTurnTrace(threadId, turnId));
-            traces.set(turnId, trace ? traceSteps(trace) : null);
-          }
-          steps = traces.get(turnId) ?? undefined;
+        if (turnId && !turnSteps.has(turnId)) {
+          const captured = session ? captures.get(session.id)?.get(turnId) : undefined;
+          const steps = yield* toolStep(() => {
+            const notes = store.database
+              .readTurnProgressNotes(threadId, turnId)
+              .map((note) => ({ id: note.id, text: redact(note.text) }));
+            return captured
+              ? capturedStepsWithNotes(redact(captured), notes)
+              : traceSteps(store.database.readTurnTrace(threadId, turnId), notes);
+          });
+          turnSteps.set(turnId, steps);
         }
+        const steps = turnId ? turnSteps.get(turnId) : undefined;
         const stepText = redact(steps ?? "Captured work steps are unavailable.");
         const stepOffset = read.workStepsOffset ?? 0;
         if (stepOffset > stepText.length) throw new Error(sourceText("error.agent.historyUnavailable"));
@@ -692,6 +745,7 @@ export class HistoryTools {
       const checked = yield* toolStep(() =>
         store.database.readAgentHistory(agentId, threadId, {
           messageId: entry.messageId,
+          progressNotes,
           outgoing: true,
           notices: true,
           acrossResets: true,

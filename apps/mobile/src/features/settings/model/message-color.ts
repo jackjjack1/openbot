@@ -113,5 +113,11 @@ export function tintedMessageColor(color: string, surface: string, dark: boolean
   return mixColor(surface, color, TINT_SHARE[dark ? "dark" : "light"]) ?? color;
 }
 
+const REPLY_TINT_SHARE = { light: 0.22, dark: 0.3 } as const;
+
+export function tintedReplyColor(color: string, surface: string, dark: boolean): string | null {
+  return mixColor(surface, color, REPLY_TINT_SHARE[dark ? "dark" : "light"]);
+}
+
 export const PLAIN_BUBBLE_SHARE = 0.6;
 export const MEMBER_BUBBLE_SHARE = 0x38 / 0xff;

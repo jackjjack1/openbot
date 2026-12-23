@@ -18,7 +18,7 @@ import type { AgentClient } from "../agent-client";
 import { extractJsonObject } from "../structured-output";
 import type { UserBrowsingLog, UserBrowsingStep } from "../user-browsing-log";
 import type { AgentMemories } from "./agent-memories";
-import { backgroundModel, withBackgroundEffort } from "./background-model";
+import { backgroundModel, checkModel, withBackgroundEffort } from "./background-model";
 import { memoryChangesMessage } from "./memory-changes-message";
 import { conversationKey, type MemoryReviewCursors } from "./memory-review-cursors";
 import {
@@ -374,7 +374,9 @@ export class MemoryReview {
       if (!agent || options.stopping()) return;
       const memoryEnabled = agentOpenBotMemoryActive(agent);
       if (!memoryEnabled && !this.#skillLearningOn()) return yield* this.#saveCursor(conversation);
-      const model = backgroundModel(agent, yield* options.models(agent));
+      const models = yield* options.models(agent);
+      const model = checkModel(agent, models);
+      const skillModel = backgroundModel(agent, models);
       if (options.stopping()) return;
       if (!model) return yield* this.#saveCursor(conversation);
       if (!options.profileClients.hasSpare()) {
@@ -445,8 +447,8 @@ export class MemoryReview {
           : yield* Effect.try(() => options.memories.applyReview(agentId, base, operations, turnId));
       yield* this.#saveCursor(conversation);
       const learned =
-        suggestion && skillInput?.automatic
-          ? yield* this.#learn(agent, model, suggestion, excerpt, turnId, false)
+        suggestion && skillInput?.automatic && skillModel
+          ? yield* this.#learn(agent, skillModel, suggestion, excerpt, turnId, false)
           : null;
       const lines = [
         memoryChangesMessage(turnId, changes, options.redact),

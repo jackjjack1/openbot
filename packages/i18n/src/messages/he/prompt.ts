@@ -8,6 +8,7 @@ export const messages = {
   "prompt.question.answersSent": "התשובות נשלחו",
   "prompt.question.skipped": "דולג",
   "prompt.question.privateAnswer": "תשובה פרטית",
+  "prompt.question.copyUnsent": "העתקת התשובה שלא נשלחה",
   "prompt.question.next": "הבא",
   "prompt.question.cancel": "ביטול השאלות",
   "prompt.question.privatePlaceholder": "הזנת תשובה פרטית",

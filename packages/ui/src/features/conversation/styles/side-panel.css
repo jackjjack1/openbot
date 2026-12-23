@@ -425,7 +425,8 @@
 }
 
 .side-panel-maximized > .side-panel-header::before,
-.side-panel-maximized .right-panel-resizer {
+.side-panel-maximized .right-panel-resizer,
+.side-panel-fixed-width .right-panel-resizer {
   display: none;
 }
 

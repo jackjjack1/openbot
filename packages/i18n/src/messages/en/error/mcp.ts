@@ -7,6 +7,14 @@ export const messages = defineMessages("error.mcp", {
   "error.mcp.linkOwner": "Cannot link these servers. Check that both are published to the same owner account.",
   "error.mcp.linkCheckFailed": "OpenBot could not check the server accounts. Try again later.",
   "error.mcp.linkUnavailable": "This server cannot link with other servers. Publish it to your account first.",
+  "error.mcp.linkCallNotSent":
+    "The call did not run, because this server could not connect to the linked server. It is safe to try again. If this continues, check that the other server is online and that “Server links” still shows it as linked.",
+  "error.mcp.linkCallUnconfirmed":
+    "The answer of the linked server did not arrive. It is possible that the action is complete. Check its result first. If it did not run, repeat the call with the same requestId.",
+  "error.mcp.linkCallUnlinked":
+    "The call did not run, because the other server is no longer linked with this server. A person can turn on the link again in “Server links”.",
+  "error.mcp.linkDataTooLarge":
+    "The request or its answer is too large for a server link. Send or read less data in one call. If the call makes a change, check its result first.",
   "error.mcp.redirectByName": "This address is not reachable by name.",
   "error.mcp.redirectNotSignIn": "This address is not part of a sign-in.",
   "error.mcp.redirectRefused": "The sign-in was refused. Go back to OpenBot and try again.",

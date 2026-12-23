@@ -75,6 +75,7 @@ export const messages = {
   "app.rail.providers": "Penyedia",
   "app.rail.crm": "CRM",
   "app.rail.email": "Email",
+  "app.rail.emailNotice": "Email. Email baru",
   "app.rail.dashboard": "Dasbor",
   "app.rail.marketplace": "Marketplace",
   "app.rail.settings": "Pengaturan",

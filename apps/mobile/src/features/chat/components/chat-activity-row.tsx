@@ -76,17 +76,24 @@ export function ChatActivityRow({
   spec,
   foreground,
   muted,
+  setTouchedPress,
 }: {
   spec: ChatActivitySpec;
   foreground: ColorValue;
   muted: ColorValue;
+  setTouchedPress: ((press: (() => void) | null) => void) | undefined;
 }) {
   const { t } = useText();
   const reducedMotion = useReducedMotion();
   const [pressed, setPressed] = useState(false);
   const { onPress } = spec;
+  const press = () => {
+    if (!onPress) return;
+    void haptics.selection();
+    onPress();
+  };
   return (
-    <Animated.View entering={activityEntering} exiting={activityExiting}>
+    <Animated.View entering={activityEntering} exiting={activityExiting} onTouchStart={() => setTouchedPress?.(press)}>
       <Pressable
         accessible
         accessibilityLiveRegion="polite"
@@ -95,11 +102,7 @@ export function ChatActivityRow({
         accessibilityHint={onPress ? t("mobile.chat.thinking.openHint") : undefined}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
-        onPress={() => {
-          if (!onPress) return;
-          void haptics.selection();
-          onPress();
-        }}
+        onPress={press}
       >
         <Animated.View
           className="flex-row items-center gap-2 px-1 py-2"

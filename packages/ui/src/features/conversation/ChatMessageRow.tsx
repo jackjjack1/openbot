@@ -20,7 +20,7 @@ import { AgentAvatar } from "../agents/AgentAvatar";
 import type { AttachmentDownloads, AttachmentMediaSource } from "./AttachmentCards";
 import { chatBubbleColor, useBackdropBubbles } from "./BackdropBubbles";
 import type { ImageCopies } from "./ImageLightbox";
-import type { MessageImageFile } from "./MarkdownMessageText";
+import type { MessageImageFile, MessagePages } from "./MarkdownMessageText";
 import { conversationBubbleVariant, MessageBody } from "./MessageRendering";
 import { solidBubbleTakesDarkText } from "./own-bubble";
 
@@ -77,6 +77,7 @@ export interface ChatMessageRowProps {
   onDownloadImageFile?: ((file: MessageImageFile) => void) | undefined;
   macWindowControls?: boolean | undefined;
   remoteContent?: boolean | undefined;
+  pages?: MessagePages | undefined;
 }
 
 function reactionKey({ actor, emoji }: ConversationReaction): string {
@@ -224,6 +225,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
       onDownloadImageFile={props.onDownloadImageFile}
       macWindowControls={props.macWindowControls}
       remoteContent={props.remoteContent}
+      pages={props.pages}
     />
   );
   const bubble = (content: JSX.Element): JSX.Element => (

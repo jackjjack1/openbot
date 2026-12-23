@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isString } from "@openbot/contracts/runtime-values";
 import {
   CLIENT_BROWSER_FAILURE_CODES,
+  type ClientBrowserAddedCommand,
   type ClientBrowserCommand,
   type ClientBrowserFailureCode,
   type ClientBrowserResult,
@@ -30,6 +31,7 @@ export class ClientBrowserFailed extends Schema.TaggedError<ClientBrowserFailed>
 export interface SharedChrome {
   chrome: string;
   tabs: ClientTab[];
+  commands: readonly ClientBrowserAddedCommand[];
 }
 
 export interface ClientBrowser {
@@ -57,7 +59,7 @@ export function isClientBrowserCall(tool: string, args: unknown): boolean {
 }
 
 const NOTE =
-  'chromeTabs are the open tabs of the person\'s own Chrome; the first is the tab that the person looks at now. They take snapshot, screenshot, navigate, click, type, press, scroll, wait_for, run_script and close_tab; open with browser: "chrome" opens one there. open, navigate and wait_for return a snapshot; use run_script for a known sequence of steps. The person approves each new site; a denied action is final.';
+  'chromeTabs are the open tabs of the person\'s own Chrome; the first is the tab that the person looks at now. They take snapshot, screenshot, navigate, click, type, select_option, press, scroll, wait_for, run_script and close_tab; open with browser: "chrome" opens one there. open, navigate and wait_for return a snapshot; use run_script for a known sequence of steps. The person approves each new site; a denied action is final.';
 
 export function withClientTabs(
   result: DynamicToolResult,
@@ -74,8 +76,11 @@ export function withClientTabs(
   return { ...result, contentItems: [...result.contentItems, { type: "inputText", text }] };
 }
 
-const TOOLS = "snapshot, screenshot, navigate, click, type, press, scroll, wait_for, run_script and close_tab";
+const TOOLS =
+  "snapshot, screenshot, navigate, click, type, select_option, press, scroll, wait_for, run_script and close_tab";
 const UNSUPPORTED = `On a Chrome tab, use only ${TOOLS}.`;
+const PERSON_CHOOSES_OPTION =
+  "The OpenBot extension in this Chrome is an older version that cannot choose an option of a dropdown. Do not type into the dropdown. Ask the person to choose the option in that tab, then go on.";
 const PERSON_TYPES_SECRETS =
   "On a Chrome tab, the person types passwords and other secrets. Ask the person to type it in that tab, then go on.";
 const NOT_SHARED =
@@ -135,7 +140,12 @@ function clientTarget(target: Target): ClientBrowserTarget | string {
   return target.kind === "css" ? { css: target.selector } : { text: target.text };
 }
 
-function clientCommand(tool: string, args: unknown, tabId: string): ClientBrowserCommand | string {
+function clientCommand(
+  tool: string,
+  args: unknown,
+  tabId: string,
+  runsSelect: () => boolean,
+): ClientBrowserCommand | string {
   if (tool === "submit_secret" || tool === "request_takeover") return PERSON_TYPES_SECRETS;
   let call: ReturnType<typeof parseBrowserToolCall>;
   try {
@@ -169,6 +179,11 @@ function clientCommand(tool: string, args: unknown, tabId: string): ClientBrowse
       if (isString(target)) return target;
       return { kind: "type", tabId, target, text: call.args.text, submit: call.args.submit ?? false };
     }
+    case "select_option": {
+      if (!runsSelect()) return PERSON_CHOOSES_OPTION;
+      const target = clientTarget(call.args.target);
+      return isString(target) ? target : { kind: "select", tabId, target, values: call.args.values };
+    }
     case "press":
       return call.args.target
         ? "On a Chrome tab, press takes no target."
@@ -199,9 +214,9 @@ function toolResult(memberId: string, chrome: string, result: ClientBrowserResul
 }
 
 const READS_PAGE = new Set(["open", "navigate", "wait_for"]);
-const ACTS_ON_PAGE = new Set(["click", "type", "press", "scroll"]);
+const ACTS_ON_PAGE = new Set(["click", "type", "select_option", "press", "scroll"]);
 const SCRIPT_UNSUPPORTED =
-  "On a Chrome tab, a script can use navigate, click, type, press, scroll, waitFor with text or a time, sleep and snapshot.";
+  "On a Chrome tab, a script can use navigate, click, type, selectOption, press, scroll, waitFor with text or a time, sleep and snapshot.";
 
 type ChromeCall = (command: ClientBrowserCommand) => Effect.Effect<ClientBrowserResult, ClientBrowserFailed>;
 
@@ -223,6 +238,7 @@ function stepOutcome(error: ClientBrowserFailed, explain: ExplainFailure): Brows
 const runChromeScript = Effect.fn("runChromeScript")(function* (
   call: ChromeCall,
   explain: ExplainFailure,
+  runsSelect: () => boolean,
   args: BrowserToolArguments<"run_script">,
   tabId: string,
   memberId: string,
@@ -242,7 +258,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
     },
     runStep: (step) => {
       const { action, ...fields } = step;
-      const command = clientCommand(action, { ...fields, tabId: args.tabId }, tabId);
+      const command = clientCommand(action, { ...fields, tabId: args.tabId }, tabId, runsSelect);
       if (isString(command))
         return Effect.succeed<BrowserStepOutcome>({
           status: "error",
@@ -305,6 +321,10 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
   const member = memberId;
   const call: ChromeCall = (next) => browser.call(member, chrome, agent, next);
   const explain: ExplainFailure = (error) => chromeFailureText(browser, member, chrome, error);
+  const runsSelect = () => {
+    const shared = browser.tabs(member)?.find((entry) => entry.chrome === chrome);
+    return !shared || shared.commands.includes("select");
+  };
   if (tool === "run_script") {
     let parsed: ReturnType<typeof parseBrowserToolCall>;
     try {
@@ -318,9 +338,9 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
       .tabs(member)
       ?.find((shared) => shared.chrome === chrome)
       ?.tabs.find((tab) => tab.id === tabId)?.url;
-    return yield* runChromeScript(call, explain, script, tabId, member, chrome, firstUrl);
+    return yield* runChromeScript(call, explain, runsSelect, script, tabId, member, chrome, firstUrl);
   }
-  const command = clientCommand(tool, args, tabId);
+  const command = clientCommand(tool, args, tabId, runsSelect);
   if (isString(command)) return failure(command);
   const reads =
     (READS_PAGE.has(tool) && !(command.kind === "wait_for" && "ms" in command)) ||

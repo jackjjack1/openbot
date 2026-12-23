@@ -209,6 +209,7 @@ const CONTINUED = {
   "QUIET-MIDDLE-THEN-FOLLOW-UP": [[{ type: "text", text: REPORT }], [{ type: "text", text: "NO_REPLY" }], [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: FOLLOW_UP }]],
   "NO-REPLY-THEN-EMPTY-THINKING-FOLLOW-UP": [[{ type: "text", text: "NO_REPLY" }], [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: FOLLOW_UP }]],
   "REPORT-THEN-ONLY-NO-REPLY": [[{ type: "text", text: QUIET_REPORT }], [{ type: "text", text: "NO_REPLY" }]],
+  "REPORT-THEN-ONLY-NO-UPDATE": [[{ type: "text", text: QUIET_REPORT }], [{ type: "text", text: "[[no-update]]" }]],
 };
 const toolResult = (message, toolUseId) => {
   const uuid = randomUUID();
@@ -703,12 +704,11 @@ try {
     shownReport,
     [REPORT],
   );
-  expect(
-    "an ended answer, then a message with only NO_REPLY",
-    await runCase("REPORT-THEN-ONLY-NO-REPLY"),
-    QUIET_REPORT,
-    [],
-  );
+  for (const [silent, name] of [
+    ["NO_REPLY", "REPORT-THEN-ONLY-NO-REPLY"],
+    ["[[no-update]]", "REPORT-THEN-ONLY-NO-UPDATE"],
+  ] as const)
+    expect(`an ended answer, then a message with only ${silent}`, await runCase(name), QUIET_REPORT, []);
   expect(
     "an answer that a Stop hook blocks, then the answer again",
     await runCase("BLOCKED-REPORT-THEN-ANSWER"),

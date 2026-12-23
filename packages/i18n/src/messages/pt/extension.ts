@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "Compartilhar abas do navegador",
   "extension.browser.shareTabsDescription":
     "Permite que agentes vejam títulos e endereços das abas abertas sem parâmetros de consulta e perguntem antes de usar uma aba.",
+  "extension.browser.action.select": "Escolher uma opção em {detail}",
   "extension.signIn.withApp": "Enviar para meus apps OpenBot",
   "extension.signIn.appDescription": "Enviamos um pedido de entrada ao OpenBot no seu computador e no seu celular.",
   "extension.signIn.email": "E-mail",

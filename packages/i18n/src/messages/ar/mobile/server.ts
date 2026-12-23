@@ -437,12 +437,12 @@ export const messages = {
   "mobile.server.threads.stop": "إيقاف السلسلة",
   "mobile.server.threads.close": "أرشفة",
   "mobile.server.threads.reopen": "استعادة",
-  "mobile.server.threads.closedNote": "هذه السلسلة مؤرشفة. استعدها لإرسال رسالة.",
   "mobile.server.threads.queued": "الرسائل المنتظرة في هذه السلسلة",
   "mobile.server.threads.failedTitle": "فشلت السلسلة",
   "mobile.server.threads.failedBody": "لم يقدّم المزوّد سببًا. أرسل رسالة لإعادة المحاولة.",
   "mobile.server.threads.messagePlaceholder": "راسل السلسلة",
   "mobile.server.threads.continuePlaceholder": "تابع السلسلة",
+  "mobile.server.threads.restorePlaceholder": "أرسل رسالة لاستعادة هذه السلسلة",
   "mobile.server.threads.notFound": "لم تعد هذه السلسلة على الخادم.",
   "mobile.server.threads.error.start": "تعذّر بدء السلسلة.",
   "mobile.server.threads.error.send": "تعذّر إرسال الرسالة إلى السلسلة.",
@@ -1502,6 +1502,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedBusy": "هناك عملية ربط أخرى قيد التنفيذ. انتظر حتى تنتهي، ثم أعد المحاولة.",
   "mobile.server.connectors.whatsapp.failedUnavailable":
     "لا يستطيع OpenBot الوصول إلى WhatsApp. تحقق من اتصال الإنترنت.",
+  "mobile.server.connectors.whatsapp.failedDeclined":
+    "لم يقبل WhatsApp الاتصال من OpenBot. انتظر بضع دقائق، ثم أعد المحاولة.",
   "mobile.server.connectors.whatsapp.tryAgain": "أعد المحاولة",
   "mobile.server.connectors.whatsapp.agentStepDescription":
     "يجيب هذا الوكيل الجديد عن الرسائل الموجّهة إلى OpenBot على {number} وعلى كل رقم تربطه لاحقًا.",
@@ -1675,7 +1677,7 @@ export const messages = {
   "mobile.server.providers.accountFailedTitle": "تعذّر تغيير الحساب",
   "mobile.server.providers.accountName": "الاسم",
   "mobile.server.providers.accountNameHint": "لك ولمسؤولي هذا الخادم فقط. اتركه فارغًا لعرض البريد الإلكتروني.",
-  "mobile.server.providers.accountSignInAgain": "تسجيل الدخول مجددًا",
+  "mobile.server.providers.accountSignInAgain": "تسجيل الدخول مرة أخرى",
   "mobile.server.providers.accountSignInWithCode": "تسجيل الدخول برمز",
   "mobile.server.providers.accountsKeyHint":
     "يستخدم كل وكيل حسابًا واحدًا. اختره في إعدادات الوكيل. يحتاج الحساب الجديد إلى مفتاح API خاص به.",
@@ -2717,6 +2719,9 @@ export const messages = {
   "mobile.server.dashboard.askUpdatePrompt": "حدّث بطاقة لوحة المعلومات «{title}» (المعرّف {id}) ببيانات حالية.",
   "mobile.server.dashboard.changeFailed": "لم يُحفظ تغيير لوحة المعلومات.",
   "mobile.server.dashboard.tryAgain": "حاول مرة أخرى.",
+  "mobile.server.dashboard.dataTable": "جدول بيانات",
+  "mobile.server.dashboard.pageStatic": "معروضة بدون نصوص برمجية ومحتوى بعيد لأن المحتوى البعيد متوقف على هذا الخادم.",
+  "mobile.server.dashboard.quote": "اقتباس",
   "mobile.server.providers.updateAllFailedTitle": "لم تبدأ بعض التحديثات",
   "mobile.server.route.googleApps": "تطبيقات Google",
   "mobile.server.googleApps.unsupported": "لا يستطيع هذا الخادم عرض استخدام تطبيقات Google. حدّث OpenBot على الخادم.",

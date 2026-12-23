@@ -225,6 +225,7 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
   const foreground = useCallForeground();
   const shown = useShownHere(request.key);
   const voice = useVoiceSettings((state) => state.gptLiveVoice);
+  const model = useVoiceSettings((state) => state.gptLiveModel);
   const { serverId, id: agentId } = request.target;
   const live = useGptLiveConversation({
     active: true,
@@ -235,6 +236,7 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
     endsOnBack: shown,
     agentId,
     voice,
+    model,
     serverId,
     startSession: (input) => workspace().startLiveVoice(input, serverId),
     stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, serverId),
