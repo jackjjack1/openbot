@@ -8,7 +8,12 @@ import { isMissingProviderSessionError } from "../src/backend/agent/thread-items
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { decodeAccountReadResult, decodeModelListResponse } from "../src/backend/protocol";
+import {
+  type AppServerNotification,
+  decodeAccountReadResult,
+  decodeModelListResponse,
+  getString,
+} from "../src/backend/protocol";
 import {
   NO_PROVIDER_CREDENTIALS,
   type ProviderClientContext,
@@ -46,6 +51,20 @@ const DRIVERS: readonly DriverCase[] = [
   },
 ];
 
+const GOAL_MARKER_REPLIES = [
+  {
+    chunks: ["Hello! How can I", " help you today?\n\n<!-", "- GOAL_COMPL", "ETE -->\n"],
+    streamed: "Hello! How can I help you today?\n\n",
+    reply: "Hello! How can I help you today?",
+  },
+  {
+    chunks: ["A goal ends with <!-- GOAL", "_COMPLETE --> and then", " stops."],
+    streamed: "A goal ends with <!-- GOAL_COMPLETE --> and then stops.",
+    reply: "A goal ends with <!-- GOAL_COMPLETE --> and then stops.",
+  },
+  { chunks: ["<!-- GOAL_CANCELLED -->"], streamed: "", reply: "<!-- GOAL_CANCELLED -->" },
+] as const;
+
 interface LogEntry {
   event: string;
   sessionId?: string;
@@ -64,6 +83,12 @@ interface DriverResult {
   resume: { restored: boolean; status: string | null };
   missingSession: boolean;
   signInRequired: boolean | string;
+  goalMarkers?: GoalMarkerReply[];
+}
+
+interface GoalMarkerReply {
+  streamed: string;
+  reply: string;
 }
 
 interface Report {
@@ -117,6 +142,23 @@ async function driverSetup(
   };
 }
 
+async function goalMarkerReplies(client: AgentClient, thread: string, model: string): Promise<GoalMarkerReply[]> {
+  const replies: GoalMarkerReply[] = [];
+  for (const { chunks, ...expected } of GOAL_MARKER_REPLIES) {
+    let streamed = "";
+    const onNotification = ({ method, params }: AppServerNotification) => {
+      if (method === "item/agentMessage/delta") streamed += getString(params, "delta") ?? "";
+    };
+    client.on("notification", onNotification);
+    const turn = await runTurn(client, thread, { model, text: `say chunks: ${JSON.stringify(chunks)}` });
+    client.off("notification", onNotification);
+    assert.equal(turn.error, null, "antigravity: a turn with a goal marker succeeds.");
+    assert.deepEqual({ streamed, reply: turn.reply }, expected);
+    replies.push({ streamed, reply: turn.reply });
+  }
+  return replies;
+}
+
 async function conform(driver: DriverCase): Promise<DriverResult> {
   const name = `${driver.provider}-agent`;
   const log = join(root, `${driver.provider}.jsonl`);
@@ -151,6 +193,8 @@ async function conform(driver: DriverCase): Promise<DriverResult> {
   assert.equal(switchedTurn.error, null, `${label}: the turn on the other model succeeds.`);
   assert.equal(switched.status, "completed", `${label}: the turn on the other model completes.`);
   assert.equal(switched.agentModel, "fake-beta", `${label}: the agent runs the selected model.`);
+
+  const goalMarkers = driver.provider === "antigravity" ? await goalMarkerReplies(client, thread, beta) : undefined;
 
   const waiting = runTurn(client, thread, { model: beta, text: "wait" });
   await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text?.trim() === "wait");
@@ -211,6 +255,7 @@ async function conform(driver: DriverCase): Promise<DriverResult> {
     resume,
     missingSession,
     signInRequired,
+    ...(goalMarkers ? { goalMarkers } : {}),
   };
 }
 

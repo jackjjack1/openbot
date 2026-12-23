@@ -7,6 +7,7 @@ import {
   serveFakeAcpAgent,
 } from "../acp-agent";
 
+const SAY_CHUNKS = "say chunks: ";
 const MODELS = [
   { modelId: "fake-alpha", name: "Fake Alpha" },
   { modelId: "fake-beta", name: "Fake Beta" },
@@ -169,7 +170,10 @@ serveFakeAcpAgent(
         waiting.set(sessionId, () => peer.reply(request, { stopReason: "cancelled" }));
         return;
       }
-      peer.say(sessionId, `ok ${models.get(sessionId) ?? ""}`);
+      const chunks: string[] = text.startsWith(SAY_CHUNKS)
+        ? JSON.parse(text.slice(SAY_CHUNKS.length))
+        : [`ok ${models.get(sessionId) ?? ""}`];
+      for (const chunk of chunks) peer.say(sessionId, chunk);
       peer.reply(request, { stopReason: "end_turn" });
     },
   },
