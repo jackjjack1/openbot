@@ -6,6 +6,7 @@ import type { AcpModel } from "./acp-configuration";
 const logger = createOpenBotLogger("provider-runtime");
 
 export const CLINE_RECOMMENDED_MODELS_URL = "https://api.cline.bot/api/v1/ai/cline/recommended-models";
+export const CLINE_CATALOG_URL = "https://api.cline.bot/api/v1/ai/cline/models";
 
 const FETCH_TIMEOUT_MS = 3_000;
 
@@ -21,6 +22,8 @@ const RecommendedModels = Schema.Struct({
 });
 
 type RecommendedModel = typeof RecommendedModel.Type;
+
+const CatalogModels = Schema.Struct({ data: Schema.Array(Schema.Struct({ id: Schema.String })) });
 
 const CLINE_FREE_MODEL_FALLBACKS = [
   { id: "cline-free/minimax-m3.1-flash", name: "Minimax M3.1 Flash" },
@@ -49,17 +52,7 @@ export function clineFreeModels(): () => Effect.Effect<AcpModel[]> {
   ];
   return Effect.fn("ClineFreeModels.read")(
     function* () {
-      const body = yield* Effect.tryPromise({
-        try: async (signal) => {
-          const response = await fetch(CLINE_RECOMMENDED_MODELS_URL, {
-            signal,
-            headers: { accept: "application/json" },
-          });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          return await response.json();
-        },
-        catch: (cause) => cause,
-      }).pipe(Effect.timeout(FETCH_TIMEOUT_MS));
+      const body = yield* readClineList(CLINE_RECOMMENDED_MODELS_URL);
       const { free, clinePass = [] } = yield* Schema.decodeUnknownEffect(RecommendedModels)(body);
       last = [
         ...clinePass.filter((entry) => isAgentModel(entry.id)).map(clinePassModel),
@@ -72,6 +65,35 @@ export function clineFreeModels(): () => Effect.Effect<AcpModel[]> {
       return Effect.succeed(last);
     }),
   );
+}
+
+export function clineRetiredFreeModels(): () => Effect.Effect<(id: string) => boolean> {
+  let served: ReadonlySet<string> = new Set();
+  const retired = (id: string) => served.size > 0 && id.endsWith(":free") && !served.has(id);
+  return Effect.fn("ClineRetiredFreeModels.read")(
+    function* () {
+      if ((process.env.CLINE_PROVIDER ?? "cline") !== "cline") return () => false;
+      const body = yield* readClineList(CLINE_CATALOG_URL);
+      const { data } = yield* Schema.decodeUnknownEffect(CatalogModels)(body);
+      if (data.length > 0) served = new Set(data.map((model) => model.id));
+      return retired;
+    },
+    Effect.catch((cause) => {
+      logger.warn("Cline's model catalog could not be read.", { error: String(cause) });
+      return Effect.succeed(retired);
+    }),
+  );
+}
+
+function readClineList(url: string) {
+  return Effect.tryPromise({
+    try: async (signal): Promise<unknown> => {
+      const response = await fetch(url, { signal, headers: { accept: "application/json" } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    },
+    catch: (cause) => cause,
+  }).pipe(Effect.timeout(FETCH_TIMEOUT_MS));
 }
 
 function freeModel(entry: RecommendedModel): AcpModel {

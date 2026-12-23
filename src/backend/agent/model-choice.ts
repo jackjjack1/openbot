@@ -27,7 +27,10 @@ export function startingModel(
   const listed = (id: AgentModelId) => models.find((model) => model.provider === provider && model.id === id);
   const chosen = preference.model !== null && provider === preference.provider ? listed(preference.model) : null;
   return (
-    chosen ?? listed(defaultProviderModel(provider)) ?? models.find((model) => model.provider === provider) ?? null
+    chosen ??
+    listed(defaultProviderModel(provider)) ??
+    models.find((model) => model.provider === provider && model.listing !== "kept") ??
+    null
   );
 }
 

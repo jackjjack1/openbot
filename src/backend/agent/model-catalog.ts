@@ -162,6 +162,7 @@ export class ModelCatalog {
         supportedReasoningEfforts: efforts.length ? efforts : (fallback?.supportedReasoningEfforts ?? ["medium"]),
         ...(server.reasoningEffortConfigurable === false ? { reasoningEffortConfigurable: false } : {}),
         ...(isOlderListing(server, serverModels) ? { listing: "older" as const } : {}),
+        ...(server.retired ? { listing: "kept" as const } : {}),
         ...(server.hearsAudio ? { hearsAudio: true } : {}),
         ...catalog.modelFields?.(server),
       });

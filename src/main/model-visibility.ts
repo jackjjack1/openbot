@@ -473,11 +473,15 @@ export class ModelVisibility {
     );
   }
 
+  #offeredModels(provider: AgentProviderRef): AgentModelOption[] {
+    return this.#options.listModels().filter((model) => model.provider === provider && model.listing !== "kept");
+  }
+
   readonly #settings = Effect.fn("ModelVisibility.settings")(function* (
     this: ModelVisibility,
     provider: AgentProviderRef,
   ) {
-    const models = this.#options.listModels().filter((model) => model.provider === provider);
+    const models = this.#offeredModels(provider);
     const hidden = this.#hidden.get(provider);
     const visibility: ProviderModelVisibility = {
       provider,
@@ -499,12 +503,7 @@ export class ModelVisibility {
           const requested = change.shown;
           if (requested === null) next.delete(change.provider);
           else {
-            const listed = new Set(
-              this.#options
-                .listModels()
-                .filter((model) => model.provider === change.provider)
-                .map((model) => model.id),
-            );
+            const listed = new Set(this.#offeredModels(change.provider).map((model) => model.id));
             const on = new Set(requested);
             const hidden = new Set([...(this.#hidden.get(change.provider) ?? [])].filter((id) => !listed.has(id)));
             for (const id of listed) if (!on.has(id)) hidden.add(id);
@@ -525,6 +524,7 @@ export class ModelVisibility {
   >(this: ModelVisibility, models: readonly Model[]) {
     const providers = new Map<string, Model[]>();
     for (const model of models) {
+      if (model.listing === "kept") continue;
       const listed = providers.get(model.provider);
       if (listed) listed.push(model);
       else providers.set(model.provider, [model]);
@@ -538,9 +538,10 @@ export class ModelVisibility {
     const now = yield* Clock.currentTimeMillis;
     return models.flatMap((listed): Model[] => {
       const model = withCatalogInputs(listed, lookup);
+      const used = inUse.has(modelKey(model.provider, model.id));
+      if (model.listing === "kept") return used ? [model] : [];
       const picker = pickers.get(model.provider);
       if (!picker) return [model];
-      const used = inUse.has(modelKey(model.provider, model.id));
       if (picker.hidden.has(model.id)) return used ? [{ ...model, listing: "kept" }] : [];
       if (model.listing === "older" || !picker.byDefault.has(model.id))
         return used ? [{ ...model, listing: undefined }] : [{ ...model, listing: "older" }];

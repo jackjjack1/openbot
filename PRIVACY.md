@@ -3043,7 +3043,8 @@ environment that started OpenBot. OpenBot gives that key only to the local CLI, 
 and does not store it. The CLI keeps its login and session files in `~/.cline`, or in `$CLINE_DIR`.
 OpenBot does not read, copy, or upload these files. When OpenBot reads the Cline model list, it
 also sends `GET https://api.cline.bot/api/v1/ai/cline/recommended-models` to read Cline's free
-models, which the CLI does not list. The request has no account, key, or prompt in it, and Cline
+models, which the CLI does not list, and `GET https://api.cline.bot/api/v1/ai/cline/models` to hide
+free models that Cline does not offer now. The requests have no account, key, or prompt in them, and Cline
 sees the IP address of this computer. Cline's terms apply:
 <https://cline.bot/tos>. Team members see the host's Cline agents, as
 for the other providers, when their app supports Cline.

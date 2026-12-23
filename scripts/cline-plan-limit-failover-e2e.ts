@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
-import { CLINE_RECOMMENDED_MODELS_URL } from "../src/backend/cline-free-models";
+import { CLINE_CATALOG_URL, CLINE_RECOMMENDED_MODELS_URL } from "../src/backend/cline-free-models";
 import { completeLines } from "./complete-lines";
 import { idleAgentBrowser as browser, installFakeAgent } from "./provider-fakes/host";
 
@@ -31,7 +31,9 @@ globalThis.fetch = Object.assign(
           status: 200,
           headers: { "content-type": "application/json" },
         })
-      : realFetch(input, init),
+      : String(input) === CLINE_CATALOG_URL
+        ? Response.json({ data: [] })
+        : realFetch(input, init),
   { preconnect: realFetch.preconnect },
 );
 

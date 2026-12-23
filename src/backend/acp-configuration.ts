@@ -47,6 +47,7 @@ export interface AcpModel {
   reasoningEffortWireValues: Map<string, string>;
   usesModelReasoningEffort: boolean | null;
   unlisted?: { config: Readonly<Record<string, string>> };
+  retired?: true;
 }
 
 export interface AcpConfigurationState {

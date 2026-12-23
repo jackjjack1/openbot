@@ -39,7 +39,7 @@ function providerDefault(
   models: AgentModelOption[],
   hiddenModels?: HiddenModels,
 ): AgentModelOption | null {
-  const own = models.filter((model) => model.provider === provider);
+  const own = models.filter((model) => model.provider === provider && model.listing !== "kept");
   const hidden = hiddenModels?.(provider);
   const shown = hidden ? own.filter((model) => !hidden.has(model.id)) : own;
   return preferredDefault(provider, shown) ?? preferredDefault(provider, own);
@@ -298,7 +298,9 @@ export function listModelsPayload(
       const fallback = providerDefault(id, models, request.hiddenModels);
       if (!fallback || !providerCanRun(id, statuses)) return [];
       const inUse = (request.inUse ?? []).filter((choice) => choice.provider === id).map((choice) => choice.model);
-      const own = models.filter((model) => model.provider === id && !turnedOff(model));
+      const own = models.filter(
+        (model) => model.provider === id && !turnedOff(model) && (model.listing !== "kept" || inUse.includes(model.id)),
+      );
       const candidates = words.length > 0 ? own.filter((model) => matchesQuery(model, words)) : own;
       let listed: AgentModelOption[];
       if (words.length > 0) {
@@ -310,7 +312,11 @@ export function listModelsPayload(
       const omitted = candidates.length - listed.length;
       const rows = accounts(id);
       const off = models.filter(
-        (model) => model.provider === id && turnedOff(model) && (words.length === 0 || matchesQuery(model, words)),
+        (model) =>
+          model.provider === id &&
+          model.listing !== "kept" &&
+          turnedOff(model) &&
+          (words.length === 0 || matchesQuery(model, words)),
       );
       return [
         {
@@ -484,7 +490,7 @@ export function ownBackupNote(own: AgentModelChoice, returnsToOwn: boolean): str
 
 export function modelList(models: AgentModelOption[], provider?: AgentProvider, hiddenModels?: HiddenModels): string {
   const ids = (id: AgentProvider) => {
-    const own = models.filter((model) => model.provider === id);
+    const own = models.filter((model) => model.provider === id && model.listing !== "kept");
     const fallback = providerDefault(id, models, hiddenModels);
     const listed = shortList(own, new Set(fallback ? [fallback.id] : [])).map((model) => model.id);
     return [...listed, ...(listed.length < own.length ? ["…"] : [])].join(", ");

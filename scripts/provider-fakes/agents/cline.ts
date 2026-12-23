@@ -3,6 +3,9 @@ import { logEntry, serveFakeAcpAgent } from "../acp-agent";
 const LISTED = [
   { modelId: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" },
   { modelId: "openai/gpt-6-astra", name: "GPT-6 Astra" },
+  { modelId: "z-ai/glm-5.3:free", name: "GLM 5.3 (free)" },
+  { modelId: "liquid/lfm-3-1.7b:free", name: "LFM3-1.7B (free)" },
+  { modelId: "openai/not-in-catalog", name: "Not In Catalog" },
 ];
 const PROVIDERS = ["cline", "cline-pass", "openai-codex"];
 

@@ -1916,6 +1916,14 @@ call with `cline`, as for Gemini. `CLINE_API_KEY` in the environment also signs 
 after that sign-in. `clineFreeModels` (`cline-free-models.ts`) adds the ClinePass and free models of
 Cline's public recommended-models list. Each one sets the session's `provider` option (`cline-pass`
 or `cline`) before the model, and a listed model sets the session's own provider back.
+The CLI's list is a catalog built into it, so it keeps free models that Cline ended.
+`clineRetiredFreeModels` reads Cline's public live catalog. A CLI model whose id ends in `:free` is
+retired when it is in neither that catalog nor the recommended list. Other models stay, because a paid
+model can work without an entry in the catalog. OpenBot keeps the last good catalog. It retires nothing
+before the first good read, or when `CLINE_PROVIDER` selects another provider. A retired model stays in
+the model catalog with the listing `kept`, so an agent that uses it does not move to a paid model. The
+model menus show it only for an agent that uses it, and Settings, `list_models` and new agents do not
+offer it. `bun run test:cline-free-models` covers these rules.
 `clineStatePaths` lets a confined process write `~/.cline/data` and protects the global settings,
 the MCP and connector settings, and the cron, task and connector databases there. The agents,
 skills, hooks and plugins in `~/.cline` and `~/Documents/Cline` stay read-only. Cline answers a lost
