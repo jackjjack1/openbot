@@ -307,6 +307,20 @@ describe("agent dock decoding", () => {
     );
   });
 
+  it("takes the messages and the notes of a chat, and rejects one row more", () => {
+    const chat = PRESENTATION.chats[0];
+    const message = chat?.messages[0];
+    if (!chat || !message) throw new Error("The presentation fixture has no agent message.");
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ ...message, id: `message-${index}` }));
+    const most = AGENT_DOCK_LIMITS.messages + AGENT_DOCK_LIMITS.notes;
+    const full = { ...chat, messages: rows(most) };
+    expect(decodeAgentDockPresentation({ ...PRESENTATION, chats: [full] })?.chats[0]).toEqual(full);
+    expect(() =>
+      decodeAgentDockPresentation({ ...PRESENTATION, chats: [{ ...chat, messages: rows(most + 1) }] }),
+    ).toThrow("Invalid agent dock presentation.");
+  });
+
   it("keeps a visual reply mark and rejects one that is not a boolean", () => {
     const chat = PRESENTATION.chats[0];
     const message = chat?.messages[0];

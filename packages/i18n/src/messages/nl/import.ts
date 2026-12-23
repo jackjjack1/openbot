@@ -72,6 +72,8 @@ export const messages = {
   "import.review.selected": "{selected} van {total} gekozen",
   "import.review.importItem": "{name} importeren",
   "import.review.importing": "Importeren…",
+  "import.review.waitForResult":
+    "Agenten kunnen al verschijnen voordat OpenBot klaar is met het importeren van bestanden, vaardigheden, herinneringen en kanalen. Wacht op het resultaat. Start de import niet opnieuw.",
   "import.review.channelNeedsMember": "Kies minstens één van de agents om het te importeren.",
   "import.review.channelWithout": "Wordt geïmporteerd zonder {names}.",
   "import.review.nameExists": "Er bestaat al een agent met de naam {name}. De import voegt er nog een toe.",
@@ -100,6 +102,8 @@ export const messages = {
   "import.source.grokNote": "In de cloud. Een exportagent daar maakt een .zip-bestand.",
   "import.source.transfer": "Andere OpenBot-computer",
   "import.source.transferNote": "Gebruik Overdracht om agents en instellingen samen te verplaatsen.",
+  "import.hermes.waitForResult":
+    "Agenten kunnen al verschijnen voordat OpenBot klaar is met het importeren van vaardigheden en herinneringen. Wacht op het resultaat. Start de import niet opnieuw.",
   "import.hermes.reading": "Hermes-profielen lezen…",
   "import.hermes.readFailed": "De Hermes-map kan niet worden gelezen",
   "import.hermes.notFound": "Geen Hermes-profielen op deze computer",

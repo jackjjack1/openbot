@@ -9,7 +9,7 @@ import { expiringGrantsSql, welcomeGrantId, welcomeTenthsSql } from "./credit-gr
 import { availableTenthsSql } from "./credit-spending";
 import { primaryD1 } from "./observed-d1";
 import { locationTruthAnswerCache } from "./truth-answer-cache";
-import { sendTruthCounts, TRUTH_COUNTER_SEND_MS, truthCounterSink } from "./truth-counters";
+import { countTruthLater, sendTruthCounts } from "./truth-counters";
 import type { WorkerBindings } from "./types";
 
 type BillingObjectMode = "off" | "compare" | "read";
@@ -50,7 +50,6 @@ const FALLBACK_WINDOW_MS = 60_000;
 const FALLBACK_BUDGET = 600;
 const CHANGE_MEMO_LIMIT = 10_000;
 const NOTICE_CONCURRENCY = 6;
-const COUNT_FLUSH_MS = 300_000;
 const WALLET_FIELDS = ["balance_tenths", "welcome_tenths", "expiring_tenths", "expiring_at", "welcome_issued"] as const;
 
 const decodeWallet = Schema.decodeUnknownOption(
@@ -68,10 +67,6 @@ const decodeWallet = Schema.decodeUnknownOption(
 const answers = locationTruthAnswerCache();
 const changes = new Map<string, number>();
 const fallbacks = { windowStart: 0, used: 0 };
-const pendingCounts: { readonly counts: Map<string, number>; flushedAt: number | null } = {
-  counts: new Map<string, number>(),
-  flushedAt: null,
-};
 
 function billingObjectMode(
   bindings: Pick<BillingCopyBindings, "BILLING_OBJECT_MODE" | "ACCOUNT_LIVE">,
@@ -131,10 +126,6 @@ function objectCall<A>(operation: () => Promise<A>, limit: Duration.Input): Effe
   );
 }
 
-function countFlushMs(bindings: BillingCopyBindings) {
-  return truthCounterSink(bindings) ? TRUTH_COUNTER_SEND_MS : COUNT_FLUSH_MS;
-}
-
 function countNow(bindings: BillingCopyBindings, now: number, kinds: readonly string[]): Effect.Effect<void> {
   const counts: Record<string, number> = {};
   for (const kind of kinds) counts[kind] = (counts[kind] ?? 0) + 1;
@@ -142,17 +133,7 @@ function countNow(bindings: BillingCopyBindings, now: number, kinds: readonly st
 }
 
 function countLater(bindings: BillingCopyBindings, now: number, kind: string): Effect.Effect<void> {
-  pendingCounts.flushedAt ??= now;
-  pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  return now - pendingCounts.flushedAt >= countFlushMs(bindings) ? flushBillingCopyCounts(bindings, now) : Effect.void;
-}
-
-export function flushBillingCopyCounts(bindings: BillingCopyBindings, now: number): Effect.Effect<void> {
-  if (pendingCounts.counts.size === 0) return Effect.void;
-  const counts = Object.fromEntries(pendingCounts.counts);
-  pendingCounts.counts.clear();
-  pendingCounts.flushedAt = now;
-  return sendTruthCounts(bindings, bindings.DB, "session", now, counts).pipe(Effect.asVoid);
+  return countTruthLater(bindings, bindings.DB, "session", now, [kind]);
 }
 
 function rememberChange(userId: string, changedAt: number): void {

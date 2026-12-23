@@ -1,24 +1,20 @@
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { creditsFromTenths, creditTenths, formatCreditCode } from "@openbot/contracts/credits";
-import { type DynamicRecord, isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import { CREDIT_CODE_CAMPAIGN_PATTERN, creditCodeHash, generateCreditCode } from "../src/server/credit-codes";
+import { type OperatorTarget, query, runWrangler, wranglerArgs } from "./operator-d1";
 
-const AUTH_API_ROOT = resolve(import.meta.dirname, "..");
-const WRANGLER = join(AUTH_API_ROOT, "..", "..", "node_modules", ".bin", "wrangler");
 const MAX_COUNT = 1_000;
 const MAX_CREDITS = 100_000;
 const MAX_REDEMPTIONS = 1_000_000;
 const DEFAULT_GRANT_DAYS = 365;
 const CODE_ID_PATTERN = /^[0-9a-f-]{36}$/;
 
-type Target = "local" | "test" | "production";
-
 interface Options {
-  target: Target;
+  target: OperatorTarget;
   apply: boolean;
   persistTo: string | null;
   credits: number | null;
@@ -146,36 +142,6 @@ function sql(value: string | number | null): string {
   if (value === null) return "NULL";
   if (isNumber(value)) return String(value);
   return `'${value.replaceAll("'", "''")}'`;
-}
-
-function wranglerArgs(options: Options): string[] {
-  const database = options.target === "test" ? "openbot-auth-test" : "openbot-auth";
-  const mode = options.target === "local" ? ["--local"] : ["--remote"];
-  const environment = options.target === "test" ? ["--env", "test"] : [];
-  const persist = options.persistTo ? ["--persist-to", options.persistTo] : [];
-  return ["d1", "execute", database, ...mode, ...environment, ...persist];
-}
-
-function runWrangler(args: string[]): Promise<string> {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(WRANGLER, args, { cwd: AUTH_API_ROOT, stdio: ["ignore", "pipe", "inherit"] });
-    let output = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      output += chunk.toString("utf8");
-    });
-    child.once("error", reject);
-    child.once("exit", (code) =>
-      code === 0 ? resolvePromise(output) : reject(new Error(`wrangler failed with exit code ${code ?? "unknown"}.`)),
-    );
-  });
-}
-
-async function query(options: Options, statement: string): Promise<DynamicRecord[]> {
-  const output = await runWrangler([...wranglerArgs(options), "--json", "--command", statement]);
-  const parsed = JSON.parse(output.slice(output.indexOf("[")));
-  const first = Array.isArray(parsed) ? parsed[0] : null;
-  if (!isDynamicRecord(first) || !Array.isArray(first.results)) throw new Error("wrangler returned no results.");
-  return first.results.filter(isDynamicRecord);
 }
 
 async function execute(options: Options, statements: string[]): Promise<void> {

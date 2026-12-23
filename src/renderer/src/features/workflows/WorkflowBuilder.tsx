@@ -722,6 +722,7 @@ export function WorkflowBuilder(props: {
     name: () => props.name,
     graph: () => props.graph,
     models: () => props.models,
+    status: () => props.status,
   });
   const [minimized, setMinimized] = createSignal(true);
   createEffect(

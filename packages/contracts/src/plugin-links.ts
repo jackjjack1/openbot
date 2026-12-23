@@ -73,15 +73,6 @@ export function parsePluginUrl(value: string): string {
   return slug;
 }
 
-export function isPluginUrl(value: string): boolean {
-  try {
-    parsePluginUrl(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function assertPluginSlug(slug: string): void {
   if (!isPluginSlug(slug)) {
     throw new Error("The OpenBot plugin link is invalid.");

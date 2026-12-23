@@ -95,6 +95,7 @@ export interface ResourceMonitorOptions {
   tabProcessIds: () => number[];
   appWindowContents?: () => readonly WebContents[];
   turnRunning: () => boolean;
+  localServerProcessIds?: () => ReadonlySet<number>;
   appPath: string;
 }
 
@@ -511,7 +512,10 @@ export class ResourceMonitor implements AnalyticsResourceSource {
           processes: listed.value.processes,
           rootPid: process.pid,
           excludedPids,
-          registry: providerProcessIds(),
+          registry: new Map<number, ResourceProvider>([
+            ...providerProcessIds(),
+            ...[...(this.#options.localServerProcessIds?.() ?? [])].map((pid) => [pid, "local_server"] as const),
+          ]),
           previousCpuSeconds: this.#previousCpuSeconds,
           elapsedSeconds,
         });

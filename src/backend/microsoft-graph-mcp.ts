@@ -14,6 +14,8 @@ const GRAPH_BODY_LIMIT = 4 * 1024 * 1024;
 const GRAPH_TIMEOUT_MS = 25_000;
 const MAX_BODY_CHARS = 24_000;
 const PROTOCOL_VERSION = "2025-06-18";
+const FOLDER_PAGE_SIZE = 100;
+const FOLDER_PARALLEL_REQUESTS = 3;
 
 export interface MicrosoftGraphMcpOptions {
   apiUrl?: string;
@@ -71,12 +73,49 @@ interface GraphRespondPayload {
 const OUTLOOK_MAIL_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "list_folders",
-    description: "List Outlook mail folders with unread and total message counts.",
+    description:
+      "List Outlook mail folders at every level, top levels first, with their ID, path, and unread and total message counts. Other tools take the ID, not the name or path.",
     inputSchema: {
       type: "object",
       properties: {
-        top: { type: "integer", minimum: 1, maximum: 100, description: "Maximum number of folders to return." },
+        parentFolder: {
+          type: "string",
+          description:
+            "Optional well-known folder name or folder ID. Returns only the folders inside it, with paths that start there.",
+        },
+        top: {
+          type: "integer",
+          minimum: 1,
+          maximum: 100,
+          description: "Maximum number of folders to return (default 100).",
+        },
+        skip: {
+          type: "integer",
+          minimum: 0,
+          maximum: 5000,
+          description: "Number of folders to skip. Use nextSkip from the previous result.",
+        },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "create_folder",
+    description:
+      "Create an Outlook mail folder and return its ID. If the parent already has a folder with this name, return that folder instead.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+          description: "Name of one folder, not a path. For nested folders, create one level at a time.",
+        },
+        parentFolder: {
+          type: "string",
+          description: "Well-known folder name or folder ID to create it in (default: top level of the mailbox).",
+        },
+      },
+      required: ["name"],
       additionalProperties: false,
     },
   },
@@ -89,7 +128,7 @@ const OUTLOOK_MAIL_TOOLS: readonly McpToolDefinition[] = [
         folder: {
           type: "string",
           description:
-            "Well-known folder name (inbox, sentitems, drafts, archive, deleteditems, junkemail) or folder ID.",
+            "Well-known folder name (inbox, sentitems, drafts, archive, deleteditems, junkemail) or folder ID from list_folders.",
         },
         top: { type: "integer", minimum: 1, maximum: 50, description: "Maximum number of messages (default 20)." },
         skip: { type: "integer", minimum: 0, maximum: 500, description: "Number of messages to skip." },
@@ -202,12 +241,15 @@ const OUTLOOK_MAIL_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "move_message",
     description:
-      "Move an Outlook email message to another folder (for example archive, deleteditems, inbox, junkemail, or a folder ID).",
+      "Move an Outlook email message to another folder (for example archive, deleteditems, inbox, junkemail, or a folder ID from list_folders).",
     inputSchema: {
       type: "object",
       properties: {
         messageId: { type: "string", description: "Outlook message ID." },
-        destinationFolder: { type: "string", description: "Destination well-known folder name or folder ID." },
+        destinationFolder: {
+          type: "string",
+          description: "Destination well-known folder name or folder ID from list_folders or create_folder.",
+        },
       },
       required: ["messageId", "destinationFolder"],
       additionalProperties: false,
@@ -651,7 +693,15 @@ const graphSegmentSchema = (max = 512) =>
     .max(max)
     .refine((value) => value !== "." && value !== "..", "Invalid Microsoft Graph identifier.");
 
-const listFoldersSchema = z.object({ top: z.number().int().min(1).max(100).optional() });
+const listFoldersSchema = z.object({
+  parentFolder: graphSegmentSchema(256).optional(),
+  top: z.number().int().min(1).max(100).optional(),
+  skip: z.number().int().min(0).max(5000).optional(),
+});
+const createFolderSchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  parentFolder: graphSegmentSchema(256).optional(),
+});
 const listMessagesSchema = z.object({
   folder: graphSegmentSchema(256).optional(),
   top: z.number().int().min(1).max(50).optional(),
@@ -775,7 +825,7 @@ function parseArgs<T>(schema: z.ZodType<T>, raw: DynamicRecord): Effect.Effect<T
 }
 
 const MESSAGE_SUMMARY_SELECT =
-  "id,conversationId,subject,from,toRecipients,ccRecipients,receivedDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,bodyPreview,importance,flag,categories";
+  "id,conversationId,parentFolderId,subject,from,toRecipients,ccRecipients,receivedDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,bodyPreview,importance,flag,categories";
 
 const executeMailTool = Effect.fn("MicrosoftGraphMcp.executeMailTool")(function* (
   name: string,
@@ -786,20 +836,53 @@ const executeMailTool = Effect.fn("MicrosoftGraphMcp.executeMailTool")(function*
 ): Effect.fn.Return<ToolOutcome, GraphUnauthorizedError | GraphToolError> {
   if (name === "list_folders") {
     const args = yield* parseArgs(listFoldersSchema, rawArgs);
-    const top = args.top ?? 50;
-    const data = yield* graphJson(
-      token,
-      `/me/mailFolders?$top=${top}&$select=id,displayName,totalItemCount,unreadItemCount,parentFolderId`,
-      { method: "GET", signal },
-      options,
-    );
-    const items = arrayField(data, "value").map((folder) => ({
+    const skip = args.skip ?? 0;
+    const end = skip + (args.top ?? 100);
+    const found = yield* walkMailFolders(token, args.parentFolder, end + 1, signal, options);
+    const folders = found.slice(skip, end).map(({ folder, path }) => ({
       id: stringField(folder, "id"),
       name: stringField(folder, "displayName"),
+      path,
+      childFolderCount: numberField(folder, "childFolderCount"),
       totalItemCount: numberField(folder, "totalItemCount"),
       unreadItemCount: numberField(folder, "unreadItemCount"),
     }));
-    return { text: JSON.stringify({ folders: items }, null, 2) };
+    const more =
+      found.length > end
+        ? {
+            nextSkip: end,
+            note: "There are more folders. Call list_folders again with skip set to nextSkip, or with parentFolder to see the folders inside one folder.",
+          }
+        : {};
+    return { text: JSON.stringify({ folders, ...more }, null, 2) };
+  }
+
+  if (name === "create_folder") {
+    const args = yield* parseArgs(createFolderSchema, rawArgs);
+    const siblings = yield* childMailFolders(token, args.parentFolder, signal, options);
+    const existing = siblings.find(
+      (folder) => stringField(folder, "displayName")?.toLowerCase() === args.name.toLowerCase(),
+    );
+    const folder =
+      existing ??
+      (yield* graphJson(
+        token,
+        mailFolderCollectionPath(args.parentFolder),
+        { method: "POST", body: { displayName: args.name }, signal },
+        options,
+      ));
+    return {
+      text: JSON.stringify(
+        {
+          folderId: stringField(folder, "id"),
+          name: stringField(folder, "displayName"),
+          parentFolderId: stringField(folder, "parentFolderId"),
+          created: existing === undefined,
+        },
+        null,
+        2,
+      ),
+    };
   }
 
   if (name === "list_messages") {
@@ -847,7 +930,7 @@ const executeMailTool = Effect.fn("MicrosoftGraphMcp.executeMailTool")(function*
     const id = encodeURIComponent(args.messageId);
     const data = yield* graphJson(
       token,
-      `/me/messages/${id}?$select=id,conversationId,subject,from,sender,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,importance,flag,categories,webLink,body&$expand=attachments($select=id,name,contentType,size,isInline)`,
+      `/me/messages/${id}?$select=id,conversationId,parentFolderId,subject,from,sender,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,importance,flag,categories,webLink,body&$expand=attachments($select=id,name,contentType,size,isInline)`,
       { method: "GET", signal },
       options,
     );
@@ -860,7 +943,7 @@ const executeMailTool = Effect.fn("MicrosoftGraphMcp.executeMailTool")(function*
       $filter: `conversationId eq '${escapeODataString(args.conversationId)}'`,
       $top: String(args.top ?? 20),
       $select:
-        "id,conversationId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,isDraft,hasAttachments,body,bodyPreview",
+        "id,conversationId,parentFolderId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,isDraft,hasAttachments,body,bodyPreview",
     });
     const data = yield* graphJson(token, `/me/messages?${params.toString()}`, { method: "GET", signal }, options);
     const messages = arrayField(data, "value")
@@ -1019,6 +1102,65 @@ const executeMailTool = Effect.fn("MicrosoftGraphMcp.executeMailTool")(function*
   }
 
   return yield* new GraphToolError({ message: `Unknown Outlook Mail tool: ${name}` });
+});
+
+function mailFolderCollectionPath(parentFolder: string | undefined): string {
+  return parentFolder === undefined
+    ? "/me/mailFolders"
+    : `/me/mailFolders/${encodeURIComponent(parentFolder)}/childFolders`;
+}
+
+const childMailFolders = Effect.fn("MicrosoftGraphMcp.childMailFolders")(function* (
+  token: string,
+  parentFolder: string | undefined,
+  signal: AbortSignal | undefined,
+  options: MicrosoftGraphMcpOptions,
+): Effect.fn.Return<unknown[], GraphUnauthorizedError | GraphToolError> {
+  const path = mailFolderCollectionPath(parentFolder);
+  const folders: unknown[] = [];
+  while (true) {
+    const page = yield* graphJson(
+      token,
+      `${path}?$top=${FOLDER_PAGE_SIZE}&$skip=${folders.length}&$select=id,displayName,parentFolderId,childFolderCount,totalItemCount,unreadItemCount`,
+      { method: "GET", signal },
+      options,
+    );
+    const items = arrayField(page, "value");
+    folders.push(...items);
+    if (items.length === 0 || stringField(page, "@odata.nextLink") === null) return folders;
+  }
+});
+
+const walkMailFolders = Effect.fn("MicrosoftGraphMcp.walkMailFolders")(function* (
+  token: string,
+  parentFolder: string | undefined,
+  limit: number,
+  signal: AbortSignal | undefined,
+  options: MicrosoftGraphMcpOptions,
+): Effect.fn.Return<Array<{ folder: unknown; path: string }>, GraphUnauthorizedError | GraphToolError> {
+  const childrenOf = (parent: string | undefined, prefix: string) =>
+    childMailFolders(token, parent, signal, options).pipe(
+      Effect.map((folders) =>
+        folders.map((folder) => ({ folder, path: `${prefix}${stringField(folder, "displayName") ?? ""}` })),
+      ),
+    );
+  const found = yield* childrenOf(parentFolder, "");
+  let next = 0;
+  while (found.length < limit && next < found.length) {
+    const parents: Array<{ id: string; path: string }> = [];
+    while (parents.length < FOLDER_PARALLEL_REQUESTS && next < found.length) {
+      const entry = found[next++];
+      const id = stringField(entry?.folder, "id");
+      if (entry && id && (numberField(entry.folder, "childFolderCount") ?? 0) > 0) {
+        parents.push({ id, path: entry.path });
+      }
+    }
+    const children = yield* Effect.forEach(parents, (parent) => childrenOf(parent.id, `${parent.path}/`), {
+      concurrency: FOLDER_PARALLEL_REQUESTS,
+    });
+    found.push(...children.flat());
+  }
+  return found;
 });
 
 const EVENT_SUMMARY_SELECT =
@@ -1269,6 +1411,7 @@ function formatMessageSummary(raw: unknown) {
   return {
     id: stringField(raw, "id"),
     conversationId: stringField(raw, "conversationId"),
+    parentFolderId: stringField(raw, "parentFolderId"),
     subject: stringField(raw, "subject") ?? "",
     from: emailAddressText(isDynamicRecord(raw) && isDynamicRecord(raw.from) ? raw.from.emailAddress : undefined),
     to: recipientList(raw, "toRecipients"),
@@ -1301,6 +1444,7 @@ function formatMessageDetail(raw: unknown) {
   return {
     id: stringField(raw, "id"),
     conversationId: stringField(raw, "conversationId"),
+    parentFolderId: stringField(raw, "parentFolderId"),
     subject: stringField(raw, "subject") ?? "",
     from: emailAddressText(isDynamicRecord(raw) && isDynamicRecord(raw.from) ? raw.from.emailAddress : undefined),
     to: recipientList(raw, "toRecipients"),
@@ -1518,6 +1662,11 @@ function graphHttpError(status: number, body: unknown): GraphToolError {
   }
   if (status === 429) {
     return new GraphToolError({ message: "Microsoft Graph rate limit reached. Try again in a moment." });
+  }
+  if (isDynamicRecord(body) && isDynamicRecord(body.error) && body.error.code === "ErrorInvalidIdMalformed") {
+    return new GraphToolError({
+      message: "Microsoft Graph refused an ID. Use the ID that another Outlook tool returned, not a name or a path.",
+    });
   }
   return new GraphToolError({ message: `Microsoft Graph returned HTTP ${status}${detail ? `: ${detail}` : ""}.` });
 }

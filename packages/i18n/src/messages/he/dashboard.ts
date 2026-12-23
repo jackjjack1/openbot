@@ -116,9 +116,10 @@ export const messages = {
   "dashboard.doc.sent": "נשלח אל {agent}. הדף עוד לא השתנה.",
   "dashboard.doc.prompt.ask": "לגבי הדף „{title}” בלוח המחוונים (מזהה דף {id}): {request}",
   "dashboard.doc.prompt.comments": "שנה את הדף „{title}” בלוח המחוונים (מזהה דף {id}) לפי התגובות האלה:\n\n{comments}",
-  "dashboard.doc.prompt.comment": "בחלק הזה:\n\n{block}\n\nתגובה: {comment}",
-  "dashboard.doc.prompt.commentQuote": "בחלק הזה:\n\n{block}\n\nלגבי הטקסט הזה: „{quote}”\n\nתגובה: {comment}",
-  "dashboard.doc.prompt.choice": "בחלק הזה:\n\n{block}\n\nבחירה: {choice} (פעולה {action})",
+  "dashboard.doc.prompt.part": "בחלק הזה:\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "תגובה: {comment}",
+  "dashboard.doc.prompt.commentQuote": "לגבי הטקסט הזה: „{quote}”\n\nתגובה: {comment}",
+  "dashboard.doc.prompt.choice": "בחירה: {choice} (פעולה {action})",
   "dashboard.doc.prompt.notes":
     "בדף „{title}” בלוח המחוונים (מזהה דף {id}), בצע את מה שהבחירות והתגובות האלה אומרות. אחר כך כתוב את הדף מחדש כדי להציג את התוצאה:\n\n{notes}",
   "dashboard.doc.prompt.request": "לגבי הדף כולו: {request}",

@@ -150,9 +150,12 @@ When a direct sync or an outbox try fails, the Worker also calls `sessionTruthSt
 ## Backfill
 
 - Lazy: when a touch or a compare finds no table in the object, the Worker syncs that user.
-- Sweep: the `*/5` cron syncs `SESSION_TRUTH_SWEEP_USERS` users (by user ID order) in each run,
-  and keeps its cursor in `session_truth_progress`. With 148k users and 100 users each 5 minutes,
-  a full sweep takes about 5 days. After it completes, it starts again 7 days after the last start.
+- Sweep: the `*/1` cron syncs `SESSION_TRUTH_SWEEP_USERS` users (by user ID order) in each run,
+  and keeps its cursor in `session_truth_progress`. It reads the D1 snapshots of 50 users in one
+  batch of 3 queries. It reads a user alone when the user has more than 500 sessions or 50 watch
+  sessions, and it reads each user of a batch alone when the batch has more than 2,000 rows of one
+  kind. With 300 users each minute, a sweep of 2.5 million users takes about 6 days. After it
+  completes, it starts again 7 days after the last start.
 
 ## Prune and user delete
 
@@ -233,6 +236,15 @@ the same account in that case.
 1. The session cache answers first, as before: an entry that is at most 10 minutes old and that the
    change list does not invalidate.
 2. The Worker finds the owner of a token in the token directory. An access token has its user.
+   For a session token, the Worker then looks for the cached answer of the session (`linked` in
+   `session-cache.ts`). It uses this answer only when the token hash and the user agree. The answer
+   keeps its read time and its place in the change list, so the limits of step 1 do not change.
+   The Worker reads only the shared copy. A revoke that goes through `#sessionsChanged` with a
+   session ID (app sign-out, phone sign-out, removed device, ended session) deletes that copy, so in the
+   same location this step gives no answer after it. The other revokes (browser sign-out, company
+   sign-in removal, owner transfer, hosted server revoke, new phone sign-in on the same device) do
+   not delete it.
+   For them, the change list refuses the copy in 120 s or less.
 3. It calls `sessionTruthRead` (or `sessionTruthWatchRead` for a watch ticket). The first
    `sessionTruthRead` for a WebSocket upgrade has a 5 s limit. Other reads keep the 2 s limit.
    A valid answer gives the session. An invalid or missing session gives 401 after the checks
@@ -256,6 +268,23 @@ A revoke reaches the object before the response: the auth repository, sign-out, 
 a hosted server claim or delete, and a company sign-in all wait for the sync. When the sync fails,
 the Worker marks the user stale, and the outbox and the change-list cron repair it. So a revoke
 takes effect in at most 120 s (the change list bound of the session cache), and the existing auth-event path tells the clients.
+
+### Read of the own account
+
+`GET /v1/me`, `GET /v1/mobile-auth/session` and `GET /api/browser/session` give a client its own name,
+picture, chat color and Proactivity settings. A client reads them when the `profile` event of the
+[live connection](account-live.md) says that they changed. With an open live connection, its next
+read comes up to 60 minutes later. An answer from a Worker instance that has not loaded the change
+yet would thus keep the old settings on that client for up to 60 minutes.
+
+These three reads use the mode `fresh`. The Worker skips step 1 and the `linked` answer of step 2, and makes its own
+object read, never a shared one. The object has the change before the event leaves, because each
+write waits for the sync. The answer goes into the cache for the other routes. When the object does
+not answer, step 5 applies as for every other read. The counter is `answer.auth.fresh`.
+
+The cost is one object read for each of these requests: at the start of a client, at a `profile`
+event, and at the check of 15 minutes (60 minutes with a live connection). With
+`SESSION_TRUTH_SOURCE` `d1`, `fresh` reads as `primary` does, so the 120 s limit applies.
 
 ### Fewer object reads
 
@@ -447,6 +476,11 @@ same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
 | `d1` (`preview`) | Each isolate writes its counts to D1 with one upsert. This is the earlier behaviour. |
 | `object` (production since 2026-12-05, and `test`) | Each isolate sends its counts to the sink after 300 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
 
+- Each isolate has one buffer for all counters of the main Worker that wait: the host, ticket and
+  membership truth reads go to `host_truth_differences`, and the session truth and billing copy
+  counts go to `session_truth_counters`. One flush sends both tables, so an isolate makes at most
+  one sink call for each table in 300 s, plus the `*/1` cron. The objects Worker has its own buffer
+  for the `object.*` counts.
 - The sink uses the same upsert SQL and the same tables (`session_truth_counters`,
   `host_truth_differences`), so the gate queries do not change.
 - The sink removes a count only after the D1 batch succeeds. When the batch fails, it tries again

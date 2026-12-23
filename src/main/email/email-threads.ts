@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { EmailOwner, EmailPerson, EmailTag, EmailThreadSummary } from "@openbot/contracts/ipc";
-import { EMAIL_LIMITS, isEmailNoReplyAddress, ownsEmailAddress } from "@openbot/contracts/ipc";
+import { EMAIL_LIMITS, emailSentRecipient, isEmailNoReplyAddress, ownsEmailAddress } from "@openbot/contracts/ipc";
 import { hasReplyPrefix, normalizeSubject } from "./email-text";
 
 export interface ListedMessage {
@@ -92,11 +92,13 @@ function summarizeThread(
   folderPath: string,
   group: readonly ListedMessage[],
   tags: readonly EmailTag[],
+  sentBy: EmailOwner | undefined,
 ): EmailThreadSummary | null {
   const ordered = [...group].sort((left, right) => left.at - right.at || left.uid - right.uid);
   const root = ordered[0];
   const newest = ordered.at(-1);
   if (!root || !newest) return null;
+  const sentRecipient = sentBy && emailSentRecipient(sentBy, newest.to);
   const knownTags = new Set(tags.map((tag) => tag.id));
   const tagIds = [...new Set(group.flatMap((message) => message.keywords))].filter((keyword) => knownTags.has(keyword));
   return {
@@ -105,6 +107,7 @@ function summarizeThread(
     folderPath,
     subject: root.subject.slice(0, EMAIL_LIMITS.subject),
     from: newest.from,
+    ...(sentRecipient ? { sentRecipient } : {}),
     preview: newest.preview.slice(0, EMAIL_LIMITS.preview),
     at: new Date(newest.at).toISOString(),
     unread: group.some((message) => !message.seen),
@@ -123,9 +126,11 @@ export function summarizeThreads(
   own: EmailOwner,
   messages: readonly ListedMessage[],
   tags: readonly EmailTag[],
+  sentFolderPath: string | null = null,
 ): EmailThreadSummary[] {
+  const sentBy = folderPath === sentFolderPath ? own : undefined;
   return groupMessages(messages, own)
-    .map((group) => summarizeThread(accountId, folderPath, group, tags))
+    .map((group) => summarizeThread(accountId, folderPath, group, tags, sentBy))
     .filter((summary): summary is EmailThreadSummary => summary !== null)
     .sort((left, right) => Date.parse(right.at) - Date.parse(left.at));
 }

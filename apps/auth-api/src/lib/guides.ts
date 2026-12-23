@@ -35,6 +35,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "Build a research agent in OpenBot. Set its instructions and permissions, collect evidence from official sources, and save a report you can verify.",
       publishedAt: "2026-12-08",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "AI AGENT TUTORIAL", lines: ["Build a research", "teammate."] },
     },
@@ -44,6 +45,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "Link a WhatsApp number to OpenBot and send tasks to your agents from your phone. Allow contacts and groups, send routine results and run it on a server.",
       publishedAt: "2026-12-04",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "OPENBOT + WHATSAPP", lines: ["Your agents,", "in WhatsApp."] },
     },
@@ -71,6 +73,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "Fix common coding agent errors: response still truncated, CERT_NOT_YET_VALID, paginated_threads is not supported yet, and workspace routing discovery unauthorized (401) or failed.",
       publishedAt: "2026-11-27",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "OPENCODE / CODEX", lines: ["Stuck on", "an error?"] },
     },
@@ -126,7 +129,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "Import your Hermes Agent profiles into OpenBot. Choose what to bring over, review instructions, memories and skills, and check your agents after import.",
       publishedAt: "2026-10-27",
-      updatedAt: "2026-11-29",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "HERMES → OPENBOT", lines: ["Move Hermes", "agents."] },
     },
@@ -174,15 +177,17 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "Compare OpenBot hosted server plans, pricing, storage, and team limits. Learn how to set one up and when self-hosting may suit you better.",
       publishedAt: "2026-10-07",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "OPENBOT HOSTED SERVERS", lines: ["Your server,", "your team."] },
     },
     {
       slug: "openbot-marketplace",
-      title: "How to Use the OpenBot Marketplace: Agents, Skills, and Plugins",
+      title: "How to Use the OpenBot Marketplace: Agents, Skills, and Apps",
       description:
-        "Browse the OpenBot Marketplace, install agents, plugins, and skills, and submit your own agent for review.",
+        "Browse the OpenBot Marketplace, install agents, skills, and apps, and share your own agent with a link.",
       publishedAt: "2026-09-29",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "OPENBOT MARKETPLACE", lines: ["Find your next", "AI teammate."] },
     },
@@ -201,6 +206,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "What OpenBot is, what an agent keeps between runs, and how to get one doing real work on your computer. Start here if you have not opened the app yet.",
       publishedAt: "2026-09-12",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "GETTING STARTED", lines: ["Meet your", "first agent."] },
     },
@@ -210,6 +216,7 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       description:
         "A practical explanation of models, providers, agents, and the local-first workspace that brings them together.",
       publishedAt: "2026-09-15",
+      updatedAt: "2026-12-22",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "OPENBOT EXPLAINED", lines: ["What is", "OpenBot?"] },
     },

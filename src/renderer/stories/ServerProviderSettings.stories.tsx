@@ -11,6 +11,7 @@ import {
   type ProviderRuntimeSnapshot,
   type ProviderRuntimeStatus,
   type ServerSummary,
+  type UnreadableCustomProvider,
   type UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import { Toaster, toast } from "@openbot/ui";
@@ -278,6 +279,7 @@ function ServerProvidersStory(props: {
   providerFirstDownload?: boolean;
   openCodeInstalled?: boolean;
   customProviderList?: boolean;
+  unreadableProviders?: readonly UnreadableCustomProvider[];
   codeSignIn?: boolean;
   detection?: ProviderDetection;
   hiddenDetected?: readonly string[];
@@ -353,6 +355,7 @@ function ServerProvidersStory(props: {
         ? [...STORY_CUSTOM_PROVIDERS]
         : [],
   );
+  const [unreadable, setUnreadable] = createSignal(props.unreadableProviders ?? []);
   const [detectionSettings, setDetectionSettings] = createSignal(props.detectionSettings);
   const [offProviders, setOffProviders] = createSignal(props.offProviders);
   const detection = props.detection
@@ -482,6 +485,12 @@ function ServerProvidersStory(props: {
       onUpdateCustomProvider: props.hostCustomProviders === "remove-only" ? undefined : updateCustomProvider,
       get customProviders() {
         return customProviders();
+      },
+      get unreadableCustomProviders() {
+        return unreadable();
+      },
+      onRemoveUnreadableCustomProvider: async (key: string) => {
+        setUnreadable((current) => current.filter((provider) => provider.key !== key));
       },
       get providerDetection() {
         return detection?.detection();
@@ -640,6 +649,19 @@ export const NothingDetected: Story = {
 
 export const CustomProviderList: Story = {
   render: () => <ServerProvidersStory openCodeInstalled customProviderList />,
+};
+
+export const UnreadableCustomProviders: Story = {
+  render: () => (
+    <ServerProvidersStory
+      openCodeInstalled
+      customProviderList
+      unreadableProviders={[
+        { key: "unreadable-1", name: "LM Studio" },
+        { key: "unreadable-2", name: null },
+      ]}
+    />
+  ),
 };
 
 export const CodeSignIn: Story = {

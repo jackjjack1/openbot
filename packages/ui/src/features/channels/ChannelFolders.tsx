@@ -3,6 +3,7 @@ import {
   CHANNEL_FOLDER_LIMIT,
   type ChannelFolderChange,
   type ChannelFolderList,
+  isWholeDrivePath,
 } from "@openbot/contracts/ipc";
 import { Button, Plus, toast, UsersRound } from "@openbot/ui";
 import { SettingsLinkGroup, SettingsLinkRow } from "@openbot/ui/components/SettingsPanel";
@@ -84,7 +85,12 @@ export function createChannelFolders(source: () => ChannelFolderSource | undefin
         return;
       case "refused":
         if (change.refusal === "limit") toast.error(t("agentSettings.folders.limit", { count: CHANNEL_FOLDER_LIMIT }));
-        else if (change.refusal === "protected") toast.error(t("agentSettings.folders.protected", { folder }));
+        else if (change.refusal === "protected")
+          toast.error(
+            t(isWholeDrivePath(change.path) ? "agentSettings.folders.wholeDrive" : "agentSettings.folders.protected", {
+              folder,
+            }),
+          );
         else toast.error(t("agentSettings.folders.missing", { folder }));
         return;
     }

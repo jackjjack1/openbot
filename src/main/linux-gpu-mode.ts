@@ -8,6 +8,7 @@ import { countCrashDumps } from "./run-marker";
 
 const GPU_START_FILE = "gpu-start.json";
 const GPU_CRASH_FILE = "gpu-crash.json";
+const GPU_RESTART_LOOP_FILE = "gpu-restart-loop.json";
 const GPU_RECORD_VERSION = 2;
 const STARTUP_GRACE_MS = 30_000;
 const GPU_EXIT_ON_CONTEXT_LOST = 34 << 8;
@@ -34,6 +35,7 @@ const accelerationByReason = {
   "unfinished-start": false,
   "unfinished-start-retry": true,
   "gpu-process-crash": false,
+  "server-gpu-restart-loop": false,
 };
 
 export type LinuxGpuMode = {
@@ -52,8 +54,9 @@ function resolveLinuxGpuMode(input: {
   chromiumMajor: string;
   crash: GpuFailureRecord | undefined;
   unfinishedStart: UnfinishedStart | undefined;
+  restartLoop: GpuFailureRecord | undefined;
 }): LinuxGpuMode {
-  const { platform, server, disableGpu, chromiumMajor, crash, unfinishedStart } = input;
+  const { platform, server, disableGpu, chromiumMajor, crash, unfinishedStart, restartLoop } = input;
   if (platform !== "linux") return gpuMode("not-linux");
   switch (disableGpu) {
     case "1":
@@ -61,8 +64,8 @@ function resolveLinuxGpuMode(input: {
     case "0":
       if (!server) return gpuMode("environment-on");
   }
+  if (server) return gpuMode(restartLoop?.chromium === chromiumMajor ? "server-gpu-restart-loop" : "server");
   if (crash?.chromium === chromiumMajor) return gpuMode("gpu-process-crash");
-  if (server) return gpuMode("server");
   if (unfinishedStart?.chromium !== chromiumMajor) return gpuMode("default");
   return gpuMode(unfinishedStart.crashed || unfinishedStart.retried ? "unfinished-start" : "unfinished-start-retry");
 }
@@ -75,7 +78,7 @@ export type ConfigureLinuxGpuOptions = {
 };
 
 export function readLinuxGpuMode(userDataPath: string, server: boolean): LinuxGpuMode {
-  const linux = process.platform === "linux";
+  const linux = process.platform === "linux" && !server;
   return resolveLinuxGpuMode({
     platform: process.platform,
     server,
@@ -83,6 +86,8 @@ export function readLinuxGpuMode(userDataPath: string, server: boolean): LinuxGp
     chromiumMajor: chromiumMajorVersion(),
     crash: linux ? readGpuFailure(join(userDataPath, GPU_CRASH_FILE)) : undefined,
     unfinishedStart: linux ? readUnfinishedStart(join(userDataPath, GPU_START_FILE)) : undefined,
+    restartLoop:
+      process.platform === "linux" && server ? readGpuFailure(join(userDataPath, GPU_RESTART_LOOP_FILE)) : undefined,
   });
 }
 
@@ -95,8 +100,13 @@ export function configureLinuxGpu({
   const mode = readLinuxGpuMode(userDataPath, server);
   if (process.platform !== "linux") return mode;
 
-  if (runsWebGlOnCpu(mode, server)) app.commandLine.appendSwitch("enable-unsafe-swiftshader");
-  if (mode.reason === "server") startGpuProcessOnSwiftShader(ownsInstance);
+  if (mode.reason !== "environment-off" && mode.reason !== "server-gpu-restart-loop") {
+    app.commandLine.appendSwitch("enable-unsafe-swiftshader");
+  }
+  if (mode.reason === "server") {
+    startGpuProcessOnSwiftShader(ownsInstance, join(userDataPath, GPU_RESTART_LOOP_FILE));
+    return mode;
+  }
   if (!mode.hardwareAcceleration) {
     app.disableHardwareAcceleration();
     app.commandLine.appendSwitch("disable-gpu-process-crash-limit");
@@ -104,9 +114,13 @@ export function configureLinuxGpu({
       quitOnGpuRestartLoop();
       if (mode.reason === "gpu-process-crash" || mode.reason === "unfinished-start") {
         const marker = join(userDataPath, mode.reason === "unfinished-start" ? GPU_START_FILE : GPU_CRASH_FILE);
-        const override = server ? "" : " or set OPENBOT_DISABLE_GPU=0";
         logger.warn(
-          `Using software rendering (${mode.reason}). Remove ${marker}${override} to retry hardware acceleration.`,
+          `Using software rendering (${mode.reason}). Remove ${marker} or set OPENBOT_DISABLE_GPU=0 to retry hardware acceleration.`,
+        );
+      }
+      if (mode.reason === "server-gpu-restart-loop") {
+        logger.warn(
+          `WebGL is off because the GPU process stopped in a loop. Remove ${join(userDataPath, GPU_RESTART_LOOP_FILE)} to try it again.`,
         );
       }
     }
@@ -122,13 +136,11 @@ function monitorGpu(userDataPath: string, mode: LinuxGpuMode, confirmAfterMs: nu
   if (mode.reason === "unfinished-start-retry") {
     logger.warn("The previous start stopped before it was confirmed, with no crash dump. The GPU gets one more start.");
   }
-  if (mode.reason !== "server") {
-    const startPath = join(userDataPath, GPU_START_FILE);
-    writeGpuFailure(startPath, chromiumMajor, mode.reason === "unfinished-start-retry");
-    const confirmStart = () => removeFile(startPath);
-    void app.whenReady().then(() => setTimeout(confirmStart, confirmAfterMs));
-    app.once("before-quit", confirmStart);
-  }
+  const startPath = join(userDataPath, GPU_START_FILE);
+  writeGpuFailure(startPath, chromiumMajor, mode.reason === "unfinished-start-retry");
+  const confirmStart = () => removeFile(startPath);
+  void app.whenReady().then(() => setTimeout(confirmStart, confirmAfterMs));
+  app.once("before-quit", confirmStart);
   let stopping = false;
   const stop = () => {
     stopping = true;
@@ -156,19 +168,15 @@ function isGpuFailure({ type, reason, exitCode }: Details): boolean {
   }
 }
 
-function runsWebGlOnCpu(mode: LinuxGpuMode, server: boolean): boolean {
-  return server ? mode.reason === "server" : mode.reason !== "environment-off";
-}
-
-function startGpuProcessOnSwiftShader(ownsInstance: boolean): void {
+function startGpuProcessOnSwiftShader(ownsInstance: boolean, restartLoopPath: string): void {
   app.commandLine.appendSwitch("disable-gpu-compositing");
   app.commandLine.appendSwitch("use-gl", "angle");
   app.commandLine.appendSwitch("use-angle", "swiftshader-webgl");
   app.commandLine.appendSwitch("disable-gpu-process-crash-limit");
-  if (ownsInstance) quitOnGpuRestartLoop();
+  if (ownsInstance) quitOnGpuRestartLoop(() => writeGpuFailure(restartLoopPath, chromiumMajorVersion()));
 }
 
-function quitOnGpuRestartLoop(): void {
+function quitOnGpuRestartLoop(recordLoop?: () => void): void {
   const exits: number[] = [];
   let quitting = false;
   app.once("before-quit", () => {
@@ -188,6 +196,7 @@ function quitOnGpuRestartLoop(): void {
     logger.error(
       `The GPU process stopped ${GPU_RESTART_LOOP_LIMIT} times in ${GPU_RESTART_LOOP_WINDOW_MS / 1000} s, so OpenBot quits.`,
     );
+    recordLoop?.();
     app.quit();
   });
 }

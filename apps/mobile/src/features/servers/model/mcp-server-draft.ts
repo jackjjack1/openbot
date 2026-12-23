@@ -1,4 +1,5 @@
 import { type McpServerConfig, mcpConfigErrors, normalizeMcpConfig } from "@openbot/contracts/ipc";
+import { isMcpInstallRequest } from "@openbot/contracts/mcp-install-links";
 
 export type McpServerDraft = Omit<McpServerConfig, "id" | "enabled">;
 
@@ -14,6 +15,13 @@ export function mcpServerDraft(config: McpServerConfig | undefined): McpServerDr
     url: config?.url ?? "",
     headers: config?.headers.map((pair) => ({ ...pair })) ?? [],
   };
+}
+
+export function mcpServerInstallDraft(name: string | undefined, url: string | undefined): McpServerDraft | null {
+  if (typeof name !== "string" || typeof url !== "string") return null;
+  const server = { name: name.trim(), url: url.trim() };
+  if (!isMcpInstallRequest({ status: "ready", server })) return null;
+  return { ...mcpServerDraft(undefined), transport: "http", ...server };
 }
 
 export function mcpServerConfig(draft: McpServerDraft, id: string, enabled: boolean): McpServerConfig {

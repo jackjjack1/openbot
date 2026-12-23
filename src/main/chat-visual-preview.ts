@@ -110,6 +110,7 @@ export class ChatVisualPreviewer implements ChatVisualPreviewHost {
                 partition: PREVIEW_PARTITION,
               },
             });
+            window.setContentSize(request.width, INITIAL_HEIGHT);
             const token = randomUUID();
             this.#pages.set(token, {
               bytes: new TextEncoder().encode(request.html),

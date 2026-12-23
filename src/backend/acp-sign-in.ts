@@ -15,7 +15,7 @@ import {
   providerFailure,
   signInReason,
 } from "./provider-client-effects";
-import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } from "./provider-process-group";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { stopProcessTree } from "./windows-process-tree";
 
@@ -67,19 +67,22 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   privateTemp?: ProviderTempOptions | undefined;
   launchProcess?: ProcessLaunch | undefined;
   onSignInUrl?: (url: string) => void;
+  refusal?: ((argv: readonly string[]) => () => Promise<string | null>) | undefined;
 }) {
   if (options.openSignInPage?.site === "google" && process.platform === "win32")
     return yield* providerFailure(
       new ProviderSignInError({ message: sourceText("error.provider.antigravityRemoteWindowsSignIn") }),
     );
   const env = { ...process.env, ...options.env };
+  const argv = acpArgv(options.argv, env);
+  const refusal = options.logoutOnly ? undefined : options.refusal?.(argv);
   const opener = options.openSignInPage
     ? yield* Effect.acquireRelease(
         Effect.tryPromise({ try: () => makeOpenerFolder(), catch: providerFailure }),
         (folder) => Effect.promise(() => rm(folder, { recursive: true, force: true })),
       )
     : null;
-  const target = cliSpawnTarget(options.executable, acpArgv(options.argv, env));
+  const target = cliSpawnTarget(options.executable, argv);
   const child = yield* Effect.acquireRelease(
     Effect.try({
       try: () => {
@@ -97,7 +100,8 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
               env: childEnv,
               windowsVerbatimArguments: target.windowsVerbatimArguments,
             });
-          const spawned = spawn(target.command, target.args, {
+          const launch = withParentDeathSignal(target.command, target.args, { env: childEnv });
+          const spawned = spawn(launch.command, launch.args, {
             cwd: process.cwd(),
             env: childEnv,
             windowsVerbatimArguments: target.windowsVerbatimArguments,
@@ -173,6 +177,19 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
       };
       const poll = opener ? setInterval(readSignInPage, OPENER_POLL_MS) : undefined;
       poll?.unref?.();
+      let readingRefusal = false;
+      const refusalPoll = refusal
+        ? setInterval(() => {
+            if (settled) return clearInterval(refusalPoll);
+            if (readingRefusal) return;
+            readingRefusal = true;
+            void refusal().then((message) => {
+              readingRefusal = false;
+              if (message) signInFailed(message);
+            });
+          }, REFUSAL_POLL_MS)
+        : undefined;
+      refusalPoll?.unref?.();
       let started = false;
       const timer = setTimeout(
         () =>
@@ -281,6 +298,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
       return Effect.sync(() => {
         clearTimeout(timer);
         clearInterval(poll);
+        clearInterval(refusalPoll);
         settled = true;
         lines.close();
         child.removeListener("exit", exited);
@@ -302,6 +320,8 @@ function delegatedResult(result: unknown, methodId: string): DynamicRecord | und
 }
 
 const OPENER_POLL_MS = 250;
+
+const REFUSAL_POLL_MS = 1_000;
 
 const OPENER_PAGE = "page";
 

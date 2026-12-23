@@ -6,7 +6,6 @@ import type {
   ConversationWithReadState,
   DirectConversationPage,
   DirectConversationReadState,
-  DirectConversationSnapshot,
   DirectMessage,
   DirectThreadSummary,
 } from "@openbot/contracts/ipc";
@@ -49,18 +48,6 @@ function decodeDirectThreadSummary(value: unknown): DirectThreadSummary {
 export function decodeDirectThreadSummaries(value: unknown): DirectThreadSummary[] {
   if (!Array.isArray(value)) throw new Error("Invalid direct thread response.");
   return value.map(decodeDirectThreadSummary);
-}
-
-export function decodeDirectConversationSnapshot(value: unknown): DirectConversationSnapshot {
-  const record = decodeRecord(value, "direct conversation");
-  const readState = record.readState;
-  return {
-    threadId: requiredString(record, "threadId"),
-    otherMemberId: requiredString(record, "otherMemberId"),
-    messages: decodeDirectMessages(record.messages),
-    revision: requiredNumber(record, "revision"),
-    ...(readState === undefined ? {} : { readState: decodeDirectConversationReadState(readState) }),
-  };
 }
 
 export function decodeDirectConversationPage(value: unknown): DirectConversationPage {

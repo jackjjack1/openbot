@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "Такого навыка нет.",
   "error.skill.disableModified":
     "В этом навыке есть локальные изменения. Прежде чем отключать его, сохраните или согласуйте обе копии у провайдеров.",
+  "error.skill.disableDifferentChanges":
+    "Этот навык изменён двумя разными способами. Попросите агента оставить только одну версию, затем снова отключите навык.",
   "error.skill.disableNeedsRepair": "Прежде чем отключить этот навык, его нужно восстановить.",
   "error.skill.enableNeedsRepair": "Прежде чем включить этот навык, его нужно восстановить.",
   "error.skill.providerFolderOccupied":

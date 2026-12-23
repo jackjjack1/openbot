@@ -75,6 +75,7 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="custom-provider" options={{ title: t("mobile.server.route.provider") }} />
       <Stack.Screen name="provider-environment" options={{ title: t("mobile.server.environment.title") }} />
       <Stack.Screen name="mcp-server" options={{ title: t("mobile.server.route.mcpServer") }} />
+      <Stack.Screen name="mcp-sign-in-app" options={{ title: t("mobile.server.mcp.signInApp.title") }} />
       <Stack.Screen name="mcp-server-agents" options={{ title: t("mobile.server.mcp.access.agents") }} />
       <Stack.Screen name="logo" options={{ title: t("mobile.server.settings.logo") }} />
       <Stack.Screen name="crop-logo" options={{ title: t("mobile.server.route.cropLogo") }} />
@@ -95,6 +96,7 @@ export default function ServerSettingsLayout() {
       <Stack.Screen name="browser-profile-agents" options={{ title: t("mobile.server.browserProfiles.agentsTitle") }} />
       <Stack.Screen name="browser-profile-proxy" options={{ title: t("mobile.server.browserProxies.menu") }} />
       <Stack.Screen name="browser-proxy" options={{ title: t("mobile.server.browserProxies.title") }} />
+      <Stack.Screen name="experimental" options={{ title: t("mobile.server.route.experimental") }} />
     </Stack>
   );
 }

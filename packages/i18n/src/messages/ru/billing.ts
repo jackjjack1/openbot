@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Сменить тариф {name} на {plan}",
   "billing.planChange.keepTitle": "Оставить {name} на {plan}",
   "billing.planChange.moveNote":
-    "Сервер переедет на более мощную машину, когда им никто не пользуется. Он будет недоступен несколько минут.",
+    "Сервер переедет на более мощную машину, когда им никто не пользуется. Он будет недоступен обычно от 5 до 30 минут.",
   "billing.planChange.keepsUntil": "{name} остаётся на {plan} до {date}.",
   "billing.planChange.keepDescription": "Переход на {plan} {date} отменён.",
   "billing.planChange.restOfPeriod": "{plan}, остаток этого периода",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Не удалось загрузить цену. Повторите попытку.",
   "billing.planChange.moveTitle": "Перенести {name} на машину {plan}",
   "billing.planChange.moveChoice":
-    "Перенесите его сейчас, или он перенесётся сам, когда им никто не пользуется. Во время переноса он будет недоступен несколько минут.",
+    "Перенесите его сейчас, или он перенесётся сам, когда им никто не пользуется. Во время переноса он будет недоступен обычно от 5 до 30 минут.",
   "billing.planChange.moveNow": "Перенести сейчас",
   "billing.planChange.moveLater": "Позже",
   "billing.planChange.movingDescription":
-    "Сервер будет недоступен несколько минут. Это окно можно закрыть: перенос продолжится.",
+    "Сервер будет недоступен обычно от 5 до 30 минут. Это окно можно закрыть: перенос продолжится.",
   "billing.planChange.moveWaiting": "Ожидание начала переноса",
   "billing.planChange.movedTitle": "{name} работает на машине {plan}",
   "billing.planChange.movedDescription": "Ваши агенты, чаты и файлы на новой машине.",
@@ -86,14 +86,10 @@ export const messages = {
   "billing.storage.failed": "Не удалось добавить место.",
   "billing.lifecycle.cancelRenewal": "Отменить продление",
   "billing.lifecycle.cancelTitle": "Отменить продление для {name}?",
-  "billing.lifecycle.cancelDescription":
-    "Этот сервер работает до конца оплаченного периода, затем останавливается. Его агенты, диалоги и файлы сохраняются. Другие серверы это не затрагивает.",
   "billing.lifecycle.resumeDescription":
     "Автоматическое продление этого сервера возобновится. Его агенты, диалоги и файлы сохраняются.",
   "billing.lifecycle.dataStays": "Продление отключено. Ваши данные сохранятся, когда тариф закончится.",
   "billing.lifecycle.deleteServer": "Удалить сервер…",
-  "billing.lifecycle.planEndsLabel": "Тариф заканчивается",
-  "billing.lifecycle.plansDescription": "Управляйте каждым сервером отдельно. При отмене продления данные сохраняются.",
   "billing.lifecycle.actions": "Действия для {name}",
   "billing.lifecycle.serverLabel": "Сервер",
   "billing.lifecycle.renewalLabel": "Следующее продление",
@@ -115,8 +111,6 @@ export const messages = {
   "billing.lifecycle.deleteTitle": "Удалить {name}?",
   "billing.lifecycle.saving": "Сохранение…",
   "billing.lifecycle.failed": "Не удалось подтвердить изменение. Обновите раздел «Оплата» и повторите попытку.",
-  "billing.lifecycle.label": "Предпросмотр дизайна · Только имитация действий",
-  "billing.lifecycle.reset": "Сбросить предпросмотр",
   "billing.license.title": "Лицензия",
   "billing.license.description": "Для работы в компании. Сервер в неё не входит.",
   "billing.license.loadFailed": "Не удалось загрузить лицензию.",
@@ -310,6 +304,13 @@ export const messages = {
   "billing.license.invite.title": "Добавить пользователя в лицензию?",
   "billing.license.invite.description": "Это приглашение добавит в лицензию 1 пользователя: на {price} больше в месяц.",
   "billing.license.invite.confirm": "Добавить и пригласить",
+  "billing.license.invite.linkDescription":
+    "Чтобы новый человек вошёл по этой ссылке, добавьте в лицензию 1 пользователя: на {price} больше в месяц.",
+  "billing.license.invite.linkOneUser":
+    "Ваша лицензия рассчитана на 1 пользователя. Чтобы новый человек вошёл по этой ссылке, переведите её на Team (пользователей: {users}): на {price} больше в месяц.",
+  "billing.license.invite.linkNote":
+    "Люди, которые уже пользуются вашими серверами, могут войти по ссылке без доплаты. Пока лицензия заполнена, новый человек не сможет войти по ней.",
+  "billing.license.invite.linkOnly": "Только ссылка",
   "billing.license.invite.oneUser":
     "Ваша лицензия рассчитана на 1 пользователя. Это приглашение переведёт её на Team (пользователей: {users}): на {price} больше в месяц.",
   "billing.license.invite.confirmTeam": "Перейти на Team и пригласить",
@@ -374,4 +375,24 @@ export const messages = {
   "billing.credits.explainer.next": "Далее",
   "billing.credits.explainer.gotIt": "Понятно",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "Сервер работает до {date}. Затем он остановится. Его агенты, диалоги и файлы сохранятся.",
+  "billing.cancelReason.title": "Расскажите команде OpenBot о причине",
+  "billing.cancelReason.optional": "(необязательно)",
+  "billing.cancelReason.price": "Слишком дорого",
+  "billing.cancelReason.priceQuestion": "Какая цена вам подходит?",
+  "billing.cancelReason.unused": "Я редко этим пользуюсь",
+  "billing.cancelReason.unusedQuestion": "Для чего вы хотели это использовать?",
+  "billing.cancelReason.missing": "Нет нужной мне функции",
+  "billing.cancelReason.missingQuestion": "Какая функция вам нужна?",
+  "billing.cancelReason.quality": "Работало медленно или с ошибками",
+  "billing.cancelReason.qualityQuestion": "Что пошло не так?",
+  "billing.cancelReason.complex": "Слишком сложно пользоваться",
+  "billing.cancelReason.complexQuestion": "Что было сложным?",
+  "billing.cancelReason.switched": "Теперь я пользуюсь другим инструментом",
+  "billing.cancelReason.switchedQuestion": "Каким инструментом вы пользуетесь сейчас?",
+  "billing.cancelReason.other": "Другая причина",
+  "billing.cancelReason.otherQuestion": "Какова причина?",
+  "billing.cancelReason.thanks": "Продление отменено. Спасибо за ответ.",
+  "billing.cancelReason.cancelled": "Продление отменено.",
 } as const satisfies PartialTranslation<typeof source>;

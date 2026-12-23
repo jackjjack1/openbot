@@ -14,6 +14,7 @@ import { remoteAgentError } from "../agents/agent-error-text";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
 import { useAgents } from "../agents/agents-context";
 import { createAttachmentDownloads } from "../conversation/attachment-downloads";
+import { useCardPaymentApproval } from "../conversation/card-payment-approval";
 import { EMPTY_DRAFT } from "../conversation/composer-draft";
 import { composerDraftKey } from "../conversation/conversation-keys";
 import type { ComposerDraft } from "../conversation/conversation-types";
@@ -40,12 +41,9 @@ export function TasksPanel(props: TasksPanelProps) {
   const threads = useAgentTasks();
   const mediaApproval = useDesktopMediaApproval();
   const { servers } = useServers();
-  const { card: nearPaymentCard } = useNearPaymentApproval(() =>
-    nearWalletApi(
-      servers().find((server) => server.id === props.serverId),
-      undefined,
-    ),
-  );
+  const server = () => servers().find((candidate) => candidate.id === props.serverId);
+  const { card: nearPaymentCard } = useNearPaymentApproval(() => nearWalletApi(server(), undefined));
+  const { card: cardPaymentCard } = useCardPaymentApproval(server, () => undefined);
   const tabs = useAgentThreads();
   const { selectAgent } = useNavigation();
   const platform = usePlatform();
@@ -102,13 +100,11 @@ export function TasksPanel(props: TasksPanelProps) {
       responseStyle={responseStyle()}
       taskReadHandler={threads.taskReadHandler}
       onRespondApproval={respondApproval}
-      approvalCard={(approval) =>
-        nearPaymentCard(
-          approval,
-          () => respondApproval(approval, "accept"),
-          () => respondApproval(approval, "decline"),
-        )
-      }
+      approvalCard={(approval) => {
+        const accept = () => respondApproval(approval, "accept");
+        const decline = () => respondApproval(approval, "decline");
+        return nearPaymentCard(approval, accept, decline) ?? cardPaymentCard(approval, accept, decline);
+      }}
     />
   );
 }
@@ -165,7 +161,8 @@ function createTasksVoice(controls: TasksVoiceControls): TasksVoiceAdapter {
     setConversationErrors: (update) => showError(update({})[key()] ?? null),
     setComposerError: showError,
     setComposerFocusRequest: () => controls.focus(),
-    clearConversationError: () => {},
+    clearConversationError: () => controls.clearError(),
+    replaceConversationError: (_target, shown, next) => controls.replaceError(shown, next),
     setConversationError: (_target, message) => showError(message),
     viewIsMounted: () => mounted,
     hooks: {

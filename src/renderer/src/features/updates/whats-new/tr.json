@@ -1,5 +1,152 @@
 [
   {
+    "version": "0.95.0",
+    "date": "2026-12-22",
+    "notices": [
+      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.95.0 sürümüne güncelleyin.",
+      "Claude oturumunuzun süresi dolduysa ve Claude ajanlarınız kayıtlı API anahtarınızı kullandıysa, bu güncellemeden sonra durabilirler. Devam etmek için Sunucunun ayarları › Model sağlayıcıları › Claude bölümünü açın ve “Tekrar oturum aç” seçeneğini seçin."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tüm ajanların modelini ve çabasını tek bir sayfada ayarlayın. Sunucunun ayarları › Ajan varsayılanları › Model ve çaba bölümünü açın. “Geri al”, eski modelleri geri yükler.",
+          "OpenBot’u yeni bir bilgisayarda kısa bir sohbette kurun. AI planınızı veya ücretsiz bir modeli kullanın, görevlerinizi seçin ve onlara uygun üç ajan alın.",
+          "Bir ajanın bir sitedeki CAPTCHA’ları kendisinin çözmesine izin verin. OpenBot önce size sorar ve bunu ajanın ayarlarından kapatabilirsiniz.",
+          "Sunucunuzun diskinin ne kadar dolu olduğunu sayfa çubuğunda görün. Diske tıklayarak Sunucunun ayarları › Depolama alanı bölümünü açın.",
+          "Pazar yeri’nden Paper Cloud’u bağlayın. Tarayıcıyla oturum açarsınız ve Paper Desktop’a ihtiyacınız olmaz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Yeni Claude ajanları Claude Sonnet 5.6 kullanır. Sahip olduğunuz ajanlar modellerini korur.",
+          "Claude Opus 5.6 ve Claude Sonnet 5.6, “Orta düzey” çabayla başlar. Çabası zaten ayarlanmış bir ajan bu ayarı korur.",
+          "OpenBot, kullanmadığınızda daha az CPU kullanır ve yaklaşık 70 MB daha az bellek kullanır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Codex veya Claude sohbetinde çok büyük bir tur olduğunda OpenBot artık her açılıştan kısa süre sonra kapanmaz.",
+          "Uygulama kanaldaki bir mesajı okuyamasa bile kanal yeniden açılır. Önceden, böyle tek bir mesaj yeniden başlatmadan sonra tüm ajanları da durdurabiliyordu.",
+          "Claude oturumunuzun süresi dolduğunda ajanlar artık Anthropic API anahtarınızı uyarı vermeden kullanmaz.",
+          "Sohbetteki bir video veya ses dosyası, ajan çalışırken oynatılmaya devam eder.",
+          "Duraklatılmış bir rutin, kuyrukta bekleyen çalıştırmaları artık başlatmaz.",
+          "/compact ve beceri komutlarınız Claude Code sohbetlerinde yeniden çalışır.",
+          "Metne çevirme başarısız olduğunda dikte artık kaydı kaybetmez. Aynı kaydı kullanmak için “Tekrar deneyin” seçeneğine tıklayın.",
+          "Bir ajan onayınızı istediğinde Chrome eklentisi kartı gösterir. Kartı yan panelden onaylayabilir veya reddedebilirsiniz."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir Claude ajanının arka plan işini durdurun. Ajanın bunu beklediğini gösteren satırda “Arka plan işini durdur” seçeneğine tıklayın. Ajan sohbetini korur.",
+          "Katıldığınız sunucuyu dışa aktarırken ilerlemeyi ve kalan süreyi Sunucunun ayarları › Aktarım bölümünde görün.",
+          "Ses modeli indirilirken mesaj yazıp gönderin. Sesli girişi de iptal edebilirsiniz."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar maliyeti gösterir ve Higgsfield gibi bağlı bir uygulamada kredilerinizi kullanmadan önce onayınızı bekler. Bu bir harcama sınırı değildir.",
+          "Excalidraw artık Uygulamalar kataloğunda yer almıyor. Ajanlar artık sohbette görebileceğiniz diyagramlar çizer. Yüklü Excalidraw uygulaması uygulamalarınızda kalır.",
+          "“Metin içerir” seçeneğiyle metin kullanan bir Telegram iş akışı artık botla özel sohbetten de başlar."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Rutinler sayfası, bir sunucuda çok sayıda rutin çalıştırması olduğunda uygulamayı artık durdurmaz.",
+          "Taslaktaki dosyalar, pencere yeniden yüklendiğinde veya uygulama yeniden başladığında artık kaybolmaz.",
+          "Barındırılan bir sunucu, ajanlar büyük geçici dosyalar bıraktığında artık sürekli yeniden başlamaz.",
+          "Katıldığınız sunucuya yapılan aktarımlar ve büyük ekler, bağlantı geri geldiğinde kaldıkları yerden devam eder.",
+          "Gmail, Google Drive ve Linear gibi bağlı uygulamalar artık yavaş bir ağda da çalışır.",
+          "Bir ajandan gelen giriş, kart veya iletişim formu, yeni bir mesaj yazdığınızda açık kalır.",
+          "Eski mesajlar yüklendiğinde sohbetteki mesajlar artık zıplamaz.",
+          "OpenBot, boştayken çok daha az CPU ve GPU kullanır."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.0",
+    "date": "2026-12-21",
+    "notices": [
+      "Yeni sunucu özelliklerini ve düzeltmelerini kullanmak için katıldığınız sunucuyu 0.94.0 sürümüne güncelleyin."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot’u Bahasa Indonesia dilinde kullanın. Bu dili Ayarlar › Dil seçimi bölümünden seçin.",
+          "Bir ajan, başka bir ajan için yeni sohbet başlatabilir. Diğer ajanın ayarlarında “Ajan yeni sohbetler başlatır” seçeneğini açın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Sohbetteki rutin çalıştırmaları daha kompakt. Her çalıştırma tek satır gösterir; yalnızca başarısız bir çalıştırma nedenini altında gösterir.",
+          "Sohbetteki bir sayfa artık tek tıklamayla arka plan olmaz. Sayfada “Daha fazla işlem”e tıklayın, ardından “Arka plan olarak kullan”ı seçin."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot, mesaj geçmişi çok büyük olduğunda da artık açılabiliyor. Başlangıçtaki veritabanı denetimi de yavaş bir diskte çok daha hızlı.",
+          "Büyük rutin takvimleri artık sunucuyu yavaşlatmaz.",
+          "Ajan işini bitirdikten sonra sohbet artık “Üzerinde düşünülüyor…” durumunda kalmaz.",
+          "Claude, sohbetleri “Sohbetleri sıkıştırma boyutu” ayarında belirlediğiniz boyutta sıkıştırır. Bir ortam değişkeni artık bu boyutun yerini almaz.",
+          "Kullanım, Codex ve Claude alt ajanlarının çalışmalarını da sayar.",
+          "Sunucu yanıt vermediğinde “Aktarım” durur ve bir hata gösterir. Önceden ilerleme çubuğu 40 dakikaya kadar aynı yüzdede kalabiliyordu."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.93.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Seçili metni sesli okutun. Bunu Ayarlar › Klavye bölümünden açın, bir uygulamada metin seçin ve hoparlör simgesine tıklayın.",
+          "Ajanlar bir Google Meet toplantısına katılabilir. Sözlü sorulara yanıt verir, dökümünü ve özetini bir toplantı mesaj dizisine kaydeder.",
+          "Bir sohbetin yan panelinde Excel çalışma kitabındaki hücreleri düzenleyin.",
+          "Bir rutine bitiş saati verin. Rutin o saatte ya da ajan beklediği yanıtı aldığında durur.",
+          "Ajan anılarının bir arşivi var. Bir ajanın çok fazla anısı olduğunda en az kullanılan anıyı arşivler. Bunu Ayarlar › Anılar bölümünden geri yükleyebilirsiniz.",
+          "Pazar yeri'nden Outlook Mail ve Outlook Calendar'ı ekleyin; ayrıca Ayarlar › Model sağlayıcıları bölümünden birden fazla OpenCode hesabı bağlayın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajan rutinleri çalıştırırken sohbet edebilirsiniz. Her rutin çalıştırmasının kendi mesaj dizisi vardır.",
+          "14 gün etkinliği olmayan bir mesaj dizisi Arşivlenenler bölümüne taşınır. İstediğiniz zaman geri yükleyebilirsiniz.",
+          "Bilgisayar Kullanımı olan ajanlar oturum açılmış Chrome profillerinizi kullanabilir. Bunu durdurmak için Ayarlar › Bilgisayar Kullanımı bölümünde “Oturum açılmış tarayıcı profillerini kullan” seçeneğini kapatın.",
+          "OpenBot, kendi kurduğu Kimi CLI 1.x sürümünü Kimi Code 2.x sürümüne yükseltir. Sohbetleriniz kalır. Yeniden oturum açmanız gerekebilir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Uzun yanıtlar daha hızlı kaydedilir ve uzun bir geçmişiniz olduğunda uygulama kısa süreliğine daha az donar.",
+          "Kitaplık çok daha hızlı açılır.",
+          "Durdur, durdurulan bir Codex turunun başlattığı komutları da sonlandırır.",
+          "Hesap servisi yavaş olduğunda ya da erişim tokeni süresi dolduğunda uygulama daha güvenilir biçimde yeniden bağlanır."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

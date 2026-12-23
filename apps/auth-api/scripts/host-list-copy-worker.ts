@@ -232,22 +232,23 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     const release = Promise.withResolvers<void>();
     let reads = 0;
     const copy = new HostListCopy({
-      async read(user, bookmark) {
+      async read(user, client) {
         const first = ++reads === 1;
         const body = await Effect.runPromise(plane.listHostsWithTransfers(user));
         if (first) {
           snapshot.resolve();
           await release.promise;
         }
-        return { body, bookmark };
+        return { body, bookmark: client.main, hostBookmark: client.host };
       },
     });
     const { user, hostId } = request;
     const rename = (name: string) =>
       env.DB.prepare("UPDATE remote_hosts SET name = ? WHERE host_id = ?").bind(name, hostId).run();
-    const earlier = copy.list(user, null, Date.now());
-    const joined = copy.list(user, null, Date.now());
-    const next = "00000000-00000002";
+    const none = { main: null, host: null };
+    const earlier = copy.list(user, none, Date.now());
+    const joined = copy.list(user, none, Date.now());
+    const next = { main: "00000000-00000002", host: null };
     try {
       await Promise.race([
         snapshot.promise,
@@ -259,7 +260,7 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
       const recent = await copy.list(user, next, Date.now());
       release.resolve();
       const original = await earlier;
-      const cached = await copy.list(user, null, Date.now());
+      const cached = await copy.list(user, none, Date.now());
       const repeated = await copy.list(user, next, Date.now());
       return {
         ok: true,

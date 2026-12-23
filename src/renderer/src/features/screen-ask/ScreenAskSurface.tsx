@@ -80,6 +80,14 @@ export function ScreenAskSurface() {
     setState((s) => {
       s.error = message;
     });
+  const clearError = () =>
+    setState((s) => {
+      s.error = null;
+    });
+  const replaceError = (shown: string | null, next: string | null) =>
+    setState((s) => {
+      if (s.error === shown) s.error = next;
+    });
 
   const area = createMemo(() => {
     const image = preview();
@@ -267,6 +275,8 @@ export function ScreenAskSurface() {
         setDraft,
         send: (text) => void submit(text),
         showError,
+        clearError,
+        replaceError,
         focus,
       }),
     onCancel: voice.onCancel,

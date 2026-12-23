@@ -69,4 +69,7 @@ export const messages = {
     "Живой голос Gemini потерял соединение. Включите микрофон, чтобы запустить его снова.",
   "error.voice.server.modelUnsupported":
     "{host} не может распознавать речь с моделью {model}. В Настройки → Голос выберите другую модель диктовки для голосового сервера.",
+  "error.voice.server.speechModelUnsupported":
+    "{host} не может озвучивать ответы с моделью {model}. В Настройки → Голос выберите другую модель озвучивания ответов для голосового сервера.",
+  "error.voice.server.noModels": "{host} не предлагает моделей для диктовки или озвучивания ответов. Проверьте адрес.",
 } as const satisfies PartialTranslation<typeof source>;

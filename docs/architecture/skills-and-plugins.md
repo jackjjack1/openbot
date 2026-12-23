@@ -115,7 +115,8 @@ again after the purge (#8017). A normal reload, a reload from `evaluate`, or ope
 can go through the worker and refuse the fill again. Cookies, localStorage and
 IndexedDB stay, because clearing them signs the user out and deletes offline data. So a site whose
 own code runs a stored value as code is not protected, as from any other script that the site
-loads. The same rules apply to `fill_card`. A login matches by 1Password's autofill rule, on the registrable domain
+loads. The same rules apply to `fill_card`, and
+[card payments](browser.md#card-payments) describes its approval and limits. A login matches by 1Password's autofill rule, on the registrable domain
 with private suffixes such as `github.io` counted. Agents and providers never receive the token, a
 password or a code.
 
@@ -174,7 +175,8 @@ the calling agent's own key with that name, because the agent's own key wins in 
 Another agent's own key with that name stays and still wins for that agent. The value is in the provider's
 transcript because the agent sent it; OpenBot keeps no tool arguments in its trace. An agent cannot
 delete a Vault key: for a name that only the Vault has, `remove_api_key` fails and tells the agent
-that the user deletes it in Server settings > Vault.
+that the user deletes it in Server settings > Vault. When it deletes the agent's own key and the Vault
+has a key with that name for the agent, the agent then reads the Vault key, and the answer says this.
 
 `password-vault-router.ts` joins metadata from every manager and prefixes Bitwarden ids with
 `bitwarden:` and Proton Pass ids with `proton:`. Existing 1Password ids stay unchanged. The
@@ -199,7 +201,10 @@ the CLI data. The phone shows the connector with no action.
 
 The GitHub connector is built in and has no SQLite row. `src/main/github-connector-service.ts` signs
 in to the `openbotgit` GitHub App with the device flow, which needs only the public Client ID, and keeps
-the tokens in `openbot-github-connector-v1.json`, encrypted with `safeStorage`. While it is
+the tokens in `openbot-github-connector-v1.json`, encrypted with `safeStorage`. GitHub accepts each
+refresh token one time. For a token that was already used, it answers `incorrect_client_credentials`,
+not `bad_refresh_token`, so both answers to a renewal end the connection and show Reconnect. At quit, a
+renewal that already started can finish and save its new tokens. While it is
 connected, `McpGateway.enabled()` adds the `openbot-github` server (`api.githubcopilot.com/mcp/`),
 and `mcpAuthorization()` gives it a fresh bearer at each hand-off. An enabled server that the user added
 with the name `github` wins. For `gh` and `git`, the service writes the token to
@@ -279,4 +284,4 @@ A plugin is one developer's bundle: an MCP server, shown as an app, the skills t
 
 See [plugin distribution and sharing](../plugin-distribution.md) for the catalog shape, the fetch and cache rules, the install and uninstall order, the deep-link parser rules, and the security review. Three parts of that design run today. The Apps tab installs the listing's pinned skills into the chosen agent and saves its app as a host-global MCP server. The links work: `openbot.run/marketplace/apps` (which `openbot.run/plugins` redirects to) and `openbot.run/plugins/<slug>` are pages on the public site, and `openbot://plugins/<slug>` opens that listing in the app, which is one of the link kinds that `src/main/deep-link-router.ts` recognises beside an invitation. Both sides read one catalog, generated from `marketplace/plugin-catalog/`, because a listing that said one thing on the page and another in the app would be two catalogs. The Apps tab also uninstalls a listing.
 
-The Account Worker serves the whole catalog as JSON at `/v1/plugins/catalog` (`apps/auth-api/src/lib/plugin-catalog-response.ts`), with an ETag from the catalog hash. A merge to `main` deploys the Worker, so a catalog change reaches every client without a desktop release, a store build or an OTA update. The desktop renderer reads it through the main process (`skills:plugin-catalog`), the web client and the phone read it directly (`@openbot/team-client/marketplace-catalog`), and each client keeps its generated list as the first and offline list, and keeps each generated entry that the remote list does not have. The host (`src/main/plugin-catalog-service.ts`) loads it at start and every 30 minutes, keeps its bundled snapshot for entries that the remote list does not have, and uses the result to recognise catalog apps (the `npx` runtime, the agent's app setup steps and analytics slugs). A host announces `plugin-catalog-v1` only after it has loaded the remote catalog once. A client shows a new remote entry with a `stdio` app only on a host with that capability; a new `http` app shows on every host. `decodePluginCatalog` (`packages/contracts/src/plugin-catalog.ts`) drops an entry that it cannot read, such as a sign-in kind that an older client does not know, so a new entry that needs new client code still needs a release. The agent tool that suggests an app still names only the apps of the host's bundled snapshot. `bun run test:plugin-catalog` checks the whole path.
+The Account Worker serves the whole catalog as JSON at `/v1/plugins/catalog` (`apps/auth-api/src/lib/plugin-catalog-response.ts`), with an ETag from the catalog hash. A merge to `main` deploys the Worker, so a catalog change reaches every client without a desktop release, a store build or an OTA update. The desktop renderer reads it through the main process (`skills:plugin-catalog`), the web client and the phone read it directly (`@openbot/team-client/marketplace-catalog`), and each client keeps its generated list as the first and offline list, and keeps each generated entry that the remote list does not have. The host (`src/main/plugin-catalog-service.ts`) loads it at start and every 6 hours, tries again after 30 minutes when a load fails, and loads it on demand when a remote client tests or saves a server that the loaded catalog does not recognise or when an agent suggests an app that it does not list. A loaded catalog stays current for 30 minutes, so an on-demand load asks for it again only after that time. The host keeps its bundled snapshot for entries that the remote list does not have, and uses the result to recognise catalog apps (the `npx` runtime, the agent's app setup steps and analytics slugs). A host announces `plugin-catalog-v1` only after it has loaded the remote catalog once. A client shows a new remote entry with a `stdio` app only on a host with that capability; a new `http` app shows on every host. `decodePluginCatalog` (`packages/contracts/src/plugin-catalog.ts`) drops an entry that it cannot read, such as a sign-in kind that an older client does not know, so a new entry that needs new client code still needs a release. The agent tool that suggests an app names the apps of the loaded catalog and of the bundled snapshot. `bun run test:plugin-catalog` checks the whole path.

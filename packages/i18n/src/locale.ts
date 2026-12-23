@@ -8,6 +8,7 @@ export const TRANSLATED_LOCALES = [
   "es",
   "fr",
   "he",
+  "id",
   "it",
   "ja",
   "ko",
@@ -35,8 +36,14 @@ function chineseScript(subtags: readonly string[]): TranslatedLocale {
   return "zh";
 }
 
+export function localeSubtags(tag: string): readonly string[] {
+  const subtags = tag.toLowerCase().split(/[-_]/u);
+  if (subtags[0] === "in") subtags[0] = "id";
+  return subtags;
+}
+
 function systemTranslatedLocale(systemLocale: string): TranslatedLocale {
-  const subtags = systemLocale.toLowerCase().split(/[-_]/u);
+  const subtags = localeSubtags(systemLocale);
   const language = subtags[0] ?? "";
   if (language === "zh") return chineseScript(subtags);
   if (language === "yue") return subtags.includes("hans") ? "zh" : "zh-Hant";
@@ -64,7 +71,7 @@ export function withHourCycle(tag: string, hourCycle: HourCycle | undefined): st
 }
 
 function languageFamily(tag: string): string {
-  const language = tag.toLowerCase().split(/[-_]/u)[0] ?? "";
+  const language = localeSubtags(tag)[0] ?? "";
   return language === "yue" ? "zh" : language;
 }
 

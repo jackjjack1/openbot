@@ -15,6 +15,8 @@ import type { RoutineOperationFailed } from "./routine-scheduler";
 
 export const CREATE_WEBHOOK_ROUTINE_TOOL = "create_webhook_routine";
 
+export type WebhookRoutineRequester = "person" | "member" | "agent_thread" | "outside_chat" | "not_person";
+
 export const CREATE_WEBHOOK_ROUTINE_ARGUMENTS = [
   "agentId",
   "name",
@@ -135,7 +137,28 @@ export function webhookRoutineSummary(routine: {
   return { routineId: routine.id, name: routine.name, active: routine.active, eventType, filters, url };
 }
 
-export function webhookRoutineToolResult(routine: EventRoutine, cardInChat: boolean, updated = false) {
+function webhookSecretText(cardInChat: boolean, updated: boolean, otherOwner: string | undefined): string {
+  if (updated) return "The signing secret did not change.";
+  if (otherOwner !== undefined)
+    return `You do not get the signing secret: the routine belongs to ${otherOwner}. A person who manages this host's webhook routines makes it, or gives it to ${otherOwner}, in the routine's settings in the desktop app or the phone app.`;
+  return cardInChat
+    ? "You do not have the signing secret. In the desktop app, a person who manages this host's webhook routines sees a card in this chat with buttons that make it, or give it to you. In the phone app, they tap the routine in this chat to open its settings, which have the same buttons. Anyone else gets it from that person, who can also do this in the routine's settings."
+    : "You do not have the signing secret. A person who manages this host's webhook routines makes it, or gives it to you, in the routine's settings in the desktop app or the phone app.";
+}
+
+function webhookSecretKeyText(routineId: string, otherOwner: string | undefined): string {
+  const key = webhookSecretKeyName(routineId);
+  if (otherOwner !== undefined)
+    return `When a person gives ${otherOwner} the secret, ${otherOwner} has the API key ${key}, and you do not: ${otherOwner} adds it to the sender. Do not show the secret in the chat.`;
+  return `When a person gives you the secret, you have the API key ${key}: list_api_keys gives the path of its file. Do not show the secret in the chat.`;
+}
+
+export function webhookRoutineToolResult(
+  routine: EventRoutine,
+  cardInChat: boolean,
+  updated = false,
+  otherOwner?: string,
+) {
   const trigger = routine.trigger.kind === "webhook" ? routine.trigger : null;
   return {
     routineId: routine.id,
@@ -146,11 +169,7 @@ export function webhookRoutineToolResult(routine: EventRoutine, cardInChat: bool
     url: trigger?.url ?? null,
     ...(trigger?.url ? {} : { urlPending: "The URL is not ready. The routine settings show it when it is." }),
     request: WEBHOOK_REQUEST_FORMAT,
-    secret: updated
-      ? "The signing secret did not change."
-      : cardInChat
-        ? "You do not have the signing secret. In the desktop app, a person who manages this host's webhook routines sees a card in this chat with buttons that make it, or give it to you. In the phone app, they tap the routine in this chat to open its settings, which have the same buttons. Anyone else gets it from that person, who can also do this in the routine's settings."
-        : "You do not have the signing secret. A person who manages this host's webhook routines makes it, or gives it to you, in the routine's settings in the desktop app or the phone app.",
-    secretKey: `When a person gives you the secret, you have the API key ${webhookSecretKeyName(routine.id)}: list_api_keys gives the path of its file. Do not show the secret in the chat.`,
+    secret: webhookSecretText(cardInChat, updated, otherOwner),
+    secretKey: webhookSecretKeyText(routine.id, otherOwner),
   };
 }

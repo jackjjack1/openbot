@@ -56,6 +56,45 @@ export interface VaultLoginSummary extends VaultItemOrigin, VaultItemScope {
   hasTwoStep: boolean;
 }
 
+export interface VaultCardLimit {
+  paymentCents: number;
+  dayCents: number;
+}
+
+export interface VaultCardPayment {
+  requestId: string;
+  cardId: string;
+  amountCents: number | null;
+  site: string;
+  frames: string[];
+  item: string;
+}
+
+export const VAULT_CARD_LIMIT_MAX_CENTS = 99_999_999;
+export const VAULT_CARD_PAYMENT_ITEM_LIMIT = 200;
+
+export function vaultCardLimitValid({ paymentCents, dayCents }: VaultCardLimit): boolean {
+  return (
+    Number.isInteger(paymentCents) &&
+    Number.isInteger(dayCents) &&
+    paymentCents > 0 &&
+    paymentCents <= dayCents &&
+    dayCents <= VAULT_CARD_LIMIT_MAX_CENTS
+  );
+}
+
+export type VaultCardLimitCheck = "allowed" | "noLimit" | "noAmount" | "overPayment" | "overDay";
+
+export function checkVaultCardLimit(
+  card: { readonly limit?: VaultCardLimit | undefined; readonly spentTodayCents?: number | undefined },
+  amountCents: number | null,
+): VaultCardLimitCheck {
+  if (!card.limit) return "noLimit";
+  if (amountCents === null) return "noAmount";
+  if (amountCents > card.limit.paymentCents) return "overPayment";
+  return (card.spentTodayCents ?? 0) + amountCents > card.limit.dayCents ? "overDay" : "allowed";
+}
+
 export interface VaultCardSummary extends VaultItemOrigin, VaultItemScope {
   id: string;
   kind: "card";
@@ -67,6 +106,8 @@ export interface VaultCardSummary extends VaultItemOrigin, VaultItemScope {
   expYear: number;
   billingContactId: string | null;
   fillSites: string[];
+  limit?: VaultCardLimit;
+  spentTodayCents?: number;
 }
 
 export interface VaultContactFields {
@@ -103,6 +144,8 @@ export interface VaultState {
   status: VaultStatus;
   items: VaultItemSummary[];
   agentScope?: boolean;
+  cardLimits?: boolean;
+  cardPayments?: VaultCardPayment[];
 }
 
 export type VaultSaveInput = (
@@ -126,6 +169,7 @@ export type VaultSaveInput = (
       number: string | null;
       securityCode: string | null;
       fillSites?: string[] | undefined;
+      limit?: VaultCardLimit | null | undefined;
     }
   | ({ kind: "contact"; id: string | null } & VaultContactFields)
   | { kind: "apiKey"; id: string | null; name: string; notes: string; key: string | null }
@@ -435,6 +479,28 @@ function hostScope(item: DynamicRecord): VaultItemScope {
   return { agents: [...agents] };
 }
 
+function hostCardLimit(item: DynamicRecord): { limit?: VaultCardLimit; spentTodayCents?: number } {
+  const spent = item.spentTodayCents === undefined ? {} : { spentTodayCents: requiredNumber(item, "spentTodayCents") };
+  if (item.limit === undefined) return spent;
+  const value = decodeRecord(item.limit, "Vault card limit");
+  const limit = { paymentCents: requiredNumber(value, "paymentCents"), dayCents: requiredNumber(value, "dayCents") };
+  if (!vaultCardLimitValid(limit)) throw new Error("Invalid Vault response.");
+  return { limit, ...spent };
+}
+
+function hostCardPayment(payment: DynamicRecord): VaultCardPayment {
+  const { frames } = payment;
+  if (!Array.isArray(frames) || !frames.every(isString)) throw new Error("Invalid Vault response.");
+  return {
+    requestId: requiredString(payment, "requestId"),
+    cardId: requiredString(payment, "cardId"),
+    amountCents: payment.amountCents === null ? null : requiredNumber(payment, "amountCents"),
+    site: requiredString(payment, "site"),
+    frames: [...frames],
+    item: requiredString(payment, "item"),
+  };
+}
+
 function hostVaultItem(item: DynamicRecord): VaultItemSummary {
   return { ...hostVaultItemFields(item), ...hostScope(item) };
 }
@@ -472,6 +538,7 @@ function hostVaultItemFields(item: DynamicRecord): VaultItemSummary {
         expYear: requiredNumber(item, "expYear"),
         billingContactId: nullableString(item, "billingContactId"),
         fillSites: [...fillSites],
+        ...hostCardLimit(item),
       };
     }
     case "contact":
@@ -504,13 +571,16 @@ function hostVaultItemFields(item: DynamicRecord): VaultItemSummary {
   }
 }
 
-export function decodeHostVaultState(value: unknown, agentScope = false): VaultState {
+export function decodeHostVaultState(value: unknown, agentScope = false, cardLimits = false): VaultState {
   const state = decodeRecord(value, "Vault response");
   if (!isOneOf(VAULT_STATUSES, state.status)) throw new Error("Invalid Vault response.");
   return {
     status: state.status,
     items: decodeList(state.items, "Vault item", hostVaultItem),
     ...(agentScope ? { agentScope: true } : {}),
+    ...(cardLimits
+      ? { cardLimits: true, cardPayments: decodeList(state.cardPayments, "Vault card payment", hostCardPayment) }
+      : {}),
   };
 }
 

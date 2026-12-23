@@ -30,12 +30,7 @@ export const Route = createFileRoute("/v1/mobile-auth/redeem")({
               ? json(session)
               : apiError(401, "invalid_mobile_ticket", "The Mobile Connect code is invalid or expired.");
           }),
-          (error) => {
-            if (error instanceof SyntaxError) {
-              return apiError(400, "invalid_json", "The request body is invalid.");
-            }
-            return authErrorResponse(error);
-          },
+          authErrorResponse,
         ),
     },
   },

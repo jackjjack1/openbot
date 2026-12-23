@@ -1,4 +1,4 @@
-import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { type MobileTextKey, sourceText } from "@openbot/i18n/mobile";
 import * as Clipboard from "expo-clipboard";
 import { GlassView } from "expo-glass-effect";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
@@ -122,7 +122,7 @@ const COMMAND_KEY_LABEL = {
 } as const satisfies Record<RemoteDesktopHost["platform"], MobileTextKey>;
 
 export function RemoteDesktopScreen() {
-  const { t } = useText();
+  const { t, sourceText: localizeSource } = useText();
   const insets = useSafeAreaInsets();
   const liquidGlass = useLiquidGlass();
   const reducedMotion = useReducedMotion();
@@ -240,6 +240,11 @@ export function RemoteDesktopScreen() {
           (report) => {
             if (!current() || !isNewerNetworkReport(report, network.current)) return;
             network.current = report;
+            if (report.state === "unavailable") {
+              void stop();
+              setPhase({ type: "failed", message: localizeSource(sourceText("error.remote.webrtcBlocked")) });
+              return;
+            }
             if (report.state !== "failed") return;
             const message = t("mobile.server.remoteDesktop.networkBlocked");
             setViewer((previous) =>
@@ -270,7 +275,7 @@ export function RemoteDesktopScreen() {
           setPhase({ type: "failed", message: failureText(error) ?? t("mobile.server.remoteDesktop.failed") });
       }
     },
-    [stop, readWorkspace, remoteDesktopConnection, serverId, t, scriptFor],
+    [stop, readWorkspace, remoteDesktopConnection, serverId, t, localizeSource, scriptFor],
   );
 
   const lifecycle = useRef({ start, stop });

@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentEvent, AgentWait, AgentWaitsSnapshot } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import { z } from "zod";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import type { MailboxStore } from "../mailbox-store";
@@ -66,6 +67,20 @@ export class AgentWaits {
     return { agentId, waits: this.#store.list(agentId) };
   }
 
+  openInChat(agentId: string, taskId: string | null): boolean {
+    return this.#store.list(agentId).some((wait) => this.#requestChatOf(wait) === taskId);
+  }
+
+  servesDeliveries(agentId: string, deliveryIds: readonly string[]): boolean {
+    return this.#store
+      .list(agentId)
+      .some((wait) =>
+        [wait.requestMessageId, wait.wakeDeliveryId, ...this.#userRequestsOf(wait)].some(
+          (id) => id !== null && deliveryIds.includes(id),
+        ),
+      );
+  }
+
   cancel(agentId: string, waitId: string): void {
     if (!this.#store.delete(agentId, waitId)) throw new AgentWaitError(sourceText("error.backend.agentWaitGone"));
     this.#changed(agentId);
@@ -125,7 +140,7 @@ export class AgentWaits {
 
   #awaitEvent(params: DynamicToolCallParams, caller: AgentWaitCaller): OpenBotToolResponse {
     const parsed = awaitEventToolSchema.safeParse(params.arguments);
-    if (!parsed.success) return openBotToolFailure(sourceText("error.backend.agentWaitNoteRequired"));
+    if (!parsed.success) return openBotToolFailure(awaitEventArgumentsError(parsed.error));
     const { note, routineId } = parsed.data;
     if (caller.inExecutionThread) return openBotToolFailure(sourceText("error.backend.agentWaitOwnChatOnly"));
     const deliveries = this.#mailbox.findDeliveriesByTurn(caller.agentId, params.turnId);
@@ -223,6 +238,12 @@ export class AgentWaits {
     return this.#hooks.isSideThread(wait.agentId, taskId) ? taskId : undefined;
   }
 
+  #userRequestsOf(wait: AgentWait): string[] {
+    const request = this.#mailbox.getDelivery(wait.requestMessageId)?.delivery;
+    if (request?.sender.kind !== "agent" || request.sender.agentId === wait.agentId) return [];
+    return this.#mailbox.userRequestsOfReply(wait.agentId, request.messageId).map((context) => context.delivery.id);
+  }
+
   #sideThreadOf(wait: AgentWait): string | null {
     const taskId = this.#mailbox.taskIdForDelivery(wait.requestMessageId);
     return taskId !== null && this.#hooks.isSideThread(wait.agentId, taskId) ? taskId : null;
@@ -236,6 +257,14 @@ export class AgentWaits {
   #changed(agentId: string): void {
     this.#hooks.emit({ type: "waits-changed", snapshot: this.list(agentId) });
   }
+}
+
+function awaitEventArgumentsError(error: z.ZodError): string {
+  const unknownFields = error.issues.flatMap((issue) => (issue.code === "unrecognized_keys" ? issue.keys : []));
+  if (unknownFields.length > 0)
+    return sourceText("error.backend.agentWaitUnknownFields", { fields: redactText(unknownFields.join(", ")) });
+  if (error.issues.every(({ path }) => path[0] === "note")) return sourceText("error.backend.agentWaitNoteRequired");
+  return `${z.prettifyError(error)}\nCorrect the arguments and retry.`;
 }
 
 function waitSummary(wait: AgentWait) {

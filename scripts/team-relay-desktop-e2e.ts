@@ -4,6 +4,7 @@ import { chromium } from "playwright-core";
 const scenarios = [
   "direct",
   "early-candidate",
+  "candidate-before-answer",
   "blocked",
   "rejected",
   "stalled",
@@ -23,6 +24,7 @@ interface BridgeMessage {
   peerId: string;
   localFingerprint?: string;
   remoteFingerprint?: string;
+  candidates?: number;
   data?: string;
 }
 
@@ -58,11 +60,14 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
     });
   connect("host", host);
   await next("signal-ready", "host");
-  const direct = scenario === "direct" || scenario === "early-candidate";
-  let sentCandidateFirst = false;
-  if (scenario === "early-candidate") {
+  const reorder = scenario === "early-candidate" || scenario === "candidate-before-answer";
+  const direct = scenario === "direct" || reorder;
+  const sendCandidateFirst = (delay: "offer" | "answer") => {
     const sendFrame = WebSocket.prototype.send;
-    let offer: string | undefined;
+    const addCandidate: (this: RTCPeerConnection, candidate?: RTCIceCandidateInit | null) => Promise<void> =
+      RTCPeerConnection.prototype.addIceCandidate;
+    let early: string | undefined;
+    let held: { socket: WebSocket; description: string } | undefined;
     WebSocket.prototype.send = function (data) {
       if (typeof data !== "string") return sendFrame.call(this, data);
       const frame = JSON.parse(data);
@@ -70,18 +75,31 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
         delete frame.teamRelay;
         return sendFrame.call(this, JSON.stringify(frame));
       }
-      if (frame.type === "offer") {
-        offer = data;
+      if (frame.type === delay) {
+        held = { socket: this, description: data };
         return;
       }
       sendFrame.call(this, data);
-      if (frame.type === "ice-candidate" && offer) {
-        sentCandidateFirst = true;
+      if (frame.type === "ice-candidate" && held?.socket === this) {
+        early = frame.candidate;
         WebSocket.prototype.send = sendFrame;
-        sendFrame.call(this, offer);
+        sendFrame.call(this, held.description);
       }
     };
-  }
+    return new Promise<void>((resolveApplied, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Missing ICE candidate before ${delay}.`)), 10_000);
+      RTCPeerConnection.prototype.addIceCandidate = async function (candidate) {
+        await addCandidate.call(this, candidate);
+        if (!early || candidate?.candidate !== early) return;
+        clearTimeout(timer);
+        RTCPeerConnection.prototype.addIceCandidate = addCandidate;
+        if (this.remoteDescription?.type !== delay || this.signalingState === "have-local-offer")
+          reject(new Error(`The peer applied a candidate before its ${delay}.`));
+        else resolveApplied();
+      };
+    });
+  };
+  const applied = reorder ? sendCandidateFirst(scenario === "early-candidate" ? "offer" : "answer") : undefined;
   if (scenario === "answer-failed")
     RTCPeerConnection.prototype.createAnswer = () => Promise.reject<never>(new Error("RTC answer failed"));
   if (scenario === "both-failed") {
@@ -101,8 +119,9 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
     if (messages.some((event) => event.type === "peer-connected")) throw new Error("A failed relay connected.");
     return "The client detected failure of both paths";
   }
-  const caller = await next("peer-connected", "client");
-  if (scenario === "early-candidate" && !sentCandidateFirst) throw new Error("Missing early ICE candidate.");
+  const [caller] = await Promise.all([next("peer-connected", "client"), applied]);
+  if (direct && messages.some((event) => event.type === "peer-error"))
+    throw new Error(`The desktop reported a connection error during ${scenario}.`);
   if (caller.localFingerprint?.startsWith("team-relay-v1:") !== !direct)
     throw new Error("The client chose the wrong connection.");
   send({ type: "send", peerId: "client", channel: "rpc", data: "first" });
@@ -116,6 +135,25 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
   if ((await next("data", incoming.peerId)).data !== "first") throw new Error("The RPC changed.");
   send({ type: "send", peerId: incoming.peerId, channel: "events", data: "response" });
   if ((await next("data", "client")).data !== "response") throw new Error("The event changed.");
+  if (scenario === "candidate-before-answer") {
+    const checkRemoteCandidates = () => {
+      if (
+        !messages.some((event) => event.type === "remote-candidates" && event.peerId === "client" && event.candidates)
+      )
+        throw new Error("The client did not report the early host candidate.");
+    };
+    checkRemoteCandidates();
+    messages.length = 0;
+    const restarted = sendCandidateFirst("answer");
+    send({ type: "restart-ice", peerId: "client" });
+    await restarted;
+    send({ type: "send", peerId: "client", channel: "rpc", data: "after restart" });
+    if ((await next("data", incoming.peerId)).data !== "after restart")
+      throw new Error("The ICE restart lost the RPC.");
+    checkRemoteCandidates();
+    if (messages.some((event) => event.type === "peer-error" || event.type === "peer-disconnected"))
+      throw new Error("The ICE restart broke the connection.");
+  }
   if (scenario === "stalled") {
     messages.length = 0;
     window.dispatchEvent(new Event("online"));

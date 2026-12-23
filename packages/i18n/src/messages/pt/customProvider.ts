@@ -31,8 +31,7 @@ export const messages = {
   "customProvider.error.modelsLimit": "Inclua no máximo {max} modelos.",
   "customProvider.error.modelIdRequired": "Insira um ID de modelo.",
   "customProvider.error.modelIdDuplicate": "Este provedor já inclui {id}.",
-  "customProvider.error.modelIdInvalid":
-    "Este ID de modelo não pode ser usado. Remova espaços, aspas e outras pontuações.",
+  "customProvider.error.modelIdInvalid": "Este ID de modelo não pode ser usado. Remova aspas e outras pontuações.",
   "customProvider.error.contextWindowInvalid": "Digite um número inteiro de tokens entre {min} e {max}.",
   "customProvider.error.maxOutputInvalid": "Digite um número inteiro de tokens entre {min} e {max}.",
   "customProvider.error.maxOutputNeedsWindow": "A saída máxima precisa de uma janela de contexto.",
@@ -268,4 +267,10 @@ export const messages = {
   "customProvider.list.confirmTitle": "Remover {name}?",
   "customProvider.list.confirmDescription":
     "A chave de API dele é descartada, os modelos dele somem do seletor e qualquer agente que use um deles volta para um modelo padrão.",
+  "customProvider.unreadable.unnamed": "Endpoint sem nome",
+  "customProvider.unreadable.summary": "Não é possível ler: {names}",
+  "customProvider.unreadable.description":
+    "O OpenBot não consegue ler este endpoint salvo, então os agentes não podem usar os modelos dele. Remova-o e adicione-o de novo.",
+  "customProvider.unreadable.confirmDescription":
+    "O endereço, os modelos e a chave de API salvos são excluídos. Você não pode desfazer isso.",
 } as const satisfies PartialTranslation<typeof source>;

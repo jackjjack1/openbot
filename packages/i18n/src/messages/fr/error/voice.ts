@@ -70,4 +70,7 @@ export const messages = {
     "La voix en direct Gemini a perdu la connexion. Réactivez le micro pour la relancer.",
   "error.voice.server.modelUnsupported":
     "{host} ne peut pas transcrire avec {model}. Dans Réglages → Voix, choisissez un autre modèle de dictée pour le serveur vocal.",
+  "error.voice.server.speechModelUnsupported":
+    "{host} ne peut pas lire les réponses à voix haute avec {model}. Dans Réglages → Voix, choisissez un autre modèle de réponses vocales pour le serveur vocal.",
+  "error.voice.server.noModels": "{host} ne propose aucun modèle de dictée ou de réponses vocales. Vérifiez l’adresse.",
 } as const satisfies PartialTranslation<typeof source>;

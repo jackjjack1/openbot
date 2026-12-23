@@ -39,11 +39,9 @@ import type {
   MarketplaceSkillSort,
   MemoryReviewPreference,
   NotificationPreference,
-  PublishHostedSiteInput,
   RemoteNetworkRoutePreference,
   RemoteSessionReusePreference,
   RendererTimingReport,
-  ReplaceHostedSiteInput,
   SaveSetupInput,
   SetAgentDockInteractiveInput,
   SetAgentDockXWaylandInput,
@@ -54,8 +52,7 @@ import type {
   SetAppLogoColorPreferenceInput,
   SetDynamicIslandInteractiveInput,
   SetEnabledSkillInput,
-  SubmitMarketplaceAgentInput,
-  SubmitSkillInput,
+  SetupHistoryProvider,
   TelemetryPreference,
   UninstallSkillInput,
   UpdatePreferenceChange,
@@ -101,6 +98,7 @@ import {
   MAC_AUTOMATION_TARGETS,
   QUIT_GUARDS,
   RENDERER_TIMING_LIMITS,
+  SETUP_HISTORY_PROVIDERS,
 } from "@openbot/contracts/ipc";
 import { isReferralCode } from "@openbot/contracts/referral";
 import {
@@ -112,8 +110,12 @@ import {
   isString,
 } from "@openbot/contracts/runtime-values";
 import { validateProfileName } from "@openbot/contracts/validation";
-import { parseAvatarImage } from "./avatar-inputs";
 import { isObject, optionalBoolean, requireString } from "./validation";
+
+export function parseSetupHistoryProvider(input: unknown): SetupHistoryProvider {
+  if (!isOneOf(SETUP_HISTORY_PROVIDERS, input)) throw new Error("Invalid setup history provider.");
+  return input;
+}
 
 export function parseSetup(input: unknown): SaveSetupInput {
   if (!isDynamicRecord(input)) throw new Error("Setup input is required.");
@@ -561,17 +563,6 @@ export function parseMarketplaceAgentQuery(input: unknown): MarketplaceAgentQuer
   };
 }
 
-export function parseSubmitSkill(input: unknown): SubmitSkillInput {
-  if (!isObject(input) || !isSkillCategory(input.category)) throw new Error("Invalid skill submission.");
-  return {
-    draftId: requireString(input.draftId, "draftId"),
-    ...creatorAvatarOption(input),
-    category: input.category,
-    icon: parseAvatarImage(input.icon),
-    ...(input.skillId === undefined ? {} : { skillId: requireString(input.skillId, "skillId") }),
-  };
-}
-
 export function requireSkillId(value: unknown): string {
   return requireString(value, "skillId", GITHUB_SKILL_ID_MAX_LENGTH);
 }
@@ -617,44 +608,9 @@ export function parseSetEnabledSkill(input: unknown): SetEnabledSkillInput {
   };
 }
 
-export function parsePublishHostedSite(input: unknown): PublishHostedSiteInput {
-  if (!isObject(input)) throw new Error("Invalid site publication.");
-  const spaFallback = optionalBoolean(input.spaFallback, "spaFallback");
-  return {
-    sourcePath: requireString(input.sourcePath, "sourcePath", INPUT_LIMITS.path),
-    title: requireString(input.title, "title", 120),
-    description: requireString(input.description, "description", 500),
-    ...(spaFallback !== undefined ? { spaFallback } : {}),
-  };
-}
-
-export function parseReplaceHostedSite(input: unknown): ReplaceHostedSiteInput {
-  if (!isObject(input)) throw new Error("Invalid site replacement.");
-  const spaFallback = optionalBoolean(input.spaFallback, "spaFallback");
-  return {
-    siteId: requireString(input.siteId, "siteId", INPUT_LIMITS.identifier),
-    sourcePath: requireString(input.sourcePath, "sourcePath", INPUT_LIMITS.path),
-    title: requireString(input.title, "title", 120),
-    description: requireString(input.description, "description", 500),
-    ...(spaFallback !== undefined ? { spaFallback } : {}),
-  };
-}
-
 export function parseDeleteHostedSite(input: unknown): DeleteHostedSiteInput {
   if (!isObject(input)) throw new Error("Invalid site deletion.");
   return { siteId: requireString(input.siteId, "siteId", INPUT_LIMITS.identifier) };
-}
-
-export function parseSubmitMarketplaceAgent(input: unknown): SubmitMarketplaceAgentInput {
-  if (!isObject(input)) throw new Error("Invalid agent submission.");
-  const category = input.category;
-  if (category !== undefined && !isSkillCategory(category)) throw new Error("Unknown agent category.");
-  return {
-    agentId: requireString(input.agentId, "agentId"),
-    ...(input.listingId === undefined ? {} : { listingId: requireString(input.listingId, "listingId") }),
-    ...(category ? { category } : {}),
-    ...creatorAvatarOption(input),
-  };
 }
 
 export function parseInstallMarketplaceAgent(input: unknown): InstallMarketplaceAgentInput {
@@ -667,9 +623,4 @@ export function parseInstallMarketplaceAgent(input: unknown): InstallMarketplace
     timezone: requireString(input.timezone, "timezone", 255),
     receiptId: requireString(input.receiptId, "receiptId", INPUT_LIMITS.identifier),
   };
-}
-
-function creatorAvatarOption(input: DynamicRecord): { showCreatorAvatar?: boolean } {
-  const showCreatorAvatar = optionalBoolean(input.showCreatorAvatar, "showCreatorAvatar");
-  return showCreatorAvatar === undefined ? {} : { showCreatorAvatar };
 }

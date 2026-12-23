@@ -3,7 +3,6 @@ import { parseCustomServerPlan } from "@openbot/contracts/custom-server-plans";
 import {
   type DirectConversationPage,
   type DirectConversationReadState,
-  type DirectConversationSnapshot,
   type DirectMessage,
   type DirectThreadSummary,
   HOSTED_SERVER_START_STEPS,
@@ -176,17 +175,6 @@ export function decodeDirectThreads(value: unknown): DirectThreadSummary[] {
     unreadCount: requiredNumber(thread, "unreadCount"),
     updatedAt: requiredString(thread, "updatedAt"),
   }));
-}
-
-export function decodeDirectConversation(value: unknown): DirectConversationSnapshot {
-  const conversation = decodeRecord(value, "direct conversation");
-  return {
-    threadId: requiredString(conversation, "threadId"),
-    otherMemberId: requiredString(conversation, "otherMemberId"),
-    messages: decodeList(conversation.messages, "direct message list", directMessage),
-    revision: requiredNumber(conversation, "revision"),
-    ...optionalReadState(conversation),
-  };
 }
 
 export function decodeDirectConversationPage(value: unknown): DirectConversationPage {

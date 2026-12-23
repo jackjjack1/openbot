@@ -1,3 +1,4 @@
+import "./agent-context-platform";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type AgentModelOption, type AgentSummary, DEFAULT_AGENT_DEFAULTS } from "@openbot/contracts/ipc";

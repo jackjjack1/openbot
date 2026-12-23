@@ -9,6 +9,7 @@ import type { SignedInAccount } from "../../../../../server/remote-control-plane
 import {
   apiError,
   bearerCredential,
+  enforceExtensionTicketRateLimit,
   json,
   remoteControlPlaneErrorResponse,
   requestAuthService,
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/v2/remote/sessions/$sessionId/ticket")({
             const credential = bearerCredential(request);
             const account = credential ? yield* signedInAccount(credential) : null;
             if (!account) return apiError(401, "unauthorized", "Sign in is required.");
+            yield* enforceExtensionTicketRateLimit(request, params.sessionId);
             const remote = requestRemoteControlPlane();
             const signedIn = yield* remote.findSignedInSession({
               ...account,

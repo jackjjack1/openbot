@@ -49,4 +49,24 @@ export const messages = {
   "mobile.link.template.error.loadFailed": "공유된 에이전트를 읽지 못했어요. 다시 시도해 주세요.",
   "mobile.link.template.error.unsupported":
     "이 서버는 공유된 에이전트를 추가할 수 없어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
+  "mobile.link.mcpInstall.signInTitle": "이 MCP 서버를 추가하려면 로그인하세요",
+  "mobile.link.mcpInstall.signInDescription":
+    "컴퓨터의 OpenBot에서 QR 코드를 스캔하세요. 그런 다음 추가하기 전에 MCP 서버를 확인할 수 있습니다.",
+  "mobile.link.mcpInstall.description": "외부 링크가 {url}의 MCP 서버 {name}을(를) 추가하려고 합니다.",
+  "mobile.link.mcpInstall.notSaved":
+    "세부 정보를 확인하고 다음 페이지에서 추가를 탭할 때까지 OpenBot은 아무것도 저장하지 않습니다. 이 링크를 신뢰할 때만 계속하세요.",
+  "mobile.link.mcpInstall.server.title": "추가할 서버",
+  "mobile.link.mcpInstall.server.footer": "MCP 서버를 관리할 수 있는 서버만 표시됩니다.",
+  "mobile.link.mcpInstall.server.none":
+    "내 서버에 MCP 서버를 추가할 수 없습니다. 소유자나 관리자에게 요청하거나 서버의 OpenBot을 업데이트하세요.",
+  "mobile.link.mcpInstall.refused.title": "이 MCP 서버를 추가할 수 없음",
+  "mobile.link.mcpInstall.refused.config": "이 링크가 손상되었거나 OpenBot이 읽을 수 없는 형식입니다.",
+  "mobile.link.mcpInstall.refused.name": "이 링크에 올바른 서버 이름이 없습니다.",
+  "mobile.link.mcpInstall.refused.stdio":
+    "이 링크는 명령 실행을 요청합니다. 링크로는 원격(HTTP) MCP 서버만 추가할 수 있습니다. 명령은 서버 설정에서 직접 추가하세요.",
+  "mobile.link.mcpInstall.refused.transport":
+    "이 링크는 SSE 전송을 사용합니다. 링크로는 Streamable HTTP를 쓰는 MCP 서버만 추가할 수 있습니다.",
+  "mobile.link.mcpInstall.refused.credentials":
+    "이 링크에 헤더나 환경 값(예: 키)이 들어 있습니다. OpenBot은 링크에서 이 값을 받지 않습니다. 서버를 직접 추가하세요.",
+  "mobile.link.mcpInstall.refused.url": "이 링크에 올바른 http 또는 https 서버 주소가 없습니다.",
 } as const satisfies PartialTranslation<typeof source>;

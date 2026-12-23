@@ -390,7 +390,7 @@ interface CaseReport {
   copyCompactions: number;
   liveCompactions: number;
   copyProcessExited?: boolean;
-  tail?: { sourceUuids: string[]; copiedFrom: string[]; sessionIds: string[] };
+  tail?: { sourceUuids: string[]; copiedFrom: string[]; sessionIds: string[]; usage: DynamicRecord[] };
   copyHistory?: { turnId: string; items: string[] }[];
   messagesBefore?: string[];
   messagesAfterRestart?: string[];
@@ -549,6 +549,9 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
         sourceUuids: sourceTurn3.map((entry) => String(entry.uuid)),
         copiedFrom: copied.map((entry) => (isRecord(entry.forkedFrom) ? String(entry.forkedFrom.messageUuid) : "")),
         sessionIds: copied.map((entry) => String(entry.sessionId)),
+        usage: copied.flatMap((entry) =>
+          isRecord(entry.message) && isRecord(entry.message.usage) ? [entry.message.usage] : [],
+        ),
       };
     }
     if (enabled && result.copySession) result.copyHistory = await historyOf(result.copySession);
@@ -597,6 +600,15 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
           result.tail.sessionIds.some((id) => id !== result.copySession)
         )
           failures.push("The copy did not keep the third turn that ran after the cut.");
+        if (
+          result.tail?.usage.length !== 1 ||
+          result.tail.usage.some((usage) =>
+            ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"].some(
+              (count) => usage[count] !== 0,
+            ),
+          )
+        )
+          failures.push("The copy kept the token counts of the original session, so Claude would compact it again.");
         if (!result.tail?.sourceUuids.every((uuid) => itemIds.includes(uuid)))
           failures.push("The copy history does not use the ids of the original third turn.");
       } else {

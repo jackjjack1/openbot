@@ -19,6 +19,7 @@ import { VAULT_CAPABILITY, VAULT_ROUTES } from "@openbot/contracts/team-protocol
 import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
+import { VAULT_V5_CAPABILITY, VAULT_V5_ROUTES } from "@openbot/contracts/team-protocol/vault-v5";
 import { twoStepKeySecret } from "@openbot/contracts/two-step-code";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
@@ -51,6 +52,14 @@ export interface VaultIpcDependencies {
   };
 }
 
+const HOST_ROUTES = [
+  { capability: VAULT_V5_CAPABILITY, routes: VAULT_V5_ROUTES },
+  { capability: VAULT_V4_CAPABILITY, routes: VAULT_V4_ROUTES },
+  { capability: VAULT_V3_CAPABILITY, routes: VAULT_V3_ROUTES },
+  { capability: VAULT_V2_CAPABILITY, routes: VAULT_V2_ROUTES },
+  { capability: VAULT_CAPABILITY, routes: VAULT_ROUTES },
+] as const;
+
 export function vaultIpcHandlers({
   vault,
   getMainWindow,
@@ -63,22 +72,19 @@ export function vaultIpcHandlers({
     decode: ResponseDecoder<T>,
     body: VaultSaveInput | VaultSecretRequest | { id: string } | Record<string, never> = {},
   ): Promise<T> {
-    const routes = remoteServers.supportsCapability(serverId, VAULT_V4_CAPABILITY)
-      ? VAULT_V4_ROUTES
-      : remoteServers.supportsCapability(serverId, VAULT_V3_CAPABILITY)
-        ? VAULT_V3_ROUTES
-        : remoteServers.supportsCapability(serverId, VAULT_V2_CAPABILITY)
-          ? VAULT_V2_ROUTES
-          : remoteServers.supportsCapability(serverId, VAULT_CAPABILITY)
-            ? VAULT_ROUTES
-            : null;
+    const routes = HOST_ROUTES.find(({ capability }) => remoteServers.supportsCapability(serverId, capability))?.routes;
     if (!routes) throw new Error(sourceText("error.team.vaultUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, routes[route], decode, { method: "POST", body }));
   }
   const hostState =
     (serverId: string): ResponseDecoder<VaultState> =>
     (value) =>
-      decodeHostVaultState(value, remoteServers.supportsCapability(serverId, VAULT_V4_CAPABILITY));
+      decodeHostVaultState(
+        value,
+        remoteServers.supportsCapability(serverId, VAULT_V4_CAPABILITY) ||
+          remoteServers.supportsCapability(serverId, VAULT_V5_CAPABILITY),
+        remoteServers.supportsCapability(serverId, VAULT_V5_CAPABILITY),
+      );
   const remoteReveal = async (request: VaultSecretRequest, serverId: string): Promise<string> => {
     const secret = await post(serverId, "reveal", decodeHostVaultSecret, request);
     if (request.field !== "securityCode")

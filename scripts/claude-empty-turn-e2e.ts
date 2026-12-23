@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -37,6 +38,9 @@ const logPath = join(root, "stand-in.jsonl");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const CLAUDE = agentProviderDescriptor("claude").displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: CLAUDE });
+const PROMPT_BLOCK = "UserPromptSubmit operation blocked by hook:\n[/hooks/check.sh]: Request refused.";
+const COMPACTION_STOP =
+  "Autocompact is thrashing: the context refilled to the limit within 3 turns of the previous compact, 3 times in a row.";
 const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: CLAUDE });
 
 process.env.HOME = home;
@@ -110,6 +114,15 @@ const turn = (message) => {
   const text = JSON.stringify(message.message);
   log({ prompt: text });
   save({ type: "user", uuid: message.uuid, message: message.message });
+  if (text.includes("AFTER-STOP")) {
+    assistant(message, [{ type: "text", text: "Done." }]);
+    result(message, "Done.");
+    return;
+  }
+  if (text.includes("COMPACTION-STOP")) {
+    errorResult(message, [${JSON.stringify(COMPACTION_STOP)}]);
+    return;
+  }
   if (text.includes("ADVISOR-")) {
     if (text.includes("ADVISOR-AFTER-TEXT")) assistant(message, [{ type: "text", text: "Pushed." }]);
     else toolStep(message, "toolu_bash_push", "Bash", { command: "git push" });
@@ -124,6 +137,23 @@ const turn = (message) => {
       user_message_uuid: message.uuid, user_message_uuids: [message.uuid], local_command: "clear", duration_ms: 1,
       duration_api_ms: 0, num_turns: 0, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 },
       permission_denials: [] }));
+    return;
+  }
+  if (text.includes("HOOK-BLOCK")) {
+    write(frame({ type: "result", subtype: "success", is_error: false, uuid: randomUUID(),
+      result: ${JSON.stringify(PROMPT_BLOCK)} + "\\n\\n\\nOriginal prompt: " + text,
+      user_message_uuid: message.uuid, user_message_uuids: [message.uuid], duration_ms: 1, duration_api_ms: 0,
+      num_turns: 0, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 }, permission_denials: [] }));
+    return;
+  }
+  if (text.includes("HOOK-QUOTE")) {
+    assistant(message, [{ type: "text", text: "The log says: " + ${JSON.stringify(PROMPT_BLOCK)} }]);
+    result(message, "The log says: " + ${JSON.stringify(PROMPT_BLOCK)});
+    return;
+  }
+  if (text.includes("HOOK-ECHO")) {
+    assistant(message, [{ type: "text", text: ${JSON.stringify(PROMPT_BLOCK)} }]);
+    result(message, ${JSON.stringify(PROMPT_BLOCK)});
     return;
   }
   if (text.includes("EMPTY-TURN")) {
@@ -263,12 +293,21 @@ interface CaseResult {
   lastAnswer: string | null;
 }
 
+interface ChannelCaseResult {
+  state: string;
+  error: string | null;
+  reply: string | null;
+  replyStatus: string | null;
+  turns: number;
+}
+
 const report: {
   cases: Record<string, CaseResult>;
+  channelCases: Record<string, ChannelCaseResult>;
   passed: boolean;
   failures: string[];
   error?: string;
-} = { cases: {}, passed: false, failures: [] };
+} = { cases: {}, channelCases: {}, passed: false, failures: [] };
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -436,6 +475,73 @@ try {
     report.failures.push(
       `a next step while earlier background work runs: ${laterTurn.turns} turns ran and the message ended as ${laterTurn.status}; the agent must continue.`,
     );
+  const compactionStop = await runCase("COMPACTION-STOP");
+  if (
+    compactionStop.status !== "failed" ||
+    compactionStop.runs !== 2 ||
+    JSON.stringify(compactionStop.errors) !== JSON.stringify([sourceText("error.provider.claudeCompactionStopped")])
+  )
+    report.failures.push(`a compaction stop with no output: ${JSON.stringify(compactionStop)}.`);
+  expect("a message after a compaction stop", await runCase("AFTER-STOP"), "completed", [], "Done.");
+
+  const runInChannel = async (text: string): Promise<ChannelCaseResult> => {
+    const person = { id: "local", name: "Alex" };
+    const channelId = randomUUID();
+    const promptsBefore = prompts().length;
+    await runCauseEffect(
+      agents.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: { name: text, title: "", instructions: "", members: [{ agentId: agent.id }], leadAgentId: agent.id },
+        },
+        person,
+      ),
+    );
+    await runCauseEffect(
+      agents.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text,
+          recipientAgentId: agent.id,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        person,
+      ),
+    );
+    const task = await waitFor(`the channel task "${text}" to end`, () =>
+      agents.channels.store.tasks(channelId).find((item) => ["completed", "failed", "paused"].includes(item.state)),
+    );
+    await waitFor("the agent to be idle", () => idle(agent.id));
+    const reply = agents.channels.store.messages(channelId).findLast((entry) => entry.author.kind === "agent");
+    return {
+      state: task.state,
+      error: task.error,
+      reply: reply?.message.text ?? null,
+      replyStatus: reply?.message.status ?? null,
+      turns: prompts().length - promptsBefore,
+    };
+  };
+  const blocked = await runInChannel("HOOK-BLOCK in a channel");
+  report.channelCases["HOOK-BLOCK"] = blocked;
+  if (
+    blocked.state !== "failed" ||
+    blocked.error !== PROMPT_BLOCK ||
+    blocked.replyStatus !== "failed" ||
+    !blocked.reply?.startsWith(`${PROMPT_BLOCK}\n\n\nOriginal prompt: `) ||
+    blocked.turns !== 1
+  )
+    report.failures.push(`a blocked prompt in a channel: ${JSON.stringify(blocked)}.`);
+  for (const mode of ["HOOK-QUOTE", "HOOK-ECHO"]) {
+    const answered = await runInChannel(`${mode} in a channel`);
+    report.channelCases[mode] = answered;
+    if (answered.state !== "completed" || answered.error !== null || answered.replyStatus !== "completed")
+      report.failures.push(`a model answer with the text of a block, ${mode}: ${JSON.stringify(answered)}.`);
+  }
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

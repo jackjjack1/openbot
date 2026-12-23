@@ -1,3 +1,4 @@
+import { CLAUDE_JOINED_REPLY_SEPARATOR } from "@openbot/contracts/conversation-narration";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import type {
   AgentExchangeSummary,
@@ -8,6 +9,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   AGENT_EXCHANGE_ITEM_TYPE,
+  AGENT_WELCOME_ITEM_TYPE,
   mergeImageGenerationInfo,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
@@ -20,8 +22,10 @@ import {
   isImageGenerationItem,
   isVideoGenerationItem,
 } from "./agent/image-generation";
+import { TOOL_VIEW_NOTE_TAG } from "./agent/prompts";
 import { turnStartedAt } from "./delivery-turn-start";
 import type { DeliveryContext } from "./mailbox-store";
+import { isQuietLine } from "./messaging/messaging-prompt";
 import type { ThreadItem } from "./protocol";
 
 const REALTIME_DELEGATION = "<realtime_delegation>";
@@ -55,7 +59,8 @@ export function messagesFromThreadItems(
       if (!text) continue;
       const row = { id: item.id, turnId: turn.id, text, createdAt };
       if (delivery) messages.push(promptMessage(delivery, row));
-      else if (text.trimStart().startsWith(REALTIME_DELEGATION)) continue;
+      else if (text.trimStart().startsWith(REALTIME_DELEGATION) || text.trimStart().startsWith(TOOL_VIEW_NOTE_TAG))
+        continue;
       else {
         const teammates = teammatePrompts(text).map((teammate) => ({
           teammate,
@@ -194,7 +199,9 @@ export function promptMessage(
           itemType: AGENT_EXCHANGE_ITEM_TYPE,
           exchange: incomingAgentExchange(delivery, delivery.sender.agentId, context?.senderTaskId),
         }
-      : {}),
+      : context?.takeoverAnswer
+        ? { itemType: AGENT_WELCOME_ITEM_TYPE }
+        : {}),
   };
 }
 
@@ -318,10 +325,12 @@ function reconcileClaudeHistoryMessages(
   const storedMessages = new Map(stored.map((message) => [message.id, message]));
   const turns = new Map<string, ConversationMessage[]>();
   const storedNarrationTurns = new Set<string>();
+  const storedNarrationTexts = new Set<string>();
   for (const message of stored) {
     if (!message.turnId) continue;
-    const quietNarration =
-      message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE && message.id.startsWith(`${message.turnId}:narration:`);
+    const narrationId = message.id.startsWith(`${message.turnId}:narration:`);
+    if (narrationId) storedNarrationTexts.add(`${message.turnId}\n${message.text.trim()}`);
+    const quietNarration = narrationId && message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE;
     if (isClaudeNarration(message) || quietNarration) storedNarrationTurns.add(message.turnId);
   }
   const storedReasoning = new Map<string, ConversationMessage>();
@@ -331,8 +340,13 @@ function reconcileClaudeHistoryMessages(
   }
   const importedNarration = new Map<string, ConversationMessage[]>();
   const importedReasoning = new Map<string, ConversationMessage[]>();
+  const omitted = new Set<string>();
   for (const message of imported) {
     if (isClaudeReasoning(message) && message.turnId) {
+      if (storedNarrationTexts.has(`${message.turnId}\n${message.text.trim()}`)) {
+        omitted.add(message.id);
+        continue;
+      }
       const parts = importedReasoning.get(message.turnId) ?? [];
       parts.push(message);
       importedReasoning.set(message.turnId, parts);
@@ -350,7 +364,6 @@ function reconcileClaudeHistoryMessages(
     turns.set(message.turnId, parts);
   }
   const replacements = new Map<string, ConversationMessage>();
-  const omitted = new Set<string>();
   const appended: ConversationMessage[] = [];
   const omitNarrationShownLive = (turnId: string, narration: readonly ConversationMessage[]) => {
     if (!storedNarrationTurns.has(turnId)) return;
@@ -377,6 +390,14 @@ function reconcileClaudeHistoryMessages(
     if (!answer || !isClaudeAnswer(answer) || answer.turnId !== turnId) continue;
     const text = parts.map((part) => part.text).join("");
     const narration = importedNarration.get(turnId) ?? [];
+    const joined = joinedReplyParts(answer.text, [...narration, ...parts]);
+    const lastJoined = joined.at(-1);
+    if (lastJoined) {
+      replacements.set(lastJoined.id, answer);
+      for (const part of joined.slice(0, -1)) omitted.add(part.id);
+      omitNarrationShownLive(turnId, narration);
+      continue;
+    }
     const aggregate = narration.length > 0 && answer.text === `${narration.map((part) => part.text).join("")}${text}`;
     if (parts.some((part) => storedMessages.has(part.id))) {
       for (const part of parts) {
@@ -419,6 +440,30 @@ function reconcileClaudeHistoryMessages(
   ];
 }
 
+function joinedReplyParts(reply: string, parts: readonly ConversationMessage[]): readonly ConversationMessage[] {
+  for (let start = parts.length - 2; start >= 0; start -= 1) {
+    const joined = parts.slice(start);
+    const shown = isQuietLine(joined.at(-1)?.text ?? "") ? joined.slice(0, -1) : joined;
+    const separators = joinedReplySeparators(reply, shown);
+    if (separators !== null && (separators > 0 || shown.length < joined.length)) return joined;
+  }
+  return [];
+}
+
+function joinedReplySeparators(reply: string, parts: readonly ConversationMessage[]): number | null {
+  let rest = reply;
+  let separators = 0;
+  for (const { text } of parts) {
+    if (!rest.startsWith(text) && rest.startsWith(`${CLAUDE_JOINED_REPLY_SEPARATOR}${text}`)) {
+      rest = rest.slice(CLAUDE_JOINED_REPLY_SEPARATOR.length);
+      separators += 1;
+    }
+    if (!rest.startsWith(text)) return null;
+    rest = rest.slice(text.length);
+  }
+  return rest === "" ? separators : null;
+}
+
 function isClaudeNarration(message: ConversationMessage): boolean {
   return (
     message.author === "assistant" &&
@@ -437,7 +482,7 @@ function isClaudeAnswer(message: ConversationMessage): boolean {
   );
 }
 
-function isClaudeReasoning(message: ConversationMessage): boolean {
+export function isClaudeReasoning(message: ConversationMessage): boolean {
   return message.author === "assistant" && message.itemType === "commentary" && message.id.endsWith(":reasoning");
 }
 
@@ -452,7 +497,10 @@ export function isClaudeCompactionSummary(text: string): boolean {
 }
 
 export function isClaudeLocalCommand(text: string): boolean {
-  return /^<(?:command-name|local-command-stdout|local-command-stderr)>/.test(text.trimStart());
+  return (
+    /^<(?:command-name|local-command-stdout|local-command-stderr)>/.test(text.trimStart()) ||
+    /\n<command-name>\/[^<\n]+<\/command-name>\n\s*<command-message>/.test(text)
+  );
 }
 
 export function isClaudeInterruptMarker(text: string): boolean {

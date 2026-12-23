@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "הבקשות והתשובות עוברות דרך OpenBot. OpenBot לא שומר אותן.",
   "server.connection.planEnded": "התוכנית של {name} הסתיימה",
   "server.connection.wakeFailed": "לא ניתן להפעיל את {name}",
   "server.connection.startTimeout": "{name} לא עלה בזמן",
@@ -568,9 +569,11 @@ export const messages = {
   "server.settings.removeDescription": "הסרת השרת הזה משירות החשבונות עבור כל החברים. מתאים כשהמחשב שלו כבר אינו זמין.",
   "server.settings.removeConfirmTitle": "להסיר את {name}?",
   "server.settings.removeConfirmDescription":
-    "הפעולה מסירה את השרת משירות החשבונות עבור כל החברים ומסיימת את הגישה מרחוק. הקבצים והצ'אטים במחשב שלו נשארים שלמים. כדי להשתמש בו שוב, יש לרשום אותו מהמחשב הזה.",
+    "הפעולה מסירה את השרת מהחשבון שלך בכל המכשירים שלך ועבור כל החברים, ומסיימת את הגישה מרחוק. הקבצים והצ'אטים במחשב שלו נשארים שלמים. כדי להשתמש בו שוב, יש להפעיל את פרסום השרת הזה בהגדרות השרת > חברים באפליקציית OpenBot באותו מחשב. אם באותו מחשב אין חלון של OpenBot, יש להריץ בו openbot mobile-connect. חברים אחרים יצטרכו הזמנה חדשה.",
   "server.settings.removing": "מסיר…",
   "server.settings.removedTitle": "{name} הוסר",
+  "server.settings.removedDescription":
+    "כדי להשתמש בו שוב, יש להפעיל את פרסום השרת הזה בהגדרות השרת > חברים באפליקציית OpenBot במחשב שלו. אם באותו מחשב אין חלון של OpenBot, יש להריץ בו openbot mobile-connect.",
   "server.settings.leaveTitle": "עזיבת השרת",
   "server.settings.leaveDescription": "הסרת השרת הזה מרשימת השרתים שלך. השרת והחברים האחרים בו נשארים.",
   "server.settings.leaveConfirmTitle": "לעזוב את {name}?",

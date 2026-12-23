@@ -9,6 +9,7 @@ import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 
 const scriptsRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = dirname(scriptsRoot);
+const skipSlowScriptPage = process.argv.includes("--skip-slow-script-page");
 const outputRoot = await mkdtemp(join(tmpdir(), "openbot-browser-build-"));
 try {
   const outputPath = join(outputRoot, "browser-smoke.mjs");
@@ -74,7 +75,7 @@ try {
     } finally {
       await close(persistenceServer);
     }
-    if (process.exitCode === undefined || process.exitCode === 0) {
+    if (!skipSlowScriptPage && (process.exitCode === undefined || process.exitCode === 0)) {
       process.exitCode = await run(
         electron,
         [

@@ -221,7 +221,6 @@ export function VideoGeneration(props: VideoGenerationProps) {
             ref={(element) => {
               video = element;
             }}
-            fullControls
           />
         </Show>
       </VideoStage>

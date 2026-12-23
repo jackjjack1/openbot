@@ -23,6 +23,7 @@ import type { AgentSkillCalls, SkillCatalogCalls } from "../../skills-port";
 import type { AgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
 import type { BrowserProfileCalls } from "../browser/browser-profiles-port";
 import type { FilesPort } from "../files/files-port";
+import type { VaultCalls } from "../vault/vault-port";
 import type { AgentFoldersApi, AgentInstructionsApi } from "./agent-folders-port";
 import type { SharedTableCalls } from "./conversation-port";
 import type { ConversationProps } from "./conversation-types";
@@ -43,6 +44,7 @@ export interface ConversationRuntime {
       OpenBotDesktopApi["agent"],
       | "downloadAttachments"
       | "editQueuedMessage"
+      | "findWorkspacePath"
       | "listInstalledSkills"
       | "listMcpServers"
       | "listWorkspaceDirectory"
@@ -100,6 +102,7 @@ export interface ConversationRuntime {
     | "setSettings"
     | "getServer"
     | "onModelStatus"
+    | "getModelStatus"
     | "prepareModel"
     | "downloadModel"
     | "transcribe"
@@ -118,6 +121,7 @@ export interface ConversationRuntime {
   skillCatalog?: SkillCatalogCalls | undefined;
   withdrawFeedback?: ((input: { agentId: string; messageId: string }) => Promise<WithdrawFeedbackResult>) | undefined;
   nearWallet?: NearWalletDesktopApi | undefined;
+  vaultCalls?: VaultCalls | undefined;
   saveSkillSuggestion?: ((input: SaveSkillSuggestionInput) => Promise<SaveSkillSuggestionResult>) | undefined;
   retryTurn?: ((input: RetryTurnInput) => Promise<void>) | undefined;
   previewAttachment?: (attachment: AttachmentSummary) => Promise<FilePreview>;
@@ -170,4 +174,12 @@ export interface AgentNotificationLevelCalls {
 
 export function conversationRuntime(props: Pick<ConversationProps, "runtime">): ConversationRuntime {
   return props.runtime ?? window.openbot;
+}
+
+export function discardDraft(
+  agent: Pick<ConversationRuntime["agent"], "discardDraftAttachment">,
+  id: string,
+  serverId: string | undefined,
+): void {
+  void agent.discardDraftAttachment(id, serverId).catch(() => {});
 }

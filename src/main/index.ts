@@ -59,6 +59,7 @@ import {
 } from "./application-services";
 import { type BackgroundTray, createBackgroundTray } from "./background-tray";
 import { removeClaudeCodeSessionEnvironment } from "./claude-session-environment";
+import { allowSlowConnectionAttempts } from "./connection-attempt-timeout";
 import { guardConsoleOutput } from "./console-output";
 import type { ComputerUseAgentSession } from "./cua-driver-action-tap";
 import { type DeepLink, findDeepLink, parseDeepLink } from "./deep-link-router";
@@ -73,6 +74,7 @@ import {
   shouldAutoStartHost,
 } from "./development-profile";
 import { tintDevelopmentIcon } from "./development-worktree-icon";
+import { removeDevinDesktopShellEnvironment } from "./devin-desktop-environment";
 import { stopStuckExitAfterLimit } from "./exit-watchdog";
 import { filePreviewPages } from "./file-preview-pages";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
@@ -293,6 +295,8 @@ function reportMainProcessFailure(origin: "uncaughtException" | "unhandledReject
   Effect.runFork(crashTrace.flush());
 }
 
+allowSlowConnectionAttempts();
+
 try {
   trustSystemCertificates();
 } catch (error) {
@@ -309,6 +313,7 @@ const developmentRemoteRole =
 const developmentTestClientEnabled = !app.isPackaged && process.env.OPENBOT_DEV_TEST_CLIENT_ENABLED === "1";
 removeClaudeCodeSessionEnvironment(process.env);
 removeOrcaPaneEnvironment(process.env);
+removeDevinDesktopShellEnvironment(process.env);
 removeAppImageLaunchEnvironment(process.env, process.platform);
 const hostedServer = takeHostedServerEnvironment(process.env, app.isPackaged, process.platform);
 if (hostedServer) setDiskRestoreProbe(hostedDiskRestoreProbe());
@@ -579,6 +584,7 @@ const {
   forwardWorkflowNotice,
   forwardBrowserDisplayState,
   forwardUpdateStatus,
+  forwardComputerUseState,
   forwardUpdatePreference,
   forwardVoiceModelStatus,
   forwardVoiceStreamTranscript,
@@ -604,6 +610,7 @@ const {
   forwardAttachmentDownload,
   forwardAttachmentImportProgress,
   forwardInstanceTransferUploadProgress,
+  forwardInstanceTransferDownloadProgress,
   forwardOwnerTransfersChanged,
   forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
@@ -806,12 +813,12 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
   });
 }
 
-function routinesAndSignInsAfterWake(service: ApplicationServices["service"]): RoutineWakeOptions["routines"] {
+function routinesAndProvidersAfterWake(service: ApplicationServices["service"]): RoutineWakeOptions["routines"] {
   return {
     suspendRoutines: () => service.suspendRoutines(),
     resumeRoutines: () => {
       service.resumeRoutines();
-      service.recheckProviderSignInsAfterWake();
+      service.recheckProvidersAfterWake();
     },
   };
 }
@@ -1076,7 +1083,7 @@ function registerIpcHandlers({
         remoteServers.mobileConnectHost() ?? (localServers?.defaultServerDeleted ? null : undefined),
       refreshServers: () => remoteServers.requestDirectoryRefresh(),
     }),
-    ...skillIpcHandlers({ skills, pluginCatalog, getMainWindow: getDialogParent, translate: language.translate }),
+    ...skillIpcHandlers({ skills, pluginCatalog }),
     ...agentFolderIpcHandlers({
       folders: agentFolders,
       remoteServers,
@@ -1090,12 +1097,7 @@ function registerIpcHandlers({
       translate: language.translate,
     }),
     ...agentInstructionsIpcHandlers({ files: agentInstructions, remoteServers }),
-    ...hostedSiteIpcHandlers({
-      hostedSites,
-      remoteServers,
-      getMainWindow: getDialogParent,
-      translate: language.translate,
-    }),
+    ...hostedSiteIpcHandlers({ hostedSites, remoteServers }),
     ...githubConnectorIpcHandlers({ githubConnector, remoteServers, openExternal: openLink }),
     ...linkAccountIpcHandlers({ linkAccount }),
     ...nearWalletIpcHandlers({
@@ -1147,6 +1149,7 @@ function registerIpcHandlers({
       getMainWindow: getDialogParent,
       translate: language.translate,
       reportUploadProgress: forwardInstanceTransferUploadProgress,
+      reportDownloadProgress: forwardInstanceTransferDownloadProgress,
     }),
     ...updateIpcHandlers({
       updater,
@@ -1174,6 +1177,7 @@ function registerIpcHandlers({
     }),
     ...marketplaceLinkIpcHandlers({
       takePendingListing: () => takePendingDeepLink("marketplace")?.link ?? null,
+      takePendingMcpInstall: () => takePendingDeepLink("mcp-install")?.request ?? null,
     }),
     ...emailLinkIpcHandlers({
       takePending: () => takePendingDeepLink("email")?.link ?? null,
@@ -1551,6 +1555,8 @@ function sendDeepLink(window: BrowserWindow, link: RendererDeepLink): boolean {
       return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openListing, link.link);
     case "email":
       return sendToRenderer(window, IPC_ENDPOINTS.emailLinks.open, link.link);
+    case "mcp-install":
+      return sendToRenderer(window, IPC_ENDPOINTS.marketplace.openMcpInstall, link.request);
   }
 }
 
@@ -1891,7 +1897,10 @@ if (!hasSingleInstanceLock) {
         if (principalId === webhookPrincipalId) return;
         webhookPrincipalId = principalId;
         built.eventsRuntime.setAccountPrincipal(principalId);
-        if (principalId !== null) built.eventsRuntime.syncRoutes({ all: true });
+        if (principalId !== null) {
+          built.eventsRuntime.syncRoutes({ all: true });
+          Effect.runFork(built.openbotMcp.resumePublicAddress());
+        }
       };
       built.centralAuth.on("changed", refreshWebhookRoutes);
       let webhookHostId = host.getStatus().serverId;
@@ -1988,6 +1997,7 @@ if (!hasSingleInstanceLock) {
         logger.warn("Unable to start the selected server's connection:", toLogValue(error)),
       );
       updater.on("status", forwardUpdateStatus);
+      built.cuaDriver.onStateChanged(forwardComputerUseState);
       updater.on("status", (status) => {
         if (!shutdownStarted || status.errorCode !== "install_failed") return;
         logger.error("OpenBot update install failed after shutdown preparation and will exit now.");
@@ -2007,7 +2017,7 @@ if (!hasSingleInstanceLock) {
         );
       if (localServerChild) {
         const childRoutineWake = new RoutineWake({
-          routines: routinesAndSignInsAfterWake(service),
+          routines: routinesAndProvidersAfterWake(service),
           isOnline: () => net.isOnline(),
         });
         powerMonitor.on("suspend", () => childRoutineWake.suspend());
@@ -2225,7 +2235,7 @@ if (!hasSingleInstanceLock) {
       powerMonitor.on("resume", () => built.messaging.resume());
       powerMonitor.on("resume", renewHostSignal);
       const routineWake = new RoutineWake({
-        routines: routinesAndSignInsAfterWake(service),
+        routines: routinesAndProvidersAfterWake(service),
         isOnline: () => net.isOnline(),
       });
       powerMonitor.on("suspend", () => routineWake.suspend());

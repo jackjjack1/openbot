@@ -108,6 +108,8 @@ export const messages = {
   "mcp.panel.notTested": "Aún sin probar.",
   "mcp.panel.signIn": "Iniciar sesión",
   "mcp.panel.signOut": "Cerrar sesión",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot ya ha iniciado sesión en {name}. Para volver a iniciar sesión, elige «Cerrar sesión» y luego «Iniciar sesión».",
   "mcp.panel.cancelSignIn": "Cancelar",
   "mcp.panel.useAddress": "Usar esta dirección",
   "mcp.panel.signInTo": "Iniciar sesión en {name}",
@@ -120,6 +122,7 @@ export const messages = {
     one: "Abriendo la página de inicio de sesión en {host}. OpenBot deja de esperar después de {count} minuto.",
     other: "Abriendo la página de inicio de sesión en {host}. OpenBot deja de esperar después de {count} minutos.",
   },
+  "mcp.panel.addSignInApp": "Añadir app de inicio de sesión",
   "mcp.panel.appTitle": "App de inicio de sesión",
   "mcp.panel.appDescription":
     "Usa una app OAuth que registraste con el proveedor del servidor. OpenBot la usa cuando el servidor no puede registrar OpenBot por sí mismo. Déjala vacía para que OpenBot se registre.",
@@ -160,4 +163,22 @@ export const messages = {
   "mcp.signIn.relaySend": "Enviar",
   "mcp.panel.callbackUrlRelayed":
     "La página de inicio de sesión se abre en tu navegador y OpenBot en tu equipo envía el inicio de sesión a {host}. Añade exactamente esta URL a las URL de redirección permitidas de la app.",
+  "mcp.installLink.title": "Añadir un servidor MCP desde un enlace",
+  "mcp.installLink.refusedTitle": "OpenBot no puede usar este enlace MCP",
+  "mcp.installLink.description":
+    "Una app ajena a OpenBot envió este enlace. OpenBot rellena el formulario. No guarda nada hasta que revises los valores y selecciones Guardar.",
+  "mcp.installLink.noServer":
+    "No puedes añadir servidores MCP en tus servidores de OpenBot. Pide acceso a un administrador del servidor.",
+  "mcp.installLink.server": "Servidor al que se añade",
+  "mcp.installLink.noticeTitle": "Estos valores vienen de un enlace",
+  "mcp.installLink.notice":
+    "Una app ajena a OpenBot envió este nombre y esta dirección. Revísalos antes de guardar. Añade solo servidores en los que confíes.",
+  "mcp.installLink.refused.config": "El enlace está dañado o incompleto.",
+  "mcp.installLink.refused.name": "Falta el nombre del enlace, es demasiado largo u OpenBot ya lo usa.",
+  "mcp.installLink.refused.stdio":
+    "El enlace pide a OpenBot que ejecute un comando. OpenBot solo añade servidores MCP HTTP desde un enlace.",
+  "mcp.installLink.refused.transport": "El servidor usa SSE. OpenBot solo se conecta a servidores MCP Streamable HTTP.",
+  "mcp.installLink.refused.credentials":
+    "El enlace contiene encabezados o variables de entorno. OpenBot no acepta claves desde un enlace. El servidor debe usar inicio de sesión.",
+  "mcp.installLink.refused.url": "La dirección del servidor en el enlace no es una dirección http o https válida.",
 } as const satisfies PartialTranslation<typeof source>;

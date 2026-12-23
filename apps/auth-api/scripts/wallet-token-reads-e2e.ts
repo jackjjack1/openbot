@@ -236,8 +236,12 @@ async function walletOnCachesAndPurges(probe: Probe) {
   for (const reads of ["replica", "request"] as const) {
     const live = await probe({ ...wallet("on"), hostPrimary: true }, { op: "credits-state", userId, reads });
     check(
-      `the ${reads} wallet read uses the host primary when a cached membership is stale`,
-      live.ok && sessionsOf(walletReads(live)).join() === "primary" && servers(live).join() === "h-current:owner",
+      reads === "replica"
+        ? "the replica wallet read skips a stale cached membership, and reads the host primary when the host replica lags"
+        : "the request wallet read uses the host primary when a cached membership is stale",
+      live.ok &&
+        sessionsOf(walletReads(live)).join() === (reads === "replica" ? "replica,primary" : "primary") &&
+        servers(live).join() === "h-current:owner",
       { servers: live.value, reads: walletReads(live) },
     );
   }

@@ -111,6 +111,33 @@ async function main(): Promise<void> {
     assert(tools.includes("run_script") && !tools.includes("run_steps"), "The catalog lacks run_script alone.");
     recordCases("catalog-lists-run-script");
 
+    phase("close-during-wait");
+    for (const wait of ["load", "url"]) {
+      const { tab, contents } = await open("/form");
+      if (wait === "load") {
+        const loading = await call("navigate", { tabId: tab.id, url: `${origin}/slow-console`, timeoutMs: 1_000 });
+        assert(loading.success && contents.isLoading(), text(loading));
+      }
+      const events: NodeJS.EventEmitter = contents;
+      const closeWhenWaiting = (event: string | symbol) => {
+        if (event !== "did-navigate-in-page") return;
+        events.off("newListener", closeWhenWaiting);
+        setImmediate(() => contents.close());
+      };
+      events.on("newListener", closeWhenWaiting);
+      const condition = wait === "url" ? { url: "/never-commit" } : { state: "load" };
+      const result = await call("wait_for", { tabId: tab.id, ...condition });
+      assert.equal(result.success, false);
+      assert.match(text(result), /Browser tab was closed\./u);
+      recordCases(`closed-tab-ends-${wait}-wait`);
+    }
+
+    const replacement = await open("/form");
+    const ready = await call("wait_for", { tabId: replacement.tab.id, url: "/form", state: "load" });
+    assert.equal(ready.success, true, text(ready));
+    await close(replacement.tab.id);
+    recordCases("wait-succeeds-on-new-tab");
+
     phase("script-sequence");
     const form = await open("/form");
     const searched = await runScript({
@@ -147,6 +174,38 @@ async function main(): Promise<void> {
     assert.deepEqual(await form.contents.executeJavaScript("[window.before, window.after]"), [1, undefined]);
     assert(stopped.outcome.snapshot, "A failed script lost its final snapshot.");
     recordCases("script-stops-at-failed-step");
+
+    const postback = await open("/postback");
+    const posted = await runScript({
+      tabId: postback.tab.id,
+      script: `
+        await selectOption("#country", "Germany");
+        return await evaluate("document.querySelector('#posted').textContent");
+      `,
+    });
+    assert.equal(posted.result.success, true, posted.outcome.error);
+    assert.equal(posted.outcome.status, "completed", posted.outcome.error);
+    assert.equal(posted.outcome.value, "Posted de");
+    recordCases("script-select-follows-postback");
+
+    for (const [wanted, value] of [
+      ["Germany", "de"],
+      ["Chile", "cl"],
+    ]) {
+      const menu = await open("/jump-menu");
+      const jumped = await runScript({
+        tabId: menu.tab.id,
+        script: `
+          await selectOption("#jump", ${JSON.stringify(wanted)});
+          return await evaluate("location.search");
+        `,
+      });
+      if (wanted === "Germany" || jumped.outcome.status === "completed") {
+        assert.equal(jumped.outcome.status, "completed", jumped.outcome.error);
+        assert.equal(jumped.outcome.value, `?to=${value}`, "A script continued on the page of another option.");
+      } else assert.match(jumped.outcome.error ?? "", /The page reloaded before select_option reached/u);
+    }
+    recordCases("script-select-stops-on-another-page");
 
     const navigated = await runScript({
       tabId: form.tab.id,
@@ -521,6 +580,13 @@ async function main(): Promise<void> {
     assert.equal(longInterstitial.page.url, `${origin}/form`, "The snapshot did not wait for a long interstitial.");
     assert.equal(longInterstitial.page.challenge?.status, "cleared");
     recordCases("snapshot-waits-for-long-interstitial");
+    const akamaiCheck = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/akamai-challenge` });
+    assert.equal(akamaiCheck.page.url, `${origin}/form`, "The snapshot did not wait for a visible Akamai check.");
+    assert.equal(akamaiCheck.page.challenge?.status, "cleared");
+    const akamaiLeftover = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/akamai-leftover` });
+    assert.equal(akamaiLeftover.page.challenge, undefined, "Hidden Akamai check elements read as a check.");
+    assert(akamaiLeftover.ms < 5_000, `A page with hidden Akamai check elements waited: ${akamaiLeftover.ms} ms.`);
+    recordCases("snapshot-waits-for-visible-akamai-check", "snapshot-ignores-hidden-akamai-elements");
     const redirected = await readPage("open", { url: `${origin}/redirect-during-read` });
     assert.equal(redirected.page.url, `${origin}/form`, "`open` did not read the page after the redirect.");
     await call("close_tab", { tabId: redirected.page.tabId });
@@ -528,6 +594,16 @@ async function main(): Promise<void> {
     const captcha = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/captcha` });
     assert.equal(captcha.page.challenge?.status, "needs-user");
     assert(captcha.ms < 5_000, `An interactive check waited: ${captcha.ms} ms.`);
+    assert.equal(host.untriedCheckHost(settleTab.id), "127.0.0.1", "A check that nobody tried was not reported.");
+    await call("click", { tabId: settleTab.id, target: { kind: "point", x: 20, y: 60 } });
+    await call("snapshot", { tabId: settleTab.id, image: "never" });
+    assert.equal(host.untriedCheckHost(settleTab.id), undefined, "A check that the agent tried read as untried.");
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/captcha` });
+    assert.equal(host.untriedCheckHost(settleTab.id), "127.0.0.1", "A new check read as tried.");
+    await runScript({ tabId: settleTab.id, script: 'await click({ kind: "point", x: 20, y: 60 });' });
+    assert.equal(host.untriedCheckHost(settleTab.id), undefined, "A check that a script tried read as untried.");
+    recordCases("check-is-untried-until-an-action", "script-action-marks-a-check-as-tried");
     const ordinary = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/article` });
     assert.equal(ordinary.page.challenge, undefined, "A long page that mentions a captcha read as a check.");
     const accessDenied = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/access-denied` });
@@ -857,10 +933,25 @@ async function main(): Promise<void> {
 }
 
 const PAGES: Record<string, string> = {
+  "/jump-menu": `<!doctype html><meta charset="utf-8"><title>Jump menu</title>
+    <select id="jump" aria-label="Jump" onchange="location.assign('/jump-target?to=' + this.value)">
+      <option value="">Pick</option><option value="ca">Canada</option><option value="cl">Chile</option><option value="de">Germany</option>
+    </select>`,
+  "/jump-target": `<!doctype html><meta charset="utf-8"><title>Jump target</title><h1>Jump target</h1>`,
   "/draft": `<!doctype html><meta charset="utf-8"><title>Draft</title>
     <form role="search"><input id="query" aria-label="Search"></form>
     <div id="draft" contenteditable="true" role="textbox" aria-label="Post"></div>`,
   "/busy-on-load": `<!doctype html><meta charset="utf-8"><title>Busy</title><script>for (;;) {}</script>`,
+  "/postback": `<!doctype html><meta charset="utf-8"><title>Postback</title>
+    <form action="/postback"><label>Country <select id="country" name="country" onchange="setTimeout(() => this.form.submit(), 0)">
+      <option value="">Pick a country</option><option value="ca">Canada</option><option value="de">Germany</option>
+    </select></label></form>
+    <p id="posted"></p>
+    <script>
+      const chosen = new URLSearchParams(location.search).get("country") ?? "";
+      document.querySelector("#country").value = chosen;
+      document.querySelector("#posted").textContent = "Posted " + chosen;
+    </script>`,
   "/skeleton": `<!doctype html><meta charset="utf-8"><title>Skeleton</title>
     <main><div class="skeleton" aria-busy="true" style="width:240px;height:40px;background:#ddd"></div></main>
     <script>
@@ -887,6 +978,14 @@ const PAGES: Record<string, string> = {
     <p>Verifying the security of your connection.</p>
     <div role="dialog"><p>${"This site uses cookies to improve your experience. ".repeat(200)}</p></div>
     <script>setTimeout(() => location.replace("/form"), 3000);</script>`,
+  "/akamai-challenge": `<!doctype html><meta charset="utf-8"><title>Challenge Validation</title>
+    <div class="sec-container"><div id="sec-if-cpt-container"><p>Your request is being processed.</p>
+    <iframe id="sec-cpt-if" style="width:400px;height:240px;border:0"></iframe></div></div>
+    <script>setTimeout(() => location.replace("/form"), 3000);</script>`,
+  "/akamai-leftover": `<!doctype html><meta charset="utf-8"><title>Mail</title>
+    <nav>Inbox Sent Drafts</nav><label>Search<input value="Construcenter"></label>
+    <p>No messages match your search.</p>
+    <div id="sec-container" style="display:none"><div id="sec-if-cpt-container"><iframe id="sec-cpt-if"></iframe></div></div>`,
   "/redirect-during-read": `<!doctype html><meta charset="utf-8"><title>Redirect</title><p>One moment.</p>
     <script>setTimeout(() => location.replace("/form"), 100);</script>`,
   "/stuck-challenge": `<!doctype html><meta charset="utf-8"><title>Just a moment...</title>

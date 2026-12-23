@@ -640,11 +640,6 @@ export function widgetBoundValue<T>(
   return found === undefined ? undefined : accept(found);
 }
 
-export function resolveWidgetColor(value: WidgetColor, dark: boolean): string | WidgetSemanticColor {
-  if (isString(value)) return value;
-  return dark ? value.dark : value.light;
-}
-
 function channel(value: string, at: number): number {
   return Number.parseInt(value.slice(1 + at, 3 + at), 16) / 255;
 }

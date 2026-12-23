@@ -74,6 +74,7 @@ export interface AgentProviderDescriptor {
   readonly localCodeSignIn: "device" | "paste" | null;
   readonly windowsCodeSignIn?: "link";
   readonly accountSignIn?: "key";
+  readonly keyAccountsHavePlan?: true;
   readonly accountApiKeySignIn?: true;
   readonly accountCodeSignIn?: "device" | "paste";
   readonly signInPageEnd: "callback" | "page";
@@ -123,7 +124,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     onboardingDescription: "Included with OpenBot",
     signInMessage: "Connect Claude to continue.",
     installGuideLink: "claude-install",
-    defaultModel: "claude-haiku-5-5",
+    defaultModel: "claude-sonnet-5-6",
     legacyModelPrefix: "claude-",
     authKind: "claude",
     pickerOrder: 0,
@@ -178,6 +179,8 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     authKind: "opencode",
     pickerOrder: 3,
     localCodeSignIn: null,
+    accountSignIn: "key",
+    keyAccountsHavePlan: true,
     signInPageEnd: "callback",
     skillFolders: [".opencode/skills", ".agents/skills", ".claude/skills"],
     homeSkills: "native",

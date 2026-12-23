@@ -885,6 +885,7 @@ export interface VoiceServerSave {
 export interface VoiceServerModels {
   transcription: string[];
   speech: string[];
+  other: string[];
   voices: string[];
 }
 
@@ -942,6 +943,7 @@ export function isVoiceServerProbe(value: unknown): value is VoiceServerProbe {
     isDynamicRecord(models) &&
     isNameList(models.transcription) &&
     isNameList(models.speech) &&
+    isNameList(models.other) &&
     isNameList(models.voices)
   );
 }

@@ -7,6 +7,7 @@ import { useText } from "../../text";
 
 export function AgentDeleteDialog(props: {
   agent: Pick<AgentProfile, "name" | "avatarSeed" | "avatarHue" | "avatarUrl">;
+  providerHistoryDeleted?: boolean | undefined;
   onClose: () => void;
   remove: () => Promise<void>;
 }) {
@@ -30,7 +31,11 @@ export function AgentDeleteDialog(props: {
       initialFocus="cancel"
       media={<AgentAvatar agent={props.agent} style={{ width: "44px", height: "44px" }} />}
       title={t("sidebar.delete.title", { name: props.agent.name })}
-      description={t("sidebar.delete.agentDescription")}
+      description={t(
+        props.providerHistoryDeleted
+          ? "sidebar.delete.agentDescriptionWithProviderHistory"
+          : "sidebar.delete.agentDescription",
+      )}
       confirmLabel={t("common.delete")}
       pendingLabel={t("sidebar.delete.pending")}
       error={

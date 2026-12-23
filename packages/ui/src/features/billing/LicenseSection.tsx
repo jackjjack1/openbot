@@ -62,8 +62,10 @@ import {
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
+import { toast } from "../../toast";
 import { guessHostedCurrency, HOSTED_BILLING_CURRENCY, HostedBillingSwitch } from "../servers/HostedServerPricing";
 import { type BillingDetailsCalls, BillingDetailsFields, createBillingDetailsForm } from "./BillingDetailsFields";
+import { CancelFeedbackDialog } from "./CancelFeedbackDialog";
 import type { LicenseStore } from "./license-store";
 import { formatMinorMoney } from "./money";
 
@@ -122,7 +124,7 @@ export function LicenseSection(props: LicenseSectionProps): JSX.Element {
         <>
           <SettingsSection title={t("billing.license.title")} description={t("billing.license.description")}>
             <div class="billing-license">
-              <Show when={props.store.state.actionError}>
+              <Show when={cancelling() && open() ? null : props.store.state.actionError}>
                 {(message) => (
                   <Alert tone="danger" role="alert">
                     <AlertIcon>
@@ -167,7 +169,10 @@ export function LicenseSection(props: LicenseSectionProps): JSX.Element {
                     onChangeUsers={() => setChanging(true)}
                     onChangePlan={() => setPlanning(true)}
                     onManagePayment={props.onManagePayment}
-                    onCancel={() => setCancelling(true)}
+                    onCancel={() => {
+                      props.store.clearActionError();
+                      setCancelling(true);
+                    }}
                     onRenew={() => void props.store.setRenewal(false)}
                   />
                 )}
@@ -202,21 +207,24 @@ export function LicenseSection(props: LicenseSectionProps): JSX.Element {
               <LicenseUsersDialog users={current().users} license={license()} onClose={() => setListing(false)} />
             )}
           </Show>
-          <Show when={open()}>
+          <Show when={cancelling() ? open() : null}>
             {(license) => (
-              <ConfirmDialog
-                open={cancelling()}
-                onCancel={() => {
-                  setCancelling(false);
-                  props.store.track("cancel_kept");
-                }}
+              <CancelFeedbackDialog
                 title={t("billing.license.cancel.title")}
                 description={<CancelDescription license={license()} />}
                 confirmLabel={t("billing.license.action.cancel")}
-                cancelLabel={t("billing.license.cancel.keep")}
+                keepLabel={t("billing.license.cancel.keep")}
                 pending={props.store.state.pending === "renewal"}
-                onConfirm={async () => {
-                  if (await props.store.setRenewal(true)) setCancelling(false);
+                error={props.store.state.actionError}
+                onKeep={() => {
+                  setCancelling(false);
+                  props.store.clearActionError();
+                  props.store.track("cancel_kept");
+                }}
+                onConfirm={async (feedback) => {
+                  if (!(await props.store.setRenewal(true, feedback))) return;
+                  setCancelling(false);
+                  toast.success(t(feedback ? "billing.cancelReason.thanks" : "billing.cancelReason.cancelled"));
                 }}
               />
             )}

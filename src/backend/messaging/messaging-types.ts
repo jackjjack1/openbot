@@ -47,7 +47,16 @@ export function chatFailureReason(error: string | null | undefined): string | nu
     (provider) => error === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) }),
   );
   if (signInExpired) return error;
+  const poolProvider = poolSignInProvider(error);
+  if (poolProvider !== null) return sourceText("error.provider.signInExpired", { provider: poolProvider });
   return stallReason(error);
+}
+
+function poolSignInProvider(error: string): string | null {
+  const values =
+    sourceTextValues(error, "error.provider.poolSignedOut") ??
+    sourceTextValues(error, "error.provider.poolSignedOutNamed");
+  return values?.provider ?? null;
 }
 
 const UNSAFE_PROVIDER_NAME = /[/\\]|^~/;
@@ -199,7 +208,10 @@ export interface MessagingAdapter {
   upload(
     target: MessageTarget,
     files: MessagingAnswerFile[],
-  ): Effect.Effect<{ skipped: string[]; firstId: string | null }, MessagingAdapterError>;
+  ): Effect.Effect<
+    { skipped: string[]; firstId: string | null; skipReasons?: readonly SkippedUpload[] },
+    MessagingAdapterError
+  >;
   postFileWithText?(
     target: MessageTarget,
     markdown: string,
@@ -309,6 +321,16 @@ export class WhatsAppPostUnconfirmed extends Error {
     this.name = "WhatsAppPostUnconfirmed";
     this.messageId = messageId;
   }
+}
+
+export type MessagingUploadSkip =
+  | { reason: "empty" | "unreadable" | "offline" | "no_answer" }
+  | { reason: "too_large"; limitBytes: number }
+  | { reason: "refused"; code: string };
+
+export interface SkippedUpload {
+  name: string;
+  skip: MessagingUploadSkip;
 }
 
 export class WhatsAppRefusedError extends Error {

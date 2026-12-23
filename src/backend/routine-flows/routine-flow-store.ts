@@ -44,6 +44,7 @@ const PROBLEM_TEXT = {
   cycle: "error.backend.routineFlowCycle",
 } as const;
 
+const END_OF_TIME = "9999";
 const TERMINAL_RUN_STATUSES = ["succeeded", "failed", "interrupted", "cancelled"] as const;
 const RUN_STATUSES = [
   "queued",
@@ -285,18 +286,19 @@ export class RoutineFlowStore {
     ).map((row) => String(row.run_id));
   }
 
-  endedRunsWithoutOwnerStep(since: string): RoutineFlowRun[] {
+  endedRunsWithoutOwnerStep(since: string, before: string | null): RoutineFlowRun[] {
     return databaseRows(
       this.#database.connection
         .prepare(
           `SELECT * FROM projection_routine_runs AS run
            WHERE run.status IN (${placeholders(TERMINAL_RUN_STATUSES)}) AND run.updated_at >= ?
+             AND run.updated_at < ?
              AND NOT EXISTS (
                SELECT 1 FROM routine_flow_steps AS step WHERE step.run_id = run.run_id AND step.agent_id = run.agent_id
              )
            ORDER BY run.updated_at, run.run_id`,
         )
-        .all(...TERMINAL_RUN_STATUSES, since),
+        .all(...TERMINAL_RUN_STATUSES, since, before ?? END_OF_TIME),
     ).map(toRun);
   }
 

@@ -31,7 +31,7 @@ export const messages = {
   "customProvider.error.modelIdRequired": "Saisissez un ID de modèle.",
   "customProvider.error.modelIdDuplicate": "Ce fournisseur liste déjà {id}.",
   "customProvider.error.modelIdInvalid":
-    "Cet ID de modèle n’est pas utilisable. Supprimez les espaces, les guillemets et les autres signes de ponctuation.",
+    "Cet ID de modèle n’est pas utilisable. Supprimez les guillemets et les autres signes de ponctuation.",
   "customProvider.error.contextWindowInvalid": "Saisissez un nombre entier de jetons entre {min} et {max}.",
   "customProvider.error.maxOutputInvalid": "Saisissez un nombre entier de jetons entre {min} et {max}.",
   "customProvider.error.maxOutputNeedsWindow": "La sortie maximale nécessite une fenêtre de contexte.",
@@ -274,4 +274,10 @@ export const messages = {
   "customProvider.list.confirmTitle": "Supprimer {name} ?",
   "customProvider.list.confirmDescription":
     "Sa clé API est effacée, ses modèles disparaissent du sélecteur, et tout agent qui en utilise un revient à un modèle par défaut.",
+  "customProvider.unreadable.unnamed": "Point de terminaison sans nom",
+  "customProvider.unreadable.summary": "Lecture impossible : {names}",
+  "customProvider.unreadable.description":
+    "OpenBot ne peut pas lire ce point de terminaison enregistré, donc les agents ne peuvent pas utiliser ses modèles. Supprimez-le, puis ajoutez-le de nouveau.",
+  "customProvider.unreadable.confirmDescription":
+    "Son adresse, ses modèles et sa clé API enregistrés sont supprimés. Vous ne pouvez pas annuler cette action.",
 } as const satisfies PartialTranslation<typeof source>;

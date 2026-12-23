@@ -83,6 +83,8 @@ export const messages = {
   "import.review.selected": "共 {total} 項，已選 {selected} 項",
   "import.review.importItem": "匯入「{name}」",
   "import.review.importing": "匯入中…",
+  "import.review.waitForResult":
+    "OpenBot 還未匯入完檔案、技能、記憶和頻道時，智慧體就可能出現在清單中。請等待匯入結果，不要重複匯入。",
   "import.review.channelNeedsMember": "至少選擇它的一個助手，才能匯入它。",
   "import.review.channelWithout": "匯入時不含 {names}。",
   "import.review.nameExists": "已有名為 {name} 的助手。匯入會再新增一個。",
@@ -113,6 +115,8 @@ export const messages = {
   "import.source.grokNote": "在雲端。那裡的匯出助手會生成一個 .zip 檔案。",
   "import.source.transfer": "其他的 OpenBot 電腦",
   "import.source.transferNote": "使用「傳輸」可一併遷移助手和設定。",
+  "import.hermes.waitForResult":
+    "OpenBot 還未匯入完技能和記憶時，智慧體就可能出現在清單中。請等待匯入結果，不要重複匯入。",
   "import.hermes.reading": "正在讀取 Hermes 的設定檔…",
   "import.hermes.readFailed": "Hermes 資料夾讀取失敗",
   "import.hermes.notFound": "這台電腦上找不到 Hermes 設定檔",

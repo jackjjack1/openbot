@@ -25,10 +25,21 @@ const CAPABILITIES_META = "io.modelcontextprotocol/clientCapabilities";
 const CLIENT_INFO_META = "io.modelcontextprotocol/clientInfo";
 const STATELESS = "2026-07-28";
 const GOOGLE_CALENDAR = "https://calendarmcp.googleapis.com/mcp/v1";
+const LARGE_FILE_BYTES = 45 * 1024 * 1024;
 const LEGACY_REFUSAL = JSON.stringify({
   errorType: "CONFIRMATION_REQUIRED",
   workspaceConfirmationCard: { title: "Delete event?", body: "You are about to delete an event." },
 });
+
+const GOOGLE_POLICY_REFUSAL = {
+  isError: true,
+  content: [
+    {
+      type: "text",
+      text: "Cannot complete request because one or more calendars are restricted by DLP or grounding policies",
+    },
+  ],
+};
 
 interface Step {
   name: string;
@@ -111,9 +122,11 @@ function toolAnswer(message: DynamicRecord): DynamicRecord {
     "limited_event",
     "refused_event",
     "rejected_event",
+    "withheld_event",
   ].includes(String(call.name));
   if (call.name === "bad_values")
     return { result: { isError: true, content: [{ type: "text", text: "Invalid values[0][0]: list_value" }] } };
+  if (call.name === "withheld_list") return { result: GOOGLE_POLICY_REFUSAL };
   if (!needsApproval) return { result: { content: [{ type: "text", text: `listed ${String(args.eventId)}` }] } };
   if (meta(message)[PROTOCOL_META] !== STATELESS)
     return { result: { isError: true, content: [{ type: "text", text: LEGACY_REFUSAL }] } };
@@ -126,7 +139,8 @@ function toolAnswer(message: DynamicRecord): DynamicRecord {
       },
     };
   const responses = call.inputResponses;
-  const binding = `${String(call.name)}:${JSON.stringify(args)}`;
+  const bound = typeof args.file === "string" ? { ...args, file: args.file.length } : args;
+  const binding = `${String(call.name)}:${JSON.stringify(bound)}`;
   if (!isDynamicRecord(responses)) return { result: inputRequired(`${binding}#1`) };
   const choice = isDynamicRecord(responses.approval_choice) ? responses.approval_choice : {};
   const picked = isDynamicRecord(choice.content) ? choice.content.approval_choice : undefined;
@@ -136,6 +150,7 @@ function toolAnswer(message: DynamicRecord): DynamicRecord {
     return { result: inputRequired(`${binding}#2`) };
   if (call.requestState !== `${binding}#1` && call.requestState !== `${binding}#2`)
     return { error: { code: -32602, message: "Invalid requestState." } };
+  if (call.name === "withheld_event") return { result: { resultType: "complete", ...GOOGLE_POLICY_REFUSAL } };
   if (call.name === "rejected_event")
     return {
       result: { resultType: "complete", isError: true, content: [{ type: "text", text: "Event is read-only" }] },
@@ -199,7 +214,7 @@ const oauth: McpOAuthAuthority = {
   accessToken: () => Effect.succeed("e2e-access"),
   refreshAccessToken: () => Effect.succeed(null),
   endRefusedSignIn: () => Effect.succeed(false),
-  recordScopeRefusal: () => Effect.void,
+  recordScopeRefusal: () => Effect.succeed("sign-in"),
   signIn: () => null,
   cancelSignIn: () => false,
   signInLink: () => null,
@@ -207,6 +222,7 @@ const oauth: McpOAuthAuthority = {
   finishSignInAddress: () => Effect.succeed("ended"),
   signedIn: () => true,
   needsSignIn: () => false,
+  additionalScopes: () => undefined,
   hasSignIn: () => true,
   signInOffer: () => Effect.succeed("none"),
   signOut: () => Effect.void,
@@ -454,6 +470,26 @@ try {
     return `${asked.length - askedBefore} cards`;
   });
 
+  await step("a Google data protection refusal becomes the plain note, also after an approval", async () => {
+    const withheld = sourceText("error.backend.googleCalendarWithheld");
+    const askedBefore = asked.length;
+    for (const agentId of ["agent-codex", "agent-claude", "agent-antigravity"]) {
+      for (const stream of [false, true]) {
+        const answer = (await exchange(agentId, legacyCall(65, "withheld_list", { stream }))).at(-1);
+        assert.equal(result(answer).isError, true, agentId);
+        assert.equal(text(answer), withheld, `${agentId}, stream ${stream}`);
+      }
+    }
+    assert.equal(asked.length, askedBefore, "a refusal that needs no approval shows no card");
+    const approved = (await exchange("agent-codex", legacyCall(66, "withheld_event"))).at(-1);
+    const stateless = (await exchange("agent-claude", statelessCall(67, "withheld_event"))).at(-1);
+    assert.equal(asked.length - askedBefore, 2, "the approval card still shows");
+    assert.equal(text(approved), withheld);
+    assert.equal(text(stateless), withheld);
+    assert.equal(result(stateless).resultType, "complete");
+    return withheld;
+  });
+
   await step("a call that needs no approval is not changed", async () => {
     const before = seen.length;
     const askedBefore = asked.length;
@@ -578,6 +614,30 @@ try {
     assert.equal(text(answer), "Event is read-only");
     assert.equal(Object.hasOwn(result(answer), "resultType"), false, "an older session gets no resultType");
     return text(answer);
+  });
+
+  await step("a large file goes through an approval, and its space is free only after the approved call", async () => {
+    const file = "a".repeat(LARGE_FILE_BYTES);
+    const before = seen.length;
+    let meanwhile: DynamicRecord | undefined;
+    answers.push(async () => {
+      [meanwhile] = await exchange("agent-claude", legacyCall(272, "list_events", { file }));
+      return allowOnce();
+    });
+    const [answer] = await exchange("agent-codex", legacyCall(271, "delete_event", { file }));
+    assert.equal(text(answer), "deleted e-1");
+    const sizes = sentSince(before).map((message) => {
+      const sent = params(message).arguments;
+      return isDynamicRecord(sent) ? String(sent.file).length : 0;
+    });
+    assert.deepEqual(sizes, [file.length, file.length, file.length], "each upstream call has the whole file");
+    assert.equal(meanwhile?.id, 272);
+    const refusal = meanwhile?.error;
+    assert.ok(isDynamicRecord(refusal), "the file that waits for an approval still uses its space");
+    assert.equal(refusal.message, sourceText("error.backend.mcpOAuthProxyBusy"));
+    const [later] = await exchange("agent-claude", legacyCall(273, "list_events", { file }));
+    assert.equal(text(later), "listed e-1");
+    return `${sizes.length} upstream calls of ${LARGE_FILE_BYTES} bytes, then a second file`;
   });
 } catch (error) {
   failures.push(error instanceof Error ? (error.stack ?? error.message) : String(error));

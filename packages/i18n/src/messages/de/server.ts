@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Anfragen und Antworten laufen über OpenBot. OpenBot speichert sie nicht.",
   "server.connection.planEnded": "Der Tarif für {name} ist beendet",
   "server.connection.wakeFailed": "{name} konnte nicht gestartet werden",
   "server.connection.startTimeout": "{name} wurde nicht rechtzeitig gestartet",
@@ -533,9 +534,11 @@ export const messages = {
     "Entferne diesen Server für alle Mitglieder aus dem Kontodienst. Nutze dies, wenn sein Computer nicht mehr verfügbar ist.",
   "server.settings.removeConfirmTitle": "{name} entfernen?",
   "server.settings.removeConfirmDescription":
-    "Dadurch wird der Server für alle Mitglieder aus dem Kontodienst entfernt und der Fernzugriff beendet. Dateien und Chats auf seinem Computer bleiben erhalten. Um ihn wieder zu nutzen, registriere ihn auf diesem Computer.",
+    "Dadurch wird der Server auf all deinen Geräten und für alle Mitglieder aus deinem Konto entfernt und der Fernzugriff beendet. Dateien und Chats auf seinem Computer bleiben erhalten. Um ihn wieder zu nutzen, aktiviere in der OpenBot-App auf diesem Computer Server veröffentlichen unter Servereinstellungen > Mitglieder. Wenn dieser Computer kein OpenBot-Fenster hat, führe dort openbot mobile-connect aus. Andere Mitglieder brauchen eine neue Einladung.",
   "server.settings.removing": "Wird entfernt…",
   "server.settings.removedTitle": "{name} entfernt",
+  "server.settings.removedDescription":
+    "Um ihn wieder zu nutzen, aktiviere in der OpenBot-App auf seinem Computer Server veröffentlichen unter Servereinstellungen > Mitglieder. Wenn dieser Computer kein OpenBot-Fenster hat, führe dort openbot mobile-connect aus.",
   "server.settings.leaveTitle": "Server verlassen",
   "server.settings.leaveDescription":
     "Entferne diesen Server aus deiner Serverliste. Der Server und seine anderen Mitglieder bleiben erhalten.",

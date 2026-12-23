@@ -30,6 +30,7 @@ export const messages = {
   "error.skill.removeModified": "该技能有本地更改。请确认移除以删除它们。",
   "error.skill.notFound": "找不到该技能。",
   "error.skill.disableModified": "该技能有本地更改。请先保存或协调两个服务商副本，再停用它。",
+  "error.skill.disableDifferentChanges": "该技能有两种不同的修改。请让智能体只保留一个版本，然后再次关闭该技能。",
   "error.skill.disableNeedsRepair": "该技能需要修复后才能停用。",
   "error.skill.enableNeedsRepair": "该技能需要修复后才能启用。",
   "error.skill.providerFolderOccupied": "该技能的服务商文件夹已被占用。请先移动或协调其中的文件，再启用它。",

@@ -212,6 +212,23 @@ async function main() {
   await snapshot(NOON_25TH);
   check("a later run sends nothing", sent.length === 0, sent);
 
+  const manyAccounts = 205_000;
+  sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${manyAccounts})
+    INSERT INTO users(id, identity_key, email, created_at, updated_at)
+    SELECT 'many-' || i, 'email:many-' || i, 'many-' || i || '@example.test', 1, 1 FROM n;
+    INSERT INTO account_active_days(day, account_id) SELECT '2026-11-22', id FROM users WHERE id LIKE 'many-%';`);
+  const left = () => rows(sqlite).filter((row) => row.day === "2026-11-22").length;
+  await snapshot(NOON_25TH);
+  const afterFirstRun = left();
+  await snapshot(NOON_25TH);
+  check(
+    "a day with more accounts than one run deletes is sent once with its full total, and the next run deletes the rest",
+    JSON.stringify(totals()) === JSON.stringify([["2026-11-22", manyAccounts]]) &&
+      afterFirstRun === 5_000 &&
+      left() === 0,
+    { totals: totals(), afterFirstRun, left: left() },
+  );
+
   await record("owner", ["owner", "member"], NOON_25TH);
   await Effect.runPromise(repository.updateUserAnalytics("member", false, NOON_25TH, NOON_25TH));
   await record("owner", ["member"], NOON_25TH);

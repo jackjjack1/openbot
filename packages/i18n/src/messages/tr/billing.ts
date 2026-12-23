@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name} sunucusunu {plan} planına geçir",
   "billing.planChange.keepTitle": "{name} sunucusunu {plan} planında tut",
   "billing.planChange.moveNote":
-    "Sunucu, kimse kullanmadığında daha büyük makineye taşınır. Birkaç dakika çevrimdışı olur.",
+    "Sunucu, kimse kullanmadığında daha büyük makineye taşınır. Genellikle 5 ila 30 dakika çevrimdışı olur.",
   "billing.planChange.keepsUntil": "{name}, {date} tarihine kadar {plan} planında kalır.",
   "billing.planChange.keepDescription": "{date} tarihindeki {plan} planına geçiş iptal edildi.",
   "billing.planChange.restOfPeriod": "{plan}, bu dönemin kalanı",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "Fiyat yüklenemedi. Tekrar deneyin.",
   "billing.planChange.moveTitle": "{name} sunucusunu {plan} makinesine taşı",
   "billing.planChange.moveChoice":
-    "Şimdi taşıyın ya da kimse kullanmadığında kendiliğinden taşınsın. Taşıma sırasında birkaç dakika çevrimdışı olur.",
+    "Şimdi taşıyın ya da kimse kullanmadığında kendiliğinden taşınsın. Taşıma sırasında genellikle 5 ila 30 dakika çevrimdışı olur.",
   "billing.planChange.moveNow": "Şimdi taşı",
   "billing.planChange.moveLater": "Daha sonra",
   "billing.planChange.movingDescription":
-    "Sunucu birkaç dakika çevrimdışı olur. Bu pencereyi kapatabilirsiniz: taşıma devam eder.",
+    "Sunucu genellikle 5 ila 30 dakika çevrimdışı olur. Bu pencereyi kapatabilirsiniz: taşıma devam eder.",
   "billing.planChange.moveWaiting": "Taşımanın başlaması bekleniyor",
   "billing.planChange.movedTitle": "{name} artık {plan} makinesinde çalışıyor",
   "billing.planChange.movedDescription": "Ajanlarınız, sohbetleriniz ve dosyalarınız yeni makinede.",
@@ -86,14 +86,10 @@ export const messages = {
   "billing.storage.failed": "Depolama alanı eklenemedi.",
   "billing.lifecycle.cancelRenewal": "Yenilemeyi iptal et",
   "billing.lifecycle.cancelTitle": "{name} için yenileme iptal edilsin mi?",
-  "billing.lifecycle.cancelDescription":
-    "Bu sunucu ödenen dönemin sonuna kadar çalışır. Sonra durur. Ajanları, konuşmaları ve dosyaları kalır. Diğer sunucular etkilenmez.",
   "billing.lifecycle.resumeDescription":
     "Bu sunucu için otomatik yenileme devam edecek. Ajanları, konuşmaları ve dosyaları kalır.",
   "billing.lifecycle.dataStays": "Yenileme kapalı. Plan sona erdiğinde verileriniz kalır.",
   "billing.lifecycle.deleteServer": "Sunucuyu sil…",
-  "billing.lifecycle.planEndsLabel": "Plan bitişi",
-  "billing.lifecycle.plansDescription": "Her sunucuyu ayrı yönetin. Yenilemeyi iptal etmek verilerini korur.",
   "billing.lifecycle.actions": "{name} için işlemler",
   "billing.lifecycle.serverLabel": "Sunucu",
   "billing.lifecycle.renewalLabel": "Sonraki yenileme",
@@ -115,8 +111,6 @@ export const messages = {
   "billing.lifecycle.deleteTitle": "{name} silinsin mi?",
   "billing.lifecycle.saving": "Kaydediliyor…",
   "billing.lifecycle.failed": "Değişiklik doğrulanamadı. Faturalandırma'yı yenileyin ve tekrar deneyin.",
-  "billing.lifecycle.label": "Tasarım önizlemesi · Yalnızca örnek işlemler",
-  "billing.lifecycle.reset": "Önizlemeyi sıfırla",
   "billing.license.title": "Lisans",
   "billing.license.description": "Bir şirketteki iş için. Sunucu içermez.",
   "billing.license.loadFailed": "Lisans yüklenemedi.",
@@ -281,6 +275,13 @@ export const messages = {
   "billing.license.invite.title": "Lisansa kullanıcı eklensin mi?",
   "billing.license.invite.description": "Bu davet lisansınıza 1 kullanıcı ekler: ayda {price} daha fazla.",
   "billing.license.invite.confirm": "Ekle ve davet et",
+  "billing.license.invite.linkDescription":
+    "Yeni bir kişinin bu bağlantıyla katılması için lisansınıza 1 kullanıcı ekleyin: ayda {price} daha fazla.",
+  "billing.license.invite.linkOneUser":
+    "Lisansınız 1 kullanıcı içindir. Yeni bir kişinin bu bağlantıyla katılması için lisansı {users} kullanıcılı Team'e çevirin: ayda {price} daha fazla.",
+  "billing.license.invite.linkNote":
+    "Sunucularınızı zaten kullanan kişiler bağlantıyla ek ücret olmadan katılabilir. Lisansınız dolu olduğu sürece yeni bir kişi bu bağlantıyla katılamaz.",
+  "billing.license.invite.linkOnly": "Yalnızca bağlantı oluştur",
   "billing.license.invite.oneUser":
     "Lisansınız 1 kullanıcı içindir. Bu davet lisansı {users} kullanıcılı Team'e çevirir: ayda {price} daha fazla.",
   "billing.license.invite.confirmTeam": "Team'e geç ve davet et",
@@ -339,4 +340,24 @@ export const messages = {
   "billing.credits.explainer.next": "İleri",
   "billing.credits.explainer.gotIt": "Anladım",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "Sunucu {date} tarihine kadar çalışır. Ardından durur. Ajanları, konuşmaları ve dosyaları kalır.",
+  "billing.cancelReason.title": "OpenBot ekibine nedenini anlatın",
+  "billing.cancelReason.optional": "(isteğe bağlı)",
+  "billing.cancelReason.price": "Çok pahalı",
+  "billing.cancelReason.priceQuestion": "Sizin için uygun fiyat nedir?",
+  "billing.cancelReason.unused": "Yeterince kullanmıyorum",
+  "billing.cancelReason.unusedQuestion": "Ne için kullanmak istediniz?",
+  "billing.cancelReason.missing": "İhtiyacım olan bir özellik eksik",
+  "billing.cancelReason.missingQuestion": "Hangi özelliğe ihtiyacınız var?",
+  "billing.cancelReason.quality": "Yavaştı veya iyi çalışmadı",
+  "billing.cancelReason.qualityQuestion": "Ne ters gitti?",
+  "billing.cancelReason.complex": "Kullanımı çok zor",
+  "billing.cancelReason.complexQuestion": "Hangi kısmı zordu?",
+  "billing.cancelReason.switched": "Başka bir araca geçtim",
+  "billing.cancelReason.switchedQuestion": "Şimdi hangi aracı kullanıyorsunuz?",
+  "billing.cancelReason.other": "Başka bir neden",
+  "billing.cancelReason.otherQuestion": "Nedeni nedir?",
+  "billing.cancelReason.thanks": "Yenileme iptal edildi. Yanıtınız için teşekkürler.",
+  "billing.cancelReason.cancelled": "Yenileme iptal edildi.",
 } as const satisfies PartialTranslation<typeof source>;

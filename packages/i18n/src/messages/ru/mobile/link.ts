@@ -53,4 +53,25 @@ export const messages = {
   "mobile.link.template.error.loadFailed": "Общего агента прочитать не удалось. Попробуйте ещё раз.",
   "mobile.link.template.error.unsupported":
     "Этот сервер не умеет добавлять общих агентов. Обновите OpenBot на компьютере, на котором работает сервер.",
+  "mobile.link.mcpInstall.signInTitle": "Войдите, чтобы добавить этот MCP-сервер",
+  "mobile.link.mcpInstall.signInDescription":
+    "Отсканируйте QR-код в OpenBot на компьютере. Затем вы сможете проверить MCP-сервер перед добавлением.",
+  "mobile.link.mcpInstall.description": "Внешняя ссылка предлагает добавить MCP-сервер {name} по адресу {url}.",
+  "mobile.link.mcpInstall.notSaved":
+    "OpenBot ничего не сохранит, пока вы не проверите данные и не нажмёте «Добавить» на следующей странице. Продолжайте, только если доверяете этой ссылке.",
+  "mobile.link.mcpInstall.server.title": "Добавить на сервер",
+  "mobile.link.mcpInstall.server.footer": "Показаны только серверы, где вы можете управлять MCP-серверами.",
+  "mobile.link.mcpInstall.server.none":
+    "Вы не можете добавлять MCP-серверы на своих серверах. Попросите владельца или администратора или обновите OpenBot на сервере.",
+  "mobile.link.mcpInstall.refused.title": "Не удалось добавить этот MCP-сервер",
+  "mobile.link.mcpInstall.refused.config":
+    "Эта ссылка повреждена или имеет формат, который OpenBot не может прочитать.",
+  "mobile.link.mcpInstall.refused.name": "В этой ссылке нет допустимого имени сервера.",
+  "mobile.link.mcpInstall.refused.stdio":
+    "Эта ссылка просит выполнить команду. Ссылки могут добавлять только удалённые (HTTP) MCP-серверы. Чтобы добавить команду, добавьте сервер вручную в настройках сервера.",
+  "mobile.link.mcpInstall.refused.transport":
+    "Эта ссылка использует транспорт SSE. Ссылки могут добавлять только MCP-серверы со Streamable HTTP.",
+  "mobile.link.mcpInstall.refused.credentials":
+    "Эта ссылка содержит заголовки или значения окружения, например ключи. OpenBot не берёт их из ссылки. Добавьте сервер вручную.",
+  "mobile.link.mcpInstall.refused.url": "В этой ссылке нет допустимого адреса сервера http или https.",
 } as const satisfies PartialTranslation<typeof source>;

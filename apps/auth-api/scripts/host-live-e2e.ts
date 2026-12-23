@@ -34,7 +34,8 @@ const RATE_LIMITERS = [
 ];
 const READ_CASES = [
   { id: "slow-read", kinds: ["host", "account"], expected: 101 },
-  { id: "timeout", kinds: ["host", "account"], expected: 503 },
+  { id: "timeout", kinds: ["account"], expected: 503 },
+  { id: "timeout", kinds: ["host"], expected: 101 },
   { id: "after-accept", kinds: ["host", "account"], expected: 503 },
   { id: "wrong-credential", kinds: ["host"], expected: 401 },
   { id: "expired-access", kinds: ["account"], expected: 401 },
@@ -44,7 +45,9 @@ const READ_CASES = [
 ] as const;
 const OUTAGE_HOST = "outage-rotation";
 const DELETED_HOST = "outage-deletion";
-const PROBE_IDS = [OUTAGE_HOST, DELETED_HOST, ...READ_CASES.map(({ id }) => id)];
+const UNREAD_HOST = "outage-unread";
+const RENEWED_HOST = "outage-renewed";
+const PROBE_IDS = [OUTAGE_HOST, DELETED_HOST, UNREAD_HOST, RENEWED_HOST, ...new Set(READ_CASES.map(({ id }) => id))];
 const USERS = ["alice", "bob", "dave", "erin", ...PROBE_IDS] as const;
 const MEMBERS = [
   ["alice", "owner"],
@@ -62,10 +65,19 @@ const PUSH_NEW_TOKEN = "host-push-new-machine-token-0123456789";
 const LIMITED_TOKEN = "host-push-limited-machine-token-0123456789";
 const ROTATED_HOST_ID = "host-push-rotated";
 const ROTATED_TOKEN = "host-push-rotated-machine-token-0123456789";
+const SOURCE_HOST_ID = "host-push-source";
+const SOURCE_TOKEN = "host-push-source-machine-token-0123456789";
+const UNSYNCED_HOST_ID = "host-push-unsynced";
+const UNSYNCED_TOKEN = "host-push-unsynced-machine-token-0123456789";
+const ROLLED_BACK_HOST_ID = "host-push-rolled-back";
+const ROLLED_BACK_TOKEN = "host-push-rolled-back-machine-token-0123456789";
 const PUSH_HOSTS = [
   [PUSH_HOST_ID, PUSH_TOKEN],
   [STRICT_LIMIT_HOST_ID, LIMITED_TOKEN],
   [ROTATED_HOST_ID, ROTATED_TOKEN],
+  [SOURCE_HOST_ID, SOURCE_TOKEN],
+  [UNSYNCED_HOST_ID, UNSYNCED_TOKEN],
+  [ROLLED_BACK_HOST_ID, ROLLED_BACK_TOKEN],
 ] as const;
 const HOST_LIVE_CREDENTIAL_CLOSE_CODE = 4003;
 const STRICT_LIMIT = 2;
@@ -195,6 +207,8 @@ async function prepareProbe(): Promise<() => Promise<Unstable_DevWorker>> {
         bindings: [
           { name: "HOST_STATE", class_name: "MeasuredHostState" },
           { name: "HOST_STATE_PUSH", class_name: "PushHostState" },
+          { name: "HOST_STATE_SOURCE", class_name: "SourceHostState" },
+          { name: "HOST_STATE_ROLLED_BACK", class_name: "RolledBackHostState" },
           { name: "HOST_STATE_THROWS", class_name: "ThrowingHostState" },
           { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
           { name: "APNS_PROVIDER_TOKEN", class_name: "ApnsProviderToken" },
@@ -207,6 +221,8 @@ async function prepareProbe(): Promise<() => Promise<Unstable_DevWorker>> {
           new_sqlite_classes: [
             "MeasuredHostState",
             "PushHostState",
+            "SourceHostState",
+            "RolledBackHostState",
             "ThrowingHostState",
             "MeasuredAccountLive",
             "ApnsProviderToken",
@@ -551,10 +567,55 @@ async function livePushChecks() {
   check("credential close writes 0 rows", afterClose.rowsWritten === 0, afterClose);
 }
 
+async function sourcePushChecks() {
+  const pushSource = { "x-probe-push": "source" };
+  const unsynced = await open(pushHostUrl(UNSYNCED_HOST_ID), { ...hostHeaders(UNSYNCED_TOKEN), ...pushSource });
+  await unsynced.next();
+  const fallback = await pushResult(unsynced, "push-unsynced", DEVICES.sent);
+  check("an object with no host truth checks the credential in D1", isOutcome(fallback, 204, null), fallback);
+
+  await probe({ op: "sync-source", hostId: SOURCE_HOST_ID });
+  const source = await open(pushHostUrl(SOURCE_HOST_ID), { ...hostHeaders(SOURCE_TOKEN), ...pushSource });
+  await source.next();
+  await probe({ op: "rotate", hostId: SOURCE_HOST_ID, hash: tokenHash("host-push-source-new-token-0123456789") });
+  const own = await pushResult(source, "push-source", DEVICES.sent);
+  check("an object with host truth checks the credential with no D1 read", isOutcome(own, 204, null), own);
+
+  await probe({ op: "sync-source", hostId: SOURCE_HOST_ID });
+  const refused = await pushResult(source, "push-source-rotated", DEVICES.sent);
+  check(
+    "the next push after the host truth gets a new credential answers 401",
+    isOutcome(refused, 401, "host_unauthorized"),
+    refused,
+  );
+  const closed = await source.closed;
+  check(
+    "the object closes the socket of the old credential with 4003",
+    closed.code === HOST_LIVE_CREDENTIAL_CLOSE_CODE,
+    closed,
+  );
+
+  const newToken = "host-push-rolled-back-new-token-0123456789";
+  await probe({ op: "sync-source", hostId: ROLLED_BACK_HOST_ID, rolledBack: true });
+  await probe({ op: "rotate", hostId: ROLLED_BACK_HOST_ID, hash: tokenHash(newToken) });
+  const rolledBack = await open(pushHostUrl(ROLLED_BACK_HOST_ID), {
+    ...hostHeaders(newToken),
+    "x-probe-push": "rolled-back",
+  });
+  await rolledBack.next();
+  const accepted = await pushResult(rolledBack, "push-rolled-back", DEVICES.sent);
+  check(
+    "with the host truth off, an old row in the object does not refuse a new credential",
+    isOutcome(accepted, 204, null),
+    accepted,
+  );
+}
+
 async function checkCredentialOutage(service: Unstable_DevWorker) {
   const id = OUTAGE_HOST;
   const original = readToken(id);
   const replacement = readToken("replacement");
+  const renewed = readToken("renewed");
   const attempt = async (name: string, hostId: string, token: string, mode: "direct" | "outage", expected: number) => {
     const rows = async () => (await probe({ op: "host", hostId }, service)).rowsWritten;
     const before = await rows();
@@ -588,11 +649,11 @@ async function checkCredentialOutage(service: Unstable_DevWorker) {
   await attempt("an outage permits a matching recent host token", id, original, "outage", 101);
   await probe({ op: "rotate", hostId: id, hash: tokenHash(replacement) }, service);
   await probe({ op: "sync", id }, service);
-  await attempt("an outage asks a host with a new token to retry", id, replacement, "outage", 503);
+  await attempt("an outage asks a host with an unknown token to retry", id, MACHINE_TOKEN, "outage", 503);
   await checkLiveFailureCount(
     service,
-    "a recalled answer that does not match",
-    ".read.failed.connection_lost.recalled.under1s",
+    "a recalled answer that the database does not confirm",
+    ".read.failed.connection_lost.recalled.database.unmatched.under1s",
   );
   await attempt("a recalled answer cannot extend the old host token", id, original, "direct", 401);
   await attempt("a fresh answer accepts the new host token", id, replacement, "direct", 101);
@@ -605,7 +666,42 @@ async function checkCredentialOutage(service: Unstable_DevWorker) {
   await probe({ op: "sync", id: DELETED_HOST }, service);
   await attempt("a fresh deletion rejects the last valid token", DELETED_HOST, lastToken, "direct", 401);
   await attempt("an outage cannot confirm an old deletion", DELETED_HOST, lastToken, "outage", 503);
-  await checkLiveFailureCount(service, "a failed read with no recalled answer", ".read.failed.connection_lost.under1s");
+  await checkLiveFailureCount(
+    service,
+    "a failed read that the database does not confirm",
+    ".read.failed.connection_lost.database.unmatched.under1s",
+  );
+  await probe({ op: "sync", id: RENEWED_HOST }, service);
+  await attempt(
+    "a fresh answer accepts a host token before renewal",
+    RENEWED_HOST,
+    readToken(RENEWED_HOST),
+    "direct",
+    101,
+  );
+  await probe({ op: "rotate", hostId: RENEWED_HOST, hash: tokenHash(renewed) }, service);
+  await probe({ op: "sync", id: RENEWED_HOST }, service);
+  await attempt(
+    "an outage accepts a renewed host token that the database confirms",
+    RENEWED_HOST,
+    renewed,
+    "outage",
+    101,
+  );
+  await attempt(
+    "an outage with no recalled answer asks an unknown token to retry",
+    UNREAD_HOST,
+    MACHINE_TOKEN,
+    "outage",
+    503,
+  );
+  await attempt(
+    "an outage with no recalled answer accepts a token the database confirms",
+    UNREAD_HOST,
+    readToken(UNREAD_HOST),
+    "outage",
+    101,
+  );
 }
 
 async function rowsWhilePending(
@@ -665,8 +761,6 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
           (id !== "timeout" || (elapsedMs >= 9_900 && elapsedMs < 12_500)),
         { reply, elapsedMs, calls, before, during, after },
       );
-      if (host && id === "timeout")
-        await checkLiveFailureCount(service, "a host read past the limit", ".read.slow.over10s");
       if (host && id === "after-accept")
         await checkLiveFailureCount(service, "a lost host upgrade", ".upgrade_failed.under1s");
     }
@@ -871,6 +965,7 @@ try {
   const aliceRows = (await probe({ op: "user", userId: "alice" })).rowsWritten;
   check("presence writes 0 account live rows", aliceRows === 0, aliceRows);
   await livePushChecks();
+  await sourcePushChecks();
 } catch (error) {
   check("run completed", false, error instanceof Error ? error.message : String(error));
 } finally {

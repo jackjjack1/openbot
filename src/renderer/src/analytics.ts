@@ -316,7 +316,7 @@ interface DesktopAnalyticsEvents {
   };
   limit_reached: {
     kind: "servers" | "members" | "license_users";
-    action: "shown" | "manage_clicked" | "confirmed" | "dismissed" | "contact_clicked";
+    action: "shown" | "manage_clicked" | "confirmed" | "dismissed" | "contact_clicked" | "link_only";
     role?: "admin" | "member";
   };
   license_action: {
@@ -389,7 +389,18 @@ interface DesktopAnalyticsEvents {
   analytics_preference_changed: { enabled: false };
 }
 
-type OnboardingStep = "existing" | "choose" | "plan" | "computer" | "language";
+type OnboardingStep =
+  | "existing"
+  | "choose"
+  | "plan"
+  | "computer"
+  | "language"
+  | "meet"
+  | "work"
+  | "name"
+  | "weekly"
+  | "phone"
+  | "agents";
 type OnboardingPath = "free" | "plan" | "existing";
 type AttachmentKind = "image" | "document" | "spreadsheet" | "zip" | "other";
 const ATTACHMENT_KINDS: readonly AttachmentKind[] = ["image", "document", "spreadsheet", "zip", "other"];
@@ -668,7 +679,7 @@ const EVENT_ACTIONS: Partial<Record<AnalyticsEventName, readonly string[]>> = {
     "closed",
     "join_opened",
   ],
-  limit_reached: ["shown", "manage_clicked", "confirmed", "dismissed", "contact_clicked"],
+  limit_reached: ["shown", "manage_clicked", "confirmed", "dismissed", "contact_clicked", "link_only"],
   license_action: [
     "reminder_shown",
     "reminder_dismissed",
@@ -730,7 +741,7 @@ const PROPERTY_ENUMS: Readonly<Record<string, readonly string[]>> = {
   currency: BILLING_CURRENCIES,
   direction: ["up", "down"],
   outcome: ["completed", "cancelled"],
-  step: ["existing", "choose", "plan", "computer", "language"],
+  step: ["existing", "choose", "plan", "computer", "language", "meet", "work", "name", "weekly", "phone", "agents"],
   path: ["free", "plan", "existing"],
   connector: ["slack", "discord", "telegram", "whatsapp", "github", "onepassword", "bitwarden", "protonpass"],
   permission: ["screen-recording", "accessibility"],

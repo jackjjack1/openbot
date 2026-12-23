@@ -57,4 +57,25 @@ export const messages = {
   "mobile.link.template.error.loadFailed": "Der geteilte Agent konnte nicht gelesen werden. Versuche es erneut.",
   "mobile.link.template.error.unsupported":
     "Dieser Server kann keine geteilten Agenten hinzufügen. Aktualisiere OpenBot auf dem Computer, auf dem der Server läuft.",
+  "mobile.link.mcpInstall.signInTitle": "Melde dich an, um diesen MCP-Server hinzuzufügen",
+  "mobile.link.mcpInstall.signInDescription":
+    "Scanne den QR-Code in OpenBot auf deinem Computer. Dann kannst du den MCP-Server prüfen, bevor du ihn hinzufügst.",
+  "mobile.link.mcpInstall.description": "Ein externer Link möchte den MCP-Server {name} unter {url} hinzufügen.",
+  "mobile.link.mcpInstall.notSaved":
+    "OpenBot speichert nichts, bis du die Angaben prüfst und auf der nächsten Seite auf Hinzufügen tippst. Fahre nur fort, wenn du diesem Link vertraust.",
+  "mobile.link.mcpInstall.server.title": "Zum Server hinzufügen",
+  "mobile.link.mcpInstall.server.footer": "Nur Server, auf denen du MCP-Server verwalten kannst, werden angezeigt.",
+  "mobile.link.mcpInstall.server.none":
+    "Du kannst auf deinen Servern keine MCP-Server hinzufügen. Frage einen Eigentümer oder Admin, oder aktualisiere OpenBot auf dem Server.",
+  "mobile.link.mcpInstall.refused.title": "MCP-Server kann nicht hinzugefügt werden",
+  "mobile.link.mcpInstall.refused.config":
+    "Dieser Link ist beschädigt oder hat ein Format, das OpenBot nicht lesen kann.",
+  "mobile.link.mcpInstall.refused.name": "Dieser Link hat keinen gültigen Servernamen.",
+  "mobile.link.mcpInstall.refused.stdio":
+    "Dieser Link möchte einen Befehl ausführen. Links können nur entfernte (HTTP-)MCP-Server hinzufügen. Füge einen Befehl manuell in den Servereinstellungen hinzu.",
+  "mobile.link.mcpInstall.refused.transport":
+    "Dieser Link nutzt den SSE-Transport. Links können nur MCP-Server mit Streamable HTTP hinzufügen.",
+  "mobile.link.mcpInstall.refused.credentials":
+    "Dieser Link enthält Header oder Umgebungswerte, zum Beispiel Schlüssel. OpenBot übernimmt sie nicht aus einem Link. Füge den Server manuell hinzu.",
+  "mobile.link.mcpInstall.refused.url": "Dieser Link hat keine gültige http- oder https-Serveradresse.",
 } as const satisfies PartialTranslation<typeof source>;

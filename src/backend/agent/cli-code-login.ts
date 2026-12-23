@@ -72,7 +72,7 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
           new CliCodeLoginFailed({
             cause:
               submitted && child.exitCode !== null
-                ? new Error(sourceText("error.provider.codeLoginRefused"))
+                ? new Error(sourceText("error.provider.codeLoginNotFinished"))
                 : failure.cause,
           }),
       ),

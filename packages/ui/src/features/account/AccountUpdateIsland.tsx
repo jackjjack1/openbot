@@ -1,10 +1,11 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { isUpdateActivePhase, isUpdateBusyPhase } from "@openbot/contracts/ipc";
-import { Button, Download, RefreshCw, Spinner } from "@openbot/ui";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { Button, Clock3, Download, RefreshCw, Spinner } from "@openbot/ui";
+import { createEffect, createMemo, createSignal, For, Match, Show, Switch, untrack } from "solid-js";
 import { createDigitRoll } from "../../digit-roll";
 import { useText } from "../../text";
 import { rendererDuration } from "../conversation/activity-timing";
+import { needsManualDownload, waitsForIdleInstall } from "../updates/update-status";
 
 function islandCloseDuration(): number {
   return rendererDuration("--openbot-duration-slow", 200) + rendererDuration("--openbot-duration-normal", 160);
@@ -14,6 +15,7 @@ interface AccountUpdateIslandProps {
   updateStatus: UpdateStatus;
   errorMessage?: string | null;
   onUpdateAction: (button: HTMLButtonElement) => Promise<void>;
+  onOpenUpdateSettings: (button: HTMLButtonElement) => void;
   actionRef?: (button: HTMLButtonElement) => void;
 }
 
@@ -53,20 +55,24 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   const { t, errorMessage: formatErrorMessage } = useText();
   const [actionPending, setActionPending] = createSignal(false);
   const phase = () => props.updateStatus.phase;
+  const manualDownload = () => needsManualDownload(props.updateStatus);
+  const waiting = createMemo(() => waitsForIdleInstall(props.updateStatus));
   const errorMessage = createMemo(() => {
-    const message = props.errorMessage?.trim() || props.updateStatus.message?.trim();
+    const message = manualDownload()
+      ? props.updateStatus.message
+      : props.errorMessage?.trim() || props.updateStatus.message?.trim();
     return formatErrorMessage(message, t("account.update.failedRetry"));
   });
-  const failed = createMemo(() => Boolean(props.errorMessage) || phase() === "error");
+  const failed = createMemo(() => !waiting() && (Boolean(props.errorMessage) || phase() === "error"));
   const open = createMemo(
     () => isUpdateActivePhase(phase()) || (failed() && props.updateStatus.errorCode !== "check_failed"),
   );
   const downloading = createMemo(() => phase() === "downloading");
-  const busy = createMemo(() => actionPending() || isUpdateBusyPhase(phase()));
+  const busy = createMemo(() => !waiting() && (actionPending() || isUpdateBusyPhase(phase())));
   const managed = createMemo(() => props.updateStatus.managedByHost === true);
   const ready = createMemo(() => !failed() && (phase() === "ready" || phase() === "installing"));
   const notInstalledMessage = createMemo(() =>
-    phase() === "ready" && !managed() && props.updateStatus.message?.trim()
+    phase() === "ready" && !waiting() && !managed() && props.updateStatus.message?.trim()
       ? formatErrorMessage(props.updateStatus.message, t("account.update.notInstalled"))
       : undefined,
   );
@@ -76,10 +82,14 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   });
   const actionLabel = createMemo(() => {
     if (managed()) return t("account.update.managedByHost");
+    if (waiting()) return t("account.update.details");
+    if (manualDownload()) return t("common.download");
     if (failed()) return t("common.retry");
     return ready() ? t("account.update.restart") : t("common.download");
   });
   const busyLabel = createMemo(() => {
+    if (waiting()) return actionLabel();
+    if (manualDownload()) return t("account.update.starting");
     if (actionPending() && failed()) return t("account.update.retrying");
     if (downloading() && progress() !== null) return null;
     if (phase() === "installing" || (actionPending() && ready())) return t("account.update.restarting");
@@ -87,6 +97,8 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   });
   const accessibleActionLabel = createMemo(() => {
     if (managed()) return t("account.update.managedByHostLabel");
+    if (waiting()) return t("account.update.detailsLabel");
+    if (manualDownload()) return t("update.required.download");
     if (actionPending() && failed()) return t("account.update.retryingLabel");
     const percent = progress();
     if (downloading() && percent !== null) return t("account.update.downloadingLabel", { percent });
@@ -95,6 +107,11 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
     const notInstalled = notInstalledMessage();
     if (notInstalled) return t("account.update.retryLabel", { reason: notInstalled });
     return ready() ? t("account.update.restartLabel") : t("account.update.downloadLabel");
+  });
+
+  const readyText = createMemo(() => {
+    if (waiting()) return t("account.update.waiting");
+    return notInstalledMessage() ? t("account.update.notInstalled") : t("account.update.ready");
   });
 
   createEffect(
@@ -125,6 +142,10 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
 
   async function runUpdateAction(button: HTMLButtonElement): Promise<void> {
     if (!open() || busy() || managed()) return;
+    if (waiting()) {
+      props.onOpenUpdateSettings(button);
+      return;
+    }
     setActionPending(true);
     try {
       await props.onUpdateAction(button);
@@ -156,7 +177,7 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
             aria-hidden={ready() && !failed() ? undefined : "true"}
             title={notInstalledMessage()}
           >
-            {notInstalledMessage() ? t("account.update.notInstalled") : t("account.update.ready")}
+            {readyText()}
           </strong>
           <strong data-text="error" aria-hidden={failed() ? undefined : "true"} title={errorMessage()}>
             {errorMessage()}
@@ -178,9 +199,14 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
             <span class="account-update-island__action-content">
               <span class="account-update-island__icon t-icon-swap" data-state={busy() ? "b" : "a"}>
                 <span class="t-icon" data-icon="a" aria-hidden="true">
-                  <Show when={failed() || ready()} fallback={<Download />}>
-                    <RefreshCw />
-                  </Show>
+                  <Switch fallback={<Download />}>
+                    <Match when={waiting()}>
+                      <Clock3 />
+                    </Match>
+                    <Match when={!manualDownload() && (failed() || ready())}>
+                      <RefreshCw />
+                    </Match>
+                  </Switch>
                 </span>
                 <span class="t-icon" data-icon="b" aria-hidden="true">
                   <Spinner size="sm" />

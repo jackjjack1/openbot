@@ -1,17 +1,16 @@
 import type { HostedServerIssue } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For } from "solid-js";
 import { ConfirmDialog } from "../../confirm-dialog";
 import { ErrorReference } from "../../error-reference";
-import { CircleCheck, CircleDot, Download, Moon, RefreshCw, TriangleAlert } from "../../icons";
-import { Spinner } from "../../surface";
+import { Download, Moon, RefreshCw, TriangleAlert } from "../../icons";
 import { useText } from "../../text";
 import type { ServerWorkspacePhase } from "./ServerConnectionNotice";
+import { formatElapsed, StepIcon, type StepStatus } from "./server-steps";
 
 type Cause = "update" | "wake" | "connection";
 type Step = "update" | "wake" | "connect" | "load";
-type StepStatus = "done" | "active" | "failed" | "pending";
 
 const STEP_TEXT = {
   update: { label: "server.status.stepUpdate", detail: "server.status.stepUpdateDetail" },
@@ -152,20 +151,4 @@ export function ServerStatusDialog(props: ServerStatusDialogProps) {
       </p>
     </ConfirmDialog>
   );
-}
-
-function StepIcon(props: { status: StepStatus }): JSX.Element {
-  return (
-    <Show when={props.status !== "active"} fallback={<Spinner />}>
-      <Show when={props.status !== "done"} fallback={<CircleCheck />}>
-        <Show when={props.status === "failed"} fallback={<CircleDot />}>
-          <TriangleAlert />
-        </Show>
-      </Show>
-    </Show>
-  );
-}
-
-function formatElapsed(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

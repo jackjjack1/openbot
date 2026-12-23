@@ -6,7 +6,9 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { createHostGrantKeyPair } from "@openbot/contracts/host-grant";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { decodeSignalServerMessage } from "@openbot/contracts/signal-protocol/decode";
+import { DISCORD_ROUTE_AUDIENCE } from "@openbot/contracts/signal-protocol/discord-route";
 import {
   GITHUB_DELIVERY_BODY_BYTES_LIMIT,
   GITHUB_DELIVERY_HEADER,
@@ -59,9 +61,12 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
 } from "@openbot/contracts/signal-protocol/webhook-route";
+import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
   decodeTeamProtocolV2AuthFrame,
+  decodeTeamProtocolV2RpcFrame,
   encodeTeamProtocolV2Frame,
+  TEAM_WEBRTC_CLIENT_PROTOCOL,
   teamProtocolV2AuthenticationTranscript,
 } from "@openbot/contracts/team-protocol";
 import type { WatchCommand } from "@openbot/contracts/watch-protocol";
@@ -70,6 +75,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { createRemoteTeamPeer } from "@openbot/team-client/remote-peer";
 import { TeamRelay } from "@openbot/team-client/team-relay";
 import { decodeJwt, exportJWK, type JWTPayload, SignJWT } from "jose";
+import { WebSocketServer } from "ws";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".openbot-build/signal-security-e2e");
@@ -99,6 +105,15 @@ const GITHUB_WEBHOOK_SECRET = randomBytes(32).toString("hex");
 const GITHUB_HOST_ID = "host-github-e2e";
 const GITHUB_INSTALLATION = 7;
 const GITHUB_REPOSITORY = 77;
+const DISCORD_APPLICATION_ID = "123456789012345678";
+const DISCORD_BOT_USER_ID = "900000000000000001";
+const DISCORD_BOT_TOKEN = [randomBytes(18), randomBytes(6), randomBytes(27)]
+  .map((part) => part.toString("base64url"))
+  .join(".");
+const TWIN_HOST_ID = "host-twin-e2e";
+const TWIN_ROUTES = { slackTeam: "T0E2ETWIN", telegramChat: "-900", discordGuild: "910000000000000001" };
+const RELINKED_HOST_ID = "host-relinked-e2e";
+const RELINKED_ROUTES = { slackTeam: "T0E2ERELINK", telegramChat: "-901", discordGuild: "910000000000000002" };
 const LINK_HOST_ID = "host-link-e2e";
 const LINK_CHAT = "-500";
 const LINK_CODE = randomBytes(32).toString("base64url");
@@ -288,6 +303,10 @@ function relayHosts(ready: { iceServers?: Array<{ urls: string | string[] }> }):
   return [...new Set(urls.map((url) => url.replace(/^(?:stun|turns?):/u, "").replace(/:[0-9]+(?:\?.*)?$/u, "")))];
 }
 
+function fetchOnNewConnection(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, keepalive: false });
+}
+
 function freePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const server = createNetServer();
@@ -378,6 +397,9 @@ function startControlPlane(port: number): Promise<Server> {
       return answer(refusedLink.status, { error: { code: refusedLink.error, message: "refused" } });
     if (path === "/v2/remote/slack-route/validate")
       return answer(200, { teams: payload.teams.map((team: { id: string }) => team.id) });
+    if (path === "/v2/remote/discord-route/validate")
+      return answer(200, { guilds: payload.guilds.map((guild: { id: string }) => guild.id) });
+    if (path === "/v2/remote/discord-route/reconcile") return answer(200, {});
     if (path === "/v2/remote/slack-route/removed") {
       slackRemovals.push({ appId: payload.appId, teamId: payload.teamId, removedAt: payload.removedAt });
       return answer(payload.teamId === FAILED_SLACK_REMOVAL_TEAM ? 500 : 204);
@@ -458,6 +480,68 @@ function startBotApi(port: number): Promise<Server> {
     response.end(JSON.stringify({ ok: true, result: { message_id: botApiCalls.length } }));
   });
   return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+interface DiscordGateway {
+  server: Server;
+  ready: Promise<void>;
+  mention(guildId: string, text: string): void;
+}
+
+function startDiscord(port: number): Promise<DiscordGateway> {
+  const server = createServer((request, response) => {
+    const found = request.method === "GET" && request.url?.startsWith("/api/v10/gateway/bot");
+    response.writeHead(found ? 200 : 404, { "Content-Type": "application/json" });
+    response.end(
+      JSON.stringify(
+        found
+          ? {
+              url: `ws://127.0.0.1:${port}`,
+              shards: 1,
+              session_start_limit: { total: 1000, remaining: 1000, reset_after: 0, max_concurrency: 1 },
+            }
+          : {},
+      ),
+    );
+  });
+  const ready = Promise.withResolvers<void>();
+  let dispatch: (type: string, data: unknown) => void = () => {
+    throw new Error("Signal is not connected to the Discord Gateway.");
+  };
+  new WebSocketServer({ server }).on("connection", (socket) => {
+    let sequence = 0;
+    socket.on("message", (raw) => {
+      const frame: { op: number } = JSON.parse(String(raw));
+      if (frame.op === 1) socket.send(JSON.stringify({ op: 11 }));
+      if (frame.op !== 2) return;
+      dispatch = (type, data) => socket.send(JSON.stringify({ op: 0, t: type, s: ++sequence, d: data }));
+      dispatch("READY", {
+        v: 10,
+        session_id: "discord-session-e2e",
+        resume_gateway_url: `ws://127.0.0.1:${port}`,
+        user: { id: DISCORD_BOT_USER_ID, username: "openbot", discriminator: "0", avatar: null },
+        guilds: [TWIN_ROUTES, RELINKED_ROUTES].map((routes) => ({ id: routes.discordGuild, unavailable: true })),
+        application: { id: DISCORD_APPLICATION_ID, flags: 0 },
+        shard: [0, 1],
+      });
+      ready.resolve();
+    });
+    socket.send(JSON.stringify({ op: 10, d: { heartbeat_interval: 30_000 } }));
+  });
+  const mention = (guildId: string, text: string) =>
+    dispatch("MESSAGE_CREATE", {
+      id: "920000000000000001",
+      channel_id: "930000000000000001",
+      guild_id: guildId,
+      content: `<@${DISCORD_BOT_USER_ID}> ${text}`,
+      timestamp: new Date().toISOString(),
+      author: { id: "940000000000000001", username: "sender" },
+      mentions: [{ id: DISCORD_BOT_USER_ID }],
+      attachments: [],
+    });
+  return new Promise((resolveGateway) =>
+    server.listen(port, "127.0.0.1", () => resolveGateway({ server, ready: ready.promise, mention })),
+  );
 }
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -635,7 +719,7 @@ async function waitForReady(url: string, child: ChildProcess) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`Signal exited with code ${child.exitCode}.`);
-    const ready = await fetch(url).then(
+    const ready = await fetchOnNewConnection(url).then(
       (response) => response.ok,
       () => false,
     );
@@ -645,7 +729,8 @@ async function waitForReady(url: string, child: ChildProcess) {
   throw new Error("Signal did not become ready.");
 }
 
-const [signalPort, healthPort, controlPlanePort, botApiPort, googlePort] = await Promise.all([
+const [signalPort, healthPort, controlPlanePort, botApiPort, googlePort, discordPort] = await Promise.all([
+  freePort(),
   freePort(),
   freePort(),
   freePort(),
@@ -655,6 +740,7 @@ const [signalPort, healthPort, controlPlanePort, botApiPort, googlePort] = await
 const controlPlane = await startControlPlane(controlPlanePort);
 const google = await startGoogle(googlePort);
 const botApi = await startBotApi(botApiPort);
+const discord = await startDiscord(discordPort);
 const turnServer = await startTurnServer();
 const serviceOutput: string[] = [];
 const ISSUED_BEFORE_START = Math.floor(Date.now() / 1_000) - 5;
@@ -681,6 +767,9 @@ const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
     GITHUB_WEBHOOK_SECRET,
     TELEGRAM_BOT_TOKENS: BOT_TOKEN,
     TELEGRAM_WEBHOOK_SECRET,
+    DISCORD_BOT_TOKEN,
+    DISCORD_APPLICATION_ID,
+    DISCORD_TEST_API_ORIGIN: `http://127.0.0.1:${discordPort}`,
     GOOGLE_OAUTH_CLIENTS: `${GOOGLE_CLIENT_ID}:${GOOGLE_CLIENT_SECRET}`,
     GOOGLE_OAUTH_TOKEN_URL: `http://127.0.0.1:${googlePort}/token`,
     TELEGRAM_TEST_API_ORIGIN: `http://127.0.0.1:${botApiPort}`,
@@ -699,7 +788,7 @@ const base = `http://127.0.0.1:${signalPort}`;
 const signalUrl = `ws://127.0.0.1:${signalPort}/v1/signal`;
 const telegramSecret = hmac(TELEGRAM_WEBHOOK_SECRET, `telegram-webhook:${BOT_ID}`, "base64url");
 const postUpdate = (body: string, secret = telegramSecret, botId = BOT_ID) =>
-  fetch(`${base}${TELEGRAM_UPDATES_PATH}/${botId}`, {
+  fetchOnNewConnection(`${base}${TELEGRAM_UPDATES_PATH}/${botId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": secret },
     body,
@@ -707,13 +796,13 @@ const postUpdate = (body: string, secret = telegramSecret, botId = BOT_ID) =>
 const update = (chatId: string, text: string) =>
   JSON.stringify({ update_id: 1, message: { chat: { id: Number(chatId) }, text } });
 const postAuthEvent = (body: string, timestamp: string, signature: string) =>
-  fetch(`${base}/internal/auth-events`, {
+  fetchOnNewConnection(`${base}/internal/auth-events`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "OpenBot-Timestamp": timestamp, "OpenBot-Signature": signature },
     body,
   });
 const postSlack = (body: string, timestamp: string, signature: string) =>
-  fetch(`${base}${SLACK_EVENTS_PATH}`, {
+  fetchOnNewConnection(`${base}${SLACK_EVENTS_PATH}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -730,7 +819,7 @@ const postGitHub = (
   deliveryId: string,
   signature = `sha256=${hmac(GITHUB_WEBHOOK_SECRET, body, "hex")}`,
 ) =>
-  fetch(`${base}${GITHUB_EVENTS_PATH}`, {
+  fetchOnNewConnection(`${base}${GITHUB_EVENTS_PATH}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -770,6 +859,83 @@ function answerGitHub(peer: Peer, status: number) {
   });
 }
 
+async function chatIngress(hostId: string, routes: typeof TWIN_ROUTES, linkedAt: number): Promise<Peer> {
+  const peer = await connect(signalUrl);
+  peer.socket.addEventListener("message", (event) => {
+    const frame = JSON.parse(String(event.data));
+    if (frame.type === "slack-delivery")
+      peer.socket.send(
+        JSON.stringify({ type: "slack-delivery-result", version: 1, requestId: frame.requestId, status: 200 }),
+      );
+  });
+  const [token, slackRoute, telegramRoute, discordRoute] = await Promise.all([
+    remoteTicket({ hostId, membershipId: `${hostId}:host` }),
+    sign({ hid: hostId, teams: [{ id: routes.slackTeam, appId: SLACK_APP_ID, linkedAt }] }, SLACK_ROUTE_AUDIENCE),
+    sign({ hid: hostId, chats: [{ id: routes.telegramChat, botId: BOT_ID, linkedAt }] }, TELEGRAM_ROUTE_AUDIENCE),
+    sign({ hid: hostId, guilds: [{ id: routes.discordGuild, linkedAt }] }, DISCORD_ROUTE_AUDIENCE),
+  ]);
+  peer.socket.send(
+    JSON.stringify({
+      type: "hello",
+      version: 1,
+      peer: "ingress",
+      token,
+      slackRoute,
+      telegramRoute,
+      discordRoute,
+      ingressResume: true,
+    }),
+  );
+  await peer.next((frame) => frame.includes('"type":"ingress-resume"'), "ingress-resume after a chat hello");
+  return peer;
+}
+
+const chatDeliveries = (peer: Peer, type: string, text: string) =>
+  peer.frames.filter((frame) => {
+    const parsed = JSON.parse(frame);
+    if (parsed.type !== type) return false;
+    return (type === "discord-delivery" ? frame : Buffer.from(parsed.bodyBase64, "base64").toString()).includes(text);
+  }).length;
+
+const chatPlatforms = [
+  {
+    name: "Slack",
+    type: "slack-delivery",
+    async send(routes: typeof TWIN_ROUTES, text: string) {
+      const body = JSON.stringify({
+        type: "event_callback",
+        api_app_id: SLACK_APP_ID,
+        team_id: routes.slackTeam,
+        event: { type: "app_mention", channel_type: "channel", text },
+      });
+      const time = nowSeconds();
+      return (await postSlack(body, time, slackSignature(body, time))).status;
+    },
+  },
+  {
+    name: "Telegram",
+    type: "telegram-delivery",
+    send: async (routes: typeof TWIN_ROUTES, text: string) =>
+      (await postUpdate(update(routes.telegramChat, text))).status,
+  },
+  {
+    name: "Discord",
+    type: "discord-delivery",
+    async send(routes: typeof TWIN_ROUTES, text: string) {
+      await withDeadline(discord.ready, "Signal on the Discord Gateway");
+      discord.mention(routes.discordGuild, text);
+      return null;
+    },
+  },
+];
+
+async function endSession(hostId: string, sessionId: string) {
+  const event = JSON.stringify({ type: "remote-session-ended", hostId, sessionId });
+  const timestamp = nowSeconds();
+  const result = await postAuthEvent(event, timestamp, hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${event}`, "base64url"));
+  expect(result.status === 204, `The signed session end: ${result.status}`);
+}
+
 async function hello(url: string, token: string): Promise<Peer> {
   const peer = await connect(url);
   peer.socket.send(JSON.stringify({ type: "hello", version: 1, peer: "host", token }));
@@ -786,7 +952,7 @@ async function metricShows(port: number, sample: string): Promise<string> {
   const deadline = Date.now() + WAIT_MS;
   let lines: string[] = [];
   while (Date.now() < deadline) {
-    const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+    const page = await fetchOnNewConnection(`http://127.0.0.1:${port}/metrics`, {
       headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
     }).then((response) => response.text());
     lines = page.split("\n").filter((line) => line.startsWith("openbot_remote_signal_entry"));
@@ -797,7 +963,7 @@ async function metricShows(port: number, sample: string): Promise<string> {
 }
 
 async function signalMetric(port: number, name: string): Promise<number> {
-  const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+  const page = await fetchOnNewConnection(`http://127.0.0.1:${port}/metrics`, {
     headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
   }).then((response) => response.text());
   const value = page
@@ -826,7 +992,7 @@ async function closeOnSignal(port: number, peer: Peer, label: string): Promise<v
 }
 
 async function authFailureReasons(port: number): Promise<Map<string, number>> {
-  const page = await fetch(`http://127.0.0.1:${port}/metrics`, {
+  const page = await fetchOnNewConnection(`http://127.0.0.1:${port}/metrics`, {
     headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
   }).then((response) => response.text());
   const reasons = new Map<string, number>();
@@ -955,6 +1121,10 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
   const payload = randomBytes(1024 * 1024);
   const received = Promise.withResolvers<boolean>();
   const disconnected = Promise.withResolvers<void>();
+  const resumeCheck = Promise.withResolvers<void>();
+  const retained = Promise.withResolvers<boolean>();
+  const relayRoundTripMs = 200;
+  let holdNextCheck = false;
   let route: string | undefined;
   let authenticated = false;
   let ticket = "";
@@ -980,6 +1150,7 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
         async onDiagnostic({ step, detail }) {
           if (step === "route") route = detail;
           if (step === "authenticated") authenticated = true;
+          if (step === "path-check" && detail === "host answered another request") retained.resolve(true);
         },
         async onTeamEvent() {},
         onHostStreamData(data) {
@@ -1013,6 +1184,31 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
       data(channel, data) {
         if (channel !== "rpc") return;
         expect(binding !== undefined && typeof data === "string", "Missing relay binding.");
+        if (authenticated) {
+          const request = decodeTeamProtocolV2RpcFrame(data);
+          expect(
+            request.type === "request" &&
+              isDynamicRecord(request.payload) &&
+              request.payload.path === TEAM_API_ROUTES.compatibility,
+            "Unexpected relay request.",
+          );
+          if (holdNextCheck) {
+            holdNextCheck = false;
+            resumeCheck.resolve();
+            return;
+          }
+          const body = { appVersion: "0.0.0-e2e", protocol: TEAM_WEBRTC_CLIENT_PROTOCOL, capabilities: [] };
+          const response = encodeTeamProtocolV2Frame({
+            version: 2,
+            type: "response",
+            requestId: request.requestId,
+            result: { status: 200, body },
+          });
+          setTimeout(() => {
+            void relay?.send("rpc", response).catch(() => retained.resolve(false));
+          }, relayRoundTripMs);
+          return;
+        }
         const frame = decodeTeamProtocolV2AuthFrame(data);
         if (frame.type === "auth-init") {
           expect(frame.ticket === ticket && frame.clientPublicKey === clientKey, "Wrong client ticket or key.");
@@ -1076,6 +1272,25 @@ async function checkEncryptedTeamConnection(changeBinding: boolean) {
       return;
     }
     expect(result.ok && authenticated, "Phone authentication failed.");
+    const compatibility = () =>
+      phone.execute({
+        type: "request",
+        id: randomUUID(),
+        method: "GET",
+        path: TEAM_API_ROUTES.compatibility,
+        body: null,
+      });
+    expect((await withDeadline(compatibility(), "initial relay check")).status === 200, "Missing host support.");
+    holdNextCheck = true;
+    phone.setActive(false);
+    phone.setActive(true);
+    await withDeadline(resumeCheck.promise, "automatic relay check");
+    expect((await withDeadline(compatibility(), "second relay check")).status === 200, "No reply after resume.");
+    const stayedOnline = await withDeadline(
+      Promise.race([retained.promise, disconnected.promise.then(() => false)]),
+      "relay stays online",
+    );
+    expect(stayedOnline, "A late automatic check closed the relay after a successful return check.");
     await withDeadline(relay.send("desktop", Uint8Array.from(payload).buffer), "encrypted stream send");
     expect(await withDeadline(received.promise, "encrypted stream receive"), "Stream data changed.");
     relay.close();
@@ -1112,7 +1327,7 @@ try {
   await check("A phone without WebRTC verifies both relay keys and receives a large binary stream", async () => {
     await checkEncryptedTeamConnection(false);
     await checkEncryptedTeamConnection(true);
-    return "The phone received 1 MiB, detected relay loss, retried and refused an invalid key and a changed binding.";
+    return "The phone kept the relay after overlapping checks, received 1 MiB, detected loss, retried and refused an invalid key and a changed binding.";
   });
 
   await check("An encrypted Team record cannot be sent back to its sender", async () => {
@@ -1281,14 +1496,7 @@ try {
         const replacement = await teamRelayPeer(hostId, "client", true, client.sessionId);
         replacement.socket.close();
       } else {
-        const event = JSON.stringify({ type: "remote-session-ended", hostId, sessionId: client.sessionId });
-        const timestamp = nowSeconds();
-        const result = await postAuthEvent(
-          event,
-          timestamp,
-          hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${event}`, "base64url"),
-        );
-        expect(result.status === 204, "Signal rejected the signed session end.");
+        await endSession(hostId, client.sessionId);
       }
       await withDeadline(Promise.all([clientData.closed, hostData.closed]), "Team relay teardown");
       client.socket.close();
@@ -1296,6 +1504,59 @@ try {
     }
     return "Replacement and revocation each closed both sockets.";
   });
+
+  await check(
+    "The end of a session closes only its own sockets and connections, and refuses a later hello",
+    async () => {
+      const hostId = `ended-${randomUUID()}`;
+      const otherHostId = `ended-${randomUUID()}`;
+      const host = await teamRelayPeer(hostId, "host", false);
+      const otherHost = await teamRelayPeer(otherHostId, "host", false);
+      const ended = await teamRelayPeer(hostId, "client", false);
+      const away = await teamRelayPeer(hostId, "client", false);
+      const kept = await teamRelayPeer(hostId, "client", false);
+      const other = await teamRelayPeer(otherHostId, "client", false);
+      const connections = () => signalMetric(healthPort, "openbot_remote_peer_connections");
+      const before = await connections();
+      await closeOnSignal(healthPort, away, "socket of the session that is away");
+      expect((await connections()) === before, "The connection of the session that is away did not wait for it.");
+      for (const session of [ended, away]) {
+        await endSession(hostId, session.sessionId);
+        await host.next(
+          (frame) => frame.includes('"type":"disconnect"') && frame.includes(`"${session.ready.connectionId}"`),
+          "disconnect of the ended session on the host",
+        );
+        await host.next(
+          (frame) => frame.includes('"type":"sessions-ended"') && frame.includes(session.sessionId),
+          "sessions-ended on the host",
+        );
+      }
+      const code = await withDeadline(ended.closed, "socket of the ended session");
+      expect(code === 1008, `close code of the ended session: ${code}`);
+      const after = await connections();
+      expect(after === before - 2, `connections: ${before} before, ${after} after`);
+      for (const [name, peer] of Object.entries({ host, otherHost, kept, other }))
+        expect(peer.socket.readyState === WebSocket.OPEN, `The end of a session closed ${name}.`);
+      const late = await connect(signalUrl);
+      late.socket.send(
+        JSON.stringify({
+          type: "hello",
+          version: 1,
+          peer: "client",
+          token: await remoteTicket({
+            hostId,
+            sessionId: ended.sessionId,
+            membershipId: `${hostId}:client`,
+            role: "member",
+          }),
+        }),
+      );
+      const lateCode = await withDeadline(late.closed, "late hello of the ended session");
+      expect(lateCode === 1008, `close code of a late hello: ${lateCode}`);
+      for (const peer of [host, otherHost, kept, other]) peer.socket.close();
+      return `connections ${before} to ${after}; the ended socket and a later hello closed with 1008; the other session and host stayed`;
+    },
+  );
 
   const ingress = await connect(signalUrl);
   ingress.socket.send(
@@ -1609,7 +1870,7 @@ try {
       [WEBHOOK_SIGNATURE_HEADER]: signature,
     });
     const post = (signature: string, timestamp?: string) =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
         method: "POST",
         headers: headers(signature, timestamp),
         body,
@@ -1620,7 +1881,7 @@ try {
     expect(missing.status === 401, `missing signature: ${missing.status}`);
     expect(malformed.status === 401, `malformed signature: ${malformed.status}`);
     expect(badTime.status === 401, `malformed timestamp: ${badTime.status}`);
-    const unheld = await fetch(`${base}${WEBHOOK_EVENTS_PATH}/route-nobody-holds`, {
+    const unheld = await fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/route-nobody-holds`, {
       method: "POST",
       headers: headers(`sha256=${"a".repeat(64)}`),
       body,
@@ -1634,7 +1895,7 @@ try {
   await check("A generic webhook starts a sleeping hosted server once and still gets 503", async () => {
     const body = JSON.stringify({ event: "e2e-wake" });
     const post = (routeId: string) =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1688,7 +1949,7 @@ try {
   await check("A Standard Webhooks request reaches only a host that names the format", async () => {
     const body = JSON.stringify({ type: "composio.trigger.message", metadata: { trigger_slug: "E2E" } });
     const standard = (route: string, prefix: "webhook" | "svix", id: string, signature = `v1,${"A".repeat(43)}=`) =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${route}`, {
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${route}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1765,7 +2026,7 @@ try {
     };
     const post = (deliveryId: string) => {
       const sentAt = Date.now();
-      return fetch(`${base}${WEBHOOK_EVENTS_PATH}/${LATE_ROUTE}`, {
+      return fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${LATE_ROUTE}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1823,7 +2084,7 @@ try {
     const jsonBody = JSON.stringify({ eventId: "tally-e2e", eventType: "FORM_RESPONSE", data: { fields: [] } });
     const formBody = "sale_id=e2e&price=100&email=buyer%40example.com";
     const post = (route: string, headers: Record<string, string>, body: string, path = "") =>
-      fetch(`${base}${WEBHOOK_EVENTS_PATH}/${route}${path}`, { method: "POST", headers, body });
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${route}${path}`, { method: "POST", headers, body });
     const json = { "Content-Type": "application/json" };
     const form = { "Content-Type": "application/x-www-form-urlencoded" };
 
@@ -1935,6 +2196,98 @@ try {
     return `older host 401, unsigned form 415, Tally form 415, malformed 401; ${results.join(", ")}`;
   });
 
+  await check("A webhook with a +json content type reaches the host as JSON", async () => {
+    const event = JSON.stringify({
+      specversion: "1.0",
+      id: "cloud-event-e2e",
+      source: "/monitors/1",
+      type: "alert.triggered",
+      data: { state: "Triggered" },
+    });
+    const post = (contentType: string, headers: Record<string, string>, path = "") =>
+      fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${SENDER_ROUTE}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": contentType, ...headers },
+        body: event,
+      });
+    const timestamp = nowSeconds();
+    const deliveryId = "cloud-event-signed";
+    const signed = {
+      "X-OpenBot-Timestamp": timestamp,
+      "X-OpenBot-Delivery-Id": deliveryId,
+      "X-OpenBot-Signature": `sha256=${hmac("cloud-event-secret", `${timestamp}.${deliveryId}.${event}`, "hex")}`,
+    };
+    const bearer = { Authorization: `Bearer ${SENDER_URL_TOKEN}` };
+    const peer = await connect(signalUrl);
+    try {
+      peer.socket.send(
+        JSON.stringify({
+          type: "hello",
+          version: 1,
+          peer: "ingress",
+          token: await remoteTicket({ hostId: SENDER_HOST_ID, membershipId: `${SENDER_HOST_ID}:host` }),
+          webhookRoute: await sign(
+            { hid: SENDER_HOST_ID, routes: [{ id: SENDER_ROUTE, linkedAt: 1_000 }] },
+            WEBHOOK_ROUTE_AUDIENCE,
+          ),
+          webhookFormats: [URL_TOKEN_WEBHOOK_FORMAT],
+        }),
+      );
+      await peer.next((frame) => frame.includes('"type":"ready"'), "+json ingress ready");
+      const refused: number[] = [];
+      for (const contentType of ["text/plain", "text/event+json", "application/+json", "application/jsonx"])
+        refused.push((await post(contentType, bearer)).status);
+      expect(
+        refused.every((status) => status === 415),
+        `other content types: ${refused.join(", ")}`,
+      );
+      const unsigned = await post("application/cloudevents+json", {});
+      expect(unsigned.status === 401, `+json with no signature: ${unsigned.status}`);
+      expect(
+        !peer.frames.some((frame) => frame.includes('"type":"webhook-delivery"')),
+        "The host got a refused request.",
+      );
+      const results: string[] = [];
+      for (const item of [
+        { name: "signed", contentType: "application/cloudevents+json", headers: signed, path: "", status: 202 },
+        {
+          name: "Bearer token",
+          contentType: "Application/CloudEvents+JSON; charset=utf-8",
+          headers: bearer,
+          path: "",
+          status: 200,
+        },
+        {
+          name: "path token",
+          contentType: "application/vnd.api+json",
+          headers: {},
+          path: `/${SENDER_URL_TOKEN}`,
+          status: 200,
+        },
+      ]) {
+        const seen = peer.frames.length;
+        const response = post(item.contentType, item.headers, item.path);
+        const frame = JSON.parse(
+          await peer.next(
+            (value) => value.includes('"type":"webhook-delivery"') && peer.frames.indexOf(value) >= seen,
+            item.name,
+          ),
+        );
+        expect(frame.bodyType === undefined, `${item.name} body type: ${frame.bodyType}`);
+        expect(Buffer.from(frame.bodyBase64, "base64").toString() === event, `${item.name} body changed.`);
+        peer.socket.send(
+          JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 202 }),
+        );
+        const answered = await response;
+        expect(answered.status === item.status, `${item.name} status: ${answered.status}`);
+        results.push(`${item.name} ${answered.status}`);
+      }
+      return `other content types 415, unsigned 401, ${results.join(", ")}`;
+    } finally {
+      peer.socket.close();
+    }
+  });
+
   await check("A webhook above 64 KiB reaches only a host that takes large webhook bodies", async () => {
     const webhookIngress = async (hostId: string, routeId: string, largeWebhookBodies: boolean) => {
       const peer = await connect(signalUrl);
@@ -1964,7 +2317,7 @@ try {
     };
     const post = async (routeId: string, bytes: number) =>
       (
-        await fetch(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
+        await fetchOnNewConnection(`${base}${WEBHOOK_EVENTS_PATH}/${routeId}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -2098,6 +2451,58 @@ try {
       return "the newest copy of the host got the event; after it quit, the older copy got the next event with no reconnect";
     },
   );
+
+  const olderCopy = await chatIngress(TWIN_HOST_ID, TWIN_ROUTES, 1_000);
+  const newerCopy = await chatIngress(TWIN_HOST_ID, TWIN_ROUTES, 1_000);
+  const olderLink = await chatIngress(RELINKED_HOST_ID, RELINKED_ROUTES, 1_000);
+  const newerLink = await chatIngress(RELINKED_HOST_ID, RELINKED_ROUTES, 2_000);
+  const resumeTokens = (peer: Peer) => peer.frames.filter((frame) => frame.includes('"type":"ingress-resume"')).length;
+  const tokensBefore = resumeTokens(olderCopy);
+  for (const { name, type, send } of chatPlatforms) {
+    await check(`The copy of a host that connected last gets its ${name} events`, async () => {
+      for (const [routes, older, newer] of [
+        [TWIN_ROUTES, olderCopy, newerCopy],
+        [RELINKED_ROUTES, olderLink, newerLink],
+      ] as const) {
+        await send(routes, `${name}-held`);
+        await newer.next(() => chatDeliveries(newer, type, `${name}-held`) === 1, `${name} event on the newer copy`);
+        expect(chatDeliveries(older, type, `${name}-held`) === 0, "The older copy got the event too.");
+      }
+      return "the newer copy got the event, the older copy did not";
+    });
+  }
+  await closeOnSignal(healthPort, newerCopy, "newer copy of the twin host closed");
+  await closeOnSignal(healthPort, newerLink, "newer copy of the relinked host closed");
+  for (const { name, type, send } of chatPlatforms) {
+    await check(
+      `When the copy of a host that holds a ${name} route quits, the other live copy gets the events`,
+      async () => {
+        const status = await send(TWIN_ROUTES, `${name}-moved`);
+        await olderCopy.next(
+          () => chatDeliveries(olderCopy, type, `${name}-moved`) === 1,
+          `${name} event on the older copy (HTTP status ${status})`,
+        );
+        return `the older copy got the next event with no reconnect (HTTP status ${status})`;
+      },
+    );
+    await check(`A copy with an older ${name} link does not get the route of a newer link`, async () => {
+      await send(RELINKED_ROUTES, `${name}-stale`);
+      await send(TWIN_ROUTES, `${name}-after-stale`);
+      await olderCopy.next(
+        () => chatDeliveries(olderCopy, type, `${name}-after-stale`) === 1,
+        `${name} event after the stale one`,
+      );
+      expect(chatDeliveries(olderLink, type, `${name}-stale`) === 0, "The copy with the older link got the event.");
+      return "the event did not reach the copy with the older link";
+    });
+  }
+  await check("The copy that takes over the chat routes gets a new ingress-resume token", async () => {
+    await olderCopy.next(() => resumeTokens(olderCopy) > tokensBefore, "new ingress-resume token");
+    expect(resumeTokens(olderLink) === 1, "The copy that took no route got a new token.");
+    return `${tokensBefore} token before, ${resumeTokens(olderCopy)} after`;
+  });
+  olderCopy.socket.close();
+  olderLink.socket.close();
 
   await check(
     "A GitHub event that every connected host refuses gets 204, so GitHub does not count a failure",
@@ -2374,7 +2779,7 @@ try {
       });
     };
     const post = (path: string, headers: Record<string, string>) =>
-      withDeadline(fetch(`${base}${path}`, { method: "POST", headers, body: endless() }), path);
+      withDeadline(fetchOnNewConnection(`${base}${path}`, { method: "POST", headers, body: endless() }), path);
     const event = await post("/internal/auth-events", {
       "Content-Type": "application/json",
       "OpenBot-Timestamp": nowSeconds(),
@@ -2392,7 +2797,7 @@ try {
 
   const hostWatchKey = await createHostGrantKeyPair();
   const postWatch = (ticket: string, body: string) =>
-    fetch(`${base}${WATCH_RELAY_PATH}`, {
+    fetchOnNewConnection(`${base}${WATCH_RELAY_PATH}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${ticket}`, "Content-Type": "application/json" },
       body,
@@ -2998,7 +3403,7 @@ try {
   });
 
   const postGoogle = (body: unknown, ticket: string | null, contentType = "application/json") =>
-    fetch(`${base}${GOOGLE_OAUTH_TOKEN_PATH}`, {
+    fetchOnNewConnection(`${base}${GOOGLE_OAUTH_TOKEN_PATH}`, {
       method: "POST",
       headers: { "Content-Type": contentType, ...(ticket ? { Authorization: `Bearer ${ticket}` } : {}) },
       body: typeof body === "string" ? body : JSON.stringify(body),
@@ -3101,7 +3506,7 @@ try {
     const deadline = Date.now() + WAIT_MS;
     let samples: string[] = [];
     while (Date.now() < deadline) {
-      const page = await fetch(`http://127.0.0.1:${healthPort}/metrics`, {
+      const page = await fetchOnNewConnection(`http://127.0.0.1:${healthPort}/metrics`, {
         headers: { Authorization: `Bearer ${METRICS_TOKEN}` },
       }).then((response) => response.text());
       samples = page.split("\n").filter((line) => line.startsWith("openbot_remote_turn_relay_available{"));
@@ -3145,7 +3550,7 @@ try {
     return `both ${first.join()}`;
   });
   await check("/health/turn reports the relay of TURN_HOST", async () => {
-    const response = await fetch(`${base}/health/turn`);
+    const response = await fetchOnNewConnection(`${base}/health/turn`);
     const body = await response.text();
     expect(response.status === 200 && body.includes('"status":"ready"'), `${response.status} ${body}`);
     return `${response.status} ${body}`;
@@ -3213,7 +3618,7 @@ try {
   const entryTicket = (hostId: string, signal?: string) =>
     remoteTicket({ hostId, membershipId: `${hostId}:host`, ...(signal ? { signal } : {}) });
   const postEntryWebhook = () =>
-    fetch(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, { method: "POST", body: "{}" });
+    fetchOnNewConnection(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, { method: "POST", body: "{}" });
   await waitForReady(`${entryBase}/health/ready`, secondSignal);
 
   await check("A Signal whose address the entry name has is the entry", async () => {
@@ -3254,7 +3659,7 @@ try {
   await check("A Signal that is not the entry answers a signed webhook with 503 when no home takes it", async () => {
     const unsigned = await postEntryWebhook();
     expect(unsigned.status === 415, `unsigned webhook status: ${unsigned.status}`);
-    const webhook = await fetch(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
+    const webhook = await fetchOnNewConnection(`${entryBase}${WEBHOOK_EVENTS_PATH}/${WEBHOOK_ROUTE}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -3265,7 +3670,7 @@ try {
       body: "{}",
     });
     expect(webhook.status === 503, `webhook status: ${webhook.status}`);
-    const health = await fetch(`${entryBase}/health/ready`);
+    const health = await fetchOnNewConnection(`${entryBase}/health/ready`);
     expect(health.status === 200, `health status: ${health.status}`);
     return `unsigned ${unsigned.status} as on the entry; signed ${webhook.status}; health ${health.status}`;
   });
@@ -3273,7 +3678,7 @@ try {
     const keys = await watchKeys();
     const ticket = await watchTicket(WATCH_HOST_ID, keys);
     const request = await watchBody(hostWatchKey.publicKey, WATCH_HOST_ID, ticket, keys, sendCommand);
-    const response = await fetch(`${entryBase}${WATCH_RELAY_PATH}`, {
+    const response = await fetchOnNewConnection(`${entryBase}${WATCH_RELAY_PATH}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${ticket}`, "Content-Type": "application/json" },
       body: request.body,
@@ -3334,6 +3739,7 @@ try {
   controlPlane.close();
   google.close();
   botApi.close();
+  discord.server.close();
   turnServer.close();
 }
 
@@ -3348,7 +3754,7 @@ const report = {
     "Upload token works once: the first upload calls the real Bot API, whose origin Signal does not take from its configuration.",
     "File token download: it downloads from the real Bot API.",
     "Webhook acknowledgement only from the receiving socket: it needs a full delivery and commit exchange.",
-    "Discord routes: they need the real Discord Gateway.",
+    "Discord API calls of a host: they need the real Discord API.",
   ],
 };
 writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

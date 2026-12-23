@@ -104,6 +104,22 @@ export const dispatchMouseClick = Effect.fn("Browser.dispatchMouseClick")(functi
   }
 });
 
+type CommandParams = NonNullable<Parameters<SendCommand>[1]>;
+
+export function pressesMouse(method: string, params: CommandParams): boolean {
+  return method === "Input.dispatchMouseEvent" && params.type === "mousePressed";
+}
+
+export function startsInput(method: string, params: CommandParams): boolean {
+  return (
+    method === "DOM.focus" ||
+    method === "Input.insertText" ||
+    (method === "Input.imeSetComposition" && params.text !== "") ||
+    pressesMouse(method, params) ||
+    (method === "Input.dispatchKeyEvent" && (params.type === "rawKeyDown" || params.type === "keyDown"))
+  );
+}
+
 export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* (
   send: SendCommand,
   shortcut: string,
@@ -348,6 +364,59 @@ export const dispatchTextKey = Effect.fn("Browser.dispatchTextKey")(function* (
         released
           ? Effect.void
           : send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, sessionId).pipe(Effect.ignore),
+      ),
+    ),
+  );
+});
+
+const COMBINING_SCRIPT =
+  /(?![\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Variation_Selector}])[\p{Lo}\p{Mn}\p{Mc}]/u;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+interface FocusedTextPiece {
+  readonly text: string;
+  readonly combining: boolean;
+}
+
+export function focusedTextPieces(text: string): FocusedTextPiece[] {
+  if (!COMBINING_SCRIPT.test(text)) return [{ text, combining: false }];
+  const runs: Array<{ text: string; pressed: boolean }> = [];
+  for (const { segment } of graphemes.segment(text)) {
+    const pressed = segment === "\n" || segment === "\t" || US_KEYS.has(segment);
+    const last = runs.at(-1);
+    if (last?.pressed === pressed) last.text += segment;
+    else runs.push({ text: segment, pressed });
+  }
+  return runs.map((run) => ({ text: run.text, combining: !run.pressed && COMBINING_SCRIPT.test(run.text) }));
+}
+
+export const dispatchComposition = Effect.fn("Browser.dispatchComposition")(function* (
+  send: SendCommand,
+  text: string,
+  sessionId?: string,
+) {
+  let open = false;
+  const opened = Effect.sync(() => {
+    open = true;
+  });
+  yield* Effect.gen(function* () {
+    yield* send(
+      "Input.imeSetComposition",
+      { text, selectionStart: text.length, selectionEnd: text.length },
+      sessionId,
+    ).pipe(Effect.onInterrupt(() => opened));
+    yield* opened;
+    yield* send("Input.insertText", { text }, sessionId);
+    open = false;
+  }).pipe(
+    Effect.ensuring(
+      Effect.suspend(() =>
+        open
+          ? send("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 }, sessionId).pipe(
+              Effect.ignore,
+            )
+          : Effect.void,
       ),
     ),
   );

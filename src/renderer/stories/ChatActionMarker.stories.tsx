@@ -1,3 +1,4 @@
+import type { FeedbackOutcome } from "@openbot/contracts/feedback";
 import type { WithdrawFeedbackStatus } from "@openbot/contracts/ipc";
 import { Heading, Text } from "@openbot/ui";
 import type { AgentMessage, AgentProfile, ChatActionMarkerModel } from "@openbot/ui/data";
@@ -209,7 +210,12 @@ export const ReducedMotion: Story = {
   parameters: { chromatic: { prefersReducedMotion: "reduce" } },
 };
 
-function FeedbackSentStory(props: { withdrawn: boolean; result?: WithdrawFeedbackStatus; remote?: boolean }) {
+function FeedbackSentStory(props: {
+  withdrawn: boolean;
+  outcome?: FeedbackOutcome;
+  result?: WithdrawFeedbackStatus;
+  remote?: boolean;
+}) {
   return (
     <main class="foundation-story">
       <section class="chat-primitives-stage chat-primitives-stage-narrow" aria-label="Feedback sent card">
@@ -221,6 +227,7 @@ function FeedbackSentStory(props: { withdrawn: boolean; result?: WithdrawFeedbac
             number: 5712,
             url: "https://github.com/openbot-hub/openbot/issues/5712",
             withdrawn: props.withdrawn,
+            outcome: props.outcome ?? null,
             timestamp: "2026-11-08T10:02:00.000Z",
           }}
           agents={agents}
@@ -248,35 +255,56 @@ export const FeedbackSentRemoveFails: Story = {
 
 export const FeedbackSentJoinedServer: Story = { render: () => <FeedbackSentStory withdrawn={false} remote /> };
 
+export const FeedbackKnown: Story = {
+  render: () => <FeedbackSentStory withdrawn={false} outcome={{ kind: "known", original: 4210 }} />,
+};
+
+export const FeedbackKnownWithoutIssue: Story = {
+  render: () => <FeedbackSentStory withdrawn={false} outcome={{ kind: "known", original: null }} />,
+};
+
+export const FeedbackDone: Story = {
+  render: () => <FeedbackSentStory withdrawn={false} outcome={{ kind: "done", version: "0.94.0" }} />,
+};
+
+export const FeedbackDoneWithoutVersion: Story = {
+  render: () => <FeedbackSentStory withdrawn={false} outcome={{ kind: "done", version: null }} />,
+};
+
 export const FeedbackWithdrawn: Story = { render: () => <FeedbackSentStory withdrawn /> };
 
-export const RoutineRunSummary: Story = {
-  render: () => (
+function OlderRoutineRunStory() {
+  const [expanded, setExpanded] = createSignal(false);
+  return (
     <main class="foundation-story">
       <Heading as="h1" size="lg">
-        Completed routine run
+        Routine run from an older host
       </Heading>
-      <Text tone="secondary">The latest state stays visible. Earlier states are available on demand.</Text>
-      <section class="chat-primitives-stage chat-primitives-stage-narrow" aria-label="Routine run summary">
+      <Text tone="secondary">
+        A run without a routine card uses the card row. The chevron shows or hides the messages of the run.
+      </Text>
+      <section class="chat-primitives-stage chat-primitives-stage-narrow" aria-label="Routine run from an older host">
         <ChatActionMarker
           marker={{
             ...routineMarker("succeeded"),
             runId: "run-summary",
+            expanded: expanded(),
             previousTransitions: [
-              { status: "queued", timestamp: "2026-09-01T08:00:00.000Z" },
-              { status: "running", timestamp: "2026-09-01T08:01:00.000Z" },
-              { status: "needs-attention", timestamp: "2026-09-01T08:02:00.000Z" },
-              { status: "running", timestamp: "2026-09-01T08:03:00.000Z" },
+              { status: "queued", timestamp: "2026-09-01T07:58:00.000Z" },
+              { status: "running", timestamp: "2026-09-01T07:58:10.000Z" },
             ],
           }}
           agents={agents}
           onSelectAgent={onSelectAgent}
           onOpenRoutine={onOpenRoutine}
+          onToggleRoutineRun={() => setExpanded((open) => !open)}
         />
       </section>
     </main>
-  ),
-};
+  );
+}
+
+export const RoutineRunSummary: Story = { render: () => <OlderRoutineRunStory /> };
 
 export const RoutineRunGroup: Story = {
   render: () => {
@@ -301,6 +329,58 @@ export const RoutineRunGroup: Story = {
               />
             )}
           </For>
+        </section>
+      </main>
+    );
+  },
+};
+
+const LONG_ROUTINE_NAMES = [
+  "Deploy check",
+  "Error budget",
+  "Queue depth",
+  "Cert expiry",
+  "Disk space",
+  "Backup verify",
+];
+const LONG_ROUTINE_FAILED_RUNS = new Set([7, 31]);
+
+function longRoutineRuns(): Extract<ChatActionMarkerModel, { kind: "routine-run-cards" }> {
+  const runs = Array.from({ length: 40 }, (_, index) => {
+    const routineName = LONG_ROUTINE_NAMES[index % LONG_ROUTINE_NAMES.length] ?? "Deploy check";
+    const marker: Extract<ChatActionMarkerModel, { kind: "routine-run" }> = {
+      ...routineMarker(LONG_ROUTINE_FAILED_RUNS.has(index) ? "failed" : "succeeded"),
+      routineId: `routine-${index % LONG_ROUTINE_NAMES.length}`,
+      runId: `long-run-${index}`,
+      routineName,
+      card: true,
+      timestamp: new Date(Date.parse(timestamp) + index * 5 * 60_000).toISOString(),
+    };
+    return { id: `long-card-${index}`, marker };
+  });
+  return { kind: "routine-run-cards", runs, timestamp };
+}
+
+export const RoutineRunCardsLong: Story = {
+  render: () => {
+    const title = "Long routine run group";
+    return (
+      <main class="foundation-story">
+        <Heading as="h1" size="lg">
+          {title}
+        </Heading>
+        <Text tone="secondary">
+          Open the group of 40 finished runs. The list shows one line for each of the 5 newest runs. "Show earlier runs"
+          at the top adds 10 more.
+        </Text>
+        <section aria-label={title} class="chat-primitives-stage chat-primitives-stage-narrow">
+          <ChatActionMarker
+            agents={agents}
+            marker={longRoutineRuns()}
+            onOpenRoutine={onOpenRoutine}
+            onSelectAgent={onSelectAgent}
+            routineRunFailure={() => "The check did not finish in time."}
+          />
         </section>
       </main>
     );

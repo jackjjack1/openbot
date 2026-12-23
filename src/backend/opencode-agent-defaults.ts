@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { compareReleases, isVersion } from "@openbot/contracts/cli-version";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Option, Schema } from "effect";
 import { openCodeDatabasePath, readOpenCodeDatabase } from "./opencode-usage";
@@ -30,6 +31,10 @@ const OPENCODE_WEB_SEARCH_DEFAULT = { provider: "random" } as const;
 
 const WEB_SEARCH_ANSWER_KEY = "websearch:provider";
 
+const OPENCODE_IDLE_FOLDER_UNLOAD = { location_idle_timeout: "10 minutes" } as const;
+
+const IDLE_FOLDER_UNLOAD_SINCE = "2.4.3";
+
 const GLOBAL_CONFIG_FILES = ["config.json", "opencode.json", "opencode.jsonc"] as const;
 
 const DEFAULTS_FILE = "openbot-agent-defaults.json";
@@ -41,6 +46,7 @@ interface UserRules {
   readonly skills: string[];
   readonly webSearch: boolean;
   readonly allTools: boolean;
+  readonly setsIdleFolderUnload: boolean;
 }
 
 function matches(pattern: string, name: string): boolean {
@@ -108,11 +114,14 @@ type PermissionRules = typeof PermissionRules.Type;
 const UserConfig = Schema.Struct({
   ...PermissionRules.fields,
   websearch: Schema.optional(Schema.Unknown),
+  experimental: Schema.optional(Schema.Unknown),
   agent: Schema.optional(Schema.Record(Schema.String, PermissionRules)),
   agents: Schema.optional(Schema.Record(Schema.String, PermissionRules)),
 });
 
 const decodeUserConfig = Schema.decodeUnknownOption(Schema.fromJsonString(UserConfig));
+
+const isIdleFolderUnloadSetting = Schema.is(Schema.Struct({ location_idle_timeout: Schema.Unknown }));
 
 function collectRules(config: PermissionRules, rules: { tools: string[]; skills: string[]; allTools: boolean }): void {
   const addTool = (pattern: string) => {
@@ -145,11 +154,18 @@ function globalConfigFolders(env: NodeJS.ProcessEnv, home: string): string[] {
 }
 
 function readUserRules(env: NodeJS.ProcessEnv, home: string): UserRules | null {
-  const rules: { tools: string[]; skills: string[]; webSearch: boolean; allTools: boolean } = {
+  const rules: {
+    tools: string[];
+    skills: string[];
+    webSearch: boolean;
+    allTools: boolean;
+    setsIdleFolderUnload: boolean;
+  } = {
     tools: [],
     skills: [],
     webSearch: false,
     allTools: false,
+    setsIdleFolderUnload: false,
   };
   for (const folder of globalConfigFolders(env, home)) {
     for (const name of GLOBAL_CONFIG_FILES) {
@@ -169,6 +185,7 @@ function readUserRules(env: NodeJS.ProcessEnv, home: string): UserRules | null {
       }
       collectRules(config.value, rules);
       if (config.value.websearch !== undefined) rules.webSearch = true;
+      if (isIdleFolderUnloadSetting(config.value.experimental)) rules.setsIdleFolderUnload = true;
       for (const agent of [...Object.values(config.value.agent ?? {}), ...Object.values(config.value.agents ?? {})])
         collectRules(agent, rules);
     }
@@ -250,6 +267,15 @@ function readTextOrNull(file: string): string | null {
   }
 }
 
+export function writeWhenChanged(folder: string, name: string, content: string): void {
+  const file = join(folder, name);
+  if (readTextOrNull(file) === content) return;
+  mkdirSync(folder, { recursive: true });
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, content);
+  renameSync(temporary, file);
+}
+
 function hasWebSearchAnswer(env: NodeJS.ProcessEnv, home: string): boolean | null {
   const path = openCodeDatabasePath(env, home);
   if (!path || !existsSync(path)) return false;
@@ -315,25 +341,31 @@ export function openCodeAgentDefaultsEnv(
   const secondMajor = Number.parseInt(cliVersion, 10) >= 2;
   const webSearch = secondMajor && rules?.webSearch === false && hasWebSearchAnswer(env, home) === false;
   const asksBeforeChanges = secondMajor && approvals === "provider-asks";
+  const unloadsIdleFolders =
+    rules?.setsIdleFolderUnload === false &&
+    isVersion(cliVersion) &&
+    compareReleases(cliVersion, IDLE_FOLDER_UNLOAD_SINCE) >= 0;
   const ruleLayer = rules && defaultsLayer(rules, webSearch, asksBeforeChanges);
   const layer =
     rules && secondMajor
-      ? { ...ruleLayer, experimental: { todo: true, ...latestExperimental(globalExperimentalFiles(env, home)) } }
+      ? {
+          ...ruleLayer,
+          experimental: {
+            todo: true,
+            ...(unloadsIdleFolders ? OPENCODE_IDLE_FOLDER_UNLOAD : {}),
+            ...latestExperimental(globalExperimentalFiles(env, home)),
+          },
+        }
       : ruleLayer;
   if (!layer) return {};
   const folder = join(stateDirectory, "opencode");
-  const file = join(folder, asksBeforeChanges ? APPROVAL_DEFAULTS_FILE : DEFAULTS_FILE);
+  const name = asksBeforeChanges ? APPROVAL_DEFAULTS_FILE : DEFAULTS_FILE;
   const content = `${JSON.stringify(layer, null, 2)}\n`;
   try {
-    if (readTextOrNull(file) !== content) {
-      mkdirSync(folder, { recursive: true });
-      const temporary = `${file}.${process.pid}.tmp`;
-      writeFileSync(temporary, content);
-      renameSync(temporary, file);
-    }
+    writeWhenChanged(folder, name, content);
   } catch (cause) {
     logger.warn("OpenBot could not write its OpenCode prompt rules.", toLogValue(cause));
     return {};
   }
-  return { OPENCODE_CONFIG: file };
+  return { OPENCODE_CONFIG: join(folder, name) };
 }

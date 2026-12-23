@@ -12,7 +12,7 @@ export function AIAgentTutorial() {
       <h2>1. Create your research agent</h2>
 
       <p>
-        In the OpenBot desktop app, open <strong>Settings → Providers</strong> and connect a provider. Follow its
+        In the OpenBot desktop app, open <strong>Server settings → Providers</strong> and connect a provider. Follow its
         sign-in steps and select <strong>Download</strong> if OpenBot needs to install its tool. Then select{" "}
         <strong>+ → New agent</strong> in the sidebar. Name it <strong>Researcher</strong> and choose a connected
         provider and model from the model menu in its chat.

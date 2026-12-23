@@ -1,6 +1,7 @@
 import { removeAttachmentReferences, serializeAttachmentReference } from "@openbot/contracts/attachment-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  type AgentStatus,
   type AgentTask,
   type ClientAgentModelOption,
   type ConversationMessage,
@@ -165,6 +166,7 @@ export function createWorkflowBuilderSession(options: {
   name: () => string;
   graph: () => WorkflowGraph | undefined;
   models: () => readonly ClientAgentModelOption[];
+  status: () => AgentStatus;
 }) {
   const { host, workflowId } = options;
   const [state, setState] = createStore<BuilderState>({
@@ -289,6 +291,26 @@ export function createWorkflowBuilderSession(options: {
     if (disposed) return;
     open();
   };
+
+  const offProviderMoveKey = createMemo(() => {
+    const provider = state.runtime?.provider;
+    if (provider === undefined || state.sending) return null;
+    const rows = options.status().providers ?? [];
+    const models = options.models();
+    const providerGone =
+      rows.some((row) => row.id === provider && row.off === true) ||
+      !models.some((model) => model.provider === provider);
+    if (!providerGone) return null;
+    return rows
+      .filter(
+        (row) => row.off !== true && row.state === "available" && models.some((model) => model.provider === row.id),
+      )
+      .map((row) => row.id)
+      .join(",");
+  });
+  createEffect(offProviderMoveKey, (key) => {
+    if (key !== null) reload();
+  });
 
   const stopEvents = host.builder.onEvent(applyEvent, reload);
   let follows = Promise.resolve();

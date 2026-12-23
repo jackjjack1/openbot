@@ -2,6 +2,14 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/vault";
 
 export const messages = {
+  "vault.cardLimit.payment": "결제당 한도(USD)",
+  "vault.cardLimit.day": "하루 한도(USD)",
+  "vault.cardLimit.overDay": "일일 한도보다 커요.",
+  "vault.cardLimit.underPayment": "이 결제 금액보다 작아요.",
+  "vault.cardPayment.title": "{site}에 {amount}을(를) 결제할까요?",
+  "vault.cardPayment.noAmount": "{site}에 결제할까요?",
+  "vault.cardPayment.alwaysBody":
+    "에이전트가 이 한도까지 {site}와(과) 승인된 다른 사이트에서 확인 없이 {card}을(를) 사용해요. 다른 결제는 계속 채팅에서 확인을 요청해요.",
   "vault.near.tab": "암호화폐",
   "vault.near.name": "암호화폐 지갑",
   "vault.near.open": "암호화폐 지갑 열기",

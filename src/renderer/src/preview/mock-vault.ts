@@ -24,15 +24,19 @@ function brandOf(number: string): "visa" | "mastercard" | "amex" | "discover" | 
 }
 
 export function createMockVault(): OpenBotDesktopApi["vault"] {
-  let state: VaultState = { ...EMPTY_VAULT, agentScope: true };
+  let state: VaultState = { ...EMPTY_VAULT, agentScope: true, cardLimits: true };
   const secrets = new Map<string, Partial<Record<VaultSecretField, string>>>();
   const twoStepKeys = new Map<string, string>();
   const listeners = new Set<(state: VaultState) => void>();
   let nextId = 1;
   const change = (items: VaultItemSummary[]) => {
-    state = { status: "ready", items, agentScope: true };
+    state = { ...state, status: "ready", items };
     for (const listener of listeners) listener(state);
     return state;
+  };
+  const savedLimit = (id: string) => {
+    const saved = state.items.find((item) => item.id === id);
+    return saved?.kind === "card" ? saved.limit : undefined;
   };
   const summary = ({ agents: _agents, ...input }: VaultSaveInput, id: string): VaultItemSummary => {
     const saved = secrets.get(id) ?? {};
@@ -52,9 +56,10 @@ export function createMockVault(): OpenBotDesktopApi["vault"] {
       if (input.number !== null) saved.number = input.number.replace(/\D/gu, "");
       if (input.securityCode !== null) saved.securityCode = input.securityCode;
       secrets.set(id, saved);
-      const { number: _number, securityCode: _securityCode, fillSites = [], ...card } = input;
+      const { number: _number, securityCode: _securityCode, fillSites = [], limit: change, ...card } = input;
+      const limit = change === undefined ? savedLimit(id) : change;
       const number = saved.number ?? "";
-      return { ...card, id, brand: brandOf(number), last4: number.slice(-4), fillSites };
+      return { ...card, id, brand: brandOf(number), last4: number.slice(-4), fillSites, ...(limit ? { limit } : {}) };
     }
     if (input.kind === "apiKey") {
       if (input.key !== null) saved.key = input.key;

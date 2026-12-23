@@ -149,6 +149,11 @@ export class TurnContext {
     if (file) file.delivered = sent;
     if (this.#compacted.delete(threadId)) this.#reminded.add(threadId);
     else this.#restored.set(threadId, sent);
+    return this.contextAfterCompaction(threadId);
+  }
+
+  contextAfterCompaction(threadId: string): string {
+    const sent = this.#instructionsFiles.get(threadId)?.current ?? null;
     return [
       sent ? instructionsFileUpdate(undefined, sent) : null,
       compactionLanguageReminder(this.#userLanguageSamples.get(threadId)),

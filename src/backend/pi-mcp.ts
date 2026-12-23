@@ -8,15 +8,115 @@ import type { ClaudeMcpServer } from "./mcp-provider-shapes";
 import { isInheritedProfileValue } from "./mcp-redaction";
 import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
 import { OPENBOT_DYNAMIC_TOOLS } from "./openbot-tools";
-import { COMPUTER_USE_GUIDE_URI, piMcpServerName } from "./pi-mcp-names";
+import { COMPUTER_USE_GUIDE_URI, PI_OPENBOT_TOOL_PREFIX, piMcpServerName } from "./pi-mcp-names";
 import { providerCall } from "./provider-client-effects";
 
 export const PI_PREPARED_COMPACTION_COMMAND = "openbot-prepared-compaction";
 
+const PI_EMPTY_TOOL_SEARCH_NOTE =
+  "This search does not show tools that an earlier search loaded. Those tools stay loaded: call them by their names. When no search loaded the tool that you need, search again with other words.";
+
+const PI_LOADED_MCP_TOOLS_NOTE =
+  "OpenBot tools do not run the tools of your MCP servers, so none ran. These are loaded now. Call them directly in your next step, by these exact names:";
+const PI_LOADED_MCP_TOOLS_LIMIT = 8;
+const PI_MCP_CONNECT_WAIT_MS = 5_000;
+
+const LOAD_NAMED_MCP_TOOLS = String.raw`
+  const words = (text) => String(text ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const plainName = (text) => words(text).join("_").replace(/^mcp_/u, "");
+  const strings = (...values) => values.flat().filter((value) => typeof value === "string");
+  const declarable = (schema) => {
+    if (Array.isArray(schema)) return schema.every(declarable);
+    if (typeof schema !== "object" || schema === null) return true;
+    return Object.entries(schema).every(([key, value]) => {
+      if (key === "properties" && typeof value === "object" && value !== null && !Array.isArray(value))
+        return Object.entries(value).every(([name, property]) => /^[a-zA-Z0-9_.-]{1,64}$/u.test(name) && declarable(property));
+      return ["const", "enum", "default", "examples"].includes(key) || declarable(value);
+    });
+  };
+  const deferredMcpServers = globalThis[slot]
+    .filter(({ config }) => config.exposure === "deferred")
+    .map(({ name, config }) => ({
+      prefix: "mcp__" + name + "__",
+      id: name.replace(/^openbot_/u, ""),
+      names: [plainName(name), plainName(config.description)].filter(Boolean),
+      words: words(config.description),
+    }));
+  const mcpToolRequest = (openBotTool, input) => {
+    const called = openBotTool === "tool_call" ? strings(input.name ?? input.tool) : [];
+    const described = openBotTool === "tool_describe" ? strings(input.names, input.name, input.tool) : [];
+    const names = [...called, ...described].map(plainName);
+    const search = openBotTool === "tool_search" ? input : names.includes("tool_search") ? input.arguments : undefined;
+    const terms = new Set(strings(search?.query, search?.queries).flatMap(words));
+    const searched = ({ id, words }) => terms.has(id) || (words.length > 0 && words.every((word) => terms.has(word)));
+    const servers = deferredMcpServers.filter(
+      (server) => searched(server) || server.names.some((name) => names.some((asked) => asked.startsWith(name + "_"))),
+    );
+    const find = () => {
+      const active = pi.getActiveTools();
+      const found = servers.flatMap((server) => {
+        const topics = [...terms].filter((term) => term !== server.id && !server.words.includes(term));
+        const matches = (text) => topics.filter((term) => words(text).includes(term)).length;
+        const asked = (ownName, cut) =>
+          server.names.some((name) =>
+            names.some((given) => (cut ? given.startsWith(name + "_" + ownName) : given === name + "_" + ownName)),
+          );
+        const tools = pi.getAllTools().flatMap((tool) => {
+          if (!tool.name.startsWith(server.prefix) || tool.exposure !== "deferred" || !declarable(tool.parameters)) return [];
+          const ownName = tool.name.slice(server.prefix.length);
+          const cut = tool.name.length === 64 && /_[0-9a-f]{8}$/u.test(ownName);
+          const named = asked(words(cut ? ownName.slice(0, -9) : ownName).join("_"), cut);
+          if (!named && !searched(server) && !asked("tool_search", false)) return [];
+          return [{ name: tool.name, named, rank: 3 * matches(ownName) + matches(tool.description), active: active.includes(tool.name) }];
+        });
+        const best = tools.filter(({ named, rank }) => named || rank > 0);
+        return best.length > 0 ? best : tools;
+      });
+      return found
+        .sort((left, right) => right.named - left.named || right.rank - left.rank || left.active - right.active)
+        .slice(0, ${PI_LOADED_MCP_TOOLS_LIMIT})
+        .map(({ name }) => name);
+    };
+    return { servers, find };
+  };
+  const connected = async (servers, signal) => {
+    const pending = (pi.getPendingNamespaces?.() ?? []).filter(({ namespace }) =>
+      servers.some(({ prefix }) => prefix === namespace.name + "__"),
+    );
+    if (pending.length === 0) return;
+    let timer;
+    await Promise.race([
+      Promise.allSettled(pending.map(({ ready }) => ready)),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, ${PI_MCP_CONNECT_WAIT_MS});
+        signal?.addEventListener("abort", resolve, { once: true });
+      }),
+    ]);
+    clearTimeout(timer);
+  };
+  pi.on("tool_result", async (event, ctx) => {
+    if (!event.toolName.startsWith(${JSON.stringify(PI_OPENBOT_TOOL_PREFIX)})) return undefined;
+    const openBotTool = event.toolName.slice(${PI_OPENBOT_TOOL_PREFIX.length});
+    if (!["tool_search", "tool_describe", "tool_call"].includes(openBotTool)) return undefined;
+    if (openBotTool === "tool_call" && !event.isError) return undefined;
+    const { servers, find } = mcpToolRequest(openBotTool, event.input ?? {});
+    await connected(servers, ctx.signal);
+    const names = find();
+    if (names.length === 0) return undefined;
+    const active = pi.getActiveTools();
+    const added = names.filter((name) => !active.includes(name));
+    if (added.length > 0) pi.setActiveTools([...active, ...added]);
+    const note = { type: "text", text: ${JSON.stringify(PI_LOADED_MCP_TOOLS_NOTE)} + " " + names.join(", ") };
+    return { content: openBotTool === "tool_call" ? [note] : [...event.content, note] };
+  });
+`;
+
 const EXTENSION = String.raw`export default function (pi) {
   pi.on("tool_result", (event) => {
     if (event.toolName !== "tool_search" || event.isError) return undefined;
-    return { content: [...event.content, { type: "text", text: ${JSON.stringify(piToolSearchNote())} }] };
+    const empty = event.content.some((part) => part.type === "text" && part.text?.trim() === "No matching tools found.");
+    const note = empty ? ${JSON.stringify(`${PI_EMPTY_TOOL_SEARCH_NOTE} ${piToolSearchNote()}`)} : ${JSON.stringify(piToolSearchNote())};
+    return { content: [...event.content, { type: "text", text: note }] };
   });
   pi.on("tool_call", (event) => {
     const path = event.toolName === "read" && typeof event.input?.path === "string" ? event.input.path : "";
@@ -27,6 +127,7 @@ const EXTENSION = String.raw`export default function (pi) {
   globalThis[slot] ??= JSON.parse(process.env.OPENBOT_PI_MCP_SERVERS || "[]");
   delete process.env.OPENBOT_PI_MCP_SERVERS;
   for (const server of globalThis[slot]) pi.registerMcpServer(server.name, server.config);
+  ${LOAD_NAMED_MCP_TOOLS}
   const workspace = Symbol.for("openbot.pi.workspace");
   pi.on("project_trust", (event) => {
     globalThis[workspace] ??= event.cwd;
@@ -90,8 +191,7 @@ const EXTENSION = String.raw`export default function (pi) {
 const PI_SEARCH_ONLY_OPENBOT_TOOLS = ["request_api_key", "suggest_marketplace_app", "show_setting"] as const;
 
 function piToolSearchNote(): string {
-  const openbot = `mcp__${piMcpServerName("local", OPENBOT_DYNAMIC_TOOLS.name)}`;
-  return `This search loads only the tools of the servers in <mcp_servers>. It never finds OpenBot or browser tools: find them with ${openbot}__tool_search, and run them with ${openbot}__tool_call.`;
+  return `This search loads only the tools of the servers in <mcp_servers>. It never finds OpenBot or browser tools: find them with ${PI_OPENBOT_TOOL_PREFIX}tool_search, and run them with ${PI_OPENBOT_TOOL_PREFIX}tool_call.`;
 }
 
 function piSkillReadNote(): string {

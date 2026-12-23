@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/server";
 
 export const messages = {
+  "server.mcp.relayHint": "Les requêtes et les réponses passent par OpenBot. OpenBot ne les stocke pas.",
   "server.connection.planEnded": "Le forfait de {name} a pris fin",
   "server.connection.wakeFailed": "Impossible de démarrer {name}",
   "server.connection.startTimeout": "{name} n’a pas démarré à temps",
@@ -530,9 +531,11 @@ export const messages = {
     "Supprimez ce serveur du service de comptes pour tous les membres. Utilisez cette action quand son ordinateur n’est plus disponible.",
   "server.settings.removeConfirmTitle": "Supprimer {name} ?",
   "server.settings.removeConfirmDescription":
-    "Le serveur est supprimé du service de comptes pour tous les membres et l’accès à distance prend fin. Les fichiers et les discussions sur son ordinateur restent intacts. Pour le réutiliser, enregistrez-le depuis cet ordinateur.",
+    "Le serveur est supprimé de votre compte sur tous vos appareils et pour tous les membres, et l’accès à distance prend fin. Les fichiers et les discussions sur son ordinateur restent intacts. Pour le réutiliser, activez Publier ce serveur dans Réglages du serveur > Membres dans l’app OpenBot sur cet ordinateur. Si cet ordinateur n’a pas de fenêtre OpenBot, exécutez-y openbot mobile-connect. Les autres membres ont besoin d’une nouvelle invitation.",
   "server.settings.removing": "Suppression…",
   "server.settings.removedTitle": "{name} supprimé",
+  "server.settings.removedDescription":
+    "Pour le réutiliser, activez Publier ce serveur dans Réglages du serveur > Membres dans l’app OpenBot sur son ordinateur. Si cet ordinateur n’a pas de fenêtre OpenBot, exécutez-y openbot mobile-connect.",
   "server.settings.leaveTitle": "Quitter le serveur",
   "server.settings.leaveDescription":
     "Retirez ce serveur de votre liste de serveurs. Le serveur et ses autres membres restent.",

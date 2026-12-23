@@ -327,7 +327,7 @@ async function run(test: Case): Promise<Outcome> {
       sandbox: "danger-full-access",
       model: test.model ?? MODEL,
       config: {
-        mcp_servers: codexThreadMcpServers(own.disabled, servers),
+        mcp_servers: codexThreadMcpServers(own.disabled, servers, false),
         "features.code_mode.direct_only_tool_namespaces": directOnly,
       },
       dynamicTools: visibleDynamicTools("codex"),

@@ -7,7 +7,8 @@ import {
 import { Bubble, BubbleContent, Button, Kbd, Questionnaire, Spinner, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { prefersReducedMotion } from "@openbot/ui/utils";
-import { createStore, For, onCleanup, onSettled, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createStore, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import {
   MarkdownInlineText,
   MarkdownMessageText,
@@ -23,12 +24,27 @@ export interface QuestionPromptComposerAnswer {
 
 export interface QuestionPromptBubbleProps {
   questions: AgentPromptQuestion[];
+  answerLimit?: number;
+  allowCustomAnswer?: boolean;
+  allowEmptySelection?: boolean;
+  submitLabel?: string | undefined;
+  submitIcon?: () => JSX.Element;
+  initialPicks?: Record<string, string[]> | undefined;
+  onMultiSelectChange?: (id: string, labels: readonly string[]) => void;
+  onAnswerPendingChange?: (pending: boolean) => void;
+  plainText?: boolean;
+  customPlaceholder?: string | undefined;
+  optionIcon?: (label: string) => JSX.Element;
+  optionHint?: (label: string) => string | undefined;
+  customIcon?: () => JSX.Element;
   pending?: boolean;
   readOnly?: boolean;
   resolution?: AgentPromptResolution | null;
   elementRef?: (element: HTMLDivElement | undefined) => void;
   sendShortcut?: SendShortcut | undefined;
   onSubmit: (answers: Record<string, string[]>) => Promise<boolean>;
+  resetOnSubmit?: boolean;
+  quietSubmit?: boolean;
   onResolutionPresented?: () => void;
   onOpenLink: (url: string) => void;
   registerComposerAnswer?: ((answer: QuestionPromptComposerAnswer) => () => void) | undefined;
@@ -87,16 +103,6 @@ function summaryResolution(questions: AgentPromptQuestion[], answers: Record<str
   };
 }
 
-function QuestionText(props: { question: string; onOpenLink: (url: string) => void }) {
-  return (
-    <MarkdownInlineText body={props.question} agents={[]} onSelectAgent={() => {}} onOpenLink={props.onOpenLink} />
-  );
-}
-
-function isBlockQuestion(question: string): boolean {
-  return question.trim().includes("\n");
-}
-
 function QuestionBody(props: { question: string; onOpenLink: (url: string) => void }) {
   return (
     <div class="question-prompt-body">
@@ -111,18 +117,28 @@ interface PromptState {
   step: number;
   picks: Record<string, string[]>;
   drafts: Record<string, string>;
+  holding: boolean;
   submitting: boolean;
   announced: string;
   sent: AgentPromptResolution | null;
 }
 
 export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
-  const { t } = useText();
+  const { t, sourceText } = useText();
+  const optionText = (question: AgentPromptQuestion, text: string) =>
+    question.id === MCP_ELICITATION_DECISION_QUESTION_ID ? sourceText(text) : text;
   const total = () => props.questions.length;
+  const questionLabel = (text: string) => (props.plainText ? text : markdownPlainText(text));
+  const isBlockQuestion = (text: string) => !props.plainText && text.trim().includes("\n");
+  const allowsText = (question: AgentPromptQuestion) => !hasOptions(question) || props.allowCustomAnswer !== false;
+  const answerLimit = () => Math.min(props.answerLimit ?? INPUT_LIMITS.promptAnswerText, INPUT_LIMITS.promptAnswerText);
   const [state, setState] = createStore<PromptState>({
     step: untrack(() => (props.resolution ? props.questions.length : 0)),
-    picks: {},
+    picks: untrack(() =>
+      Object.fromEntries(Object.entries(props.initialPicks ?? {}).map(([id, values]) => [id, [...values]])),
+    ),
     drafts: untrack(() => ({ ...props.drafts })),
+    holding: false,
     submitting: false,
     announced: "",
     sent: null,
@@ -138,13 +154,15 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   const resolved = () => resolution() !== null;
   const index = () => Math.min(state.step, Math.max(0, total() - 1));
   const busy = () => Boolean(props.readOnly || props.pending || state.submitting || resolved());
+  const sending = () => Boolean(props.pending || (state.submitting && !props.quietSubmit));
+  const locked = () => Boolean(props.readOnly || sending() || resolved());
   const position = (page: number): PagePosition => {
     const step = resolved() ? total() : state.step;
     return page < step ? "prev" : page === step ? "current" : "next";
   };
 
   function answerOf(question: AgentPromptQuestion): string[] {
-    const typed = state.drafts[question.id]?.trim() ?? "";
+    const typed = allowsText(question) ? (state.drafts[question.id]?.trim() ?? "") : "";
     const picked = state.picks[question.id] ?? [];
     if (!question.multiSelect) return typed ? [typed] : picked.slice(0, 1);
     const labels = (question.options ?? []).map((option) => option.label).filter((label) => picked.includes(label));
@@ -154,21 +172,38 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   const currentQuestion = () => props.questions[index()];
   const canGoOn = () => {
     const question = currentQuestion();
-    return Boolean(question && answerOf(question).length > 0);
+    return Boolean(question && ((question.multiSelect && props.allowEmptySelection) || answerOf(question).length > 0));
   };
 
   onCleanup(() => {
     window.clearTimeout(holdTimer);
     window.clearTimeout(presentTimer);
     if (resolutionPresentationPending) presentResolution();
-    props.elementRef?.(undefined);
   });
+
+  createEffect(
+    () => (state.holding || state.submitting ? props.onAnswerPendingChange : undefined),
+    (notify) => {
+      if (!notify) return;
+      notify(true);
+      return () => notify(false);
+    },
+  );
+
+  createEffect(
+    () => props.elementRef,
+    (ref) => {
+      if (!ref) return;
+      ref(card);
+      return () => ref(undefined);
+    },
+  );
 
   function measureStage(step = resolved() ? total() : state.step): (() => void) | undefined {
     const target = stage;
     const page = target?.children[step];
     if (!target?.isConnected || !(page instanceof HTMLElement)) return undefined;
-    const height = `${page.offsetHeight}px`;
+    const height = `${Math.ceil(Number.parseFloat(getComputedStyle(page).height) || page.offsetHeight)}px`;
     return () => {
       target.style.height = height;
     };
@@ -178,13 +213,16 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     measureStage(step)?.();
   }
 
-  onSettled(() => {
-    if (!stage) return;
-    const observer = new ResizeObserver(() => fitStage());
-    for (const page of Array.from(stage.children)) observer.observe(page);
-    queueStageFit(() => measureStage());
-    return () => observer.disconnect();
-  });
+  createEffect(
+    () => props.questions,
+    () => {
+      if (!stage) return;
+      const observer = new ResizeObserver(() => fitStage());
+      for (const page of Array.from(stage.children)) observer.observe(page);
+      queueStageFit(() => measureStage());
+      return () => observer.disconnect();
+    },
+  );
 
   function goTo(step: number): void {
     window.clearTimeout(holdTimer);
@@ -193,8 +231,9 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     const toOption = keepFocus && document.activeElement?.matches(":focus-visible") === true;
     const question = props.questions[next];
     setState((draft) => {
+      draft.holding = false;
       draft.step = next;
-      draft.announced = keepFocus || !question ? "" : markdownPlainText(question.question);
+      draft.announced = keepFocus || !question ? "" : questionLabel(question.question);
     });
     fitStage(next);
     if (keepFocus) {
@@ -227,7 +266,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     const drafts = { ...state.drafts, ...changed };
     const typed = props.questions.flatMap((question) => {
       const text = drafts[question.id] ?? "";
-      return !question.isSecret && text.trim() ? [[question.id, text] as const] : [];
+      return allowsText(question) && !question.isSecret && text.trim() ? [[question.id, text] as const] : [];
     });
     props.onDraftsChange?.(typed.length > 0 ? Object.fromEntries(typed) : undefined);
   }
@@ -236,6 +275,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     if (busy()) return;
     window.clearTimeout(holdTimer);
     setState((draft) => {
+      draft.holding = false;
       draft.submitting = true;
     });
     let completed = false;
@@ -244,12 +284,20 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     } catch {
       completed = false;
     }
+    const reset = completed && props.resetOnSubmit;
     setState((draft) => {
       draft.submitting = false;
-      if (completed) draft.sent = summaryResolution(props.questions, result);
+      if (reset) {
+        draft.picks = {};
+        draft.drafts = {};
+      } else if (completed) draft.sent = summaryResolution(props.questions, result);
     });
     if (!completed) return;
     props.onDraftsChange?.(undefined);
+    if (reset) {
+      if (state.step > 0) goTo(0);
+      return;
+    }
     resolutionPresentationPending = true;
     goTo(total());
     const duration = stage ? motionDuration(stage, "--page-slide-dur", 250) : 0;
@@ -276,19 +324,16 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   function choose(question: AgentPromptQuestion, page: number, label: string): void {
     if (busy()) return;
     if (question.multiSelect) {
+      const picked = state.picks[question.id] ?? [];
+      const next = picked.includes(label) ? picked.filter((value) => value !== label) : [...picked, label];
       setState((draft) => {
-        const picked = draft.picks[question.id];
-        if (!picked) {
-          draft.picks[question.id] = [label];
-          return;
-        }
-        const at = picked.indexOf(label);
-        if (at === -1) picked.push(label);
-        else picked.splice(at, 1);
+        draft.picks[question.id] = next;
       });
+      props.onMultiSelectChange?.(question.id, next);
       return;
     }
     setState((draft) => {
+      draft.holding = true;
       draft.picks[question.id] = [label];
       draft.drafts[question.id] = "";
     });
@@ -300,6 +345,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   function type(question: AgentPromptQuestion, value: string): void {
     window.clearTimeout(holdTimer);
     setState((draft) => {
+      draft.holding = false;
       draft.drafts[question.id] = value;
       if (!question.multiSelect && value.trim()) draft.picks[question.id] = [];
     });
@@ -314,19 +360,22 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
       draft.drafts[question.id] = "";
     });
     reportDrafts({ [question.id]: "" });
+    if (question.multiSelect) props.onMultiSelectChange?.(question.id, []);
     goOn(page, []);
   }
 
   function composerAnswerAvailable(): boolean {
     const question = currentQuestion();
-    return Boolean(question && state.step < total() && acceptsComposerAnswer(question) && !busy());
+    return Boolean(
+      question && state.step < total() && allowsText(question) && acceptsComposerAnswer(question) && !busy(),
+    );
   }
 
   function answerFromComposer(text: string): boolean {
     const page = index();
     const question = props.questions[page];
     const value = text.trim();
-    if (!question || !value || value.length > INPUT_LIMITS.promptAnswerText || !composerAnswerAvailable()) return false;
+    if (!question || !value || value.length > answerLimit() || !composerAnswerAvailable()) return false;
     const picked = question.multiSelect
       ? (question.options ?? []).map((option) => option.label).filter((label) => answerOf(question).includes(label))
       : [];
@@ -352,21 +401,31 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     const options = question.options ?? [];
     if (event.key === "Enter") {
       event.preventDefault();
-      if (answerOf(question).length > 0) goOn(page);
+      if (target instanceof HTMLInputElement && target.type === "radio" && !target.checked)
+        choose(question, page, target.value);
+      else if (canGoOn()) goOn(page);
       return;
     }
     if (moveChoiceFocus(event)) return;
     if (event.key.length !== 1) return;
+    if (props.optionIcon) {
+      if (allowsText(question) && event.key !== " ") customInput(event)?.focus();
+      return;
+    }
     const optionIndex = event.key.toUpperCase().charCodeAt(0) - 65;
     const option = options[optionIndex];
     if (option) {
       event.preventDefault();
       choose(question, page, option.label);
-    } else if (options.length > 0 && optionIndex === options.length) {
+    } else if (allowsText(question) && options.length > 0 && optionIndex === options.length) {
       event.preventDefault();
-      event.currentTarget instanceof HTMLElement &&
-        event.currentTarget.querySelector<HTMLInputElement>(".question-prompt-custom-input")?.focus();
+      customInput(event)?.focus();
     }
+  }
+
+  function customInput(event: KeyboardEvent): HTMLInputElement | null {
+    const page = event.currentTarget;
+    return page instanceof HTMLElement ? page.querySelector<HTMLInputElement>(".question-prompt-custom-input") : null;
   }
 
   function handleCustomKey(event: KeyboardEvent, question: AgentPromptQuestion, page: number): void {
@@ -377,7 +436,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
   }
 
   function isPicked(question: AgentPromptQuestion, label: string): boolean {
-    if (!question.multiSelect && state.drafts[question.id]?.trim()) return false;
+    if (allowsText(question) && !question.multiSelect && state.drafts[question.id]?.trim()) return false;
     return state.picks[question.id]?.includes(label) ?? false;
   }
 
@@ -390,12 +449,27 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     return question.isSecret ? t("prompt.question.privateAnswer") : values.join(", ");
   }
 
+  function QuestionText(textProps: { question: string }) {
+    return (
+      <Show when={!props.plainText} fallback={textProps.question}>
+        <MarkdownInlineText
+          body={textProps.question}
+          agents={[]}
+          onSelectAgent={() => {}}
+          onOpenLink={props.onOpenLink}
+        />
+      </Show>
+    );
+  }
+
   function QuestionPage(pageProps: { question: AgentPromptQuestion; page: number }) {
     const question = () => pageProps.question;
     const choices = () => hasOptions(question());
     const placeholder = () => {
       if (question().isSecret) return t("prompt.question.privatePlaceholder");
-      return choices() ? t("prompt.question.somethingElse") : t("prompt.question.typeAnswer");
+      return choices()
+        ? (props.customPlaceholder ?? t("prompt.question.somethingElse"))
+        : t("prompt.question.typeAnswer");
     };
     return (
       <section
@@ -403,7 +477,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
         data-pos={position(pageProps.page)}
         inert={position(pageProps.page) !== "current"}
         aria-hidden={position(pageProps.page) !== "current" ? "true" : undefined}
-        aria-label={markdownPlainText(question().question)}
+        aria-label={questionLabel(question().question)}
         onKeyDown={(event) => handleShortcut(event, question(), pageProps.page)}
       >
         <Show when={pageProps.page > 0}>
@@ -411,7 +485,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
             <For each={props.questions.slice(0, pageProps.page)}>
               {(earlier) => (
                 <li class="question-prompt-given-answer">
-                  <span>{markdownPlainText(earlier.question)}</span>
+                  <span>{questionLabel(earlier.question)}</span>
                   <span class="question-prompt-given-value">{givenAnswer(earlier)}</span>
                 </li>
               )}
@@ -424,7 +498,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
             fallback={<QuestionBody question={question().question} onOpenLink={props.onOpenLink} />}
           >
             <Questionnaire.Title class="question-prompt-title">
-              <QuestionText question={question().question} onOpenLink={props.onOpenLink} />
+              <QuestionText question={question().question} />
             </Questionnaire.Title>
           </Show>
           <Show when={detail(question())}>
@@ -434,53 +508,80 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
         <Questionnaire.Choices
           class="question-prompt-options"
           role={choices() ? (question().multiSelect ? "group" : "radiogroup") : undefined}
-          aria-label={choices() ? markdownPlainText(question().question) : undefined}
+          aria-label={choices() ? questionLabel(question().question) : undefined}
         >
           <For each={question().options ?? []}>
             {(option, optionIndex) => (
               <Questionnaire.Choice
                 class="question-prompt-option"
+                title={props.optionHint?.(option.label)}
                 name={question().id}
                 value={option.label}
                 multiple={question().multiSelect === true}
+                showCheckbox={Boolean(props.optionIcon)}
+                data-avatar-hover={props.optionIcon ? "" : undefined}
                 checked={isPicked(question(), option.label)}
-                disabled={busy()}
+                disabled={locked()}
                 onChange={(value) => choose(question(), pageProps.page, value)}
               >
-                <Kbd class="question-prompt-letter" aria-hidden="true">
-                  {optionLetter(optionIndex())}
-                </Kbd>
+                <Show
+                  when={props.optionIcon}
+                  fallback={
+                    <Kbd class="question-prompt-letter" aria-hidden="true">
+                      {optionLetter(optionIndex())}
+                    </Kbd>
+                  }
+                >
+                  {(icon) => (
+                    <span class="question-prompt-icon" aria-hidden="true">
+                      {icon()(option.label)}
+                    </span>
+                  )}
+                </Show>
                 <span class="question-prompt-option-text">
-                  <span class="question-prompt-option-label">{option.label}</span>
+                  <span class="question-prompt-option-label">{optionText(question(), option.label)}</span>
                   <Show when={option.description}>
-                    <span class="question-prompt-option-description">{option.description}</span>
+                    <span class="question-prompt-option-description">{optionText(question(), option.description)}</span>
                   </Show>
                 </span>
               </Questionnaire.Choice>
             )}
           </For>
-          <label
-            class={choices() ? "question-prompt-option question-prompt-custom" : "question-prompt-open"}
-            data-checked={choices() && state.drafts[question().id]?.trim() ? "" : undefined}
-          >
-            <Show when={choices()}>
-              <Kbd class="question-prompt-letter" aria-hidden="true">
-                {optionLetter(question().options?.length ?? 0)}
-              </Kbd>
-            </Show>
-            <Questionnaire.Input
-              class={choices() ? "question-prompt-custom-input" : undefined}
-              type={question().isSecret ? "password" : "text"}
-              value={state.drafts[question().id] ?? ""}
-              placeholder={placeholder()}
-              aria-label={t("prompt.question.customAnswerFor", { question: markdownPlainText(question().question) })}
-              aria-keyshortcuts={sendShortcutAriaKey(props.sendShortcut ?? "enter")}
-              maxlength={INPUT_LIMITS.promptAnswerText}
-              disabled={busy()}
-              onValueChange={(value) => type(question(), value)}
-              onKeyDown={(event) => handleCustomKey(event, question(), pageProps.page)}
-            />
-          </label>
+          <Show when={allowsText(question())}>
+            <label
+              class={choices() ? "question-prompt-option question-prompt-custom" : "question-prompt-open"}
+              data-checked={choices() && state.drafts[question().id]?.trim() ? "" : undefined}
+            >
+              <Show when={choices()}>
+                <Show
+                  when={props.customIcon}
+                  fallback={
+                    <Kbd class="question-prompt-letter" aria-hidden="true">
+                      {optionLetter(question().options?.length ?? 0)}
+                    </Kbd>
+                  }
+                >
+                  {(icon) => (
+                    <span class="question-prompt-icon" aria-hidden="true">
+                      {icon()()}
+                    </span>
+                  )}
+                </Show>
+              </Show>
+              <Questionnaire.Input
+                class={choices() ? "question-prompt-custom-input" : undefined}
+                type={question().isSecret ? "password" : "text"}
+                value={state.drafts[question().id] ?? ""}
+                placeholder={placeholder()}
+                aria-label={t("prompt.question.customAnswerFor", { question: questionLabel(question().question) })}
+                aria-keyshortcuts={sendShortcutAriaKey(props.sendShortcut ?? "enter")}
+                maxlength={answerLimit()}
+                disabled={locked()}
+                onValueChange={(value) => type(question(), value)}
+                onKeyDown={(event) => handleCustomKey(event, question(), pageProps.page)}
+              />
+            </label>
+          </Show>
         </Questionnaire.Choices>
       </section>
     );
@@ -494,13 +595,17 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     const custom = hasOptions(question) ? optionLetter(question.options?.length ?? 0) : null;
     if (question.isSecret || !response.answers) return [{ letter: custom, text: t("prompt.question.privateAnswer") }];
     if (response.answers.length === 0) return null;
-    return response.answers.map((answer) => ({ letter: answerLetter(question, answer), text: answer }));
+    return response.answers.map((answer) => ({
+      letter: answerLetter(question, answer),
+      text: optionText(question, answer),
+    }));
   }
 
   const statusTitle = () => {
-    const status = resolution()?.status;
-    if (status === "cancelled") return t("prompt.question.cancelled");
-    if (status === "expired") return t("prompt.question.expired");
+    const closed = resolution();
+    if (closed?.status === "cancelled")
+      return t(closed.closedBy === "message" ? "status.agent.uiBlockClosedByMessage" : "prompt.question.cancelled");
+    if (closed?.status === "expired") return t("prompt.question.expired");
     return t("prompt.question.answersSent");
   };
 
@@ -514,7 +619,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                 <Kbd class="question-prompt-letter" aria-hidden="true">
                   {optionLetter(optionIndex())}
                 </Kbd>
-                {option.label}
+                {optionText(optionsProps.question, option.label)}
               </li>
             )}
           </For>
@@ -547,13 +652,13 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
           </Show>
           <For each={props.questions}>
             {(question) => (
-              <section class="question-prompt-section" aria-label={markdownPlainText(question.question)}>
+              <section class="question-prompt-section" aria-label={questionLabel(question.question)}>
                 <Show
                   when={!isBlockQuestion(question.question)}
                   fallback={<QuestionBody question={question.question} onOpenLink={props.onOpenLink} />}
                 >
                   <h2 class="question-prompt-title">
-                    <QuestionText question={question.question} onOpenLink={props.onOpenLink} />
+                    <QuestionText question={question.question} />
                   </h2>
                 </Show>
                 <Show when={resolution()?.status === "answered"} fallback={<ClosedOptions question={question} />}>
@@ -598,13 +703,10 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
 
   return (
     <Bubble
-      ref={(element) => {
-        card = element;
-        props.elementRef?.(element);
-      }}
+      ref={card}
       variant="muted"
       class="question-prompt-bubble"
-      data-state={resolved() ? "done" : busy() ? "pending" : "idle"}
+      data-state={resolved() ? "done" : locked() ? "pending" : "idle"}
       data-entrance={animateEntrance ? "" : undefined}
     >
       <BubbleContent>
@@ -621,7 +723,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
             class="question-prompt-form"
             current={index() + 1}
             total={total()}
-            disabled={busy()}
+            disabled={locked()}
             aria-label={t("prompt.question.label")}
             onPrevious={() => goTo(index() - 1)}
             onSkip={() => skip(index())}
@@ -681,12 +783,19 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                       type="button"
                       size="sm"
                       class="question-prompt-pill"
-                      disabled={busy() || !canGoOn()}
+                      disabled={locked() || !canGoOn()}
                       onClick={() => goOn(index())}
                     >
                       <Show
-                        when={state.submitting || props.pending}
-                        fallback={index() === total() - 1 ? t("common.done") : t("prompt.question.next")}
+                        when={sending()}
+                        fallback={
+                          <>
+                            {index() === total() - 1
+                              ? (props.submitLabel ?? t("common.done"))
+                              : t("prompt.question.next")}
+                            {props.submitIcon?.()}
+                          </>
+                        }
                       >
                         <Spinner size="sm" />
                         {t("common.sending")}
@@ -715,9 +824,11 @@ const CHOICE_FOCUS_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1,
 function moveChoiceFocus(event: KeyboardEvent): boolean {
   const step = CHOICE_FOCUS_STEP[event.key];
   const target = event.target;
-  if (!step || !(target instanceof HTMLInputElement) || !(event.currentTarget instanceof HTMLElement)) return false;
+  if (!step || !(event.currentTarget instanceof HTMLElement)) return false;
   const choices = [...event.currentTarget.querySelectorAll<HTMLInputElement>(".question-prompt-options input")];
-  const next = choices[choices.indexOf(target) + step];
+  if (target !== event.currentTarget && !(target instanceof HTMLInputElement)) return false;
+  const next =
+    target instanceof HTMLInputElement ? choices[choices.indexOf(target) + step] : choices.at(step > 0 ? 0 : -1);
   event.preventDefault();
   next?.focus();
   return true;

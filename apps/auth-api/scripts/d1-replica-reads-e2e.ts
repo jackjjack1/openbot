@@ -116,10 +116,10 @@ async function main() {
   );
   const withoutBookmark = ownAccountReads("GET", null);
   check(
-    "only a GET or HEAD of the own account with a bookmark picks the replica for its session lookup",
-    reads.GET === "replica" &&
-      reads.HEAD === "replica" &&
-      withoutBookmark === "primary" &&
+    "only a GET or HEAD of the own account asks for a fresh session answer, with or without a bookmark",
+    reads.GET === "fresh" &&
+      reads.HEAD === "fresh" &&
+      withoutBookmark === "fresh" &&
       ["POST", "PUT", "PATCH", "DELETE"].every((method) => reads[method] === "primary"),
     { ...reads, withoutBookmark },
   );

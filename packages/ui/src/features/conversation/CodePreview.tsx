@@ -1,5 +1,10 @@
 import { chatChartFenceType, chatChartHeading, parseChatChart } from "@openbot/contracts/chat-chart";
-import { chatHtmlPreviewDocument, mermaidMayLoadRemoteContent } from "@openbot/contracts/chat-preview";
+import {
+  CHAT_HTML_PREVIEW_TEXT_PROPERTIES,
+  chatHtmlPreviewDocument,
+  mermaidMayLoadRemoteContent,
+} from "@openbot/contracts/chat-preview";
+import { CHAT_VISUAL_MAX_HEIGHT } from "@openbot/contracts/chat-visual";
 import { Button, Dialog, Maximize2, SlidingTabs } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { Dynamic, type JSX } from "@solidjs/web";
@@ -143,23 +148,29 @@ export function CodePreview(props: {
     <div class="message-preview-resize" ref={(element) => (resize = element)}>
       <SlidingTabs.ContentSlot class="message-preview-views" ref={(element) => (views = element)}>
         <SlidingTabs.Content value="preview" class="message-preview-view">
-          <Show
-            when={props.kind === "mermaid"}
+          <Switch
             fallback={
               <div class="message-preview-body" data-preview-kind={props.kind}>
                 {content(false)}
               </div>
             }
           >
-            <ScrollEdges
-              axis="y"
-              label={title()}
-              class="message-preview-diagram-scroll"
-              viewClass="message-preview-body message-preview-diagram-view"
-            >
-              {content(false)}
-            </ScrollEdges>
-          </Show>
+            <Match when={props.kind === "mermaid"}>
+              <ScrollEdges
+                axis="y"
+                label={title()}
+                class="message-preview-scroll"
+                viewClass="message-preview-body message-preview-diagram-view"
+              >
+                {content(false)}
+              </ScrollEdges>
+            </Match>
+            <Match when={props.kind === "html"}>
+              <ScrollEdges axis="y" label={title()} class="message-preview-scroll" viewClass="message-preview-body">
+                {content(false)}
+              </ScrollEdges>
+            </Match>
+          </Switch>
         </SlidingTabs.Content>
         <SlidingTabs.Content value="code" class="message-preview-view">
           {code}
@@ -387,10 +398,36 @@ function PreviewDialog(props: {
 
 function HtmlPreviewFrame(props: { html: string; title: string; fill: boolean; onOpenLink: (url: string) => void }) {
   const [height, setHeight] = createSignal<number>();
+  const [viewportSized, setViewportSized] = createSignal(false);
   let frame: HTMLIFrameElement | undefined;
+  let pageBeforeFrameGrew: number | undefined;
+  let observedPage: HTMLElement | undefined;
+  let resize: ResizeObserver | undefined;
   const measure = () => {
     const root = frame?.contentDocument?.documentElement;
-    if (root) setHeight(Math.ceil(root.getBoundingClientRect().height));
+    const view = frame?.contentWindow;
+    if (!root || !view) return;
+    const scrollbar = Math.max(0, view.innerHeight - root.clientHeight);
+    const page = root.getBoundingClientRect().height;
+    if (pageBeforeFrameGrew !== undefined && page > pageBeforeFrameGrew + 0.5) setViewportSized(true);
+    const next = Math.min(Math.ceil(page + scrollbar), CHAT_VISUAL_MAX_HEIGHT);
+    const current = height();
+    pageBeforeFrameGrew = next > (current ?? view.innerHeight) ? page : undefined;
+    if (current !== undefined && next < current && current - next <= 1) return;
+    setHeight(next);
+  };
+  const applyChatText = () => {
+    const root = frame?.contentDocument?.documentElement;
+    if (!frame || !root) return;
+    const text = getComputedStyle(frame);
+    const lineHeight = Number.parseFloat(text.lineHeight) / Number.parseFloat(text.fontSize);
+    root.style.setProperty(CHAT_HTML_PREVIEW_TEXT_PROPERTIES.fontFamily, text.fontFamily);
+    root.style.setProperty(CHAT_HTML_PREVIEW_TEXT_PROPERTIES.fontSize, text.fontSize);
+    root.style.setProperty(
+      CHAT_HTML_PREVIEW_TEXT_PROPERTIES.lineHeight,
+      Number.isFinite(lineHeight) ? String(lineHeight) : "normal",
+    );
+    measure();
   };
   const openLink = (event: MouseEvent) => {
     const page = frame?.contentDocument;
@@ -407,10 +444,28 @@ function HtmlPreviewFrame(props: { html: string; title: string; fill: boolean; o
     const url = safeBrowserUrl(href);
     if (url) props.onOpenLink(url);
   };
+  const observePage = () => {
+    const root = frame?.contentDocument?.documentElement;
+    if (!resize || !root || root === observedPage) return;
+    if (observedPage) resize.unobserve(observedPage);
+    observedPage = root;
+    resize.observe(root);
+  };
   onSettled(() => {
-    const observer = new ResizeObserver(measure);
-    if (frame) observer.observe(frame);
-    return () => observer.disconnect();
+    const pageResize = new ResizeObserver(measure);
+    const textStyle = new MutationObserver(applyChatText);
+    resize = pageResize;
+    if (frame) {
+      pageResize.observe(frame);
+      textStyle.observe(frame.ownerDocument.documentElement, { attributes: true });
+    }
+    observePage();
+    return () => {
+      resize = undefined;
+      observedPage = undefined;
+      pageResize.disconnect();
+      textStyle.disconnect();
+    };
   });
   return (
     <iframe
@@ -419,10 +474,14 @@ function HtmlPreviewFrame(props: { html: string; title: string; fill: boolean; o
       title={props.title}
       sandbox="allow-same-origin"
       referrerpolicy="no-referrer"
-      srcdoc={chatHtmlPreviewDocument(props.html)}
+      srcdoc={chatHtmlPreviewDocument(props.html, { chatText: true })}
       style={props.fill || height() === undefined ? undefined : `--message-preview-height: ${height()}px`}
+      data-viewport-sized={!props.fill && viewportSized() ? "" : undefined}
       onLoad={() => {
-        measure();
+        pageBeforeFrameGrew = undefined;
+        setViewportSized(false);
+        observePage();
+        applyChatText();
         frame?.contentDocument?.addEventListener("click", openLink);
       }}
     />

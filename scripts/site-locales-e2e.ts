@@ -14,7 +14,24 @@ const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${
 const browserExecutable = option("browser-executable");
 const givenOrigin = option("origin");
 
-const LOCALES = ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"] as const;
+const LOCALES = [
+  "ar",
+  "de",
+  "es",
+  "fr",
+  "he",
+  "id",
+  "it",
+  "ja",
+  "ko",
+  "nl",
+  "pl",
+  "pt",
+  "ru",
+  "th",
+  "tr",
+  "zh",
+] as const;
 const RIGHT_TO_LEFT = new Set<string>(["ar", "he"]);
 const PAGES = ["/", "/teams", "/pricing", "/contact"] as const;
 const SITEMAP_PAGES = ["/", "/teams", "/pricing"] as const;
@@ -26,6 +43,7 @@ const SCREENSHOTS = [
   { path: "/ar/contact", file: "ar-contact.png" },
   { path: "/zh/teams", file: "zh-teams.png" },
   { path: "/ja", file: "ja-home.png" },
+  { path: "/id", file: "id-home.png" },
 ] as const;
 
 rmSync(OUT, { recursive: true, force: true });
@@ -67,15 +85,15 @@ interface PageHead {
   alternates: number;
 }
 
-async function pageHead(origin: string, path: string): Promise<PageHead> {
-  const response = await fetch(new URL(path, origin), { headers: { "accept-language": "en" } });
+async function pageHead(origin: string, path: string, language = "en"): Promise<PageHead> {
+  const response = await fetch(new URL(path, origin), { headers: { "accept-language": language } });
   assert.equal(response.status, 200, `${path} returned ${response.status}`);
   const html = await response.text();
   const htmlTag = html.match(/<html\b[^>]*>/u)?.[0] ?? "";
   return {
     lang: htmlTag.match(/\blang="([^"]*)"/u)?.[1] ?? "",
     dir: htmlTag.match(/\bdir="([^"]*)"/u)?.[1] ?? "",
-    title: html.match(/<title>([^<]*)<\/title>/u)?.[1] ?? "",
+    title: html.match(/<title\b[^>]*>([^<]*)<\/title>/u)?.[1] ?? "",
     description: html.match(/<meta name="description" content="([^"]*)"/u)?.[1] ?? "",
     alternates: html.match(/<link [^>]*rel="alternate"[^>]*hreflang=/gu)?.length ?? 0,
   };
@@ -93,9 +111,16 @@ async function checkPages(origin: string) {
       assert.ok(head.lang.startsWith(locale), `${path} has lang="${head.lang}"`);
       assert.equal(head.dir, RIGHT_TO_LEFT.has(locale) ? "rtl" : "ltr", `${path} has dir="${head.dir}"`);
       assert.equal(head.alternates, ALTERNATE_COUNT, `${path} has ${head.alternates} hreflang links`);
+      assert.ok(head.title, `${path} has no title`);
+      assert.notEqual(head.title, english.title, `${path} shows the English title`);
       assert.notEqual(head.description, english.description, `${path} shows the English description`);
       results[path] = head;
     }
+  }
+  for (const language of ["id-ID", "in-ID", "id_ID"]) {
+    const home = await pageHead(origin, "/", language);
+    assert.equal(home.lang, "id", `The home page did not select Indonesian for ${language}`);
+    assert.equal(home.title, results["/id"]?.title);
   }
   return results;
 }
@@ -156,6 +181,12 @@ async function checkLanguageMenu(browser: Browser, origin: string) {
   const cookie = await languageCookie();
   assert.equal(cookie, "ja");
   await page.locator(".site-language-trigger").click();
+  await list.getByRole("link", { name: "Bahasa Indonesia" }).click();
+  await page.waitForURL(`${origin}/id/pricing`);
+  await page.locator('html[lang="id"][dir="ltr"]').waitFor({ state: "attached" });
+  const indonesianCookie = await languageCookie();
+  assert.equal(indonesianCookie, "id");
+  await page.locator(".site-language-trigger").click();
   await list.locator('a[hreflang^="en"]').click();
   await page.waitForURL(`${origin}/pricing`);
   await page.locator('html[lang^="en"][dir="ltr"]').waitFor({ state: "attached" });
@@ -168,6 +199,7 @@ async function checkLanguageMenu(browser: Browser, origin: string) {
     listBottom: Math.round(box.y + box.height),
     switchedTo: "/ja/pricing",
     cookie,
+    indonesianCookie,
     switchedBack: "/pricing",
     cookieAfterEnglish,
   };

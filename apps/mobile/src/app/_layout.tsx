@@ -9,7 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { HeroUINativeProvider } from "heroui-native/provider";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
@@ -39,6 +39,7 @@ import { loadChatDetailPreferences } from "@/features/settings/model/chat-detail
 import { loadChatOrderPreference } from "@/features/settings/model/chat-order";
 import { loadChatPullPreference, loadChatSwipePreference } from "@/features/settings/model/chat-swipe";
 import { loadDictationLanguage } from "@/features/settings/model/dictation-language";
+import { loadDrawerSwipePreference } from "@/features/settings/model/drawer-swipe";
 import { loadHapticsPreference } from "@/features/settings/model/haptics";
 import { loadLargeFilePreference } from "@/features/settings/model/large-files";
 import { offerLayoutRestart } from "@/features/settings/model/layout-direction";
@@ -52,6 +53,7 @@ import { loadRoutineCollapsePreference } from "@/features/settings/model/routine
 import { loadTextSize } from "@/features/settings/model/text-size";
 import { loadFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { resetShareExtension } from "@/features/share/model/share-extension";
+import { assistant, assistantNavigation, installAssistant } from "@/features/shortcuts/assistant-native";
 import { resetShortcutDirectory } from "@/features/shortcuts/model/shortcut-directory";
 import {
   installShortcuts,
@@ -75,7 +77,6 @@ import { BloubStageProvider, useBloubStageRequest } from "@/shared/components/bl
 import { BLOUB_PRIORITY } from "@/shared/components/bloub-stage/bloub-stage-store";
 import { StateLayer } from "@/shared/components/states/state-layer";
 import { headerFontOptions, navigationFonts } from "@/shared/lib/app-font";
-import { useReducedMotion } from "@/shared/lib/motion";
 import { nativeSplash } from "@/shared/lib/native-splash";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { queryClient } from "@/shared/lib/query-client";
@@ -90,6 +91,7 @@ export const unstable_settings = {
 installSupportLog();
 installQuickActions();
 installShortcuts();
+installAssistant();
 installWatch();
 installCarPlay();
 installAppLock();
@@ -108,6 +110,9 @@ function RootNavigator() {
   const pathname = usePathname();
   const segments = useSegments();
   const screen = segments.filter((segment) => !segment.startsWith("(")).join("/") || "start";
+  const browserOpen =
+    screen === "browser/[agentId]" || screen === "browser-tabs/[agentId]" || screen === "browser-help";
+  const orientation = Platform.OS === "ios" && Platform.isPad ? "all" : browserOpen ? "default" : "portrait_up";
   useEffect(() => {
     supportLog.add("info", "app", `Screen: ${screen}`);
   }, [screen]);
@@ -121,7 +126,6 @@ function RootNavigator() {
     nativeSplash,
     preferencesReady,
   );
-  const reducedMotion = useReducedMotion();
   useEffect(() => {
     if (preferencesReady) markStartup("preferences");
   }, [preferencesReady]);
@@ -160,6 +164,9 @@ function RootNavigator() {
     resetShareExtension();
     resetShortcutDirectory();
     resetShortcuts();
+    assistantNavigation.reset();
+    const settings = assistant?.preferences?.();
+    if (settings?.screenshot) assistant?.configure(settings.panel, false);
     resetNotificationAvatars();
     resetWatch();
     resetCarPlay(signedOutCarSnapshot(currentText()));
@@ -183,6 +190,7 @@ function RootNavigator() {
             <View className="flex-1" onLayout={session || pathname !== "/" ? reportContentReady : undefined}>
               <Stack
                 screenOptions={{
+                  orientation,
                   headerBackButtonDisplayMode: "minimal",
                   ...headerFontOptions,
                   headerShadowVisible: false,
@@ -193,13 +201,6 @@ function RootNavigator() {
                   <Stack.Screen
                     name="index"
                     options={{ animation: "fade", animationDuration: SESSION_FADE_MS, headerShown: false }}
-                  />
-                  <Stack.Screen
-                    name="scan-qr-code"
-                    options={{
-                      animation: reducedMotion ? "fade" : "slide_from_right",
-                      title: t("mobile.app.route.scanQrCode"),
-                    }}
                   />
                 </Stack.Protected>
                 <Stack.Protected guard={Boolean(session)} redirectTo="/">
@@ -242,7 +243,7 @@ export default function RootLayout() {
     [canvas],
   );
   useEffect(() => {
-    if (!isAndroid) return;
+    if (!isAndroid || assistant?.panelVisible?.()) return;
     void SystemUI.setBackgroundColorAsync(canvas).catch(() => undefined);
   }, [canvas]);
   useEffect(() => {
@@ -261,6 +262,7 @@ export default function RootLayout() {
         loadRoutineCollapsePreference(),
         loadChatDetailPreferences(),
         loadChatOrderPreference(),
+        loadDrawerSwipePreference(),
       ];
       const appLanguage = loadAppLanguage().catch(() => undefined);
       void appLanguage.then(() => offerLayoutRestart(splashColor.current, () => undefined));
@@ -279,7 +281,8 @@ export default function RootLayout() {
       supertonicModel.check();
       checkRecognitionModels();
     };
-    void untilForeground().then(loadSettings);
+    if (assistant?.panelVisible?.()) void loadSettings();
+    else void untilForeground().then(loadSettings);
     const stopShortcutLaunch = onShortcutVoiceRequest(() => {
       if (started) return;
       void shortcutDataReadable().then((readable) => {

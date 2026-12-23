@@ -2,6 +2,19 @@ import solidPlugin from "@solidjs/vite-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 import { TEST_TIMEOUT_MS } from "./src/backend/test-deadlines";
 
+const FULL_RUN_INPUTS = [
+  "**/bun.lock",
+  "**/bunfig.toml",
+  "**/.nvmrc",
+  "**/patches/**",
+  "**/tsconfig*.json",
+  "**/vitest.config.ts",
+  "**/tools/**",
+  "**/src/backend/released-schemas/**",
+  "**/src/renderer/src/setupTests.ts",
+  "**/.github/workflows/ci.yml",
+];
+
 export default defineConfig({
   plugins: [solidPlugin()],
   test: {
@@ -9,7 +22,7 @@ export default defineConfig({
     globals: true,
     restoreMocks: true,
     vmMemoryLimit: "1GiB",
-    forceRerunTriggers: [],
+    forceRerunTriggers: process.env.CI ? FULL_RUN_INPUTS : [],
     onConsoleLog(log) {
       if (log.includes("[STRICT_READ_UNTRACKED]")) return false;
     },

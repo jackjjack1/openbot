@@ -38,7 +38,11 @@ export function SidebarDialogs() {
             error={deleteError()}
             media={<AgentAvatar agent={agent()} style={{ width: "44px", height: "44px" }} />}
             title={t("sidebar.delete.title", { name: agent().name })}
-            description={t("sidebar.delete.agentDescription")}
+            description={t(
+              props.providerHistoryDeleted
+                ? "sidebar.delete.agentDescriptionWithProviderHistory"
+                : "sidebar.delete.agentDescription",
+            )}
             onConfirm={confirmDelete}
           />
         )}

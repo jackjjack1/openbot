@@ -11,6 +11,8 @@ export const messages = {
     "Arguments d’historique incorrects : {detail} Corrige les arguments et réessaie. openbot.tool_describe donne le schéma.",
   "error.agent.toolRequestInvalid":
     "Arguments de découverte d’outils non valides. Utilisez le schéma déclaré et un nom d’outil qualifié d’origine.",
+  "error.agent.mcpTaskToolsOff":
+    "L’outil ne s’est pas exécuté. Les outils OpenBot sont désactivés dans une tâche envoyée par un autre serveur ou une application. Seule la délégation fonctionne, quand l’accès de l’expéditeur l’autorise. N’essayez pas d’autres outils OpenBot dans cette tâche. Donnez votre réponse sous forme de texte. Si un outil du serveur qui a envoyé la tâche accepte des fichiers, vous pouvez envoyer des fichiers avec cet outil.",
   "error.agent.toolCallArgumentsNotObject":
     "L’outil ne s’est pas exécuté. Dans tool_call, arguments doit être un objet JSON, pas du texte. Renvoyez l’appel avec arguments sous forme d’objet.",
   "error.agent.toolCallDiscoveryTool":
@@ -95,6 +97,8 @@ export const messages = {
     "Le modèle « {model} » ne prend pas en charge l’effort de raisonnement « {effort} ». Efforts pris en charge : {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "Le modèle « {model} » n’a pas de réglage d’effort de raisonnement : vous ne pouvez pas le modifier.",
+  "error.agent.providerNotConnected":
+    "{provider} n’est pas connecté. Connectez-le dans Réglages du serveur → Fournisseurs.",
   "error.agent.noStartingModelInSettings":
     "{provider} ne propose aucun modèle disponible, et aucun autre fournisseur connecté non plus. Connectez-vous à un fournisseur ou changez le fournisseur par défaut dans Réglages du serveur → Fournisseurs.",
   "error.agent.noStartingModel":
@@ -161,8 +165,14 @@ export const messages = {
   "error.agent.profileNotStarted": "Le fournisseur n’a pas pu démarrer la génération du profil.",
   "error.agent.deletionBusy": "La suppression de l’agent est déjà en cours.",
   "error.agent.stopBeforeDelete": "Arrêtez l’agent et annulez ses messages en file d’attente avant de le supprimer.",
+  "error.agent.setupGuideProtected":
+    "Vous pouvez masquer ou déplacer l’agent OpenBot. Vous ne pouvez pas le supprimer.",
   "error.agent.deleteIncomplete":
     "Les données de l’agent n’ont pas pu être entièrement supprimées. Relancez la suppression de l’agent.",
+  "error.agent.deleteDataDamaged":
+    "Les données d’OpenBot sur l’ordinateur sur lequel cet agent fonctionne sont endommagées, donc l’agent n’a pas pu être supprimé. Réessayer ne servira à rien. Certains fichiers de cet agent ont peut-être déjà été supprimés. Conservez une copie du dossier des données d’OpenBot de cet ordinateur.",
+  "error.agent.deleteRepairLater":
+    "Les données d’OpenBot sur l’ordinateur sur lequel cet agent fonctionne sont endommagées, et OpenBot n’a pas pu les réparer pour le moment. L’agent n’a pas été supprimé, mais certains de ses fichiers ont peut-être déjà été supprimés. Vérifiez que l’ordinateur a de l’espace disque libre et n’est pas surchargé, puis supprimez à nouveau l’agent plus tard.",
   "error.agent.deleteFolderInUse":
     "Le travail d'un autre agent utilise encore le dossier de cet agent. Supprimez à nouveau cet agent quand ce travail se termine, ou après avoir redémarré OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -170,7 +180,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot n’a pas l’autorisation de supprimer certains fichiers du dossier de cet agent. Demandez à l’administrateur de l’ordinateur sur lequel cet agent fonctionne de les supprimer, puis supprimez à nouveau l’agent.",
   "error.agent.deleteWhenFolderFree":
-    "Le travail d'un autre agent utilise encore le dossier de cet agent. OpenBot supprime cet agent quand ce travail se termine.",
+    "Un autre travail dans OpenBot utilise encore le dossier de cet agent. OpenBot supprime cet agent quand ce travail se termine. Si OpenBot se ferme ou redémarre avant, supprimez à nouveau cet agent.",
   "error.agent.duplicationBusy": "Cet agent est déjà en cours de duplication.",
   "error.agent.waitBeforeDuplicate":
     "Attendez que l’agent ait terminé et videz sa file d’attente avant de le dupliquer.",
@@ -218,6 +228,10 @@ export const messages = {
     "« Espace de travail uniquement » nécessite {tool}, qu’OpenBot n’a pas trouvé. Installez-le, ou choisissez « Accès complet » dans les réglages de l’agent.",
   "error.agent.codexSandboxUnavailable":
     "« Espace de travail uniquement » nécessite le bac à sable de Codex, que Codex ne peut pas démarrer sur cet ordinateur : les commandes de l’agent échouent. Choisissez « Demander d’abord » ou « Accès complet » dans les réglages de l’agent.",
+  "error.agent.codexSandboxFolderRefused":
+    "« Espace de travail seul » ne peut pas utiliser le dossier « {folder} » : Windows n’a pas laissé Codex le protéger. OpenBot l’a exclu : renvoyez votre message. Pour que l’agent y modifie des fichiers, choisissez « Demander d’abord » ou « Accès complet » dans ses réglages.",
+  "error.agent.codexSandboxFoldersFailed":
+    "« Espace de travail seul » n’a pas pu préparer les dossiers de cet agent : ses commandes échouent. Dans les réglages de l’agent, retirez les dossiers qui ne sont pas sur le disque de cet ordinateur, ou choisissez « Demander d’abord » ou « Accès complet ».",
   "error.agent.codexSandboxLinkRefused":
     "« Espace de travail seul » ne peut pas utiliser un dossier de cet agent, car son chemin passe par un lien qu’un agent en « Espace de travail seul » peut modifier. Supprimez ce lien, ou choisissez « Demander d’abord » ou « Accès complet » dans les réglages de l’agent.",
   "error.agent.claudeSandboxUnavailable":
@@ -226,6 +240,10 @@ export const messages = {
     "Claude ne peut pas utiliser de bac à sable sur cet ordinateur, donc « Espace de travail uniquement » ne fonctionne pas avec lui. Choisissez « Accès complet » ou un autre fournisseur dans les réglages de l’agent.",
   "error.agent.claudeSandboxBlocked":
     "« Espace de travail uniquement » nécessite le bac à sable de Claude, que Claude ne peut pas démarrer sur cet ordinateur : les commandes de l’agent échouent. Choisissez « Accès complet » ou un autre fournisseur dans les réglages de l’agent.",
+  "error.agent.claudeModelRestricted":
+    "Votre organisation n’autorise pas {requested}, donc Claude utilise {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "Les paramètres Claude de votre organisation ne permettent pas à cet agent d'utiliser ses compétences sur cet ordinateur. L'agent peut toujours discuter et utiliser ses autres outils.",
   "error.agent.screenCaptureOff":
     "La capture d’écran est désactivée pour cet agent. L’utilisateur peut activer Computer Use dans les réglages de l’agent.",
   "error.agent.screenCaptureUnavailable": "La capture d’écran n’est pas disponible sur cet ordinateur.",
@@ -250,6 +268,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "La capture d’écran a échoué. Réessayez.",
   "error.agent.screenCaptureDenied":
     "Votre bureau n’a pas autorisé OpenBot à faire une capture d’écran. Autorisez les captures d’écran pour OpenBot dans les réglages de confidentialité de votre bureau, puis réessayez.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot ne peut pas savoir quel écran le système a capturé. Joignez plutôt une capture d’écran à la discussion.",
   "error.agent.terminalNoAgent": "Le dossier de cet agent n’est pas sur cet ordinateur.",
   "error.agent.terminalFailed": "Le terminal n’a pas pu démarrer.",
   "error.agent.retryUnavailable": "Ce tour ne peut pas être relancé maintenant.",

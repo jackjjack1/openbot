@@ -5,8 +5,10 @@ type ChartHover = { index: number | null; offset: number | null };
 
 export function createChartHover(range: () => RowWindow) {
   const [hover, setHover] = createStore<ChartHover>({ index: null, offset: null });
+  let dismissedIndex: number | null = null;
 
   const select = (index: number | null, offset: number | null) => {
+    dismissedIndex = null;
     setHover((state) => {
       state.index = index;
       state.offset = offset;
@@ -25,6 +27,11 @@ export function createChartHover(range: () => RowWindow) {
   return {
     hover,
     select,
+    dismiss: (index: number | null) => {
+      select(null, null);
+      dismissedIndex = index;
+    },
+    isDismissed: (index: number | null) => index !== null && index === dismissedIndex,
     onKeyDown,
     clear: () => select(null, null),
   };

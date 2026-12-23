@@ -68,6 +68,14 @@ export class LocalSkillLibrary {
     });
   }
 
+  isAbsent(id: string): Effect.Effect<boolean> {
+    return localSync(() => this.directory(id)).pipe(
+      Effect.flatMap((directory) => localIO(() => pathExists(directory))),
+      Effect.map((exists) => !exists),
+      Effect.orElseSucceed(() => false),
+    );
+  }
+
   private directory(id: string): string {
     if (!isLocalSkillId(id)) throw new Error("Invalid local skill ID.");
     return join(this.root, id);

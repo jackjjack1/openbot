@@ -641,7 +641,7 @@ const handleBilling = Effect.fn("BrowserApi.handleBilling")(function* (
   if (path === "v1/me/license/renewal") {
     const input = parseLicenseRenewalRequest(body);
     if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");
-    return json(yield* billing.license.setRenewal(user.id, input.cancel));
+    return json(yield* billing.license.setRenewal(user.id, input.cancel, input.feedback));
   }
   return null;
 }, refuseWith(BillingError));

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import type { GoogleApp } from "@openbot/contracts/google-apps-usage";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   GOOGLE_MCP_DAILY_UNITS_HEADER,
   GOOGLE_MCP_FREE_DAILY_UNITS,
@@ -17,6 +18,7 @@ interface GoogleMcpService {
   name: string;
   tenUnitTools: readonly string[];
   app?: GoogleApp;
+  policyRefusals?: true;
 }
 
 const GOOGLE_MCP_SERVICES: Readonly<Record<string, GoogleMcpService>> = {
@@ -29,7 +31,12 @@ const GOOGLE_MCP_SERVICES: Readonly<Record<string, GoogleMcpService>> = {
   "https://docsmcp.googleapis.com/mcp/v1": { name: "Google Docs", tenUnitTools: [] },
   "https://sheetsmcp.googleapis.com/mcp/v1": { name: "Google Sheets", tenUnitTools: [] },
   "https://slidesmcp.googleapis.com/mcp/v1": { name: "Google Slides", tenUnitTools: [] },
-  "https://calendarmcp.googleapis.com/mcp/v1": { name: "Google Calendar", tenUnitTools: [], app: "calendar" },
+  "https://calendarmcp.googleapis.com/mcp/v1": {
+    name: "Google Calendar",
+    tenUnitTools: [],
+    app: "calendar",
+    policyRefusals: true,
+  },
 };
 
 interface McpToolRefusal {
@@ -41,6 +48,16 @@ export interface McpToolMeter {
   take: (tools: readonly string[]) => Effect.Effect<McpToolRefusal | null>;
   give: (tools: readonly string[]) => Effect.Effect<void>;
   readonly limitedMessage: string;
+  readonly withheldMessage: string | null;
+}
+
+const GOOGLE_POLICY_REFUSAL = /restricted by dlp|grounding polic/iu;
+
+export function isGooglePolicyRefusal(result: unknown): boolean {
+  if (!isDynamicRecord(result) || result.isError !== true || !Array.isArray(result.content)) return false;
+  return result.content.some(
+    (part) => isDynamicRecord(part) && isString(part.text) && GOOGLE_POLICY_REFUSAL.test(part.text),
+  );
 }
 
 export type GoogleAppsRefusal = "limit" | "credits" | "unavailable";
@@ -112,7 +129,9 @@ export class GoogleMcpUsage {
     const service = googleMcpService(url);
     if (!service) return null;
     const limitedMessage = sourceText("error.backend.googleMcpLimited", { service: service.name });
-    if (!sharedSignInApp) return { take: () => Effect.succeed(null), give: () => Effect.void, limitedMessage };
+    const withheldMessage = service.policyRefusals ? sourceText("error.backend.googleCalendarWithheld") : null;
+    if (!sharedSignInApp)
+      return { take: () => Effect.succeed(null), give: () => Effect.void, limitedMessage, withheldMessage };
     const apps = this.#apps;
     const app = service.app;
     if (apps && app)
@@ -130,6 +149,7 @@ export class GoogleMcpUsage {
           ),
         give: (tools) => apps.give(app, toolUnits(service, tools)),
         limitedMessage,
+        withheldMessage,
       };
     return {
       take: (tools) =>
@@ -140,6 +160,7 @@ export class GoogleMcpUsage {
         ),
       give: (tools) => Effect.sync(() => this.#give(account, toolUnits(service, tools))),
       limitedMessage,
+      withheldMessage,
     };
   }
 

@@ -53,4 +53,24 @@ export const messages = {
   "mobile.link.template.error.loadFailed": "共有エージェントを読み込めませんでした。もう一度お試しください。",
   "mobile.link.template.error.unsupported":
     "このサーバーは共有エージェントを追加できません。サーバーを実行しているコンピューターの OpenBot を更新してください。",
+  "mobile.link.mcpInstall.signInTitle": "この MCP サーバーを追加するにはサインイン",
+  "mobile.link.mcpInstall.signInDescription":
+    "コンピューターの OpenBot で QR コードをスキャンしてください。その後、追加する前に MCP サーバーを確認できます。",
+  "mobile.link.mcpInstall.description": "外部リンクが MCP サーバー {name}（{url}）の追加を求めています。",
+  "mobile.link.mcpInstall.notSaved":
+    "詳細を確認して次のページで「追加」をタップするまで、OpenBot は何も保存しません。このリンクを信頼できる場合だけ続けてください。",
+  "mobile.link.mcpInstall.server.title": "追加先のサーバー",
+  "mobile.link.mcpInstall.server.footer": "MCP サーバーを管理できるサーバーだけが表示されます。",
+  "mobile.link.mcpInstall.server.none":
+    "どのサーバーにも MCP サーバーを追加できません。オーナーか管理者に依頼するか、サーバーの OpenBot を更新してください。",
+  "mobile.link.mcpInstall.refused.title": "この MCP サーバーは追加できません",
+  "mobile.link.mcpInstall.refused.config": "このリンクは壊れているか、OpenBot が読めない形式です。",
+  "mobile.link.mcpInstall.refused.name": "このリンクには有効なサーバー名がありません。",
+  "mobile.link.mcpInstall.refused.stdio":
+    "このリンクはコマンドの実行を求めています。リンクから追加できるのはリモート（HTTP）MCP サーバーだけです。コマンドはサーバー設定で手動で追加してください。",
+  "mobile.link.mcpInstall.refused.transport":
+    "このリンクは SSE トランスポートを使っています。リンクから追加できるのは Streamable HTTP の MCP サーバーだけです。",
+  "mobile.link.mcpInstall.refused.credentials":
+    "このリンクにはヘッダーや環境変数の値（キーなど）が含まれています。OpenBot はリンクからそれらを受け取りません。サーバーを手動で追加してください。",
+  "mobile.link.mcpInstall.refused.url": "このリンクには有効な http または https のサーバーアドレスがありません。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -11,8 +12,9 @@ import {
   type McpManagementInput,
   type McpManagementState,
 } from "@openbot/contracts/openbot-mcp";
-import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
+import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { MCP_RELAY_HOST_STATUSES, MCP_RELAY_RESPONSE_BYTES_LIMIT } from "@openbot/contracts/signal-protocol/mcp-relay";
+import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Cause, Effect, Exit, Scope } from "effect";
 import { mcpTaskSenderId, readMcpTaskGrant } from "../backend/agent/mcp-task-access";
 import { mcpCall, mcpSync } from "../backend/mcp-effects";
@@ -20,6 +22,7 @@ import { readBodyWithin } from "./http-body";
 import { listenLoopbackExact } from "./listen-loopback";
 import { digest, McpAccess } from "./openbot-mcp-access";
 import { type McpLinkResponse, type OpenBotMcpOptions, OpenBotMcpTools } from "./openbot-mcp-tools";
+import type { McpIngressAnswer, McpIngressDelivery } from "./signal-ingress";
 
 const logger = createOpenBotLogger("openbot-mcp");
 const LINK_PATH = /^\/link\/([A-Za-z0-9-]{1,64})\/mcp$/;
@@ -42,6 +45,24 @@ function reject(response: ServerResponse, status: number): void {
   response.writeHead(status);
   response.end();
 }
+
+const answerJson = Effect.fn("OpenBotMcpServer.answerJson")(function* (
+  mcp: McpServer,
+  body: string,
+  message: DynamicRecord,
+) {
+  const http = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+  const request = new Request("http://openbot-link/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body,
+  });
+  return yield* mcpCall(() => mcp.connect(http)).pipe(
+    Effect.andThen(mcpCall(() => http.handleRequest(request, { parsedBody: message }))),
+    Effect.flatMap((result) => mcpCall(async () => ({ status: result.status, body: await result.text() }))),
+    Effect.ensuring(mcpCall(() => mcp.close()).pipe(Effect.ignore)),
+  );
+});
 
 export class OpenBotMcpServer {
   readonly #root: string;
@@ -81,21 +102,39 @@ export class OpenBotMcpServer {
         .linkGrant(peerHostId)
         .pipe(Effect.map((latest) => !this.#stopped && latest !== null && isDeepStrictEqual(latest.grant, grant)));
     const label = (yield* this.#access.linkName(grant.name)) ?? grant.name;
-    const mcp = this.#tools.server(grant, senderId, active, label);
-    const http = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
-    const request = new Request("http://openbot-link/mcp", {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
-      body,
-    });
-    const response = yield* mcpCall(() => mcp.connect(http)).pipe(
-      Effect.andThen(mcpCall(() => http.handleRequest(request, { parsedBody: message }))),
-      Effect.flatMap((result) => mcpCall(async () => ({ status: result.status, body: await result.text() }))),
-      Effect.map((result) => (result.body.length > MCP_LINK_RESPONSE_LIMIT ? { status: 502, body: "" } : result)),
-      Effect.ensuring(mcpCall(() => mcp.close()).pipe(Effect.ignore)),
-    );
-    return response;
+    const response = yield* answerJson(this.#tools.server(grant, senderId, active, label), body, message);
+    return response.body.length > MCP_LINK_RESPONSE_LIMIT ? { status: 502, body: "" } : response;
   }).bind(this);
+
+  readonly handlePublicRequest = Effect.fn("OpenBotMcpServer.handlePublicRequest")(function* (
+    this: OpenBotMcpServer,
+    delivery: McpIngressDelivery,
+  ): Effect.fn.Return<McpIngressAnswer, unknown> {
+    if (this.#stopped) return { status: 503, body: "" };
+    if (!this.#access.publicAddress?.serves(delivery.routeId)) return { status: 404, body: "" };
+    const senderId = mcpTaskSenderId(digest(delivery.token));
+    const readGrant = readMcpTaskGrant(this.#root, senderId);
+    const grant = yield* readGrant;
+    if (!grant?.relay) return { status: 401, body: "" };
+    registerSecretValue(delivery.token);
+    const message = yield* jsonMessage(delivery.body);
+    if (!message) return { status: 400, body: "" };
+    const active = () => readGrant.pipe(Effect.map((latest) => !this.#stopped && isDeepStrictEqual(latest, grant)));
+    const response = yield* answerJson(this.#tools.server(grant, senderId, active), delivery.body, message);
+    if (Buffer.byteLength(response.body) > MCP_RELAY_RESPONSE_BYTES_LIMIT) return { status: 502, body: "" };
+    const status = MCP_RELAY_HOST_STATUSES.find((value) => value === response.status) ?? 502;
+    return { status, body: response.body };
+  }).bind(this);
+
+  resumePublicAddress(): Effect.Effect<void> {
+    return this.#access.writes
+      .withPermit(this.#access.resumePublicAddress())
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => logger.warn("The public MCP address was not opened.", toLogValue(failure.cause))),
+        ),
+      );
+  }
 
   readonly #forwardLink = Effect.fn("OpenBotMcpServer.forwardLink")(function* (
     this: OpenBotMcpServer,
@@ -127,10 +166,13 @@ export class OpenBotMcpServer {
     response.end(result.body);
   }).bind(this);
 
-  manage(input: McpManagementInput): Effect.Effect<McpManagementState, unknown> {
-    return this.#access.writes.withPermit(
+  manage(input: McpManagementInput, includeLinkIssues = true): Effect.Effect<McpManagementState, unknown> {
+    const managed = this.#access.writes.withPermit(
       this.#access.manage(input, () => this.start().pipe(Effect.map(() => (this.#server?.listening ? this.#port : 0)))),
     );
+    return includeLinkIssues
+      ? managed.pipe(Effect.flatMap((state) => this.#access.checkSavedLinks(state, input.action === "list")))
+      : managed;
   }
 
   readonly start = Effect.fn("OpenBotMcpServer.start")(function* (this: OpenBotMcpServer) {
@@ -175,6 +217,7 @@ export class OpenBotMcpServer {
 
   readonly stop = Effect.fn("OpenBotMcpServer.stop")(function* (this: OpenBotMcpServer) {
     this.#stopped = true;
+    this.#access.publicAddress?.stop();
     const server = this.#server;
     this.#server = null;
     if (server) {

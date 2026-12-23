@@ -2,17 +2,15 @@ import { parseHostedSiteList } from "@openbot/contracts/hosted-sites";
 import type { HostedSiteList } from "@openbot/contracts/ipc";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { HOSTED_SITES_CAPABILITY, HOSTED_SITES_ROUTES } from "@openbot/contracts/team-protocol/hosted-sites-v1";
-import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
-import { type BrowserWindow, dialog, type OpenDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { HostedSiteDesktopService } from "../hosted-site-service";
 import { acceptEmpty, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
-import { parseDeleteHostedSite, parsePublishHostedSite, parseReplaceHostedSite } from "./app-inputs";
-import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { parseDeleteHostedSite } from "./app-inputs";
+import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 function decodeRemoteSiteList(value: unknown): HostedSiteList {
@@ -34,15 +32,11 @@ interface HostedSiteRemoteServers {
 export interface HostedSiteIpcDependencies {
   hostedSites: HostedSiteDesktopService;
   remoteServers: HostedSiteRemoteServers;
-  getMainWindow: () => BrowserWindow | null;
-  translate: AppTranslate;
 }
 
 export function hostedSiteIpcHandlers({
   hostedSites,
   remoteServers,
-  getMainWindow,
-  translate,
 }: HostedSiteIpcDependencies): Pick<IpcGroupHandlers, "hostedSites"> {
   function requireRemoteSupport(serverId: string): void {
     if (!remoteServers.supportsCapability(serverId, HOSTED_SITES_CAPABILITY))
@@ -63,19 +57,6 @@ export function hostedSiteIpcHandlers({
           );
         },
       }),
-      chooseDirectory: handler(async () => {
-        const mainWindow = getMainWindow();
-        const options: OpenDialogOptions = {
-          title: translate("dialog.chooseSiteDirectory"),
-          properties: ["openDirectory"],
-        };
-        const result = mainWindow
-          ? await dialog.showOpenDialog(mainWindow, options)
-          : await dialog.showOpenDialog(options);
-        return result.canceled ? null : (result.filePaths[0] ?? null);
-      }),
-      publish: payloadHandler(parsePublishHostedSite, (site) => runCauseEffect(hostedSites.publish(site))),
-      replace: payloadHandler(parseReplaceHostedSite, (site) => runCauseEffect(hostedSites.replace(site))),
       delete: scopedHandler(parseDeleteHostedSite, {
         local: ({ siteId }) => runCauseEffect(hostedSites.delete(siteId)),
         remote: ({ siteId }, serverId) => {

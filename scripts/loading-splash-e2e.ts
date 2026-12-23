@@ -11,6 +11,9 @@ import { type DevInstanceRecord, readDevInstanceRecords } from "./dev-automation
 const NAME = "loading-splash";
 const ROOT = resolve(import.meta.dirname, "..");
 const POLL_MS = 100;
+const COVER_WAIT_MS = 30_000;
+const COVER_TRIES = 3;
+const COVER_SHOWN = "__splashCoverShown";
 const runs = Number(argument("runs") ?? "3");
 assert.ok(Number.isInteger(runs) && runs >= 0, "--runs takes a whole number, 0 or more.");
 const label = argument("label") ?? "current";
@@ -25,7 +28,7 @@ const OUT = resolve(ROOT, ".openbot-build", NAME, label);
 const logger = createOpenBotLogger(NAME);
 
 interface SplashLog {
-  screens: { at: number; pileAge: number; where: string; goneAt?: number }[];
+  screens: { at: number; age: number; where: string; goneAt?: number }[];
   starts: number[];
   states: { at: number; state: string; issue: string | null }[];
   auth: { at: number; status: string }[];
@@ -39,7 +42,7 @@ interface Cover {
 }
 
 interface RunReport {
-  rains: number;
+  layerStarts: number;
   unseenSplash: boolean;
   attachedAt: number;
   screens: SplashLog["screens"];
@@ -67,24 +70,21 @@ const RECORDER = `(() => {
       if (entry.screen.isConnected || entry.log.goneAt !== undefined) continue;
       entry.log.goneAt = Math.round(performance.now());
     }
-    for (const screen of document.querySelectorAll('.app-loading[data-scene="pile"]')) {
+    for (const screen of document.querySelectorAll('.app-loading[data-scene="layers"]')) {
       if (seen.has(screen)) continue;
       seen.add(screen);
-      const age = Number.parseFloat(screen.style.getPropertyValue("--app-loading-at")) || 0;
+      const mountedAt = Number.parseFloat(screen.style.getPropertyValue("--app-loading-at")) || 0;
       const where = [];
       for (let node = screen.parentElement; node && where.length < 3; node = node.parentElement)
         where.push(node.className || node.tagName.toLowerCase());
-      const entry = { at: Math.round(performance.now()), pileAge: Math.round(age * 1000), where: where.join(" < ") };
+      const entry = { at: Math.round(performance.now()), age: Math.round(mountedAt * 1000), where: where.join(" < ") };
       log.screens.push(entry);
       shown.push({ screen, log: entry });
     }
-    for (const plush of document.querySelectorAll(".app-loading-plush")) {
-      for (const animation of plush.getAnimations()) {
-        const duration = Number(animation.effect?.getTiming().duration);
-        if (!(duration > 3_000_000) || animation.startTime === null) continue;
-        const start = Math.round(Number(animation.startTime));
-        if (!log.starts.includes(start)) log.starts.push(start);
-      }
+    for (const world of document.querySelectorAll('.app-loading[data-scene="layers"][data-phase="loading"] .app-loading-world')) {
+      const start = world.getAnimations()[0]?.startTime;
+      if (start === null || start === undefined) continue;
+      if (!log.starts.some((known) => Math.abs(known - Number(start)) < 50)) log.starts.push(Math.round(Number(start)));
     }
   };
   let reading = false;
@@ -110,15 +110,23 @@ const RECORDER = `(() => {
   setInterval(scan, ${POLL_MS});
 })()`;
 
-const COVER = `(() => {
-  const frame = document.querySelector(".app-loading-pit-frame");
-  const pit = document.querySelector(".app-loading-pit");
-  if (!frame || !pit) return null;
-  const f = frame.getBoundingClientRect();
-  const p = pit.getBoundingClientRect();
-  const width = Math.max(0, Math.min(f.right, p.right) - Math.max(f.left, p.left));
-  const height = Math.max(0, Math.min(f.bottom, p.bottom) - Math.max(f.top, p.top));
-  return { window: { width: innerWidth, height: innerHeight }, share: (width * height) / (f.width * f.height) };
+const COVER_RECORDER = `(() => {
+  const covers = [];
+  window.__splashCovers = covers;
+  const measure = () => {
+    const screen = document.querySelector('.app-loading[data-scene="layers"]');
+    if (!screen) return;
+    const s = screen.getBoundingClientRect();
+    const width = Math.max(0, Math.min(innerWidth, s.right) - Math.max(0, s.left));
+    const height = Math.max(0, Math.min(innerHeight, s.bottom) - Math.max(0, s.top));
+    covers.push({ window: { width: innerWidth, height: innerHeight }, share: (width * height) / (innerWidth * innerHeight) });
+    if (covers.length === 1) void window.${COVER_SHOWN}();
+  };
+  new MutationObserver((_, observer) => {
+    if (covers.length === 0) measure();
+    if (covers.length > 0) observer.disconnect();
+  }).observe(document, { subtree: true, childList: true });
+  addEventListener("resize", () => requestAnimationFrame(measure));
 })()`;
 
 function testClient(): DevInstanceRecord {
@@ -238,38 +246,56 @@ async function waitForWorkspace(page: Page, what: string): Promise<void> {
     });
 }
 
-async function measureCover(page: Page): Promise<Cover> {
-  return poll("the crew pit shows", () => page.evaluate<Cover | null>(COVER));
-}
-
-async function growWindow(page: Page, cdp: CDPSession): Promise<{ before: Cover; after: Cover }> {
-  const before = await measureCover(page);
+async function growCover(page: Page, cdp: CDPSession, shown: Promise<void>): Promise<Cover[]> {
   const screen = await page.evaluate<{ width: number; height: number }>(
     "({ width: screen.width, height: screen.height })",
   );
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: screen.width,
-    height: screen.height,
-    deviceScaleFactor: 0,
-    mobile: false,
+  await page.reload({ waitUntil: "commit" });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Error("Timed out: the layers screen shows.")), COVER_WAIT_MS);
   });
-  await page.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))");
-  const after = await measureCover(page);
-  mkdirSync(OUT, { recursive: true });
-  await page.screenshot({ path: resolve(OUT, "full-screen.png") });
-  await cdp.send("Emulation.clearDeviceMetricsOverride");
-  return { before, after };
+  await Promise.race([shown, late]).finally(() => clearTimeout(timer));
+  try {
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: screen.width,
+      height: screen.height,
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
+    await page.waitForFunction((width) => innerWidth === width, screen.width);
+    await page.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))");
+    await page.screenshot({ path: resolve(OUT, "full-screen.png") });
+    return await page.evaluate<Cover[]>("window.__splashCovers");
+  } finally {
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+  }
 }
 
 async function checkCover(instance: DevInstanceRecord): Promise<{ before: Cover; after: Cover }> {
   const session = await connect(instance);
   try {
     const page = session.page;
-    await page.reload({ waitUntil: "commit" });
+    let show: () => void = () => undefined;
+    await page.exposeFunction(COVER_SHOWN, () => show());
+    await page.addInitScript(COVER_RECORDER);
     const cdp = await page.context().newCDPSession(page);
-    const cover = await growWindow(page, cdp);
-    logger.info("cover", JSON.stringify(cover));
-    return cover;
+    mkdirSync(OUT, { recursive: true });
+    for (let attempt = 1; attempt <= COVER_TRIES; attempt += 1) {
+      const shown = new Promise<void>((done) => {
+        show = done;
+      });
+      const covers = await growCover(page, cdp, shown);
+      const [before] = covers;
+      const after = covers.at(-1);
+      if (before && after && after.window.width > before.window.width) {
+        logger.info("cover", JSON.stringify({ before, after }));
+        return { before, after };
+      }
+      logger.info(`The layers screen ended before the window grew (${attempt}/${COVER_TRIES}).`);
+      await waitForWorkspace(page, "the workspace shows after the cover check");
+    }
+    throw new Error("The layers screen ended before the window grew each time.");
   } finally {
     await session.close();
   }
@@ -305,7 +331,7 @@ async function readReport(page: Page): Promise<RunReport | null> {
     `performance.getEntriesByName("openbot:remote-workspace-ready")[0]?.startTime ?? null`,
   );
   return {
-    rains: log.starts.length + (unseenSplash ? 1 : 0),
+    layerStarts: log.starts.length + (unseenSplash ? 1 : 0),
     unseenSplash,
     attachedAt: log.attachedAt,
     screens: log.screens,
@@ -321,13 +347,10 @@ async function checkAccountWait(instance: DevInstanceRecord): Promise<RunReport>
   try {
     const page = session.page;
     await page.addInitScript(RECORDER);
+    await waitForWorkspace(page, "the workspace shows before the account service stops");
     resume = pause("The account service", -accountServiceGroup(), accountWaitS);
-    await page.evaluate("void window.openbot.auth.retry().catch(() => undefined)");
-    await poll("main loads the account", async () =>
-      (await page.evaluate("window.openbot.auth.getState().then((state) => state.status)")) === "loading" ? true : null,
-    );
     await page.reload({ waitUntil: "commit" });
-    await waitForWorkspace(page, "the workspace shows after the account loads");
+    await waitForWorkspace(page, "the workspace shows while the account service is stopped");
     const report = await readReport(page);
     assert.ok(report, "The reloaded window showed no loading screen.");
     logger.info("account", JSON.stringify(report));
@@ -388,9 +411,13 @@ while (reports.length < runs) {
 }
 mkdirSync(OUT, { recursive: true });
 const failures = [
-  ...(account.rains === 1 ? [] : [`account: ${account.rains} rains`]),
-  ...reports.flatMap((report, index) => (report.rains === 1 ? [] : [`run ${index + 1}: ${report.rains} rains`])),
-  ...(cover.after.share < 0.999 ? [`the pit covers ${(cover.after.share * 100).toFixed(1)}% of the grown window`] : []),
+  ...(account.layerStarts === 1 ? [] : [`account: ${account.layerStarts} starts`]),
+  ...reports.flatMap((report, index) =>
+    report.layerStarts === 1 ? [] : [`run ${index + 1}: ${report.layerStarts} starts`],
+  ),
+  ...(cover.after.share < 0.999
+    ? [`the layers screen covers ${(cover.after.share * 100).toFixed(1)}% of the grown window`]
+    : []),
 ];
 writeFileSync(
   resolve(OUT, "report.json"),

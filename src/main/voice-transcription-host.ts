@@ -426,6 +426,7 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   let text = "";
   let looped = false;
   for (const part of parts) {
+    if (parts.length > 1 && isSilentWhisperPart(request, loaded, part)) continue;
     const audio = speech ? withEndSilence(part) : part;
     const decoded = await decode(loaded, audio);
     if (loaded.engine === "whisper" && isRepeatLoop(decoded, audio.length)) looped = true;
@@ -433,6 +434,14 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   }
   if (looped && !text) throw new HostFailure("not-understood");
   return text;
+}
+
+function isSilentWhisperPart(
+  request: VoiceTranscriptionRequest,
+  loaded: LoadedRecognizer,
+  part: Float32Array,
+): boolean {
+  return loaded.engine === "whisper" && !hasSpeech(request.addonPath, request.speechDetector, part);
 }
 
 function isRepeatLoop({ text, tokens }: Decoded, samples: number): boolean {

@@ -272,7 +272,19 @@ export async function conversations(root: string, database: OpenBotDatabase, sto
   database.listProviderSessionIds(externalSessionId);
   database.listExternalSessionIds();
   database.activeProviderSessionThreads(agentId);
+  const configEvents = () =>
+    database.connection
+      .prepare(
+        "SELECT count(*) AS total FROM orchestration_events WHERE aggregate_id = ? AND event_type = 'provider-session.config-updated'",
+      )
+      .get(threadId)?.total;
+  for (const effort of ["high", "medium", "high"]) {
+    database.updateProviderSessionConfig(session.id, threadId, model, effort);
+    assert.equal(database.activeProviderSession(threadId, provider)?.effort, effort);
+  }
+  assert.equal(configEvents(), 3);
   database.updateProviderSessionConfig(session.id, threadId, model, "high");
+  assert.equal(configEvents(), 3);
   const base = { agentId, threadId, activeTurnId: null };
   const snapshot = {
     ...base,

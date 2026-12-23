@@ -136,7 +136,7 @@ export type AgentPromptQuestionResolution = { status: "answered"; answers?: stri
 
 export type AgentPromptResolution =
   | { status: "answered"; responses: Record<string, AgentPromptQuestionResolution> }
-  | { status: "cancelled" }
+  | { status: "cancelled"; closedBy?: "message" }
   | { status: "expired" };
 
 function isAgentPromptResolution(value: unknown): value is AgentPromptResolution {

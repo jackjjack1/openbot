@@ -30,12 +30,7 @@ export const Route = createFileRoute("/v1/team-auth/redeem")({
               chatColor: user.chatColor,
             });
           }),
-          (error) => {
-            if (error instanceof SyntaxError) {
-              return apiError(400, "invalid_json", "The request body is invalid.");
-            }
-            return authErrorResponse(error);
-          },
+          authErrorResponse,
         ),
     },
   },

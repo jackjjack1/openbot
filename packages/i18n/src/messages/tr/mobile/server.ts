@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.relayHint": "İstekler ve yanıtlar OpenBot üzerinden geçer. OpenBot bunları saklamaz.",
   "mobile.server.drawer.local": "Bu cihazda",
   "mobile.server.remoteDesktop.title": "Bilgisayarı kontrol et",
   "mobile.server.remoteDesktop.unlockPrompt": "Bilgisayarı kontrol etmek için kilidi açın",
@@ -383,7 +384,7 @@ export const messages = {
   "mobile.server.settings.leave": "Sunucudan çık",
   "mobile.server.settings.removeTitle": "{name} kaldırılsın mı?",
   "mobile.server.settings.removeBody":
-    "Bu işlem sunucuyu tüm üyeler için hesap hizmetinden kaldırır. Bilgisayarındaki dosyalar ve sohbetler kalır. Yeniden kullanmak için o bilgisayardan kaydedin.",
+    "Bu işlem sunucuyu tüm cihazlarınızda ve tüm üyeler için hesabınızdan kaldırır. Bilgisayarındaki dosyalar ve sohbetler kalır. Yeniden kullanmak için o bilgisayardaki OpenBot uygulamasında Sunucunun ayarları > Katılımcılar bölümünde Bu sunucuyu yayınla seçeneğini açın. O bilgisayarda OpenBot penceresi yoksa orada openbot mobile-connect komutunu çalıştırın. Diğer üyelere yeni bir davet gerekir.",
   "mobile.server.settings.remove": "Sunucuyu kaldır",
   "mobile.server.settings.hide": "Sunucuyu gizle",
   "mobile.server.settings.show": "Sunucuyu göster",
@@ -813,6 +814,14 @@ export const messages = {
   "mobile.server.browserProxies.shareHint":
     "Bilgisayarınızı kullanmak için onu OpenBot masaüstü uygulamasında paylaşın.",
   "mobile.server.vault.importFailedTitle": "Parolalar içe aktarılamadı",
+  "mobile.server.vault.payWithoutAsking": "Sormadan öde",
+  "mobile.server.vault.cardLimitPayment": "Ödeme başına limit (USD)",
+  "mobile.server.vault.cardLimitDay": "Günlük limit (USD)",
+  "mobile.server.vault.cardLimitInvalid": "0'dan büyük bir tutar girin, örneğin 50 veya 12.50.",
+  "mobile.server.vault.cardLimitOverDay": "Bu, günlük limitten fazla.",
+  "mobile.server.vault.cardSpent": "Bugün {spent} / {limit}",
+  "mobile.server.vault.cardAsks": "Ajanlar her ödemeden önce sorar",
+  "mobile.server.vault.fillSitesFooter": "Aracılar bu kartı başka bir sitede kullanmadan önce sahibine sorar.",
   "mobile.server.route.connectors": "Bağlayıcılar",
   "mobile.server.connectors.unavailable":
     "Bağlayıcılarını yönetmek için bu sunucuya sahip veya yönetici olarak bağlanın.",
@@ -1120,6 +1129,8 @@ export const messages = {
     "WhatsApp bu sunucuyu bağlı cihazlardan kaldırdı. Numarayı yeniden bağlayın.",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot bu numarada WhatsApp'a ulaşamıyor. Yeniden bağlanın veya numaranın bağlantısını kesin.",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot'un WhatsApp bağlantısı koptu ve kendiliğinden yeniden bağlanıyor. Ajan gönderileri birkaç dakika bekler.",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable":
     "OpenBot bu numaranın kayıtlı anahtarlarını okuyamıyor. Numarayı yeniden bağlayın.",
   "mobile.server.connectors.whatsapp.retryAt":
@@ -1430,6 +1441,8 @@ export const messages = {
   "mobile.server.providers.disconnectTitle": "{name} bağlantısı kesilsin mi?",
   "mobile.server.providers.disconnectBody":
     "OpenBot sunucuda {provider} oturumunu kapatır. Ajanlar {provider} yeniden bağlanana kadar bekler.",
+  "mobile.server.providers.disconnectUsesKeyBody":
+    "OpenBot sunucuda {provider} oturumunu kapatır. Ardından ajanlar kayıtlı API anahtarını kullanır ve Anthropic anahtarın API kredisini faturalandırır.",
   "mobile.server.providers.resetUsage": "Kullanımı sıfırla",
   "mobile.server.providers.resettingUsage": "Sıfırlanıyor…",
   "mobile.server.providers.resetUsageTitle": "{name} kullanımı sıfırlansın mı?",
@@ -1454,11 +1467,14 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini, Google AI planınızı değil bu anahtarı kullanır. Planın kullanımı gösterilmez.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic, Claude planınızı değil anahtarın API kredisini faturalandırır. Bir ajanın model menüsünde API anahtarı hesabını seçin. Claude'da oturum açılmamışsa tüm ajanlar anahtarı kullanır.",
+    "Anthropic, Claude planınızı değil anahtarın API kredisini faturalandırır. Bir ajanın model menüsünde API anahtarı hesabını seçin. Claude'da hiç oturum açmadıysanız veya bağlantısını keserseniz tüm ajanlar anahtarı kullanır. Claude oturumunuzun süresi dolarsa o hesaptaki ajanlar, yeniden oturum açana kadar durur.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT, ChatGPT planınızı değil bu anahtarı kullanır. OpenAI her isteği anahtara faturalandırır. Planın kullanımı gösterilmez.",
   "mobile.server.providers.codexKeyAlternative":
     "Ya da bir OpenAI API anahtarıyla oturum açın. OpenAI her isteği anahtara faturalandırır.",
+  "mobile.server.providers.claudeKeyAlternative":
+    "Ya da bir Anthropic API anahtarı kullanın. Claude planı olmadan çalışır. Anthropic her isteği anahtara faturalandırır.",
+  "mobile.server.providers.claudePlanHint": "Claude girişi için Claude Code içeren bir Claude planı gerekir.",
   "mobile.server.providers.museKeyInUse":
     "Muse oturum açmanızı değil, bu anahtarı kullanır. Oturum açmanızı kullanmak için anahtarı kaldırın.",
   "mobile.server.providers.sectionUse": "Kullanım",
@@ -1475,6 +1491,11 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "Çalışma zamanı kaldırılamadı",
   "mobile.server.acpRegistry.cancelFailedTitle": "Kurulum iptal edilemedi",
   "mobile.server.customProviders.removeFailedTitle": "Uç nokta kaldırılamadı",
+  "mobile.server.customProviders.unreadableUnnamed": "Adsız uç nokta",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot bu kayıtlı uç noktayı okuyamıyor, bu yüzden ajanlar onun modellerini kullanamıyor. Kaldırın, sonra yeniden ekleyin.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "Kayıtlı adresi, modelleri ve API anahtarı silinir. Bunu geri alamazsınız.",
   "mobile.server.mcp.unsupported": "MCP sunucularını burada yönetmek için bu sunucudaki OpenBot'u güncelleyin.",
   "mobile.server.mcp.accessUnsupported":
     "MCP sunucularını kimin alacağını seçmek için bu sunucudaki OpenBot'u güncelleyin.",
@@ -1483,6 +1504,8 @@ export const messages = {
   "mobile.server.mcp.gone": "Bu MCP sunucusu artık bu sunucuda değil.",
   "mobile.server.mcp.addTitle": "MCP sunucusu ekle",
   "mobile.server.mcp.addConfirm": "Ekle",
+  "mobile.server.mcp.fromLink":
+    "Bu değerler harici bir bağlantıdan geliyor. Sunucuyu eklemeden önce adı ve adresi kontrol et.",
   "mobile.server.mcp.name": "Ad",
   "mobile.server.mcp.namePlaceholder": "MCP sunucusu adı",
   "mobile.server.mcp.nameReserved": "OpenBot {name} adını zaten kullanıyor.",
@@ -1540,6 +1563,34 @@ export const messages = {
     "Bu MCP sunucusu oturum açmanızı istiyor. Oturum aç'a dokunun, sonra yeniden test edin.",
   "mobile.server.mcp.signInNotOffered":
     "Bu sunucu OpenBot'un oturum açmasına izin vermiyor. Adresinde veya başlıklarında anahtar kabul eden bir sunucunun oturum açmaya ihtiyacı yoktur: araçları bulup bulmadığını görmek için Bağlantıyı test et'e dokunun. Hiç araç bulamazsa yerel bir MCP sunucusu gibi başka bir yolla bağlanın.",
+  "mobile.server.mcp.signInApp.needed":
+    "Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Hesabınız bunun nedeni değildir. Bu sayfada Oturum açma uygulaması'nı açın, kendi uygulamanızı ekleyin, ardından Oturum aç'a dokunun.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Hesabınız bunun nedeni değildir. Önce bu sunucuyu kaydedin. Ardından yeniden açın, Bağlantıyı test et'e dokunun ve bir oturum açma uygulaması ekleyin.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Hesabınız bunun nedeni değildir. Bir bilgisayardaki OpenBot'ta bu sunucuyu Pazaryeri, Uygulamalar bölümünde açın, Bağlantıyı test et'e tıklayın ve bir oturum açma uygulaması ekleyin. Ardından burada oturum açın.",
+  "mobile.server.mcp.signInApp.title": "Oturum açma uygulaması",
+  "mobile.server.mcp.signInApp.description":
+    "Sunucunun sağlayıcısına kaydettiğiniz bir OAuth uygulamasını kullanın. Sunucu OpenBot'u kendisi kaydedemediğinde OpenBot bu uygulamayı kullanır. OpenBot'un kendini kaydetmesi için boş bırakın.",
+  "mobile.server.mcp.signInApp.loadFailed": "Oturum açma uygulaması okunamadı.",
+  "mobile.server.mcp.signInApp.callbackUrl": "Dönüş URL'si",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Bu URL'yi tam olarak uygulamanın izin verilen yönlendirme URL'lerine ekleyin.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "Kullanılabilir dönüş URL'si yok.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Dönüş URL'sini kopyala",
+  "mobile.server.mcp.signInApp.clientId": "İstemci kimliği",
+  "mobile.server.mcp.signInApp.clientSecret": "İstemci gizli anahtarı",
+  "mobile.server.mcp.signInApp.clientSecretHint": "İsteğe bağlı. Yalnızca gizli anahtarı olan bir uygulama için.",
+  "mobile.server.mcp.signInApp.clientSecretSaved":
+    "Gizli anahtar kaydedildi. Değiştirmek için yeni bir gizli anahtar girin.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Uygulamayı kaydettiğinizde gizli anahtar kaldırılır.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Gizli anahtarı kaldır",
+  "mobile.server.mcp.signInApp.scopes": "Kapsamlar",
+  "mobile.server.mcp.signInApp.scopesHint": "İsteğe bağlı. Kapsamları boşlukla ayırın.",
+  "mobile.server.mcp.signInApp.save": "Uygulamayı kaydet",
+  "mobile.server.mcp.signInApp.remove": "Uygulamayı kaldır",
+  "mobile.server.mcp.signInApp.removeTitle": "Oturum açma uygulaması kaldırılsın mı?",
+  "mobile.server.mcp.signInApp.removeBody": "Bu işlem OpenBot'un bu MCP sunucusundaki oturumunu da kapatır.",
   "mobile.server.mcp.signedInDescription": "{server} bu MCP sunucusunda oturum açtı.",
   "mobile.server.mcp.signOut": "Oturumu kapat",
   "mobile.server.mcp.saveFailed": "Değişiklik kaydedilemedi. Tekrar deneyin.",
@@ -1847,6 +1898,8 @@ export const messages = {
   "mobile.server.import.importAgents": "{agents} içe aktar",
   "mobile.server.import.importBoth": "{agents} ve {channels} içe aktar",
   "mobile.server.import.importing": "İçe aktarılıyor…",
+  "mobile.server.import.waitForResult":
+    "OpenBot dosyaları, becerileri, bellekleri ve kanalları içe aktarmayı tamamlamadan önce ajanlar görünebilir. Sonucu bekleyin. İçe aktarmayı yeniden başlatmayın.",
   "mobile.server.import.applyFailed": "İçe aktarma tamamlanamadı.",
   "mobile.server.import.duplicatesTitle": "Yinelenen ajanlar içe aktarılsın mı?",
   "mobile.server.import.duplicatesBody":
@@ -1879,7 +1932,7 @@ export const messages = {
   "mobile.server.transfer.loading": "Ajanlar okunuyor…",
   "mobile.server.transfer.loadFailed": "Bu sunucunun ajanları okunamadı.",
   "mobile.server.transfer.contains": "Dosyanın içeriği",
-  "mobile.server.transfer.filesSize": "Dosyalar: {size}",
+  "mobile.server.transfer.filesSize": "Çalışma alanı dosyaları: {size}",
   "mobile.server.transfer.noFiles": "Dosya yok",
   "mobile.server.transfer.settings": "Sunucu ayarları",
   "mobile.server.transfer.noSettings": "Sunucu ayarı yok",
@@ -2006,6 +2059,17 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "Otomatik olarak güncellenir",
   "mobile.server.dashboard.autoUpdateFailed": "Son otomatik güncelleme başarısız oldu",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
+  "mobile.server.dashboard.updatedNow": "Az önce güncellendi",
+  "mobile.server.dashboard.updatedMinutes": {
+    one: "{count} dakika önce güncellendi",
+    other: "{count} dakika önce güncellendi",
+  },
+  "mobile.server.dashboard.updatedHours": {
+    one: "{count} saat önce güncellendi",
+    other: "{count} saat önce güncellendi",
+  },
+  "mobile.server.dashboard.updatedDays": { one: "{count} gün önce güncellendi", other: "{count} gün önce güncellendi" },
+  "mobile.server.dashboard.updatedOn": "{date} tarihinde güncellendi",
   "mobile.server.dashboard.askUpdatePrompt": "“{title}” pano kartını (kimlik {id}) güncel verilerle güncelle.",
   "mobile.server.dashboard.changeFailed": "Pano değişikliği kaydedilmedi.",
   "mobile.server.dashboard.tryAgain": "Tekrar deneyin.",

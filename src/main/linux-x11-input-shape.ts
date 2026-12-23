@@ -62,7 +62,7 @@ function loadXShapeOnce(): XShape | null {
     };
   } catch (error) {
     xShapeAfterFirstLoad = null;
-    logger.warn("Unable to load the X11 shape extension for the dock windows:", toLogValue(error));
+    logger.warn("Unable to load the X11 shape extension for the overlay windows:", toLogValue(error));
   }
   return xShapeAfterFirstLoad;
 }
@@ -80,7 +80,7 @@ export function setX11InputShape(window: BrowserWindow, rects: readonly Rectangl
     x.combineRectangles(x.display, xid, SHAPE_INPUT, 0, 0, pixels, pixels.length, SHAPE_SET, UNSORTED_RECTANGLES);
     x.flush(x.display);
   } catch (error) {
-    logger.warn("Unable to set the click area of a dock window:", toLogValue(error));
+    logger.warn("Unable to set the click area of an overlay window:", toLogValue(error));
   }
 }
 

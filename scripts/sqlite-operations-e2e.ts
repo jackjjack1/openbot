@@ -116,7 +116,7 @@ async function scale(_root: string, database: OpenBotDatabase, store: AgentStore
   });
   measure("Read sent count", () => assert.equal(database.readSentMessageStats().sentCount, size / 2));
   measure("Recover pending messages", () =>
-    assert.equal(database.readConversationRecoveryMessages(agentId, threadId, null).length, 0),
+    assert.equal(database.readConversationRecoveryMessages(agentId, threadId).length, 0),
   );
   const input = { agentId, threadId, activeTurnId: null, eventType: "conversation.snapshot-updated" };
   measure("Append chat message", (i) => {
@@ -358,10 +358,10 @@ if (!benchmark)
       eventType: "conversation.snapshot-updated",
     });
     assert.deepEqual(
-      database.readConversationRecoveryMessages(agent.id, threadId, "turn0").map((row) => row.id),
+      database.readConversationRecoveryMessages(agent.id, threadId).map((row) => row.id),
       ["m1", "m2", "m3", "m4"],
     );
-    assert.deepEqual(database.readConversationRecoveryMessages("other", threadId, "turn0"), []);
+    assert.deepEqual(database.readConversationRecoveryMessages("other", threadId), []);
   });
 if (!benchmark) await exercise("settings", settings);
 if (!benchmark) await exercise("automation", automation);

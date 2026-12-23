@@ -6,8 +6,10 @@ import { appendFile, chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ProviderRuntimeSnapshot } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import lockValue from "../native-runtime.lock.json";
+import { noteManagedStartFailure } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { ProviderRuntimeFailure } from "../src/main/provider-runtime-effects";
 import { ProviderRuntimeManager, type ProviderRuntimeManagerOptions } from "../src/main/provider-runtime-manager";
@@ -34,12 +36,22 @@ interface Retry {
   starts: number;
 }
 
+interface BlockedTries {
+  keepsWorkingCopy: boolean[];
+  messages: (string | null)[];
+  blockedCopyKept: boolean;
+}
+
 interface Report {
   passed: boolean;
   withOlderCopy?: { failedTry: FailedTry; retry: Retry };
   damagedOlderCopy?: { failedTry: FailedTry; retry: Retry };
   onlyCopy?: { failedTry: FailedTry; retry: Retry };
   cancelledWait?: { phase: string; version: string | null; installKept: boolean };
+  blockedByWindows?: Record<
+    "older" | "olderStoppedOnce" | "damaged" | "none" | "installedCli" | "failingInstalledCli",
+    BlockedTries
+  >;
   movedPin?: { fallback: string | null; afterDownloadFailure: string | null; afterChange: string | null };
   error?: string;
 }
@@ -91,7 +103,7 @@ const fetchImpl = async (input: string | URL | Request): Promise<Response> => {
   return new Response("not found", { status: 404 });
 };
 
-async function runScenario(name: string, olderCopy: "usable" | "damaged" | null) {
+async function writeStore(name: string, olderCopy: "usable" | "damaged" | null) {
   const store = join(root, name, "store");
   const downloads = join(root, name, "downloads");
   mkdirSync(store, { recursive: true });
@@ -105,6 +117,54 @@ async function runScenario(name: string, olderCopy: "usable" | "damaged" | null)
     if (olderCopy === "damaged")
       writeFileSync(join(store, "codex", "linux-x64", `.${olderVersion}.verified.json`), "{}");
   }
+  return { store, downloads };
+}
+
+async function runBlockedByWindows(
+  name: string,
+  olderCopy: "usable" | "damaged" | null,
+  installedCli: "works" | "fails" | null = null,
+  stoppedOnce = false,
+) {
+  const { store, downloads } = await writeStore(name, olderCopy);
+  const tries: BlockedTries = { keepsWorkingCopy: [], messages: [], blockedCopyKept: false };
+  const manager = new ProviderRuntimeManager({
+    root: store,
+    downloadRoot: downloads,
+    platform: "linux",
+    architecture: "x64",
+    lock,
+    fetchImpl,
+    availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
+    providerFails: () => installedCli === "fails",
+    updateRuntime: (_runtime, install, _signal, _onWait, keepsWorkingCopy) =>
+      install().pipe(
+        Effect.flatMap(() => {
+          tries.keepsWorkingCopy.push(keepsWorkingCopy);
+          return Effect.fail(
+            new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.windowsBlocked")) }),
+          );
+        }),
+      ),
+  });
+  try {
+    await runCauseEffect(manager.initialize());
+    if (installedCli) manager.setSystemVersion("codex", "0.2.0");
+    const older = manager.executablePath("codex");
+    if (stoppedOnce && older) noteManagedStartFailure(older);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await assert.rejects(runCauseEffect(manager.downloadAndWait("codex")));
+      tries.messages.push(manager.getStatus().providers.codex.message);
+    }
+    tries.blockedCopyKept = existsSync(join(store, "codex", "linux-x64", VERSION));
+    return tries;
+  } finally {
+    await runCauseEffect(manager.stop()).catch(() => undefined);
+  }
+}
+
+async function runScenario(name: string, olderCopy: "usable" | "damaged" | null) {
+  const { store, downloads } = await writeStore(name, olderCopy);
   archiveRequests = 0;
   let starts = 0;
   const manager = new ProviderRuntimeManager({
@@ -287,6 +347,34 @@ try {
   const cancelledWait = await runCancelledWait();
   report.cancelledWait = cancelledWait;
   report.movedPin = await runMovedPin();
+  report.blockedByWindows = {
+    older: await runBlockedByWindows("blocked-older-copy", "usable"),
+    olderStoppedOnce: await runBlockedByWindows("blocked-older-copy-stopped-once", "usable", null, true),
+    damaged: await runBlockedByWindows("blocked-damaged-copy", "damaged"),
+    none: await runBlockedByWindows("blocked-first-install", null),
+    installedCli: await runBlockedByWindows("blocked-installed-cli", null, "works"),
+    failingInstalledCli: await runBlockedByWindows("blocked-failing-installed-cli", null, "fails"),
+  };
+  const blocked = sourceText("error.provider.windowsBlocked");
+  const blockedUpdate = sourceText("error.provider.windowsBlockedUpdate", { provider: "ChatGPT" });
+  const kept: BlockedTries = {
+    keepsWorkingCopy: [true, true],
+    messages: [blockedUpdate, blockedUpdate],
+    blockedCopyKept: false,
+  };
+  const notKept: BlockedTries = {
+    keepsWorkingCopy: [false, false],
+    messages: [blocked, blocked],
+    blockedCopyKept: true,
+  };
+  assert.deepEqual(report.blockedByWindows, {
+    older: kept,
+    olderStoppedOnce: kept,
+    damaged: notKept,
+    none: notKept,
+    installedCli: kept,
+    failingInstalledCli: { ...kept, messages: [blocked, blocked] },
+  });
 
   report.passed =
     withOlderCopy.failedTry.version === "0.1.0" &&

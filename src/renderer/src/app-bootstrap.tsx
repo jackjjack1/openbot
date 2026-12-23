@@ -1,4 +1,5 @@
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
+import type { McpInstallRequest } from "@openbot/contracts/mcp-install-links";
 import { createEffect, flush, onSettled, Show } from "solid-js";
 import { appPort } from "./app-port";
 import { useAuth } from "./features/account/account-context";
@@ -15,6 +16,7 @@ export function AppBootstrap() {
     setPendingAgentTemplateId,
     setPendingPluginSlug,
     setPendingMarketplaceListing,
+    setPendingMcpInstallRequest,
     setSkillsMarketplaceOpen,
     openAppSettingRow,
   } = useSettings();
@@ -47,6 +49,12 @@ export function AppBootstrap() {
     const unsubscribeMarketplace = appPort().marketplace.onOpenListing((link) => {
       receiveMarketplaceListing(link);
     });
+    const receiveMcpInstall = (request: McpInstallRequest) => {
+      flush(() => setPendingMcpInstallRequest(request));
+    };
+    const unsubscribeMcpInstall = appPort().marketplace.onOpenMcpInstall((request) => {
+      receiveMcpInstall(request);
+    });
     const receiveAgentTemplate = (id: string) => {
       flush(() => setPendingAgentTemplateId(id));
     };
@@ -66,6 +74,10 @@ export function AppBootstrap() {
       .then((link) => link && receiveMarketplaceListing(link))
       .catch(() => undefined);
     void appPort()
+      .marketplace.takePendingMcpInstall()
+      .then((request) => request && receiveMcpInstall(request))
+      .catch(() => undefined);
+    void appPort()
       .agentTemplates.takePendingLink()
       .then((id) => id && receiveAgentTemplate(id))
       .catch(() => undefined);
@@ -73,6 +85,7 @@ export function AppBootstrap() {
       unsubscribeInvite();
       unsubscribePlugin();
       unsubscribeMarketplace();
+      unsubscribeMcpInstall();
       unsubscribeAgentTemplate();
     };
   });

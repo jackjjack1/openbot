@@ -79,6 +79,7 @@ export const messages = {
   "workflow.node.place.choose": "Escolher canal",
   "workflow.node.result.title": "Resultado",
   "workflow.node.result.copy": "Copiar resultado",
+  "workflow.node.result.empty": "Sem saída",
   "workflow.node.result.yes": "Sim",
   "workflow.node.result.no": "Não",
   "workflow.node.result.list": "Resultados",
@@ -368,6 +369,9 @@ export const messages = {
   "workflow.telegram.event.mention": "OpenBot mencionado",
   "workflow.telegram.text": "O texto contém",
   "workflow.telegram.anyText": "Qualquer texto",
+  "workflow.telegram.directChat": "Chat direto",
+  "workflow.telegram.directChatText": "Uma mensagem com este texto o inicia",
+  "workflow.telegram.directChatNoText": "Adicione texto para iniciá-lo em um chat direto",
   "workflow.telegram.on": "Em",
   "workflow.telegram.sameMessage": "Mesma mensagem",
   "workflow.telegram.action": "Ação",
@@ -421,6 +425,8 @@ export const messages = {
   "workflow.github.alert.missing": "O OpenBot não consegue ver {repository} no GitHub.",
   "workflow.github.alert.readOnly": "O OpenBot não pode alterar issues e pull requests em {repository}.",
   "workflow.github.alert.eventsOff": "O GitHub ainda não envia eventos de {repository}.",
+  "workflow.github.alert.notReceiving":
+    "O OpenBot não está recebendo eventos de {repository} agora. Novos eventos não iniciam execuções até ele se conectar de novo.",
   "workflow.github.alert.noEvent":
     "O gatilho não é um evento do GitHub. Escolha um repositório e use o número da entrada.",
   "workflow.github.alert.pullRequestOnly": "{action} funciona apenas em pull requests. O gatilho começa em issues.",

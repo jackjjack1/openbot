@@ -361,6 +361,7 @@ const FramesResult = Schema.Struct({
 interface VideoReaderOptions {
   runtimeDirectory: string;
   target: RuntimeTarget | null;
+  systemCertificatesFile?: string;
   transcribe: (wav: Uint8Array) => Effect.Effect<{ text: string }, { readonly cause: unknown }>;
 }
 
@@ -401,11 +402,21 @@ export class VideoReader implements VideoReaderHost {
     request: VideoReadRequest,
   ): Effect.fn.Return<VideoReading, VideoReadFailed> {
     const executable = yield* this.#ytDlp();
-    const env = yield* this.#environment();
+    const { systemCertificatesFile } = this.#options;
+    const env = {
+      ...(yield* this.#environment()),
+      ...(systemCertificatesFile ? { SSL_CERT_FILE: systemCertificatesFile } : {}),
+    };
+    const baseArgs = [
+      "--ignore-config",
+      "--no-warnings",
+      "--no-playlist",
+      ...(systemCertificatesFile ? ["--compat-options", "no-certifi"] : []),
+    ];
     const run = (args: string[], timeout: number) =>
       Effect.tryPromise({
         try: (signal) =>
-          execFileAsync(executable, ["--ignore-config", "--no-warnings", "--no-playlist", ...args], {
+          execFileAsync(executable, [...baseArgs, ...args], {
             signal,
             timeout,
             env,

@@ -56,6 +56,7 @@ export const messages = {
   "agentSettings.folders.inShared": "{folder} موجود في المجلد المشترك، لذا يمكن لـ {agent} تغييره من قبل",
   "agentSettings.folders.inFolder": "{folder} موجود في {parent}، وهو مضاف من قبل",
   "agentSettings.folders.protected": "لا يمكنك إضافة {folder}: فهو يحتوي على بيانات OpenBot أو ملفات وكلاء آخرين",
+  "agentSettings.folders.wholeDrive": "{folder} قرص كامل. أضف مجلدًا بداخله",
   "agentSettings.folders.missing": "{folder} ليس مجلدًا على هذا الحاسوب",
   "agentSettings.folders.limit": {
     zero: "لا يمكنك إضافة أي مجلد",
@@ -116,7 +117,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "عندما يبلغ {model} حد الاستخدام قبل أن يبدأ {name} بالكتابة، يسألك {name} عن النموذج الذي يستخدمه.",
   "agentSettings.backupModels.introAutomatic":
-    "عندما يبلغ {model} حد الاستخدام أو حد الإنفاق، ينتقل {name} إلى أول نموذج متاح في الترتيب. وينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد قبل أن يبدأ {name} بالكتابة.",
+    "عندما يبلغ {model} حد الاستخدام أو حد الإنفاق، ينتقل {name} إلى أول نموذج متاح في الترتيب. وقد ينتقل {name} أيضًا عندما يفشل {model} بخطأ من المزوّد.",
   "agentSettings.backupModels.ask": "السؤال قبل التبديل",
   "agentSettings.backupModels.order": "الترتيب",
   "agentSettings.backupModels.listLabel": "النماذج الاحتياطية بالترتيب",
@@ -223,11 +224,12 @@ export const messages = {
     "هذا الاختيار لك وحدك ويُطبَّق على كل أجهزتك. عندما يكون الخادم مكتومًا أو مضبوطًا على «لا شيء»، يبقى هذا الوكيل صامتًا أيضًا.",
 
   "agentSettings.newChat.title": "دردشة جديدة",
-  "agentSettings.newChat.description": "يبدأ الوكيل من جديد، ويمكنه البحث في هذه الدردشة عند الحاجة. ويبقى إعداده.",
+  "agentSettings.newChat.description":
+    "يبدأ الوكيل من جديد في الدردشة الرئيسية، ويمكنه البحث في رسائلها السابقة عند الحاجة. وتبقى المحادثات الجانبية وإعداده.",
   "agentSettings.newChat.button": "بدء",
   "agentSettings.newChat.confirmTitle": "هل تريد بدء دردشة جديدة مع {name}؟",
   "agentSettings.newChat.confirmDescription":
-    "يبدأ الوكيل من جديد، ويمكنه البحث في هذه الدردشة عند الحاجة. تبقى الرسائل ظاهرة فوق فاصل. ولا تتغير التعليمات والنموذج والأدوات والذكريات ومساحة العمل والمتصفح.",
+    "يبدأ الوكيل من جديد في الدردشة الرئيسية، ويمكنه البحث في رسائلها السابقة عند الحاجة. تبقى الرسائل ظاهرة فوق فاصل. ولا تتغير المحادثات الجانبية والتعليمات والنموذج والأدوات والذكريات ومساحة العمل والمتصفح.",
   "agentSettings.newChat.confirm": "بدء دردشة جديدة",
   "agentSettings.newChat.failed": "تعذّر بدء دردشة جديدة.",
   "agentSettings.newChat.busy": "الوكيل يعمل الآن. لبدء دردشة جديدة، انتظر حتى ينتهي أو أوقفه.",
@@ -308,7 +310,8 @@ export const messages = {
   "agentSettings.automation.description":
     "السماح للبرامج النصية على المضيف بإرسال الرسائل وتشغيل المهام الدورية والإجابة عن الأسئلة وقبول الموافقات أو رفضها",
   "agentSettings.agentNewChat.title": "الوكيل يبدأ دردشات جديدة",
-  "agentSettings.agentNewChat.description": "السماح للوكيل ببدء دردشة جديدة عندما تطول دردشته. يحفظ ملاحظات أولًا.",
+  "agentSettings.agentNewChat.description":
+    "السماح للوكيل ببدء دردشة جديدة عندما تطول دردشته. يحفظ ملاحظات أولًا. يمكن للوكلاء الآخرين أيضًا بدء دردشة جديدة له.",
   "agentSettings.quickAcknowledgement.title": "عرض الخطة قبل المهام الطويلة",
   "agentSettings.quickAcknowledgement.description": "قبل مهمة طويلة، يعرض الوكيل خطته.",
   "agentSettings.emailSendWithoutAsking.title": "إرسال البريد دون سؤال",

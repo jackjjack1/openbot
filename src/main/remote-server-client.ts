@@ -69,6 +69,7 @@ export interface RemoteHostRequestTransport {
       timeoutMs?: number | undefined;
       fileProgress?: RemoteFileProgress | undefined;
       uploadProgress?: ((sent: number, total: number) => void) | undefined;
+      uploadIdleMs?: number | undefined;
     },
   ) => Effect.Effect<
     {
@@ -200,6 +201,7 @@ export class RemoteServerClient {
     timeoutMs?: number,
     fileProgress?: RemoteFileProgress,
     uploadProgress?: (sent: number, total: number) => void,
+    uploadIdleMs?: number,
   ): Effect.fn.Return<Response, RemoteWorkflowError> {
     return yield* Effect.gen({ self: this }, function* () {
       if (server.transport === "webrtc-v2") {
@@ -216,6 +218,7 @@ export class RemoteServerClient {
             ...(timeoutMs === undefined ? {} : { timeoutMs }),
             ...(fileProgress === undefined ? {} : { fileProgress }),
             ...(uploadProgress === undefined ? {} : { uploadProgress }),
+            ...(uploadIdleMs === undefined ? {} : { uploadIdleMs }),
             preserveSemanticTags: supportsTeamSemanticTags(compatibility.capabilities),
           });
           const headers = new Headers();

@@ -467,6 +467,21 @@ Rollback: set `TELEGRAM_WEBHOOK_ORIGIN` and the Slack request URLs back to `sign
 then remove the `hooks` records, then the Nginx file. A Signal rollback needs no other
 change; an old Signal ignores `home`.
 
+## Public MCP address of Cloud servers
+
+`POST /v1/mcp/<route ID>` passes requests to the MCP server of a Cloud server
+([Cloud servers](openbot-mcp-remote.md#cloud-servers)). It needs no new DNS name, D1 table or secret.
+Deploy it before the app release that uses it, each step with approval:
+
+1. Nginx on each home: install the changed vhosts, run `nginx -t`, and reload. On `signal2`, change
+   each `proxy_pass` to `http://127.0.0.1:8091`. The `/v1/mcp/` location has no access log and keeps
+   bodies out of temporary files.
+2. Signal: stage the new commit and hand off one home at a time, then the entry last.
+3. Check `curl -sS -o /dev/null -w '%{http_code}' https://signal.openbot.run/v1/mcp/x` on each home. The
+   new Signal gives `405`, an old one gives `404`.
+
+With an old Signal, a new key fails with "The public HTTPS address is not ready". No key is created.
+
 ## Ingress socket on the host home
 
 The desktop ingress socket connects to the host's own Signal home, not to the entry

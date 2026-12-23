@@ -57,12 +57,13 @@ import { type AgentFilesOptions, AgentFilesSettings } from "../files/AgentFilesS
 import { filesPort } from "../files/files-port";
 import { createStorageUsage } from "../files/storage-usage";
 import { AgentMemoriesSettings } from "./AgentMemoriesSettings";
-import { AgentRoutinesSettings, type DetailLeaveGuard, type RoutineSelectionRequest } from "./AgentRoutinesSettings";
+import { AgentRoutinesSettings, type DetailLeaveGuard } from "./AgentRoutinesSettings";
 import { AgentSkillsModal, type AgentSkillsMode, type SkillDetail } from "./AgentSkillsModal";
 import { agentCheckInOn, setAgentCheckIn } from "./agent-check-in";
 import { createAgentEmailSend, desktopAgentEmailSendCalls } from "./agent-email-send";
 import { conversationPort, type SharedTableCalls } from "./conversation-port";
 import type { AgentEmailSendCalls, AgentNotificationLevelCalls, ConversationRuntime } from "./conversation-runtime";
+import type { RoutineSelectionRequest } from "./conversation-types";
 import { type AgentMemoriesApi, agentMemoriesPort, type MemoriesPort } from "./memories-port";
 import { desktopMemorySourceApi, memorySourcePort } from "./memory-source-port";
 import type { EventRoutinesApi } from "./routine-webhooks-api";

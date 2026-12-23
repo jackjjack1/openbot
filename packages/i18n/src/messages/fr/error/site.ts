@@ -28,6 +28,14 @@ export const messages = {
   "error.site.fileType": "Ce type de fichier n’est pas autorisé : {path}",
   "error.site.fileOutsideRoot": "Les fichiers du site doivent rester dans la racine source : {path}",
   "error.site.fileTooLarge": "Un fichier dépasse la limite de 1 Mo : {path}",
+  "error.site.uploadReleased":
+    "OpenBot a libéré la place du site. La prochaine publication lancera un nouvel envoi. {reason}",
+  "error.site.uploadUnconfirmed":
+    "Vérifiez la liste des sites. Si le site est absent, essayez de reprendre la même publication là où vous l’avez lancée, sans redémarrer OpenBot. Un envoi inachevé peut occuper une place pendant {minutes} min au maximum. Une autre publication peut la réutiliser plus tôt. {reason}",
+  "error.site.hiddenUploadLimit":
+    "Un envoi inachevé occupe une place pendant {minutes} min au maximum et n’apparaît pas dans la liste des sites. Pour le terminer, publiez à nouveau les mêmes fichiers. {reason}",
+  "error.site.notListedHere":
+    "Ce serveur ne trouve pas ce site. Il appartient peut-être à un autre serveur ou à un autre compte OpenBot, ou il a expiré ou été supprimé. Demandez à un agent du serveur qui l’a publié, ou publiez un nouveau site à une nouvelle adresse.",
   "error.site.serverLimit": {
     one: "Ce serveur a atteint sa limite de {count} site actif. Pour publier un autre site, supprimez un site ou utilisez un serveur cloud avec un forfait qui a plus de sites.",
     other:

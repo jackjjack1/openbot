@@ -9,9 +9,9 @@ export const HOSTED_SITE_UPLOAD_LIMITS = {
   uploadLifetimeMs: 15 * 60_000,
 } as const;
 
-export const HOSTED_SITE_UNLINKED_LIMIT = 1;
+export const HOSTED_SITE_UNLINKED_LIMIT = 3;
 
-export const HOSTED_SITE_SHARED_FREE_LIMIT = 1;
+export const HOSTED_SITE_SHARED_FREE_LIMIT = 3;
 
 export const HOSTED_SITE_ACCOUNT_LIMIT = 300;
 
@@ -26,6 +26,7 @@ export function parseHostedSiteLimitReason(value: unknown): HostedSiteLimitReaso
 
 export const HOSTED_SITE_HOST_ID_HEADER = "OpenBot-Host-Id";
 export const HOSTED_SITE_HOST_TOKEN_HEADER = "OpenBot-Host-Token";
+export const HOSTED_SITE_RELEASE_ON_FAILURE_HEADER = "OpenBot-Release-On-Failure";
 
 export const HOSTED_SITE_MIME_TYPES: Readonly<Record<string, readonly [string, ...string[]]>> = {
   html: ["text/html"],

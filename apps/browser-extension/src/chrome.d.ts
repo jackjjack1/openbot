@@ -220,8 +220,11 @@ declare namespace chrome {
       finalUrl: string;
       referrer: string;
       filename: string;
+      state: "in_progress" | "interrupted" | "complete";
     }
     function cancel(downloadId: number): Promise<void>;
+    function removeFile(downloadId: number): Promise<void>;
+    function search(query: { id: number }): Promise<DownloadItem[]>;
     const onDeterminingFilename: {
       addListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
       removeListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;

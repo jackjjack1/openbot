@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { AgentRoutineStore } from "../src/backend/agent-routine-store";
@@ -6,6 +7,7 @@ import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { readSetupState, startupDatabaseState, writeSetupState } from "../src/main/setup-store";
 
 const output = resolve(import.meta.dirname, "../.openbot-build/profile-restart-e2e");
@@ -93,6 +95,41 @@ try {
     checks.push("An empty database is distinct from a missing database");
   });
   await checkProfile("Return to the original profile", true);
+  const guided = join(root, "setup-guide");
+  const guide = await boot(guided, "missing", async (store) => {
+    const data = { name: "OpenBot", avatarSeed: "setup", description: "Research", avatarHue: null };
+    const created = await runCauseEffect(store.createAgent({ ...data, setupGuide: true }));
+    store.ensureThreadIdNow(created.id);
+    const saved = store.get(created.id);
+    assert.ok(saved);
+    return saved;
+  });
+  const edited = await boot(guided, "present", async (store) => {
+    assert.deepEqual(store.get(guide.id), guide);
+    assert.equal(guide.setupGuide, true);
+    const operationId = randomUUID();
+    const sidebar = new SidebarLayoutStore(join(guided, "sidebar-layout.json"));
+    await runCauseEffect(sidebar.initialize());
+    const copy = await runCauseEffect(store.duplicateAgent(guide.id, operationId));
+    await runCauseEffect(store.commitAgentDuplication(copy.id, operationId, guide.id, sidebar.getSnapshot()));
+    assert.equal(copy.setupGuide, undefined);
+    await runCauseEffect(
+      store.updateAgent({ agentId: guide.id, name: "Pilot", avatarSeed: "new-picture", title: "My assistant" }),
+    );
+    store.setHidden(guide.id, new Date().toISOString());
+    return { id: guide.id, copy: copy.id, agents: store.list() };
+  });
+  await boot(guided, "present", async (store) => {
+    assert.deepEqual(store.list(), edited.agents);
+    assert.equal(store.get(edited.id)?.setupGuide, true);
+    assert.equal(store.get(edited.id)?.title, "My assistant");
+    assert.equal(store.isHidden(edited.id), true);
+    store.setHidden(edited.id, null);
+    await runCauseEffect(store.deleteAgent(edited.copy));
+    assert.equal(store.has(edited.copy), false);
+    assert.equal(store.get(edited.id)?.setupGuide, true);
+    checks.push("Keep protection through edits, Hide, restart and Restore. Delete only the copy");
+  });
   passed = true;
 } finally {
   await writeFile(join(output, "report.json"), `${JSON.stringify({ passed, checks }, null, 2)}\n`);

@@ -1,6 +1,6 @@
 import { installPointerFocusGuard } from "@openbot/ui/pointer-focus";
 import { render } from "@solidjs/web";
-import { syncAppearance } from "./appearance-choice";
+import { syncAppearance, syncAppFonts } from "./appearance-choice";
 import "./dev-worktree";
 import { AgentDockSurface } from "./features/agent-dock/AgentDockSurface";
 import { BrowserDockSurface } from "./features/browser/BrowserDockSurface";
@@ -28,7 +28,8 @@ markSoftwareRendering();
 const query = new URLSearchParams(window.location.search);
 const surface = query.get("surface");
 if (surface) document.documentElement.dataset.surface = surface;
-if (surface !== "dynamic-island") syncAppearance({ sweep: false });
+if (surface === "dynamic-island") syncAppFonts();
+else syncAppearance({ sweep: false });
 syncLogoColor();
 render(() => {
   if (surface === "dynamic-island")

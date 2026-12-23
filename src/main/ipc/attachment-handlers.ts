@@ -16,6 +16,7 @@ import {
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type DownloadAttachmentsInput,
+  decodeFoundWorkspacePath,
   decodeSpreadsheetCellValue,
   decodeWorkspaceDirectory,
   type FileAction,
@@ -42,15 +43,20 @@ import {
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_DIRECTORY_ROUTES,
 } from "@openbot/contracts/team-protocol/workspace-directory-v1";
+import {
+  WORKSPACE_PATH_FIND_CAPABILITY,
+  WORKSPACE_PATH_FIND_ROUTE,
+} from "@openbot/contracts/team-protocol/workspace-path-find-v1";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
-import { app, type BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
+import { app, BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
 import { type Zippable, zip } from "fflate";
 import type { AgentService } from "../../backend/agent-service";
 import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
+import { decodePath, withoutLocationSuffix } from "../../backend/workspace-paths";
 import { openWithXdg } from "../external-link-opener";
 import { filePreviewFromBytes, localFilePreview, mimeTypeForName } from "../file-preview";
 import { filePreviewPages } from "../file-preview-pages";
@@ -89,7 +95,7 @@ import {
   parseSpreadsheetPreviewHandle,
   parseSpreadsheetViewportInput,
 } from "./agent-inputs";
-import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { eventPayloadHandler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
 import { scopedHandler } from "./scoped-handler";
 
@@ -101,6 +107,7 @@ export interface AttachmentIpcDependencies {
     | "prepareAttachments"
     | "prepareImportedAttachments"
     | "discardDraftAttachment"
+    | "findWorkspacePath"
     | "resolveSharedFile"
     | "resolveLocalWorkspaceFile"
     | "listLocalWorkspaceDirectory"
@@ -170,15 +177,17 @@ export function attachmentIpcHandlers({
   async function deliverRemoteFile(
     directory: string,
     cacheKey: string,
-    downloaded: { name: string; bytes: Uint8Array },
+    hostPath: string,
+    download: () => Promise<{ name: string; bytes: Uint8Array }>,
     action: FileAction | undefined,
   ) {
     if (action === "download") {
-      const filePath = await chooseSavePath(getMainWindow(), translate, basename(downloaded.name) || "file");
-      if (filePath) await writeFile(filePath, downloaded.bytes, { mode: 0o600 });
+      const suggestedName = safeFileName(withoutLocationSuffix(hostPath)) || "file";
+      const filePath = await chooseSavePath(getMainWindow(), translate, suggestedName);
+      if (filePath) await saveDownloadTo(filePath, async () => (await download()).bytes);
       return;
     }
-    const cached = await cacheRemoteFile(directory, cacheKey, downloaded);
+    const cached = await cacheRemoteFile(directory, cacheKey, await download());
     if (action === "reveal") shell.showItemInFolder(cached);
     else await openOrRevealPath(cached);
   }
@@ -293,8 +302,17 @@ export function attachmentIpcHandlers({
           ),
         );
       }),
-      openAttachment: payloadHandler(agentRequest(parseOpenAttachment), (scoped) =>
-        openAttachmentForServer({ mailbox, remoteServers, getMainWindow, translate }, scoped.serverId, scoped.payload),
+      openAttachment: eventPayloadHandler(agentRequest(parseOpenAttachment), (event, scoped) =>
+        openAttachmentForServer(
+          {
+            mailbox,
+            remoteServers,
+            getMainWindow: () => BrowserWindow.fromWebContents(event.sender) ?? getMainWindow(),
+            translate,
+          },
+          scoped.serverId,
+          scoped.payload,
+        ),
       ),
       stopAttachmentDownload: scopedHandler(parseAttachmentId, {
         local: async () => undefined,
@@ -310,8 +328,13 @@ export function attachmentIpcHandlers({
           );
         },
         remote: async (parsed, serverId) => {
-          const downloaded = await runCauseEffect(remoteServers.downloadSharedFile(parsed.path, serverId));
-          await deliverRemoteFile("remote-shared-files", `${serverId}:${parsed.path}`, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-shared-files",
+            `${serverId}:${parsed.path}`,
+            parsed.path,
+            () => runCauseEffect(remoteServers.downloadSharedFile(parsed.path, serverId)),
+            parsed.action,
+          );
         },
       }),
       openWorkspaceFile: scopedHandler(parseOpenWorkspaceFile, {
@@ -323,11 +346,14 @@ export function attachmentIpcHandlers({
           });
         },
         remote: async (parsed, serverId) => {
-          const downloaded = await runCauseEffect(
-            remoteServers.downloadWorkspaceFile(parsed.agentId, parsed.path, serverId),
-          );
           const key = `${serverId}:${parsed.agentId}:${parsed.path}`;
-          await deliverRemoteFile("remote-workspace-files", key, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-workspace-files",
+            key,
+            decodePath(parsed.path.trim()),
+            () => runCauseEffect(remoteServers.downloadWorkspaceFile(parsed.agentId, parsed.path, serverId)),
+            parsed.action,
+          );
         },
       }),
       listWorkspaceDirectory: scopedHandler(parseOpenWorkspaceFile, {
@@ -337,6 +363,20 @@ export function attachmentIpcHandlers({
             throw new Error(sourceText("error.team.workspaceDirectoryUnsupported"));
           return runCauseEffect(
             remoteServers.request(serverId, WORKSPACE_DIRECTORY_ROUTES.list, decodeWorkspaceDirectory, {
+              method: "POST",
+              body: { agentId: parsed.agentId, path: parsed.path },
+            }),
+          );
+        },
+      }),
+      findWorkspacePath: scopedHandler(parseOpenWorkspaceFile, {
+        local: async (parsed) => ({
+          path: await runCauseEffect(service.findWorkspacePath(parsed.agentId, parsed.path)),
+        }),
+        remote: async (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, WORKSPACE_PATH_FIND_CAPABILITY)) return { path: null };
+          return runCauseEffect(
+            remoteServers.request(serverId, WORKSPACE_PATH_FIND_ROUTE, decodeFoundWorkspacePath, {
               method: "POST",
               body: { agentId: parsed.agentId, path: parsed.path },
             }),
@@ -452,12 +492,23 @@ export function openAttachmentForServer(
       await openOrRevealPath(attachment.path);
     },
     remote: async (target) => {
-      const downloaded = await runCauseEffect(
-        remoteServers.downloadAttachment(input.attachmentId, target, false, input.size),
-      ).catch((error: unknown) => {
-        if (error instanceof AttachmentDownloadStopped && input.action !== "save") return null;
-        throw error;
-      });
+      const chosenPath =
+        input.action === "download" && input.name !== undefined
+          ? await chooseSavePath(getMainWindow(), translate, safeFileName(input.name) || "attachment")
+          : null;
+      if (chosenPath === undefined) return;
+      const downloadRemote = () =>
+        runCauseEffect(remoteServers.downloadAttachment(input.attachmentId, target, false, input.size)).catch(
+          (error: unknown) => {
+            if (error instanceof AttachmentDownloadStopped && input.action !== "save") return null;
+            throw error;
+          },
+        );
+      if (chosenPath) {
+        await saveDownloadTo(chosenPath, async () => (await downloadRemote())?.bytes ?? null);
+        return;
+      }
+      const downloaded = await downloadRemote();
       if (!downloaded) return;
       const suggestedName = basename(downloaded.name) || `attachment-${input.attachmentId}`;
       if (input.action === "save") {
@@ -520,6 +571,65 @@ function safeFileName(name: string): string {
       ?.replace(/[<>:"|?*\p{Cc}]/gu, "-")
       .replace(/[. ]+$/g, "") ?? ""
   );
+}
+
+interface PendingSave {
+  runningChoices: number[];
+  choices: number;
+  reservedEmptyFile: boolean;
+  written: boolean;
+  newestFinished: { choice: number; bytes: Uint8Array } | null;
+}
+
+const pendingSaves = new Map<string, PendingSave>();
+
+const isEmptyFile = (filePath: string) =>
+  stat(filePath).then(
+    (stats) => stats.isFile() && stats.size === 0,
+    () => false,
+  );
+
+async function saveDownloadTo(filePath: string, download: () => Promise<Uint8Array | null>): Promise<void> {
+  const pending = pendingSaves.get(filePath) ?? {
+    runningChoices: [],
+    choices: 0,
+    reservedEmptyFile: false,
+    written: false,
+    newestFinished: null,
+  };
+  pendingSaves.set(filePath, pending);
+  const choice = ++pending.choices;
+  pending.runningChoices.push(choice);
+  if (pending.runningChoices.length === 1) {
+    pending.reservedEmptyFile = await writeFile(filePath, new Uint8Array(), { mode: 0o600, flag: "wx" }).then(
+      () => true,
+      () => false,
+    );
+  }
+  const finish = () => {
+    pending.runningChoices = [];
+    if (pendingSaves.get(filePath) === pending) pendingSaves.delete(filePath);
+  };
+  const settle = async (bytes: Uint8Array | null) => {
+    if (pending.written) return;
+    pending.runningChoices = pending.runningChoices.filter((other) => other !== choice);
+    if (bytes && (pending.newestFinished?.choice ?? 0) < choice) pending.newestFinished = { choice, bytes };
+    const newest = pending.newestFinished;
+    if (newest && pending.runningChoices.every((other) => other < newest.choice)) {
+      pending.written = true;
+      finish();
+      await writeFile(filePath, newest.bytes, { mode: 0o600 });
+      return;
+    }
+    if (pending.runningChoices.length > 0) return;
+    finish();
+    if (pending.reservedEmptyFile && (await isEmptyFile(filePath))) await rm(filePath, { force: true });
+  };
+  const bytes = await download().catch(async (error: unknown) => {
+    await settle(null);
+    throw error;
+  });
+  await settle(bytes);
 }
 
 const SAVE_NAME_ATTEMPTS = 1000;

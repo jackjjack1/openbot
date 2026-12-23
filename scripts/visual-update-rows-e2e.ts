@@ -6,8 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { liftsVisualBlock, narrationKey } from "@openbot/contracts/conversation-narration";
 import { AGENT_PROVIDERS, type ConversationMessage } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import { idleAgentBrowser as browser } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/visual-update-rows-e2e");
 const ROOT_VARIABLE = "OPENBOT_VISUAL_UPDATE_ROWS_ROOT";
@@ -149,28 +148,6 @@ process.stdin.on("data", (chunk) => {
 setInterval(() => {}, 1000);
 `;
 await writeFile(fakeOpenCode, FAKE_OPENCODE, { mode: 0o755 });
-
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
 
 interface CaseReport {
   stored: { id: string; itemType: string | null; chart: boolean }[];

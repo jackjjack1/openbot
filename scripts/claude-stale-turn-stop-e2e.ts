@@ -120,6 +120,15 @@ const armStuckQueue = () => {
   stuckQueue.release = Promise.withResolvers<void>();
 };
 
+const turnThreads = new Map<string, string>();
+const droppedTurnEnds = new Set<string>();
+
+const threadIdOf = (notification: AppServerNotification) => {
+  const params = notification.params;
+  const threadId = params && typeof params === "object" && "threadId" in params ? params.threadId : null;
+  return typeof threadId === "string" ? threadId : null;
+};
+
 const turnIdOf = (notification: AppServerNotification) => {
   const params = notification.params;
   const turn = params && typeof params === "object" && "turn" in params ? params.turn : null;
@@ -137,8 +146,13 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     this.#real = new ClaudeAgentClient(cli);
     this.readHistory = this.#real.readHistory;
     this.#real.on("notification", (notification) => {
+      const startedTurn = notification.method === "turn/started" ? turnIdOf(notification) : null;
+      const startedThread = threadIdOf(notification);
+      if (startedTurn && startedThread) turnThreads.set(startedTurn, startedThread);
       if (lostTurnEvents.drop.includes(notification.method)) {
         lostTurnEvents.dropped.push(notification.method);
+        const droppedTurn = notification.method === "turn/completed" ? turnIdOf(notification) : null;
+        if (droppedTurn) droppedTurnEnds.add(droppedTurn);
         return;
       }
       if (lostTurnEvents.hold && notification.method === "turn/completed") {
@@ -174,6 +188,8 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   }
 
   canReleaseProcess = () => this.#real.canReleaseProcess();
+
+  threadOpen = (externalThreadId: string) => this.#real.threadOpen(externalThreadId);
 
   releaseThread(externalThreadId: string) {
     return this.#real.releaseThread(externalThreadId);
@@ -260,6 +276,14 @@ interface StuckTaskCase {
   afterStop: { activeTurnId: string | null; state: string | undefined; stopped: string | undefined };
 }
 
+interface ForgottenThreadTaskCase {
+  turnId: string;
+  threadOpenBeforeStop: boolean;
+  stopError: string | null;
+  closeError: string | null;
+  afterStop: { activeTurnId: string | null; stopped: string | undefined; closed: boolean };
+}
+
 interface OwnProcessCase {
   turnId: string;
   stopError: string | null;
@@ -273,6 +297,7 @@ const report: {
   lateTurnEnd?: StopCase;
   stuckQueue?: StopCase & { turnEndsAfterRelease: number; turnStartsAfterRelease: number };
   stuckTask?: StuckTaskCase;
+  forgottenThreadTask?: ForgottenThreadTaskCase;
   ownProcessGone?: OwnProcessCase;
   passed: boolean;
   error?: string;
@@ -292,6 +317,7 @@ const accounts = new ProviderAccountStore(
   join(root, "provider-accounts"),
 );
 const ownProcesses: ClaudeStandIn[] = [];
+const sharedClients: ClaudeStandIn[] = [];
 const agents = new AgentService({
   store,
   mailbox,
@@ -303,6 +329,7 @@ const agents = new AgentService({
   clientFactory: (_provider, cli, _purpose, accountEnvironment) => {
     const client = new ClaudeStandIn(cli);
     if (accountEnvironment) ownProcesses.push(client);
+    else sharedClients.push(client);
     return client;
   },
 });
@@ -449,6 +476,54 @@ try {
   stuckQueue.release.resolve();
   assert.notEqual(report.stuckTask.afterStop.activeTurnId, taskTurnId, "Stop ends a side task turn whose events wait.");
   assert.equal(report.stuckTask.afterStop.stopped, "interrupted", "The side task turn ends as interrupted.");
+
+  const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+  lostTurnEvents.drop = ["turn/completed"];
+  const forgottenTask = await runCauseEffect(agents.startTask({ agentId: agent.id, text: "Forgotten task." }));
+  const forgottenTaskOf = () => agents.listTasks(agent.id).tasks.find((candidate) => candidate.id === forgottenTask.id);
+  const forgottenTurnId = await waitFor("Claude to end the forgotten task turn", () => {
+    const turnId = forgottenTaskOf()?.activeTurnId;
+    return turnId && droppedTurnEnds.has(turnId) ? turnId : null;
+  });
+  lostTurnEvents.drop = [];
+  lostTurnEvents.dropped.splice(0);
+  const forgottenThread = turnThreads.get(forgottenTurnId);
+  assert.ok(forgottenThread, "Claude started the task turn in a known thread.");
+  const forgottenClient = sharedClients.find((client) => client.threadOpen(forgottenThread));
+  assert.ok(forgottenClient, "A shared Claude client runs the task thread.");
+  await runCauseEffect(forgottenClient.releaseThread(forgottenThread));
+  const threadOpenBeforeStop = forgottenClient.threadOpen(forgottenThread);
+  const forgottenStopError = await runCauseEffect(
+    agents.stopTask({ agentId: agent.id, taskId: forgottenTask.id }),
+  ).then(() => null, errorText);
+  await waitFor(
+    "the forgotten task turn to end",
+    () => forgottenTaskOf()?.activeTurnId !== forgottenTurnId,
+    10_000,
+  ).catch(() => false);
+  const forgottenActiveTurnId = forgottenTaskOf()?.activeTurnId ?? null;
+  const forgottenStopped = mailbox.getDelivery(forgottenTurnId)?.delivery.status;
+  const closeError = await runCauseEffect(agents.closeTask({ agentId: agent.id, taskId: forgottenTask.id })).then(
+    () => null,
+    errorText,
+  );
+  report.forgottenThreadTask = {
+    turnId: forgottenTurnId,
+    threadOpenBeforeStop,
+    stopError: forgottenStopError,
+    closeError,
+    afterStop: {
+      activeTurnId: forgottenActiveTurnId,
+      stopped: forgottenStopped,
+      closed: (forgottenTaskOf()?.closedAt ?? null) !== null,
+    },
+  };
+  assert.equal(threadOpenBeforeStop, false, "Claude no longer knows the task thread.");
+  assert.equal(forgottenStopError, null, "Stop works on a task whose Claude thread is gone.");
+  assert.notEqual(forgottenActiveTurnId, forgottenTurnId, "Stop ends the task turn.");
+  assert.equal(forgottenStopped, "interrupted", "The task turn ends as interrupted.");
+  assert.equal(closeError, null, "The task closes after Stop.");
+  assert.equal(report.forgottenThreadTask.afterStop.closed, true, "The task is closed.");
 
   const account = await runCauseEffect(accounts.create("claude"));
   assert.ok(account, "The own-process agent has a Claude account.");

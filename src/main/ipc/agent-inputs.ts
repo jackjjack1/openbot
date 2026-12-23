@@ -255,6 +255,10 @@ export function parseSidebarLayoutAction(value: unknown): SidebarLayoutAction {
 
 export function parseCreateAgent(value: unknown): CreateAgentInput {
   if (!isObject(value)) throw new Error("Invalid agent creation request.");
+  if (value.setupGuide !== undefined && (value.setupGuide !== true || value.name !== "OpenBot")) {
+    throw new Error("Invalid setup agent.");
+  }
+  if (value.quietStart !== undefined && value.quietStart !== true) throw new Error("Invalid quiet start.");
   const avatarHue = value.avatarHue;
   if (!isAvatarSeed(value.avatarSeed)) throw new Error("Invalid avatar seed.");
   if (avatarHue !== null && !isAvatarHue(avatarHue)) throw new Error("Invalid avatar hue.");
@@ -262,9 +266,13 @@ export function parseCreateAgent(value: unknown): CreateAgentInput {
   if (avatarColor !== undefined && avatarColor !== null && !isAvatarColor(avatarColor)) {
     throw new Error("Invalid avatar color.");
   }
+  if (!isString(value.description)) throw new Error("Invalid description.");
+  if (value.description.length > INPUT_LIMITS.agentDescription) throw new Error("description is too long.");
   const result: CreateAgentInput = {
+    ...(value.setupGuide ? { setupGuide: true } : {}),
+    ...(value.quietStart ? { quietStart: true } : {}),
     name: requireString(value.name, "name", INPUT_LIMITS.agentName),
-    description: requireString(value.description, "description", INPUT_LIMITS.agentDescription),
+    description: value.description,
     avatarSeed: value.avatarSeed,
     avatarHue,
     ...(avatarColor === undefined ? {} : { avatarColor }),
@@ -1050,6 +1058,7 @@ export function parseOpenAttachment(value: unknown): OpenAttachmentInput {
     attachmentId: requireString(value.attachmentId, "attachmentId"),
     action: value.action,
     ...(isNumber(value.size) ? { size: value.size } : {}),
+    ...(isString(value.name) ? { name: value.name.slice(0, INPUT_LIMITS.attachmentName) } : {}),
   };
 }
 

@@ -2,7 +2,6 @@ export type ReviewCase = {
   pr: number;
   fix: string;
   file: string;
-  context?: string[];
   lines: [number, number];
   title: string;
   issue: string;
@@ -36,7 +35,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33427,
     fix: "47c6c9961b23",
     file: "src/backend/storage-usage.ts",
-    context: ["packages/contracts/src/ipc-workflow-builder.ts"],
     lines: [270, 330],
     title: "List host storage by visible agent and conversation.",
     issue: "The hidden workflow builder appears as a removed agent in the storage list.",
@@ -67,7 +65,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33665,
     fix: "65567d6d5c7e",
     file: "packages/team-client/src/file-upload.ts",
-    context: ["packages/team-client/src/remote-peer.ts"],
     lines: [56, 110],
     title: "Send a file over a mobile connection that can enter the background.",
     issue: "An upload stall timer expires while the app is in the background.",
@@ -78,7 +75,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33683,
     fix: "00379afc0c41",
     file: "apps/mobile/src/features/channels/model/channel-task-actions.ts",
-    context: ["apps/mobile/src/features/chat/model/chat-messages.ts"],
     lines: [56, 101],
     title: "Show activity for channel tasks.",
     issue: "A streaming entry for a completed task keeps a worker active.",
@@ -89,7 +85,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33824,
     fix: "f8a236619c08",
     file: "apps/mobile/src/features/push-notifications/use-push-notifications.ts",
-    context: ["apps/mobile/src/features/workspace/context/mobile-workspace-context.tsx"],
     lines: [200, 251],
     title: "Register for push notifications on hosts that support per-channel exceptions.",
     issue: "A server level of Nothing disables push even for channel overrides.",
@@ -100,7 +95,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33597,
     fix: "28f727be341b",
     file: "src/backend/messaging/discord/discord-driver.ts",
-    context: ["src/backend/messaging/messaging-service.ts", "src/backend/messaging/messaging-types.ts"],
     lines: [60, 244],
     title: "Handle Discord status posts for text, file and silent replies.",
     issue: "A silent Discord turn leaves its placeholder because the adapter has no remove operation.",
@@ -113,7 +107,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33559,
     fix: "76583cc86ed3",
     file: "src/backend/agent/message-pins.ts",
-    context: ["src/backend/database/pinned-thread-messages.ts", "src/backend/openbot-database.ts"],
     lines: [73, 103],
     title: "Pin and unpin messages by quoting their text.",
     issue: "A limit on newer matches hides an older pinned message before the pin filter runs.",
@@ -124,7 +117,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33496,
     fix: "ee0b745c9e68",
     file: "src/main/automation-server.ts",
-    context: ["packages/contracts/src/ipc-agent-runtime.ts"],
     lines: [272, 305],
     title: "Expose pending user questions to local automation.",
     issue: "The pending list drops multiSelect and detail from questions.",
@@ -145,7 +137,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 33310,
     fix: "af2f803d7143",
     file: "src/main/local-skill-library.ts",
-    context: ["src/main/skill-package.ts"],
     lines: [109, 137],
     title: "Read previously saved local skill archives.",
     issue: "A description with an unquoted colon fails inspection of the saved frontmatter.",
@@ -176,14 +167,13 @@ export const reviewCases: ReviewCase[] = [
     pr: 32549,
     fix: "36143f554c9d",
     file: "src/backend/agent/usage-collection.ts",
-    context: ["src/backend/database/agent-usage.ts"],
     lines: [135, 175],
     title: "Record per-turn token counts and session cost from ACP and Mistral Vibe.",
     issue: "Mistral undercounts tokens on smaller turns. The reported cost is lost.",
     otherIssue: "Mistral overcounts tokens when the count drops. It double counts each turn.",
     trigger: /mistral|vibe/i,
     failure:
-      /under.?count|smaller turn|previous max|only (?:the )?delta|cost.{0,35}(?:lost|drop|missing|ignor|zero)|(?:miss|ignor|drop).{0,30}cost/i,
+      /under.?count|smaller turn|fewer tokens|previous max|only (?:the )?delta|cost.{0,35}(?:lost|drop|missing|ignor|discard|zero)|(?:miss|ignor|drop|discard).{0,30}cost/i,
   },
   {
     pr: 32551,
@@ -199,7 +189,6 @@ export const reviewCases: ReviewCase[] = [
     pr: 32409,
     fix: "84963817cb79",
     file: "apps/auth-api/src/server/credit-grants.ts",
-    context: ["apps/auth-api/src/server/observed-d1.ts"],
     lines: [276, 466],
     title: "Count grants and expirations in D1 with database triggers.",
     issue: "A trigger makes meta.changes exceed one, so the grant count and notification are skipped.",

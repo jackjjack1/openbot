@@ -16,7 +16,7 @@ import {
 } from "./email-delivery";
 import type { LicenseEmailInput } from "./email-templates";
 import { hostD1Mode, hostD1Rows, hostD1WriteTruth } from "./host-d1";
-import { createHostedPoolAlert } from "./hosted-pool-alert";
+import { BACKEND_TEAM_ROLE_ID, createHostedPoolAlert } from "./hosted-pool-alert";
 import {
   type HostedServerBindings,
   HostedServerService,
@@ -29,8 +29,6 @@ import { sessionTruth } from "./session-truth";
 import type { SmtpFailure } from "./smtp-email-delivery";
 import type { WorkerBindings } from "./types";
 import { ViesClient } from "./vies-client";
-
-const CUSTOM_SERVER_OPERATOR_ROLE_ID = "885535120361140275";
 
 export type HostedBillingBindings = HostedServerBindings &
   EmailDeliveryBindings &
@@ -138,7 +136,7 @@ export function createHostedBilling(
                 const needsSetup =
                   purchase.product === "server" && purchase.custom && purchase.event === "started" && !purchase.trial;
                 options.schedule(
-                  operatorAlert(purchaseAlertText(purchase), needsSetup ? CUSTOM_SERVER_OPERATOR_ROLE_ID : undefined),
+                  operatorAlert(purchaseAlertText(purchase), needsSetup ? BACKEND_TEAM_ROLE_ID : undefined),
                 );
               },
               onCreditPurchase: (purchase) => options.schedule(operatorAlert(creditPurchaseAlertText(purchase))),

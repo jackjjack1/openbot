@@ -95,11 +95,18 @@ export type BillingSnapshotFetch = (input: string, init: RequestInit) => Promise
 interface BillingSnapshotMetrics {
   mrr: number;
   arr: number;
+  renewingMrr: number;
+  cancelScheduledMrr: number;
   overdueMrr: number;
+  trialMrr: number;
   payingAccounts: number;
   paidServers: number;
   cancellationsScheduled: number;
   licenseMrr: number;
+  licenseRenewingMrr: number;
+  licenseCancelScheduledMrr: number;
+  licenseOverdueMrr: number;
+  licenseTrialMrr: number;
   licenseAccounts: number;
   licensedUsers: number;
 }
@@ -131,8 +138,12 @@ type CountedSample = Pick<
   "quantity" | "status" | "amountMinor" | "currency" | "interval" | "cancelAtPeriodEnd"
 >;
 
+type TrialSample = Pick<SubscriptionSample, "quantity" | "amountMinor" | "currency" | "interval" | "cancelAtPeriodEnd">;
+
+type SubscriptionRead = { kind: "counted"; sample: CountedSample } | { kind: "trial"; sample: TrialSample };
+
 type RowState =
-  | { kind: "counted"; sample: CountedSample }
+  | SubscriptionRead
   | { kind: "not_counted" }
   | { kind: "skipped"; code: PermanentRowError }
   | { kind: "retry"; attempts: number };
@@ -227,6 +238,7 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
   }
 
   const samples: SubscriptionSample[] = [];
+  const trials: { product: StoredSubscription["product"]; sample: TrialSample }[] = [];
   const skipped: BillingSnapshotError[] = [];
   for (const row of rows) {
     const state = stateOf(row);
@@ -238,6 +250,7 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
         serverId: row.server_id,
         product: row.product,
       });
+    else if (state?.kind === "trial") trials.push({ product: row.product, sample: state.sample });
     else if (state?.kind === "skipped") skipped.push(snapshotError(state.code));
     else if (state?.kind === "retry") skipped.push(snapshotError("stripe"));
   }
@@ -248,11 +261,18 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
   let metrics: BillingSnapshotMetrics = {
     mrr: 0,
     arr: 0,
+    renewingMrr: 0,
+    cancelScheduledMrr: 0,
     overdueMrr: 0,
+    trialMrr: 0,
     payingAccounts: 0,
     paidServers: 0,
     cancellationsScheduled: 0,
     licenseMrr: 0,
+    licenseRenewingMrr: 0,
+    licenseCancelScheduledMrr: 0,
+    licenseOverdueMrr: 0,
+    licenseTrialMrr: 0,
     licenseAccounts: 0,
     licensedUsers: 0,
   };
@@ -260,24 +280,28 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
   const servers = new Set<string>();
   const licenseUsers = new Set<string>();
   for (const sample of samples) {
-    const converted = yield* billingUsd
-      .convert(sample.amountMinor, sample.currency, timestamp)
-      .pipe(Effect.mapError(() => snapshotError("currency")));
-    if (!Number.isSafeInteger(converted.amountUsd) || converted.amountUsd < 0)
-      return yield* new BillingSnapshotError({ code: "currency" });
+    const monthly = yield* monthlyUsd(billingUsd, sample, timestamp);
+    const renewal = renewalStatus(sample);
     try {
-      const monthly = sample.interval === "year" ? divideMonthly(converted.amountUsd) : converted.amountUsd;
       metrics =
         sample.product === "license"
           ? {
               ...metrics,
               licenseMrr: addSafe(metrics.licenseMrr, monthly),
+              licenseRenewingMrr: addSafe(metrics.licenseRenewingMrr, renewal === "renewing" ? monthly : 0),
+              licenseCancelScheduledMrr: addSafe(
+                metrics.licenseCancelScheduledMrr,
+                renewal === "cancel_scheduled" ? monthly : 0,
+              ),
+              licenseOverdueMrr: addSafe(metrics.licenseOverdueMrr, renewal === "overdue" ? monthly : 0),
               licensedUsers: addSafe(metrics.licensedUsers, sample.quantity),
             }
           : {
               ...metrics,
               mrr: addSafe(metrics.mrr, monthly),
-              overdueMrr: addSafe(metrics.overdueMrr, sample.status === "past_due" ? monthly : 0),
+              renewingMrr: addSafe(metrics.renewingMrr, renewal === "renewing" ? monthly : 0),
+              cancelScheduledMrr: addSafe(metrics.cancelScheduledMrr, renewal === "cancel_scheduled" ? monthly : 0),
+              overdueMrr: addSafe(metrics.overdueMrr, renewal === "overdue" ? monthly : 0),
               cancellationsScheduled: addSafe(metrics.cancellationsScheduled, sample.cancelAtPeriodEnd ? 1 : 0),
             };
     } catch (error) {
@@ -287,6 +311,18 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
       if (sample.product === "license") licenseUsers.add(sample.userId);
       else users.add(sample.userId);
       if (sample.serverId) servers.add(sample.serverId);
+    }
+  }
+  for (const { product, sample } of trials) {
+    if (sample.cancelAtPeriodEnd) continue;
+    const monthly = yield* monthlyUsd(billingUsd, sample, timestamp);
+    try {
+      metrics =
+        product === "license"
+          ? { ...metrics, licenseTrialMrr: addSafe(metrics.licenseTrialMrr, monthly) }
+          : { ...metrics, trialMrr: addSafe(metrics.trialMrr, monthly) };
+    } catch (error) {
+      return yield* error instanceof BillingSnapshotError ? error : snapshotError("invalid_subscription");
     }
   }
   let totalMrr = 0;
@@ -327,11 +363,18 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
         currency: "usd",
         mrr: metrics.mrr,
         arr: metrics.arr,
+        renewing_mrr: metrics.renewingMrr,
+        cancel_scheduled_mrr: metrics.cancelScheduledMrr,
         overdue_mrr: metrics.overdueMrr,
+        trial_mrr: metrics.trialMrr,
         paying_accounts: metrics.payingAccounts,
         paid_servers: metrics.paidServers,
         cancellations_scheduled: metrics.cancellationsScheduled,
         license_mrr: metrics.licenseMrr,
+        license_renewing_mrr: metrics.licenseRenewingMrr,
+        license_cancel_scheduled_mrr: metrics.licenseCancelScheduledMrr,
+        license_overdue_mrr: metrics.licenseOverdueMrr,
+        license_trial_mrr: metrics.licenseTrialMrr,
         license_accounts: metrics.licenseAccounts,
         licensed_users: metrics.licensedUsers,
         total_mrr: totalMrr,
@@ -355,6 +398,27 @@ export const captureBillingSnapshot = Effect.fn("captureBillingSnapshot")(functi
   );
 });
 
+function monthlyUsd(
+  billingUsd: BillingUsd,
+  sample: Pick<SubscriptionSample, "amountMinor" | "currency" | "interval">,
+  timestamp: number,
+): Effect.Effect<number, BillingSnapshotError> {
+  return Effect.gen(function* () {
+    const converted = yield* billingUsd
+      .convert(sample.amountMinor, sample.currency, timestamp)
+      .pipe(Effect.mapError(() => snapshotError("currency")));
+    if (!Number.isSafeInteger(converted.amountUsd) || converted.amountUsd < 0) return yield* snapshotError("currency");
+    return sample.interval === "year" ? Math.round(converted.amountUsd / 12) : converted.amountUsd;
+  });
+}
+
+function renewalStatus(
+  sample: Pick<SubscriptionSample, "status" | "cancelAtPeriodEnd">,
+): "renewing" | "cancel_scheduled" | "overdue" {
+  if (sample.status === "past_due") return "overdue";
+  return sample.cancelAtPeriodEnd ? "cancel_scheduled" : "renewing";
+}
+
 function readRowState(
   row: StoredSubscription,
   attempts: number,
@@ -363,7 +427,7 @@ function readRowState(
   timestamp: number,
 ): Effect.Effect<RowState> {
   return subscriptionSample(row, secretKey, fetcher, timestamp).pipe(
-    Effect.map((sample): RowState => (sample ? { kind: "counted", sample } : { kind: "not_counted" })),
+    Effect.map((read): RowState => read ?? { kind: "not_counted" }),
     Effect.catch((error) =>
       Effect.sync((): RowState => {
         const permanent = permanentRowError(error.code);
@@ -393,15 +457,22 @@ function progressKey(product: StoredSubscription["product"], subscriptionId: str
 }
 
 function progressState(entry: StoredProgressRow): RowState | undefined {
-  if (entry.outcome === "not_counted") return { kind: "not_counted" };
+  if (entry.outcome === "not_counted") {
+    const trial = storedAmounts(entry);
+    return trial ? { kind: "trial", sample: trial } : { kind: "not_counted" };
+  }
   if (entry.outcome === "retry") return { kind: "retry", attempts: entry.attempts };
   if (entry.outcome === "skipped") {
     const code = entry.error_code === null ? null : PERMANENT_ROW_ERRORS.find((value) => value === entry.error_code);
     return code ? { kind: "skipped", code } : undefined;
   }
+  if (entry.outcome !== "counted" || (entry.status !== "active" && entry.status !== "past_due")) return undefined;
+  const amounts = storedAmounts(entry);
+  return amounts ? { kind: "counted", sample: { ...amounts, status: entry.status } } : undefined;
+}
+
+function storedAmounts(entry: StoredProgressRow): TrialSample | null {
   if (
-    entry.outcome !== "counted" ||
-    (entry.status !== "active" && entry.status !== "past_due") ||
     (entry.interval !== "month" && entry.interval !== "year") ||
     entry.currency === null ||
     !isBillingUsdCurrency(entry.currency) ||
@@ -409,17 +480,13 @@ function progressState(entry: StoredProgressRow): RowState | undefined {
     entry.quantity === null ||
     entry.cancel_at_period_end === null
   )
-    return undefined;
+    return null;
   return {
-    kind: "counted",
-    sample: {
-      status: entry.status,
-      interval: entry.interval,
-      currency: entry.currency,
-      amountMinor: entry.amount_minor,
-      quantity: entry.quantity,
-      cancelAtPeriodEnd: entry.cancel_at_period_end === 1,
-    },
+    interval: entry.interval,
+    currency: entry.currency,
+    amountMinor: entry.amount_minor,
+    quantity: entry.quantity,
+    cancelAtPeriodEnd: entry.cancel_at_period_end === 1,
   };
 }
 
@@ -469,15 +536,15 @@ function saveSnapshotProgress(
     try: () =>
       database.batch(
         writes.map(({ row, state }) => {
-          const sample = state.kind === "counted" ? state.sample : null;
+          const sample = state.kind === "counted" || state.kind === "trial" ? state.sample : null;
           return statement.bind(
             day,
             row.product,
             row.stripe_subscription_id,
-            state.kind,
+            state.kind === "trial" ? "not_counted" : state.kind,
             state.kind === "skipped" ? state.code : state.kind === "retry" ? "stripe" : null,
             state.kind === "retry" ? state.attempts : 0,
-            sample?.status ?? null,
+            state.kind === "counted" ? state.sample.status : null,
             sample?.amountMinor ?? null,
             sample?.currency ?? null,
             sample?.interval ?? null,
@@ -511,11 +578,12 @@ function subscriptionSample(
   secretKey: string,
   fetcher: BillingSnapshotFetch,
   timestamp: number,
-): Effect.Effect<SubscriptionSample | null, BillingSnapshotError> {
+): Effect.Effect<SubscriptionRead | null, BillingSnapshotError> {
   return Effect.gen(function* () {
     const subscription = yield* readStripeSubscription(row.stripe_subscription_id, secretKey, fetcher);
-    if (subscription.status !== "active" && subscription.status !== "past_due") {
-      if (!KNOWN_STRIPE_SUBSCRIPTION_STATUSES.has(subscription.status))
+    const status = subscription.status;
+    if (status !== "active" && status !== "past_due" && status !== "trialing") {
+      if (!KNOWN_STRIPE_SUBSCRIPTION_STATUSES.has(status))
         return yield* new BillingSnapshotError({ code: "invalid_subscription" });
       return null;
     }
@@ -529,18 +597,14 @@ function subscriptionSample(
         productItems(subscription.items, row.product).reduce((total, item) => addSafe(total, item.quantity), 0),
       catch: () => snapshotError("invalid_subscription"),
     });
-    return {
-      id: subscription.id,
-      userId: row.user_id,
-      serverId: row.server_id,
-      product: row.product,
+    const sample: TrialSample = {
       quantity,
-      status: subscription.status,
       amountMinor: amount.amountMinor,
       currency: subscription.currency,
       interval: subscription.interval,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd || subscription.cancelAt !== null,
     };
+    return status === "trialing" ? { kind: "trial", sample } : { kind: "counted", sample: { ...sample, status } };
   });
 }
 
@@ -772,12 +836,6 @@ function addSafe(left: number, right: number): number {
 
 function multiplySafe(left: number, right: number): number {
   const value = left * right;
-  if (!Number.isSafeInteger(value) || value < 0) throw new BillingSnapshotError({ code: "invalid_subscription" });
-  return value;
-}
-
-function divideMonthly(amount: number): number {
-  const value = Math.round(amount / 12);
   if (!Number.isSafeInteger(value) || value < 0) throw new BillingSnapshotError({ code: "invalid_subscription" });
   return value;
 }

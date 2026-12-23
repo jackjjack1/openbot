@@ -221,11 +221,13 @@ export function createPendingSendStore() {
     publish(key);
   }
 
-  function unsentTexts(): Record<string, string[]> {
+  function unsentDrafts(): Record<string, Pick<ComposerDraft, "text" | "attachments">[]> {
     return Object.fromEntries(
       Object.entries(sends).flatMap(([key, queue]) => {
-        const texts = queue.filter(pendingSendHoldsQueue).map((send) => send.draft.text);
-        return texts.length ? [[key, texts]] : [];
+        const unsent = queue
+          .filter(pendingSendHoldsQueue)
+          .map((send) => ({ text: send.draft.text, attachments: send.draft.attachments }));
+        return unsent.length ? [[key, unsent]] : [];
       }),
     );
   }
@@ -233,7 +235,7 @@ export function createPendingSendStore() {
   return {
     list: (target: ConversationTarget | undefined): readonly PendingSend[] =>
       target ? (sends[composerDraftKey(target)] ?? []) : [],
-    unsentTexts,
+    unsentDrafts,
     add,
     retry,
     confirm,

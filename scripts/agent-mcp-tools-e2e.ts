@@ -21,12 +21,14 @@ import {
   handleMcpServerTool,
   type MarketplaceAppServer,
   type McpServerToolName,
+  type McpToolCaller,
   marketplaceAppStatus,
   mcpFallbackRunsServer,
   mcpServersFromGateway,
   mcpToolCallResponse,
 } from "../src/backend/agent/mcp-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
 import { CATALOG_PIN_MOVES, McpServerStore } from "../src/backend/mcp-server-store";
 import { startStdioMcpRelay } from "../src/backend/mcp-stdio-relay";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -150,6 +152,50 @@ async function mcpServer(mode: Mode): Promise<{ url: string; close: () => Promis
   };
 }
 
+async function accountServer(): Promise<{ url: string; close: () => Promise<void> }> {
+  const token = "account-token";
+  const server: Server = createServer((request, response) => {
+    void (async () => {
+      const origin = `http://${request.headers.host}`;
+      const path = new URL(request.url ?? "/", origin).pathname;
+      if (path.startsWith("/.well-known/oauth-protected-resource"))
+        return json(response, 200, { resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (path.startsWith("/.well-known/oauth-authorization-server"))
+        return json(response, 200, {
+          issuer: origin,
+          authorization_endpoint: `${origin}/authorize`,
+          token_endpoint: `${origin}/token`,
+          registration_endpoint: `${origin}/register`,
+          response_types_supported: ["code"],
+          code_challenge_methods_supported: ["S256"],
+          token_endpoint_auth_methods_supported: ["none"],
+        });
+      const text = await body(request);
+      if (path === "/register") return json(response, 201, { ...JSON.parse(text), client_id: "e2e-client" });
+      if (path === "/token")
+        return json(response, 200, { access_token: token, token_type: "Bearer", expires_in: 3600, refresh_token: "r" });
+      if (path !== "/mcp" || request.method !== "POST") return void response.writeHead(405).end();
+      const message: { id?: number; method: string } = JSON.parse(text);
+      if (message.id === undefined) return void response.writeHead(202).end();
+      const reply = (result: unknown) => json(response, 200, { jsonrpc: "2.0", id: message.id, result });
+      if (message.method === "initialize")
+        return reply({
+          protocolVersion: "2025-06-18",
+          capabilities: { tools: {} },
+          serverInfo: { name: "accounts", version: "1.0.0" },
+        });
+      return reply({ tools: [{ name: "get_my_account", inputSchema: { type: "object" } }] });
+    })();
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object");
+  return {
+    url: `http://127.0.0.1:${address.port}/mcp`,
+    close: () => new Promise((done) => server.close(() => done())),
+  };
+}
+
 async function closedUrl(): Promise<string> {
   const server = await mcpServer("open");
   await server.close();
@@ -161,6 +207,7 @@ interface ToolAnswer {
   error?: string;
   toolCount?: number;
   tools?: string[];
+  server?: { signedIn?: boolean };
   servers?: Array<{ name: string; headerNames?: string[]; builtIn?: boolean; forYou?: boolean }>;
   enabled?: boolean;
   removed?: boolean;
@@ -223,7 +270,14 @@ try {
   });
   const tools = mcpServersFromGateway(gateway);
 
-  const call = async (name: string, tool: McpServerToolName, args: unknown, approved = true, using = tools) => {
+  const call = async (
+    name: string,
+    tool: McpServerToolName,
+    args: unknown,
+    approved = true,
+    using = tools,
+    inAgentTask = false,
+  ) => {
     const approvals: string[] = [];
     const signInCards: string[] = [];
     const added: string[] = [];
@@ -232,6 +286,7 @@ try {
       handleMcpServerTool(using, {
         tool,
         agentId: "agent-a",
+        threadId: "chat-a",
         arguments: args,
         approve: (reason) =>
           Effect.sync(() => {
@@ -243,6 +298,7 @@ try {
           Effect.sync(() => {
             signInCards.push(config.id);
           }),
+        inAgentTask,
         added: (config) =>
           Effect.sync(() => {
             added.push(config.id);
@@ -269,10 +325,10 @@ try {
     calls.push(entry);
     return entry;
   };
-  const appStatus = async (name: string, appId: string, app: MarketplaceAppServer) => {
+  const appStatus = async (name: string, appId: string, app: MarketplaceAppServer, using = tools) => {
     const signInCards: string[] = [];
     const response = await runCauseEffect(
-      marketplaceAppStatus(tools, app, (config) =>
+      marketplaceAppStatus(using, app, { agentId: "agent-a", threadId: "chat-a" }, (config) =>
         Effect.sync(() => {
           signInCards.push(config.id);
         }),
@@ -328,6 +384,19 @@ try {
   assert.equal(signIn.result.status, "needs_sign_in");
   assert.deepEqual(signIn.signInCards, [row("calendar")?.id]);
   assert.deepEqual(signIn.added, [row("calendar")?.id], "a new server names the person who added it");
+
+  const taskSignIn = await call(
+    "a task that the agent started asks for the Sign in card and names the main chat",
+    "test_mcp_server",
+    { name: "calendar" },
+    true,
+    tools,
+    true,
+  );
+  assert.equal(taskSignIn.result.status, "ask_requester");
+  assert.deepEqual(taskSignIn.signInCards, [row("calendar")?.id]);
+  assert.match(taskSignIn.result.next ?? "", /OpenBot put the Sign in card in your main chat/u);
+  assert.doesNotMatch(taskSignIn.result.next ?? "", /A Sign in card is in this conversation/u);
 
   const key = await call("add a server that needs a key", "save_mcp_server", { name: "crm", url: servers.key.url });
   assert.equal(key.result.status, "needs_key");
@@ -501,6 +570,157 @@ try {
   assert.equal(ready.result.status, "ready");
   assert.deepEqual(ready.result.tools, ["search", "read_page", "create_page"]);
   assert.equal(ready.result.setupSteps, undefined);
+  assert.doesNotMatch(ready.result.next ?? "", /Sign in again/);
+
+  const signedInApp = await appStatus(
+    "an installed app that answers while signed in",
+    "quo",
+    { config: readyApp, setupSteps },
+    { ...tools, signIns: () => [{ mcpServerId: readyApp.id, signedIn: true }] },
+  );
+  assert.equal(signedInApp.result.status, "ready");
+  assert.equal(signedInApp.result.server?.signedIn, true);
+  assert.match(signedInApp.result.next ?? "", /^The app answers\./);
+  assert.match(signedInApp.result.next ?? "", /Marketplace, Apps/);
+  assert.match(signedInApp.result.next ?? "", /Sign in again/);
+  assert.match(signedInApp.result.next ?? "", /When the page shows Add account/);
+  assert.match(
+    signedInApp.result.next ?? "",
+    /do not tell the user to remove it\. The new account does not copy who can use the app/,
+  );
+  assert.match(signedInApp.result.next ?? "", /first Everyone, then each role.*never a higher level first/);
+  assert.match(signedInApp.result.next ?? "", /or OpenBot refuses the change, a server owner or admin/);
+  assert.doesNotMatch(signedInApp.result.next ?? "", /while you worked/u);
+
+  const signedInWhileWorking = {
+    ...tools,
+    signIns: () => [{ mcpServerId: readyApp.id, signedIn: true }],
+    signInAwaitsReload: (mcpServerId: string, { agentId, threadId }: McpToolCaller) =>
+      mcpServerId === readyApp.id && agentId === "agent-a" && threadId === "chat-a",
+  };
+  const nextTurn =
+    /signed in to wiki while you worked.*does not need this sign-in, or the tools of the server work, go on.*When a tool still asks.*send the request again.*Do not ask the user to sign in or connect again.*Do not save, remove or add the server again/u;
+  const testedAfterSignIn = await call(
+    "a sign-in while the agent works reaches its tools next turn",
+    "test_mcp_server",
+    { name: "wiki" },
+    true,
+    signedInWhileWorking,
+  );
+  assert.equal(testedAfterSignIn.result.status, "ready");
+  assert.match(testedAfterSignIn.result.next ?? "", nextTurn);
+  const listedAfterSignIn = await call(
+    "list names a sign-in that reaches the agent next turn",
+    "list_mcp_servers",
+    {},
+    true,
+    signedInWhileWorking,
+  );
+  assert.match(listedAfterSignIn.result.next ?? "", nextTurn);
+  const appAfterSignIn = await appStatus(
+    "an app signed in while the agent works",
+    "linear",
+    { config: readyApp, setupSteps },
+    signedInWhileWorking,
+  );
+  assert.match(appAfterSignIn.result.next ?? "", nextTurn);
+  const behindBackgroundWork = { ...signedInWhileWorking, reloadWaitsForBackground: () => Effect.succeed(true) };
+  const testedInBackground = await call(
+    "a sign-in that waits for background work",
+    "test_mcp_server",
+    { name: "wiki" },
+    true,
+    behindBackgroundWork,
+  );
+  assert.match(
+    testedInBackground.result.next ?? "",
+    /after your background work in this chat ends.*send the request again after it ends/u,
+  );
+  assert.doesNotMatch(testedInBackground.result.next ?? "", /from your next turn/u);
+  const notForAgent = { ...signedInWhileWorking, allowsAgent: () => false };
+  const listedWithoutAccess = await call(
+    "a sign-in to a server that the agent cannot use",
+    "list_mcp_servers",
+    {},
+    true,
+    notForAgent,
+  );
+  assert.equal(listedWithoutAccess.result.next, undefined);
+  const otherAgent = { ...signedInWhileWorking, signInAwaitsReload: () => false };
+  const testedLater = await call(
+    "a sign-in the agent already has",
+    "test_mcp_server",
+    { name: "wiki" },
+    true,
+    otherAgent,
+  );
+  assert.equal(testedLater.result.next, undefined);
+  const listedLater = await call("list after the agent has the sign-in", "list_mcp_servers", {}, true, otherAgent);
+  assert.equal(listedLater.result.next, undefined);
+
+  const accounts = await accountServer();
+  const records = new Map<string, McpOAuthRecord>();
+  const openedPage = Promise.withResolvers<URL>();
+  const oauth = new McpOAuth({
+    storage: {
+      read: (resource) => records.get(resource) ?? null,
+      write: (resource, record) => Effect.sync(() => void records.set(resource, record)),
+      clear: (resource) => Effect.sync(() => void records.delete(resource)),
+    },
+    openExternal: async (address) => openedPage.resolve(new URL(address)),
+    redirectUrl: "http://127.0.0.1:28417/mcp-auth",
+    signInTimeoutMs: 20_000,
+  });
+  const pendingChats = new Map<string, number>();
+  const accountGateway = new McpGateway({
+    servers: store,
+    credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
+    computerUseMcpServer: () => null,
+    logger: createOpenBotLogger("agent-service", () => undefined),
+    hooks: {
+      emitError: () => undefined,
+      refreshAllAgentRuntimes: () =>
+        Effect.sync(() => {
+          if (!pendingChats.has("chat-a")) pendingChats.set("chat-a", performance.now());
+        }),
+    },
+  });
+  try {
+    const accountApp = store.save({ ...calendar, id: "", name: "accounts", url: accounts.url });
+    const accountTools = mcpServersFromGateway(accountGateway, undefined, undefined, undefined, {
+      pendingSince: (_agentId, threadId) => pendingChats.get(threadId) ?? null,
+      waitsForBackground: () => Effect.succeed(false),
+    });
+    const pasted = runCauseEffect(accountGateway.signIn({ config: accountApp }));
+    const signInPage = await openedPage.promise;
+    const returned = new URL(signInPage.searchParams.get("redirect_uri") ?? "");
+    returned.searchParams.set("code", "e2e-code");
+    returned.searchParams.set("state", signInPage.searchParams.get("state") ?? "");
+    const testedWithAddress = await call(
+      "a sign-in that the agent finishes with a pasted address",
+      "test_mcp_server",
+      { name: "accounts", signInAddress: returned.href },
+      true,
+      accountTools,
+    );
+    assert.equal((await pasted).error, null);
+    assert.equal(testedWithAddress.result.status, "ready");
+    assert.match(testedWithAddress.result.next ?? "", /signed in to accounts while you worked/u);
+
+    const listAccounts = (name: string) => call(name, "list_mcp_servers", {}, true, accountTools);
+    const listedWhilePending = await listAccounts("a real sign-in while the chat waits for its reload");
+    assert.match(listedWhilePending.result.next ?? "", /signed in to accounts while you worked/u);
+    pendingChats.clear();
+    const listedAfterReload = await listAccounts("the chat reloaded after the real sign-in");
+    assert.equal(listedAfterReload.result.next, undefined);
+    pendingChats.set("chat-a", performance.now());
+    const listedOnLaterReload = await listAccounts("a later reload after an old sign-in");
+    assert.equal(listedOnLaterReload.result.next, undefined);
+  } finally {
+    await runCauseEffect(accountGateway.close());
+    await runCauseEffect(oauth.close());
+    await accounts.close();
+  }
 
   const unknown = await call("an unknown name", "test_mcp_server", { name: "nothing" });
   assert.equal(unknown.success, false);

@@ -1,5 +1,7 @@
 import type {
   VaultCardBrand,
+  VaultCardLimit,
+  VaultCardPayment,
   VaultImportResult,
   VaultItemSummary,
   VaultState,
@@ -23,6 +25,7 @@ const BRANDS: readonly VaultCardBrand[] = ["visa", "mastercard", "amex", "discov
 const SECRET_KEYS = ["password", "number", "securityCode", "key", "twoStepKey"] as const;
 const decodeFillSites = guardedListDecoder(isString, "fillSites");
 const decodeAgents = guardedListDecoder(isString, "agents");
+const decodeFrames = guardedListDecoder(isString, "frames");
 
 function contactFields(item: DynamicRecord) {
   return {
@@ -48,6 +51,28 @@ function addedBy(item: DynamicRecord): { addedBy?: string } {
 function agents(item: DynamicRecord): { agents?: string[] } {
   if (item.agents === undefined) return {};
   return { agents: decodeAgents(item.agents) };
+}
+
+function cents(item: DynamicRecord, key: string): number {
+  const value = requiredNumber(item, key);
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Invalid ${key}.`);
+  return value;
+}
+
+function cardLimit(value: unknown): VaultCardLimit {
+  const limit = decodeRecord(value, "Vault card limit");
+  return { paymentCents: cents(limit, "paymentCents"), dayCents: cents(limit, "dayCents") };
+}
+
+function cardPayment(payment: DynamicRecord): VaultCardPayment {
+  return {
+    requestId: requiredString(payment, "requestId"),
+    cardId: requiredString(payment, "cardId"),
+    amountCents: payment.amountCents === null ? null : cents(payment, "amountCents"),
+    site: requiredString(payment, "site"),
+    frames: decodeFrames(payment.frames),
+    item: requiredString(payment, "item"),
+  };
 }
 
 function vaultItem(item: DynamicRecord): VaultItemSummary {
@@ -86,6 +111,8 @@ function vaultItemFields(item: DynamicRecord): VaultItemSummary {
         expYear: requiredNumber(item, "expYear"),
         billingContactId: nullableString(item, "billingContactId"),
         fillSites: decodeFillSites(item.fillSites),
+        ...(item.limit === undefined ? {} : { limit: cardLimit(item.limit) }),
+        ...(item.spentTodayCents === undefined ? {} : { spentTodayCents: cents(item, "spentTodayCents") }),
       };
     }
     case "contact":
@@ -109,10 +136,16 @@ export function decodeVaultState(value: unknown): VaultState {
   if (!isOneOf(STATUSES, state.status)) throw new Error("Invalid Vault status.");
   if (state.agentScope !== undefined && typeof state.agentScope !== "boolean")
     throw new Error("Invalid Vault agent scope.");
+  if (state.cardLimits !== undefined && typeof state.cardLimits !== "boolean")
+    throw new Error("Invalid Vault card limits.");
   return {
     status: state.status,
     items: decodeList(state.items, "Vault item", vaultItem),
     ...(state.agentScope === undefined ? {} : { agentScope: state.agentScope }),
+    ...(state.cardLimits === undefined ? {} : { cardLimits: state.cardLimits }),
+    ...(state.cardPayments === undefined
+      ? {}
+      : { cardPayments: decodeList(state.cardPayments, "Vault card payment", cardPayment) }),
   };
 }
 

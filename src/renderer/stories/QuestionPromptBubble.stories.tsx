@@ -1,4 +1,5 @@
 import type { AgentPromptQuestion } from "@openbot/contracts/ipc";
+import { Pencil, Search, Sparkles } from "@openbot/ui";
 import { QuestionPromptBubble } from "@openbot/ui/components/QuestionPromptBubble";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -153,6 +154,20 @@ export const InChat: Story = {
 
 export const SingleQuestion: Story = {};
 
+export const ChoicesOnly: Story = {
+  args: { questions: singleQuestion, allowCustomAnswer: false },
+};
+
+export const RepeatableChoices: Story = {
+  args: {
+    questions: customQuestion,
+    allowCustomAnswer: false,
+    plainText: true,
+    resetOnSubmit: true,
+    onSubmit: fn(async () => true),
+  },
+};
+
 export const MultipleQuestions: Story = {
   args: { questions: multipleQuestions },
 };
@@ -163,6 +178,14 @@ export const AnswersSent: Story = {
 
 export const CustomAnswer: Story = {
   args: { questions: customQuestion },
+};
+
+export const OptionIcons: Story = {
+  args: {
+    questions: customQuestion,
+    optionIcon: (label: string) => (label === "Implementation plan" ? <Search /> : <Sparkles />),
+    customIcon: () => <Pencil />,
+  },
 };
 
 export const MultiSelect: Story = {
@@ -218,6 +241,10 @@ export const PersistedMultiSelect: Story = {
 
 export const PersistedCancelled: Story = {
   args: { questions: multipleQuestions, resolution: { status: "cancelled" } },
+};
+
+export const PersistedClosedByMessage: Story = {
+  args: { questions: multipleQuestions, resolution: { status: "cancelled", closedBy: "message" } },
 };
 
 export const PersistedExpired: Story = {

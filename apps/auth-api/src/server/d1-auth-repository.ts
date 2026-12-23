@@ -19,7 +19,7 @@ import { sha256 } from "./crypto";
 import { CheckingLiveCredential } from "./live-credential";
 import { clientReplicaD1, d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
 import { RequestSessionOwners } from "./request-session-owners";
-import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
+import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject, SessionMiss } from "./session-cache";
 import {
   rememberSessionTokenOwner,
   type SessionOwnerSharing,
@@ -74,6 +74,10 @@ function sessionUserSql(locator: SessionLocator): string {
        AND auth_sessions.revoked_at IS NULL
        AND auth_sessions.expires_at > ?
        AND auth_sessions.last_used_at > ?`;
+}
+
+function sessionMissPath(locator: SessionLocator, miss: SessionMiss = "absent"): string {
+  return `miss.${"tokenHash" in locator ? "token" : "session"}.${miss}`;
 }
 
 function sessionCacheKey(locator: SessionLocator): SessionCacheKey {
@@ -392,21 +396,44 @@ export class D1AuthRepository implements AuthRepository {
     const value = "tokenHash" in locator ? locator.tokenHash : locator.sessionId;
     const sql = sessionUserSql(locator);
     const cache = reads === "strict" ? null : this.#sessionCache;
-    const lookup = cache ? yield* cache.lookup(sessionCacheKey(locator), now) : null;
-    if (lookup?.cached) return lookup.cached;
-    const mark = lookup?.mark ?? null;
     const truth = this.#sessionTruth;
+    const fresh = reads === "fresh" && truth?.source === "object";
+    const lookup = cache ? yield* cache.lookup(sessionCacheKey(locator), now) : null;
+    if (lookup?.cached && !fresh) return lookup.cached;
+    const mark = lookup?.mark ?? null;
     if (truth?.source === "object") {
+      const path =
+        reads === "strict"
+          ? "strict"
+          : fresh
+            ? "fresh"
+            : !cache
+              ? "uncached"
+              : mark === null
+                ? "unready"
+                : sessionMissPath(locator, lookup?.miss);
       if ("tokenHash" in locator) {
         const owner = yield* this.#tokenOwner(database, locator.tokenHash, cache, now);
-        return owner ? yield* this.#objectSession(truth, locator, owner, cache, mark, now) : null;
+        if (!owner) return null;
+        const linked =
+          cache && mark !== null && !fresh
+            ? yield* cache.linked(
+                { tokenHash: locator.tokenHash, sessionId: owner.sessionId, userId: owner.userId },
+                now,
+              )
+            : null;
+        if (linked) {
+          truth.count("answer.cached.linked", now);
+          return linked;
+        }
+        return yield* this.#objectSession(truth, locator, owner, cache, mark, now, path);
       }
       if (userId) {
         const owner = { userId, sessionId: locator.sessionId, createdAt: null };
-        return yield* this.#objectSession(truth, locator, owner, cache, mark, now);
+        return yield* this.#objectSession(truth, locator, owner, cache, mark, now, path);
       }
     }
-    const firstReads = reads === "strict" || (reads === "primary" && mark === null) ? "primary" : "replica";
+    const firstReads = reads === "strict" || (reads !== "replica" && mark === null) ? "primary" : "replica";
     const select = Effect.gen(function* () {
       const first = yield* selectSessionRow<SessionUserRow>(database, sql, value, now, firstReads);
       if (
@@ -506,8 +533,10 @@ export class D1AuthRepository implements AuthRepository {
     cache: SessionCache | null,
     mark: number | null,
     now: number,
+    path: string,
   ): Effect.fn.Return<CachedSession | null, AuthStoreError> {
     const { userId, sessionId } = owner;
+    truth.count(`answer.auth.${path}`, now);
     const answered = yield* Effect.result(
       truth.answer({
         userId,
@@ -515,7 +544,7 @@ export class D1AuthRepository implements AuthRepository {
         now,
         createdAt: owner.createdAt,
         changedSince: cache && mark !== null ? (at) => cache.changedAfter(sessionId, userId, at) : () => false,
-        shared: cache !== null && mark !== null,
+        shared: cache !== null && mark !== null && path !== "fresh",
       }),
     );
     const live = yield* CheckingLiveCredential;
@@ -807,7 +836,7 @@ export class D1AuthRepository implements AuthRepository {
       );
       yield* this.#sessionsChanged(
         {
-          keys: session ? [`token:${tokenHash}`, `session:${session.id}`] : [`token:${tokenHash}`],
+          keys: [`token:${tokenHash}`],
           subjects: session ? [`session:${session.id}`] : [],
         },
         now,
@@ -838,7 +867,7 @@ export class D1AuthRepository implements AuthRepository {
       );
       yield* this.#sessionsChanged(
         {
-          keys: [`token:${tokenHash}`, ...revoked.map((row): SessionCacheKey => `session:${row.id}`)],
+          keys: [`token:${tokenHash}`],
           subjects: revoked.map((row): SessionCacheSubject => `session:${row.id}`),
         },
         now,

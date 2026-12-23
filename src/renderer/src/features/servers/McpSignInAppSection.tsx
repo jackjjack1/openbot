@@ -32,6 +32,7 @@ export function McpSignInAppSection(props: {
   disabled: boolean;
   onStored?: ((stored: McpSignInAppState) => void) | undefined;
   bindSaveDraft?: (save: SaveMcpSignInAppDraft | undefined) => void;
+  focusOnLoad?: boolean | undefined;
 }) {
   const { t, errorMessage } = useText();
   const [state, setState] = createStore<AppFormState>({
@@ -46,6 +47,8 @@ export function McpSignInAppSection(props: {
     error: "",
   });
   let loadRun = 0;
+  let clientIdInput: HTMLInputElement | undefined;
+  let focused = false;
 
   function show(stored: McpSignInAppState): void {
     setState((current) => {
@@ -85,6 +88,15 @@ export function McpSignInAppSection(props: {
     state.clientSecret !== "" ||
     state.clearSecret;
   const locked = () => props.disabled || state.busy !== null || state.stored === null;
+
+  createEffect(
+    () => (props.focusOnLoad && !focused && !locked() ? clientIdInput : undefined),
+    (input) => {
+      if (!input) return;
+      focused = true;
+      input.focus();
+    },
+  );
 
   let running: Promise<boolean> = Promise.resolve(true);
 
@@ -236,6 +248,9 @@ export function McpSignInAppSection(props: {
         </Field>
         <Field label={t("mcp.panel.clientId")}>
           <Input
+            ref={(element: HTMLInputElement) => {
+              clientIdInput = element;
+            }}
             size="md"
             autocomplete="off"
             spellcheck={false}

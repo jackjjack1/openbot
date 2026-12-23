@@ -11,6 +11,7 @@ import {
   agentFolderParent,
   agentPermissionLevel,
   agentProviderDescriptor,
+  isWholeDrivePath,
   typedHostFolder,
 } from "@openbot/contracts/ipc";
 import { keepPreviousData, type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -368,7 +369,10 @@ function folderRefusal(change: AgentFolderChange, agent: string): string | null 
   if (change.outcome !== "refused") return null;
   const folder = agentFolderName(change.path);
   if (change.refusal === "limit") return text.t("mobile.agent.folders.limit", { count: AGENT_FOLDER_LIMIT });
-  if (change.refusal === "protected") return text.t("mobile.agent.folders.protected", { folder });
+  if (change.refusal === "protected")
+    return isWholeDrivePath(change.path)
+      ? text.t("mobile.agent.folders.wholeDrive", { folder })
+      : text.t("mobile.agent.folders.protected", { folder });
   return text.t("mobile.agent.folders.missing", { folder });
 }
 

@@ -4,6 +4,7 @@ import {
   SessionCache,
   type SessionCacheKey,
   type SessionCacheSubject,
+  type SessionMiss,
 } from "../src/server/session-cache";
 import { countedDatabase, type D1Call } from "./host-state-object-worker";
 
@@ -16,6 +17,7 @@ interface ProbeEnv {
 interface LookupAnswer {
   cached: boolean;
   mark: number | null;
+  miss: SessionMiss | null;
 }
 
 type ProbeValue = LookupAnswer[] | boolean | null;
@@ -24,6 +26,7 @@ export type ProbeRequest =
   | { op: "lookup"; key: SessionCacheKey; now: number; parallel?: number; failFeed?: boolean; failCache?: boolean }
   | { op: "store"; key: SessionCacheKey; session: CachedSession; mark: number; now: number }
   | { op: "forget"; keys: SessionCacheKey[]; subjects: SessionCacheSubject[]; now: number }
+  | { op: "linked"; tokenHash: string; sessionId: string; userId: string; now: number }
   | { op: "peek" }
   | { op: "sql"; sql: string; params: (string | number)[] };
 
@@ -73,7 +76,18 @@ async function run(request: ProbeRequest, env: ProbeEnv, calls: D1Call[]): Promi
       const answers = await withBrokenCache(request.failCache === true, () =>
         Effect.runPromise(Effect.all(lookups, { concurrency: "unbounded" })),
       );
-      return answers.map((answer): LookupAnswer => ({ cached: answer.cached !== null, mark: answer.mark }));
+      return answers.map(
+        (answer): LookupAnswer => ({
+          cached: answer.cached !== null,
+          mark: answer.mark,
+          miss: answer.miss ?? null,
+        }),
+      );
+    }
+    case "linked": {
+      const { tokenHash, sessionId, userId, now } = request;
+      const linked = await Effect.runPromise(cache.linked({ tokenHash, sessionId, userId }, now));
+      return [{ cached: linked !== null, mark: null, miss: null }];
     }
     case "store":
       await Effect.runPromise(cache.store(request.key, request.session, request.mark, request.now));

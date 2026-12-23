@@ -3,7 +3,8 @@ import type { AgentStepActivity, TurnRetryWait } from "@openbot/contracts/ipc";
 import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { AppTextKey } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, createUniqueId, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, Show, untrack } from "solid-js";
+import { useAmbientMotion } from "../../ambient-motion";
 import { Button } from "../../button";
 import type { AgentProfile } from "../../data";
 import { ChevronDown } from "../../icons";
@@ -63,6 +64,7 @@ export function AgentActivityIndicator(props: {
   detail?: string | null;
   label: AgentActivityLabel;
   phase?: "active" | "exiting";
+  arrived?: boolean | undefined;
   since?: number;
   steps?: readonly AgentStep[] | undefined;
   stepsOpenByDefault?: boolean | undefined;
@@ -72,8 +74,10 @@ export function AgentActivityIndicator(props: {
   thinkingAfterStep?: boolean | undefined;
   retry?: TurnRetryWait | undefined;
   providerName?: string | undefined;
+  onStopBackgroundWork?: (() => void) | undefined;
 }) {
   const { t, format } = useText();
+  const arrived = untrack(() => props.arrived);
   const retryClock = createElapsed(() => (props.phase === "exiting" ? undefined : props.retry?.startedAt));
   const duration = (ms: number) => {
     const total = Math.max(1, Math.ceil(ms / 1_000));
@@ -129,11 +133,17 @@ export function AgentActivityIndicator(props: {
   const avatarActivity = () => (props.plain && !providerWait() ? (props.activity ?? null) : undefined);
   const shownSteps = () => props.steps;
   const elapsedMs = createElapsed(() => (props.phase === "exiting" ? undefined : props.since));
+  const ambientMotion = useAmbientMotion();
+  const shownEarlySince = createMemo<number | undefined>((shownFor) => {
+    const since = props.since;
+    if (!props.plain || since === undefined || elapsedMs() < ELAPSED_VISIBLE_AFTER_MS) return undefined;
+    return shownFor === since || !ambientMotion() ? since : undefined;
+  });
   const elapsed = createMemo(() => {
     const retrying = retryElapsed();
     if (retrying) return retrying;
     const ms = elapsedMs();
-    const plainDelay = props.plain && !props.thinkingAfterStep;
+    const plainDelay = props.plain && !props.thinkingAfterStep && shownEarlySince() === undefined;
     if (ms < (plainDelay ? PLAIN_ELAPSED_VISIBLE_AFTER_MS : ELAPSED_VISIBLE_AFTER_MS)) return null;
     if (props.plain && !props.waitingFor && !thinking() && detail() !== props.detail) return null;
     const total = Math.floor(ms / 1_000);
@@ -148,6 +158,7 @@ export function AgentActivityIndicator(props: {
       data-state={props.phase ?? "active"}
       data-waiting={waiting()}
       data-plain={plain()}
+      data-arrived={arrived ? "" : undefined}
     >
       <span class="sr-only" role="status" aria-live="polite" aria-atomic="true" aria-label={statusLabel()} />
       <AgentActivityBody
@@ -174,7 +185,26 @@ export function AgentActivityIndicator(props: {
           )}
         </Show>
         <Show when={elapsed()}>{(time) => <span class="agent-activity-elapsed">{time()}</span>}</Show>
+        <Show when={props.onStopBackgroundWork}>
+          {(stop) => (
+            <Button type="button" variant="ghost" size="xs" class="agent-activity-stop" onClick={() => stop()()}>
+              <span class="agent-activity-stop-label">{t("chat.activity.stopBackgroundWork")}</span>
+            </Button>
+          )}
+        </Show>
       </AgentActivityBody>
+    </div>
+  );
+}
+
+export function AgentActivityArrival(props: { agent: AgentProfile | undefined; phase: "active" | "exiting" }) {
+  return (
+    <div class="agent-activity-entry" data-state={props.phase} data-arrived="" aria-hidden="true">
+      <div class="agent-activity-body">
+        <div class="agent-activity-content">
+          <AgentAvatar agent={props.agent} mood="idle" class="agent-activity-avatar" />
+        </div>
+      </div>
     </div>
   );
 }

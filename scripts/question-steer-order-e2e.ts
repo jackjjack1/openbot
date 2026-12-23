@@ -47,7 +47,11 @@ const DOG_DESCRIPTION =
   `Choose Dog, ${"and plan a long walk in the morning and a short walk in the evening ".repeat(3)}`.trim();
 const MESSAGE = "Please list three launch risks.";
 const ANSWER = "Here are three launch risks.";
+const ANSWER_WINDOW_MS = 500;
 const NO_MESSAGE_ANSWER = "You did not pick a pet. I wait for your new message.";
+const SCRIPT_MESSAGE = "The nightly build finished.";
+const SCRIPT_ANSWER = "I read the build result.";
+const LATE_ANSWER = "I read the late answer.";
 const SHOWN_ORDER = [`Question: ${QUESTION}`, MESSAGE, ANSWER];
 
 process.env.HOME = home;
@@ -95,10 +99,9 @@ const answerMessage = (message, text) => {
 };
 let question = null;
 let queued = [];
-let asked = false;
 setInterval(() => {
-  if (asked || !fs.existsSync(${JSON.stringify(askTrigger)})) return;
-  asked = true;
+  if (question || !fs.existsSync(${JSON.stringify(askTrigger)})) return;
+  fs.rmSync(${JSON.stringify(askTrigger)});
   const toolUseId = "toolu_" + randomUUID().replaceAll("-", "");
   const input = { questions: [{ question: ${JSON.stringify(QUESTION)}, header: "Pet", multiSelect: false,
     options: [{ label: "Cat", description: "Choose Cat" }, { label: "Dog", description: ${JSON.stringify(DOG_DESCRIPTION)} }] }] };
@@ -135,6 +138,12 @@ process.stdin.on("data", (chunk) => {
       } else if (JSON.stringify(message.message).includes(${JSON.stringify(MESSAGE)})) {
         log("message-after-question");
         answerMessage(message, ${JSON.stringify(ANSWER)});
+      } else if (JSON.stringify(message.message).includes(${JSON.stringify(SCRIPT_MESSAGE)})) {
+        log("script-after-question");
+        answerMessage(message, ${JSON.stringify(SCRIPT_ANSWER)});
+      } else if (JSON.stringify(message.message).includes("Cat")) {
+        log("late-answer");
+        answerMessage(message, ${JSON.stringify(LATE_ANSWER)});
       } else answerMessage(message, "Started.");
     }
   }
@@ -149,8 +158,11 @@ interface ClientEvents {
   diagnostic: [message: string, origin?: DiagnosticOrigin];
 }
 
+let answerWindowMs: number | undefined;
+
 class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   readonly provider = "claude";
+  readonly userInputNote = true;
   readonly contextCompaction = "native";
   readonly #real: InstanceType<typeof ClaudeAgentClient>;
   readonly readHistory: ReadProviderHistory;
@@ -160,7 +172,9 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     this.#real = new ClaudeAgentClient(cli);
     this.readHistory = this.#real.readHistory;
     this.#real.on("notification", (notification) => this.emit("notification", notification));
-    this.#real.on("request", (request) => this.emit("request", request));
+    this.#real.on("request", (request) =>
+      this.emit("request", answerWindowMs === undefined ? request : { ...request, detachAfterMs: answerWindowMs }),
+    );
     this.#real.on("diagnostic", (message) => this.emit("diagnostic", message));
     this.#real.on("exit", (error) => this.emit("exit", error));
   }
@@ -222,6 +236,12 @@ interface ShownText {
   hasThirdItem: boolean;
 }
 
+interface ScriptMessageResult {
+  openAfterScript: number;
+  statusAfterScript: string | null;
+  standInEvents: string[];
+}
+
 const report: {
   fullText?: Record<string, ShownText>;
   standInEvents?: string[];
@@ -229,6 +249,7 @@ const report: {
   messageTurnId?: string | null;
   shownLive?: string[];
   shownStored?: string[];
+  scriptMessages?: Record<string, ScriptMessageResult>;
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -388,6 +409,90 @@ try {
     .readConversationPage(agent.id, threadId, { type: "latest" }, 100)
     .messages.flatMap((message) => checked(message.text) ?? []);
   assert.deepEqual(report.shownStored, SHOWN_ORDER, "The stored page shows the message under the question.");
+
+  const openPrompts = () => agents.getLocalAttention(agent.id).prompts;
+  const askAgain = async (windowMs?: number) => {
+    answerWindowMs = windowMs;
+    writeFileSync(askTrigger, "");
+    return waitFor("the next question card", () => openPrompts()[0]);
+  };
+  const sendFromScript = async (clientMessageId: string) => {
+    const sent = await runCauseEffect(
+      agents.sendQueuedMessage({ agentId: agent.id, text: SCRIPT_MESSAGE, clientMessageId }),
+    );
+    const id = sent.deliveries[0]?.id;
+    assert.ok(id, "The script message has a delivery.");
+    return id;
+  };
+  const statusOf = (id: string) => mailbox.getDelivery(id)?.delivery.status ?? null;
+  const pickCat = (prompt: Awaited<ReturnType<typeof askAgain>>) => {
+    const questionId = prompt.questions[0]?.id;
+    assert.ok(questionId, "The card has a question ID.");
+    return runCauseEffect(
+      agents.respondToLocalAttention(agent.id, {
+        kind: "prompt",
+        requestId: prompt.requestId,
+        answers: { [questionId]: ["Cat"] },
+      }),
+    );
+  };
+  const finishedWith = (text: string, count: number) =>
+    waitFor(
+      `${text} (${count}) and the end of all turns`,
+      async () => (await live()).messages.filter((message) => message.text === text).length === count && (await idle()),
+    );
+
+  let seen = standInEvents().length;
+  const waiting = await askAgain();
+  assert.equal(waiting.detached, undefined, "A card that holds the turn is not marked.");
+  const waitingScript = await sendFromScript("script-while-waiting");
+  const whileWaiting = { openAfterScript: openPrompts().length, statusAfterScript: statusOf(waitingScript) };
+  assert.deepEqual(
+    whileWaiting,
+    { openAfterScript: 1, statusAfterScript: "queued" },
+    "A script message waits behind the open card.",
+  );
+  await pickCat(waiting);
+  await finishedWith(SCRIPT_ANSWER, 1);
+  const waitingEvents = standInEvents().slice(seen);
+  assert.deepEqual(
+    waitingEvents,
+    ["question-result", "script-after-question"],
+    "The script message starts after the answer.",
+  );
+
+  seen = standInEvents().length;
+  await askAgain(ANSWER_WINDOW_MS);
+  await waitFor("the turn to go on without the answer", idle);
+  const late = openPrompts()[0];
+  assert.equal(late?.detached, true, "A card that no longer holds the turn is marked.");
+  const lateScript = await sendFromScript("script-after-window");
+  await finishedWith(SCRIPT_ANSWER, 2);
+  const afterWindow = { openAfterScript: openPrompts().length, statusAfterScript: statusOf(lateScript) };
+  assert.deepEqual(
+    afterWindow,
+    { openAfterScript: 1, statusAfterScript: "completed" },
+    "A script message runs and leaves the older card open.",
+  );
+  await pickCat(late);
+  await finishedWith(LATE_ANSWER, 1);
+  const lateEvents = standInEvents().slice(seen);
+  assert.deepEqual(
+    lateEvents,
+    ["question-result", "script-after-question", "late-answer"],
+    "The late answer still reaches the agent.",
+  );
+  report.scriptMessages = {
+    whileWaiting: { ...whileWaiting, standInEvents: waitingEvents },
+    afterWindow: { ...afterWindow, standInEvents: lateEvents },
+  };
+
+  await askAgain(ANSWER_WINDOW_MS);
+  await waitFor("the last turn to go on without the answer", idle);
+  assert.equal(openPrompts().length, 1, "The last card is open.");
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: MESSAGE }));
+  assert.equal(openPrompts().length, 0, "A message that the person writes closes the older card.");
+  await finishedWith(ANSWER, 2);
   report.passed = true;
 } catch (error) {
   report.standInEvents ??= standInEvents();

@@ -185,7 +185,6 @@ export function ChannelPage(
         </Show>
       }
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
       danger={
         <Show when={setUp()}>

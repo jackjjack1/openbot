@@ -147,6 +147,31 @@ const LAUNCH_HTML = [
   "</body></html>",
 ].join("\n");
 
+const INBOX_SUMMARY =
+  "The sender asks for a short answer this week. The thread has three earlier replies, two files and a link to the shared plan, and the agent read all of them before it wrote this summary.";
+
+const MANY_CHOICES = [
+  "## Inbox",
+  "",
+  ...Array.from({ length: 22 }, (_, index) =>
+    [
+      `- **Message ${index + 1} from the team.** ${INBOX_SUMMARY} ${INBOX_SUMMARY}`,
+      `  [Deep dive](action:deepdive-${index + 1}) [Save](action:save-${index + 1}) [Dismiss](action:dismiss-${index + 1})`,
+    ].join("\n"),
+  ),
+].join("\n");
+
+const REPORT_SENTENCE =
+  "Sales, support and delivery numbers moved this week, and the agent wrote down each change with its source. ";
+
+const LONG_REPORTS = [
+  "## Reports",
+  ...Array.from(
+    { length: 12 },
+    (_, index) => `**Report ${index + 1}.** ${REPORT_SENTENCE.repeat(85)}[Keep](action:keep-report-${index + 1})`,
+  ),
+].join("\n\n");
+
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * MINUTE_MS).toISOString();
 }
@@ -185,6 +210,27 @@ export function mockDashboardPages(): DashboardPageView[] {
       publicUrl: "https://openbot.run/artifacts/launch-status-4k2m9x7q1d",
       publicOutdated: true,
       updatedAt: minutesAgo(30),
+    },
+  ];
+}
+
+export function mockDashboardPagesWithManyChoices(): DashboardPageView[] {
+  return [
+    {
+      id: "inbox",
+      agentId: "chief",
+      title: "Inbox",
+      markdown: MANY_CHOICES,
+      sources: ["Gmail"],
+      updatedAt: minutesAgo(5),
+    },
+    {
+      id: "long-reports",
+      agentId: "chief",
+      title: "Long reports",
+      markdown: LONG_REPORTS,
+      sources: ["Stripe"],
+      updatedAt: minutesAgo(20),
     },
   ];
 }

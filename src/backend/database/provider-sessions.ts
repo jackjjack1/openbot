@@ -103,6 +103,24 @@ export class ProviderSessions {
     ).map((row) => requiredStringColumn(row, "external_session_id"));
   }
 
+  agentOwnedProviderSessions(agentId: string): Array<Pick<ProviderSession, "provider" | "externalSessionId">> {
+    return databaseRows(
+      this.#core.connection
+        .prepare(
+          `SELECT session.provider, session.external_session_id
+           FROM projection_provider_sessions session
+           JOIN projection_threads thread ON thread.thread_id = session.thread_id
+           WHERE thread.agent_id = ?`,
+        )
+        .all(agentId),
+    ).flatMap((row) => {
+      const provider = requiredStringColumn(row, "provider");
+      return isAgentProvider(provider)
+        ? [{ provider, externalSessionId: requiredStringColumn(row, "external_session_id") }]
+        : [];
+    });
+  }
+
   activeProviderSessionThreads(agentId: string): string[] {
     return databaseRows(
       this.#core.connection
@@ -201,8 +219,10 @@ export class ProviderSessions {
   }
 
   updateProviderSessionConfig(sessionId: string, threadId: string, model: string, effort: string): void {
+    const stored = this.listProviderSessions(threadId).find((session) => session.id === sessionId);
+    if (stored?.model === model && stored.effort === effort) return;
     this.#core.dispatch(
-      `provider-session:config:${sessionId}:${model}:${effort}`,
+      `provider-session:config:${sessionId}:${randomUUID()}`,
       [
         {
           aggregateType: "thread",

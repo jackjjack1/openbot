@@ -30,6 +30,7 @@ import { isBoolean, isDynamicRecord, isOneOf, isString } from "./runtime-values"
 export const AGENT_DOCK_LIMITS = {
   seats: 24,
   messages: 60,
+  notes: 60,
   count: 10_000,
   displays: 16,
   displayLabel: 200,
@@ -585,7 +586,7 @@ function isChat(value: unknown): value is AgentDockChat {
     isSeatRef(value.seat) &&
     (value.thread === undefined || value.thread === null || isThread(value.thread)) &&
     (value.threads === undefined || value.threads === null || isThreadChoices(value.threads)) &&
-    isList(value.messages, AGENT_DOCK_LIMITS.messages, isAgentDockMessage) &&
+    isList(value.messages, AGENT_DOCK_LIMITS.messages + AGENT_DOCK_LIMITS.notes, isAgentDockMessage) &&
     isBoolean(value.working) &&
     (value.wait === null || isOneOf(AGENT_DOCK_WAIT_REASONS, value.wait)) &&
     (value.approval === null || isApproval(value.approval)) &&

@@ -55,6 +55,13 @@ host in transit (`watch-delivery`). The request and the reply are sealed between
 host. Signal never opens them, never queues, keeps or logs them, and never logs a watch ticket or a
 proof. Keep the ticket, clock, proof, revoked epoch and revoked membership checks before a delivery.
 
+Signal also relays requests to the MCP server of a Cloud server (`POST /v1/mcp/<route ID>`). It uses a
+webhook route to find the host. It checks the size, the content type and the shape of the bearer key,
+and passes the key and the body to the `ingress` socket of the host in transit (`mcp-delivery`). The
+host checks the key and answers in chunks (`mcp-delivery-result`), which Signal joins in memory until
+the reply is complete. Signal can read these requests and replies, so never log, queue or keep a path,
+key, body or reply. Refuse a request with an `Origin` header. Decided by the developer on 2026-12-22.
+
 Signal also holds the OpenBot Discord bot. `src/discord-gateway.ts` holds the bot token and the
 Gateway connection; `src/discord-events.ts` turns a Gateway event into a delivery for the `ingress`
 socket of the guild's host; `src/discord-api.ts` makes the typed Discord calls of `POST

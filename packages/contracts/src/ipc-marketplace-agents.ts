@@ -97,13 +97,6 @@ export interface AgentPublicationPreview {
   routines: MarketplaceAgentRoutine[];
 }
 
-export interface SubmitMarketplaceAgentInput {
-  category?: SkillCategory;
-  showCreatorAvatar?: boolean;
-  agentId: string;
-  listingId?: string;
-}
-
 export interface InstallMarketplaceAgentInput {
   listingId: string;
   agentId?: string;

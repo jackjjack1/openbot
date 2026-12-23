@@ -81,6 +81,7 @@ export function useDrawerServerValues(server: MobileServer | undefined, open: bo
         serverId,
         undefined,
         DRAWER_ROUTINE_RUNS,
+        "drawer",
       ),
     enabled,
     retry: false,

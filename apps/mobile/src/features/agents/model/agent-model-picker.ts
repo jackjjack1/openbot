@@ -6,9 +6,8 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   type HostProviderAccounts,
 } from "@openbot/contracts/ipc";
-import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { create } from "zustand";
-import { isProviderKeyAccount } from "@/features/servers/model/provider-admin";
+import { isPlanlessAccount } from "@/features/servers/model/provider-admin";
 
 export interface AgentModelPickerRequest {
   serverId: string;
@@ -62,8 +61,7 @@ export function poolAccountModels(
   accountId: string,
 ): AgentModelOption[] {
   const pool = host?.pools?.find((entry) => entry.provider === provider)?.pool;
-  const member = (id: string) =>
-    id !== CLAUDE_API_KEY_ACCOUNT_ID && !isProviderKeyAccount(provider, id) && !pool?.leftOut.includes(id);
+  const member = (id: string) => !isPlanlessAccount(provider, { id }) && !pool?.leftOut.includes(id);
   if (!pool?.accountModels || !member(accountId)) return [];
   return (host?.providers.find((entry) => entry.provider === provider)?.accounts ?? []).flatMap((account) =>
     account.state === "connected" && member(account.id) ? (account.models ?? []) : [],

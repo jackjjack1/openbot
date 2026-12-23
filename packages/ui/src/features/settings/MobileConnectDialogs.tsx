@@ -36,28 +36,41 @@ const LINK_VISIBLE_SECONDS = 60;
 
 interface PhoneApp {
   platform: MobilePlatformLogoVariant;
-  label: string;
+  label: AppTextKey;
   url: string;
   qrLabel: AppTextKey;
   tag: AppTextKey;
 }
 
-const PHONE_APPS: readonly PhoneApp[] = [
+const PHONE_APPS = [
   {
     platform: "ios",
-    label: "iPhone",
+    label: "sidebar.mobileApp.iphone",
     url: IOS_APP_STORE_URL,
     qrLabel: "settings.mobileConnect.iosApp.qrLabel",
     tag: "settings.mobileConnect.qr.appStore",
   },
   {
     platform: "android",
-    label: "Android",
+    label: "sidebar.mobileApp.android",
     url: ANDROID_PLAY_STORE_URL,
     qrLabel: "settings.mobileConnect.androidApp.qrLabel",
     tag: "settings.mobileConnect.qr.playStore",
   },
-];
+] as const satisfies readonly PhoneApp[];
+
+export function mobileStoreApp(platform: MobilePlatformLogoVariant) {
+  return PHONE_APPS.find((phone) => phone.platform === platform) ?? PHONE_APPS[0];
+}
+
+export function MobileInstallCode(props: { app: PhoneApp }) {
+  const { t } = useText();
+  return (
+    <QrCode class="settings-mobile-qr-code" value={props.app.url} size={QR_SIZE} label={t(props.app.qrLabel)}>
+      <PlatformLogo platform={props.app.platform} class="settings-mobile-app-qr-platform" />
+    </QrCode>
+  );
+}
 
 function countdown(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -85,7 +98,7 @@ function QrTag(props: { kind: "store" | "signin" | "permanent" | "success" | "id
   );
 }
 
-function CodeStage(props: { value: string; label: string; connected: boolean; tag: JSX.Element }) {
+function CodeStage(props: { value: string; label: string; connected: boolean; tag?: JSX.Element }) {
   return (
     <div class="settings-mobile-qr">
       <div class="settings-mobile-connect-qr-stage" data-success={props.connected ? "" : undefined}>
@@ -180,10 +193,7 @@ export function MobileConnectAddPhoneDialog(props: {
     },
   );
   const session = () => props.store.state.connect.session;
-  const live = () => {
-    const current = session();
-    return Boolean(current && !current.collapsing && !current.successDeviceName && !props.store.expired());
-  };
+  const live = () => props.store.ticketActive();
   createEffect(
     () => !(props.open && screen() === "signin") && live() && !props.store.state.connect.busy && props.canCancelTicket,
     (cancel) => {
@@ -206,7 +216,7 @@ export function MobileConnectAddPhoneDialog(props: {
     if (!live()) void props.store.createTicket();
   };
   const back = () => setScreen("ask");
-  const app = () => PHONE_APPS.find((candidate) => candidate.platform === platform()) ?? PHONE_APPS[0];
+  const app = () => mobileStoreApp(platform());
   const title = () => {
     if (screen() === "install") return t("settings.mobileConnect.add.install.heading");
     if (screen() === "signin") return t("settings.mobileConnect.signIn.title");
@@ -257,7 +267,7 @@ export function MobileConnectAddPhoneDialog(props: {
                       {(phone) => (
                         <SlidingTabs.Trigger class="settings-mobile-app-tab" value={phone.platform}>
                           <PlatformLogo platform={phone.platform} />
-                          {phone.label}
+                          {t(phone.label)}
                         </SlidingTabs.Trigger>
                       )}
                     </For>
@@ -266,9 +276,7 @@ export function MobileConnectAddPhoneDialog(props: {
                 <Show when={app()} keyed>
                   {(phone) => (
                     <div class="settings-mobile-qr">
-                      <QrCode class="settings-mobile-qr-code" value={phone.url} size={QR_SIZE} label={t(phone.qrLabel)}>
-                        <PlatformLogo platform={phone.platform} class="settings-mobile-app-qr-platform" />
-                      </QrCode>
+                      <MobileInstallCode app={phone} />
                       <QrTag kind="store">{t(phone.tag)}</QrTag>
                     </div>
                   )}
@@ -278,7 +286,22 @@ export function MobileConnectAddPhoneDialog(props: {
                 </Text>
               </Match>
               <Match when={current === "signin"}>
-                <SignInCode store={props.store} connected={connected()} live={live()} />
+                <MobileSignInCode
+                  store={props.store}
+                  connected={connected()}
+                  tag={
+                    <QrTag kind="signin">
+                      {t("settings.mobileConnect.qr.signIn")}
+                      <span class="settings-mobile-qr-tag-time">{props.store.expiryLabel()}</span>
+                    </QrTag>
+                  }
+                >
+                  <ol class="settings-mobile-steps">
+                    <li>{t("settings.mobileConnect.step.open")}</li>
+                    <li>{t("settings.mobileConnect.step.scan")}</li>
+                    <li>{t("settings.mobileConnect.step.point")}</li>
+                  </ol>
+                </MobileSignInCode>
               </Match>
             </Switch>
           </div>
@@ -316,7 +339,12 @@ export function MobileConnectAddPhoneDialog(props: {
   );
 }
 
-function SignInCode(props: { store: Store; connected: { name: string; value: string } | null; live: boolean }) {
+export function MobileSignInCode(props: {
+  store: Store;
+  connected?: { name: string; value: string } | null;
+  tag?: JSX.Element;
+  children?: JSX.Element;
+}) {
   const { t } = useText();
   return (
     <>
@@ -359,25 +387,16 @@ function SignInCode(props: { store: Store; connected: { name: string; value: str
             </div>
           )}
         </Match>
-        <Match when={props.live && props.store.state.connect.session}>
+        <Match when={props.store.ticketActive() && props.store.state.connect.session}>
           {(session) => (
             <>
               <CodeStage
                 value={session().ticket.qrData}
                 label={t("settings.mobileConnect.qrLabel")}
                 connected={false}
-                tag={
-                  <QrTag kind="signin">
-                    {t("settings.mobileConnect.qr.signIn")}
-                    <span class="settings-mobile-qr-tag-time">{props.store.expiryLabel()}</span>
-                  </QrTag>
-                }
+                tag={props.tag}
               />
-              <ol class="settings-mobile-steps">
-                <li>{t("settings.mobileConnect.step.open")}</li>
-                <li>{t("settings.mobileConnect.step.scan")}</li>
-                <li>{t("settings.mobileConnect.step.point")}</li>
-              </ol>
+              {props.children}
             </>
           )}
         </Match>

@@ -1,4 +1,4 @@
-import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { isString } from "@openbot/contracts/runtime-values";
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { runApiResponse } from "../../../../../server/effect-runtime";
@@ -23,7 +23,6 @@ export const Route = createFileRoute("/v1/skills/admin/submissions/$versionId")(
             yield* enforceMarketplaceMutationRateLimit("mutation", "marketplace-admin");
             const value = yield* readJsonObject(request);
             if (
-              !isDynamicRecord(value) ||
               (value.action !== "approve" && value.action !== "reject") ||
               (value.note !== undefined && !isString(value.note))
             ) {

@@ -325,6 +325,8 @@ export const messages = {
   "mobile.workflow.github.alert.missing": "OpenBot לא רואה את {repository} ב-GitHub.",
   "mobile.workflow.github.alert.readOnly": "OpenBot לא יכול לשנות בעיות ו-pull requests ב-{repository}.",
   "mobile.workflow.github.alert.eventsOff": "GitHub עדיין לא שולח אירועים מ-{repository}.",
+  "mobile.workflow.github.alert.notReceiving":
+    "OpenBot לא מקבל עכשיו אירועים מ-{repository}. אירועים חדשים לא יפעילו הרצות עד שהחיבור יחזור.",
   "mobile.workflow.github.alert.noEvent": "הטריגר אינו אירוע GitHub. יש לבחור מאגר ולקחת את המספר מהקלט.",
   "mobile.workflow.github.alert.pullRequestOnly": "{action} עובד רק על pull requests. הטריגר מתחיל בבעיות.",
   "mobile.workflow.github.runLastEvent": "הרצה עם האירוע האחרון",
@@ -418,6 +420,8 @@ export const messages = {
   "mobile.workflow.telegram.event.mention": "OpenBot הוזכר",
   "mobile.workflow.telegram.text": "הטקסט מכיל",
   "mobile.workflow.telegram.anyText": "כל טקסט",
+  "mobile.workflow.telegram.directChatText": "בצ'אט פרטי עם הבוט, הודעה עם הטקסט הזה מפעילה את תהליך העבודה.",
+  "mobile.workflow.telegram.directChatNoText": "כדי להפעיל את תהליך העבודה מצ'אט פרטי עם הבוט, הוסיפו טקסט למעלה.",
   "mobile.workflow.telegram.on": "על",
   "mobile.workflow.telegram.sameMessage": "אותה הודעה",
   "mobile.workflow.telegram.action": "פעולה",

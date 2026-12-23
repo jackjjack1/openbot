@@ -241,6 +241,19 @@ export async function appendClaudeCompaction(
   }
 }
 
+function withoutTokenCounts(entry: Entry): Entry {
+  const { message } = entry;
+  if (!isRecord(message) || !isRecord(message.usage)) return entry;
+  const usage = {
+    ...message.usage,
+    input_tokens: 0,
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 0,
+    output_tokens: 0,
+  };
+  return { ...entry, message: { ...message, usage } };
+}
+
 export function claudePreparedCompactionTail(input: {
   sourceFromCut: readonly Entry[];
   copy: ClaudeCompactedCopy;
@@ -281,7 +294,7 @@ export function claudePreparedCompactionTail(input: {
     if (sourceUuid === undefined) return null;
     const uuid = input.newUuid();
     copiedUuids.set(sourceUuid, uuid);
-    const { logicalParentUuid: _logicalParentUuid, sourceToolAssistantUUID, ...rest } = entry;
+    const { logicalParentUuid: _logicalParentUuid, sourceToolAssistantUUID, ...rest } = withoutTokenCounts(entry);
     const toolAssistant =
       typeof sourceToolAssistantUUID === "string" ? copiedUuids.get(sourceToolAssistantUUID) : undefined;
     lines.push(

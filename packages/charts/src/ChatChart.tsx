@@ -35,7 +35,13 @@ import { SankeyChart, type SankeyData } from "./SankeyChart";
 import { ScatterChart } from "./ScatterChart";
 import { TrendChart } from "./TrendChart";
 
-export type ChatChartFit = Readonly<{ height: number; legend: boolean; narrow: boolean; externalTable?: boolean }>;
+export type ChatChartFit = Readonly<{
+  height: number;
+  legend: boolean;
+  narrow: boolean;
+  externalTable?: boolean;
+  spreadLabels?: boolean;
+}>;
 
 export type ChatChartProps = Readonly<{ spec: ChatChartSpec; title: string; fit?: ChatChartFit | undefined }>;
 
@@ -443,6 +449,7 @@ function ChartDrawing(props: ChatChartProps) {
           title={props.title}
           data={sankey()}
           valueLabel={column(2)}
+          spreadLabels={props.fit?.spreadLabels === true}
           {...fullSize(props.fit)}
           formatValue={format()}
         />

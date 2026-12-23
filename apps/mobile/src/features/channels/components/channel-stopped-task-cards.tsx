@@ -1,3 +1,4 @@
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
 import type { ChannelTask } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { Button, Typography } from "heroui-native";
@@ -91,7 +92,8 @@ function StoppedTaskCard({
   const card = useChatCardSurface();
   const agent = agents.find((candidate) => candidate.id === task.ownerAgentId);
   const name = agent?.name ?? t("mobile.channel.task.task");
-  const subject = task.instruction ? markdownPreviewText(task.instruction) : "";
+  const currentName = (agentId: string) => agents.find((candidate) => candidate.id === agentId)?.name;
+  const subject = task.instruction ? markdownPreviewText(withCurrentAgentNames(task.instruction, currentName)) : "";
   const reason = reasonOf(
     task,
     task.runAgentIds.flatMap((agentId) => agents.find((candidate) => candidate.id === agentId)?.name ?? []),

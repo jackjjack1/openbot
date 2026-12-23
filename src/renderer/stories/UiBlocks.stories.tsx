@@ -103,6 +103,48 @@ export const ConfirmDangerHold: Story = {
     },
   },
 };
+const longQuestions = {
+  type: "confirm",
+  title: "Confirma as três decisões?",
+  preview: "Resumo do plano: enviar os relatórios semanais no novo formato e avisar a equipe antes de sexta-feira.",
+  fields: [
+    {
+      label: "Qual é o prazo para a entrega do primeiro relatório semanal à diretoria?",
+      select: "deadline",
+      options: ["Sexta-feira, 26 de dezembro, antes do meio-dia", "Segunda-feira, 29 de dezembro, até o fim do dia"],
+    },
+    {
+      label: "Quem deve receber o relatório depois da aprovação final?",
+      select: "audience",
+      options: ["Apenas a diretoria e o responsável financeiro", "Toda a equipe do projeto"],
+    },
+    {
+      label: "Como devemos tratar os dados em falta dos meses anteriores?",
+      select: "missing",
+      options: ["Manter as células vazias e adicionar uma nota", "Usar a média dos três meses anteriores"],
+    },
+  ],
+  actions: [
+    { id: "confirm", style: "primary", label: "Confirmar respostas" },
+    { id: "later", label: "Agora não" },
+  ],
+} satisfies UiBlockSpec;
+export const ConfirmLongSelects: Story = { args: { spec: longQuestions, width: "540px" } };
+export const ConfirmLongSelectsNarrow: Story = { args: { spec: longQuestions, width: "348px" } };
+export const ConfirmLongSelectsAnswered: Story = {
+  args: {
+    spec: longQuestions,
+    width: "540px",
+    state: resolved(longQuestions, {
+      actionId: "confirm",
+      values: {
+        deadline: "Segunda-feira, 29 de dezembro, até o fim do dia",
+        audience: "Toda a equipe do projeto",
+        missing: "Usar a média dos três meses anteriores",
+      },
+    }),
+  },
+};
 export const ConfirmManyActions: Story = {
   args: {
     width: "540px",

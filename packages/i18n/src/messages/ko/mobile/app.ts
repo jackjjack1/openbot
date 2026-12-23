@@ -2,7 +2,6 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/app";
 
 export const messages = {
-  "mobile.app.route.scanQrCode": "QR 코드 스캔",
   "mobile.app.route.actionsNeeded": "필요한 작업",
   "mobile.app.route.newChannel": "새 채널",
   "mobile.app.route.createAgent": "에이전트 만들기",
@@ -19,6 +18,7 @@ export const messages = {
   "mobile.app.route.deletedChannels": "삭제된 채널",
   "mobile.app.route.cropPhoto": "이동 및 확대/축소",
   "mobile.app.route.queuedMessages": "대기 중인 메시지",
+  "mobile.app.route.channelWaits": "대기 중",
   "mobile.app.route.pinnedMessages": "고정된 메시지",
   "mobile.app.route.thinking": "생각",
   "mobile.app.route.subagents": "하위 에이전트",

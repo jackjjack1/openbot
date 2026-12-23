@@ -1,5 +1,3 @@
-import { isDynamicRecord } from "./runtime-values";
-
 export const CLAUDE_COMPACT_WINDOW_MIN_TOKENS = 100_000;
 export const CLAUDE_COMPACT_WINDOW_MAX_TOKENS = 1_000_000;
 
@@ -35,10 +33,4 @@ export function isClaudeCompactWindowTokens(value: unknown): value is number | n
       value >= CLAUDE_COMPACT_WINDOW_MIN_TOKENS &&
       value <= CLAUDE_COMPACT_WINDOW_MAX_TOKENS)
   );
-}
-
-export function decodeClaudeCompactWindowSetting(value: unknown): ClaudeCompactWindowSetting {
-  if (!isDynamicRecord(value) || !isClaudeCompactWindowTokens(value.tokens))
-    throw new Error("Invalid Claude compaction size.");
-  return { tokens: value.tokens };
 }

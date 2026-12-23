@@ -121,13 +121,13 @@ const runsSchema = z
 export const WORKFLOW_TOOL_DEFINITIONS = [
   {
     name: "list_workflows",
-    description: "List the workflows of this computer: id, title, step count and last run.",
+    description: "List workflows: id, title, steps, last run.",
     shape: listSchema.shape,
   },
   {
     name: "read_workflow",
     description:
-      "Read a workflow's nodes, edges and triggers. Fields are the ones a run uses. layout adds positions and sizes.",
+      "Read a workflow: nodes with run fields (e.g. github repositories), edges, manual/schedule/webhook triggers. layout adds positions, sizes.",
     shape: readSchema.shape,
   },
   {
@@ -689,8 +689,31 @@ const PROBLEM_TEXT: Record<string, string> = {
   duplicate: "the edge is there twice",
 };
 
-function graphProblem(graph: WorkflowGraph): string | null {
-  if (!isWorkflowGraph(graph)) return "The workflow is over a limit or has an invalid node or field.";
+function nodeRef(ids: Record<string, string>, nodeId: string): string {
+  return Object.entries(ids).find(([, id]) => id === nodeId)?.[0] ?? nodeId;
+}
+
+function limitProblem({ nodes, edges }: WorkflowGraph, ids: Record<string, string>): string | null {
+  const { workflowNodes, workflowEdges, workflowNodeFields, workflowNodeText } = INPUT_LIMITS;
+  if (nodes.length > workflowNodes)
+    return `A workflow holds at most ${workflowNodes} nodes, and this edit makes ${nodes.length}. Notes, texts and shapes count.`;
+  if (edges.length > workflowEdges)
+    return `A workflow holds at most ${workflowEdges} edges, and this edit makes ${edges.length}.`;
+  for (const node of nodes) {
+    const fields = Object.entries(node.fields);
+    if (fields.length > workflowNodeFields)
+      return `Node ${nodeRef(ids, node.id)}: a node holds at most ${workflowNodeFields} fields, and this edit makes ${fields.length}.`;
+    for (const [name, value] of fields)
+      if (typeof value === "string" && value.length > workflowNodeText)
+        return `Node ${nodeRef(ids, node.id)}: ${name} holds at most ${workflowNodeText} characters, and this edit gives ${value.length}.`;
+  }
+  return null;
+}
+
+function graphProblem({ graph, ids }: { graph: WorkflowGraph; ids: Record<string, string> }): string | null {
+  const overLimit = limitProblem(graph, ids);
+  if (overLimit) return overLimit;
+  if (!isWorkflowGraph(graph)) return "The workflow has an invalid node or field.";
   const found = workflowGraphProblemAt(graph);
   if (!found) return null;
   return `Edge ${found.edge.from} -> ${found.edge.to}: ${PROBLEM_TEXT[found.problem] ?? found.problem}.`;
@@ -703,12 +726,11 @@ function newAnswerProblems(
   const known = new Set(workflowAnswerProblems(before).map((problem) => JSON.stringify(problem)));
   const found = workflowAnswerProblems(applied.graph).filter((problem) => !known.has(JSON.stringify(problem)));
   const named = (problem: WorkflowAnswerProblem) => {
-    const ref = Object.entries(applied.ids).find(([, id]) => id === problem.nodeId)?.[0];
     const text =
       problem.code === "template" && !hasTypedAnswerSource(applied.graph, problem.nodeId)
         ? workflowLiteralTemplateText(problem)
         : workflowAnswerProblemText(problem);
-    return `Node ${ref ?? problem.nodeId}: ${text}`;
+    return `Node ${nodeRef(applied.ids, problem.nodeId)}: ${text}`;
   };
   const refused = found.find((problem) => problem.code !== "template");
   return {
@@ -744,16 +766,22 @@ function compactSettings(saved: WorkflowStepSettings | undefined) {
 
 type SavedSettings = ReadonlyMap<string, WorkflowStepSettings>;
 
+function stepOutput(step: WorkflowStep, node: WorkflowNode | undefined) {
+  if (step.output) return { output: cut(step.output) };
+  return step.status === "done" && node?.kind === "agent" ? { output: "", noOutput: true } : {};
+}
+
 function compactStep(step: WorkflowStep, nodes: ReadonlyMap<string, WorkflowNode>, saved: SavedSettings) {
+  const node = nodes.get(step.nodeId);
   return {
     stepId: step.id,
     nodeId: step.nodeId,
-    ...stepLabel(nodes.get(step.nodeId)),
+    ...stepLabel(node),
     status: step.status,
     ...(step.waiting ? { waitsInAgentQueue: true } : {}),
     ...(step.branch ? { branch: step.branch } : {}),
     ...(step.error ? { error: step.error } : {}),
-    ...(step.output ? { output: cut(step.output) } : {}),
+    ...stepOutput(step, node),
     ...compactSettings(saved.get(step.id)),
   };
 }
@@ -819,7 +847,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const applied = yield* toolStep(() => applyWorkflowOps(detail.graph, ops, agentIds, tidy, scheduleTimezone));
       const answers = newAnswerProblems(detail.graph, applied);
-      const problem = graphProblem(applied.graph) ?? answers.refusal ?? memberChange(detail.graph, applied.graph);
+      const problem = graphProblem(applied) ?? answers.refusal ?? memberChange(detail.graph, applied.graph);
       if (problem) return yield* toolStep(() => refuse(problem));
       const result = yield* workflows.saveGraph(
         { workflowId, baseRevision: detail.revision, graph: applied.graph },
@@ -875,7 +903,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         const empty: WorkflowGraph = { nodes: [], edges: [], strokes: [] };
         const applied = yield* toolStep(() => applyWorkflowOps(empty, ops, agentIds, tidy, scheduleTimezone));
         const answers = newAnswerProblems(empty, applied);
-        const problem = graphProblem(applied.graph) ?? answers.refusal ?? memberChange(empty, applied.graph);
+        const problem = graphProblem(applied) ?? answers.refusal ?? memberChange(empty, applied.graph);
         if (problem) return openBotToolFailure(problem);
         const created = yield* workflows.create({ title: input.title, graph: applied.graph }, callerId);
         return openBotToolResult({

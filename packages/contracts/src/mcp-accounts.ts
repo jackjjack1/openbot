@@ -13,6 +13,22 @@ export function withoutMcpAccountFragment(url: string): string {
   return mcpAccountFragment(url) === null ? url : url.slice(0, url.indexOf("#"));
 }
 
+export interface McpNamedAddress {
+  name: string;
+  url: string;
+}
+
+export function isMcpAppAccount(
+  config: McpNamedAddress,
+  listing: McpNamedAddress,
+  otherAddress: (address: string) => boolean,
+): boolean {
+  const address = withoutMcpAccountFragment(config.url);
+  if (sameSignInAddress(address, listing.url)) return true;
+  if (mcpAccountFragment(config.url) === null && config.name !== listing.name) return false;
+  return otherAddress(address);
+}
+
 export function mcpAccountUrl(url: string, id: string): string {
   const fragment = `#account-${id}`;
   if (!MCP_ACCOUNT_FRAGMENT.test(fragment)) throw new Error("An MCP account id has only letters, digits and dashes.");

@@ -9,6 +9,7 @@ export interface ConversationTraceStep {
   id: string;
   kind: ConversationTraceStepKind;
   text?: string | undefined;
+  toolName?: string | undefined;
   command?: string | undefined;
   recipientAgentIds?: string[] | undefined;
   startedAt: string;
@@ -49,7 +50,7 @@ function isConversationTraceStep(value: unknown): value is ConversationTraceStep
     isDynamicRecord(value) &&
     isIdentifier(value.id) &&
     isOneOf(CONVERSATION_TRACE_STEP_KINDS, value.kind) &&
-    [value.text, value.command, value.error].every(
+    [value.text, value.toolName, value.command, value.error].every(
       (field) => field === undefined || isBoundedString(field, CONVERSATION_TRACE_TEXT_LIMIT),
     ) &&
     (value.recipientAgentIds === undefined ||

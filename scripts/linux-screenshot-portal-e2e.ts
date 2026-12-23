@@ -121,6 +121,7 @@ async function capture(
   desktopScreenshot: ConstructorParameters<typeof ScreenCapturer>[0]["desktopScreenshot"],
   crops: ScreenCaptureRectangle[],
   sourcesFail = false,
+  sharedSize?: { width: number; height: number },
 ) {
   let sourceCalls = 0;
   const capturer = new ScreenCapturer({
@@ -128,9 +129,14 @@ async function capture(
     screenAccess: () => "granted",
     displays: () => displays,
     primaryDisplayId: () => 1,
+    waylandSession: true,
     getSources: async () => {
       sourceCalls += 1;
       if (sourcesFail) throw new Error("The screen sharing request was refused.");
+      if (sharedSize) {
+        const thumbnail = fakeImage(sharedSize.width, sharedSize.height, crops);
+        return [{ id: "screen:0", name: "Screen", display_id: "", thumbnail }];
+      }
       return displays.map((display) => ({
         id: `screen:${display.id}`,
         name: display.label,
@@ -229,6 +235,46 @@ if (process.platform !== "linux" || (dbusMissing && !process.env.CI)) {
     assert.equal(mixedScale.sourceCalls, 1);
     assert.deepEqual(mixedCrops, []);
     scenarios.push({ name: "mixedScale", fellBack: true, crops: [] });
+
+    const landscape = { width: 1920, height: 1080 };
+    const portrait = { width: 1080, height: 1920 };
+    const differentShapes = twoDisplays.map((display) =>
+      display.id === 2 ? { ...display, bounds: { x: 1920, y: 0, ...portrait } } : display,
+    );
+    const sharedCases = [
+      {
+        name: "sharedUniqueShape",
+        displays: differentShapes,
+        displayId: "2",
+        size: portrait,
+        response: 0,
+        works: true,
+      },
+      {
+        name: "sharedOtherShape",
+        displays: differentShapes,
+        displayId: "1",
+        size: portrait,
+        response: 0,
+        works: false,
+      },
+      { name: "sharedSameShapes", displays: twoDisplays, displayId: "1", size: landscape, response: 0, works: false },
+      { name: "deniedThenUnknown", displays: twoDisplays, displayId: "1", size: landscape, response: 2, works: false },
+    ];
+    for (const { name, displays, displayId, size, response, works } of sharedCases) {
+      usePortal({ response, width: 7680, height: 2160 });
+      const shared = await capture(displays, displayId, portalImage([]), [], false, size);
+      assert.equal(shared.sourceCalls, 1, name);
+      if (shared.result._tag === "Success") {
+        assert.ok(works, name);
+        assert.deepEqual([shared.result.success.width, shared.result.success.height], [size.width, size.height]);
+      } else {
+        assert.ok(!works, name);
+        const expected = response === 2 ? "error.agent.screenCaptureDenied" : "error.agent.screenCaptureMonitorUnknown";
+        assert.equal(shared.result.failure.reason, sourceText(expected), name);
+      }
+      scenarios.push({ name, fellBack: true, crops: [] });
+    }
 
     await portal.bus.releaseName(PORTAL);
     const missing = await capture(twoDisplays, "1", portalImage([]), []);

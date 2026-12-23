@@ -1177,6 +1177,7 @@ start() {
   report=$(sed -n 's/^report_//p' "$IMPORT_STATE")
   linger=$(grep -x linger=1 "$IMPORT_STATE" || true)
   units=$(sed -n 's/^user_unit=//p' "$IMPORT_STATE" | grep -E "$UNIT_NAME" || true)
+  sync
   rm -f "$IMPORT_STATE"
   systemctl enable --now openbot.service
   echo "OpenBot $(installed_version) is enabled and started. The host is online when its first sign-in ends."

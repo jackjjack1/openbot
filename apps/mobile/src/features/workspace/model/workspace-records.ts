@@ -31,6 +31,7 @@ export type RemoteAgent = Pick<
     Pick<
       AgentSummary,
       | "provider"
+      | "setupGuide"
       | "model"
       | "reasoningEffort"
       | "pendingRuntime"
@@ -45,6 +46,7 @@ export function projectAgent(serverId: string, agent: RemoteAgent, avatarColor: 
   return {
     id: agent.id,
     serverId,
+    ...(agent.setupGuide ? { setupGuide: true } : {}),
     name: agent.name,
     title: agent.title,
     description: agent.description,
@@ -121,6 +123,7 @@ export function decodeAgent(value: unknown): RemoteAgent {
   if (
     !isDynamicRecord(value) ||
     !isString(value.id) ||
+    (value.setupGuide !== undefined && value.setupGuide !== true) ||
     !isString(value.name) ||
     !isString(value.title) ||
     !isString(value.description) ||
@@ -133,6 +136,7 @@ export function decodeAgent(value: unknown): RemoteAgent {
   }
   return {
     id: value.id,
+    ...(value.setupGuide === true ? { setupGuide: true } : {}),
     name: value.name,
     title: value.title,
     description: value.description,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { chromium, type Worker } from "playwright-core";
@@ -13,6 +13,9 @@ const BURST = 12;
 const HOST_LIST_KEY = "openbot.host-list.v1";
 const HOST_LIST_TTL_MS = 15 * 60_000;
 const CACHE_CYCLES = 6;
+const ASKS_KEY = "openbot.client-browser.asks.v1";
+const SITES_KEY = "openbot.client-browser.sites.v1";
+const OUTBOX_KEY = "openbot.x-outbox.v1";
 const browserExecutable = argument("browser-executable");
 
 type ListAnswer = "empty" | "revoked" | "offline";
@@ -48,6 +51,7 @@ let sessionCreates = 0;
 let sessionEnds = 0;
 let signalOpens = 0;
 let ticketFailures = 0;
+let signalClosesWithoutError = false;
 const ticketSessions: string[] = [];
 const activeSessions = new Map<string, string>();
 const endedSessions: string[] = [];
@@ -57,6 +61,9 @@ const mock = Bun.serve({
   fetch(request, server) {
     const path = new URL(request.url).pathname;
     if (path === "/signal" && server.upgrade(request)) return undefined;
+    if (path.startsWith("/files/"))
+      return new Response("file", { headers: { "content-disposition": `attachment; filename="${path.slice(7)}"` } });
+    if (path === "/page") return new Response("<title>Files</title>", { headers: { "content-type": "text/html" } });
     if (path === "/v1/mobile-auth/session" && request.method === "GET")
       return Response.json({ id: "retry-e2e-user", email: "retry-e2e@example.com" });
     if (path === "/v2/remote/hosts/" && request.method === "GET") {
@@ -103,6 +110,10 @@ const mock = Bun.serve({
   websocket: {
     open(socket) {
       signalOpens += 1;
+      if (signalClosesWithoutError) {
+        socket.close(1013, "The account service is unavailable.");
+        return;
+      }
       socket.send(
         JSON.stringify({ type: "error", version: 1, code: "host_unavailable", message: "The host is offline." }),
       );
@@ -121,10 +132,18 @@ const build = spawnSync("bun", ["run", "build", "--", "--mode", "development"], 
 assert.equal(build.status, 0, "The extension build failed.");
 const dist = resolve(EXTENSION, "dist");
 const profile = mkdtempSync(resolve(tmpdir(), "openbot-extension-retry-"));
-const context = await chromium.launchPersistentContext(profile, {
-  ...(browserExecutable ? { executablePath: browserExecutable } : { channel: "chromium" }),
-  args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
-});
+mkdirSync(resolve(profile, "Default"));
+writeFileSync(
+  resolve(profile, "Default/Preferences"),
+  JSON.stringify({ download: { default_directory: resolve(profile, "downloads"), prompt_for_download: false } }),
+);
+function launch() {
+  return chromium.launchPersistentContext(profile, {
+    ...(browserExecutable ? { executablePath: browserExecutable } : { channel: "chromium" }),
+    args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+  });
+}
+let context = await launch();
 const phases: Phase[] = [];
 let panelPhase: { sessionStarts: number; sessionCreates: number; sessionEnds: number; lists: number } | null = null;
 let cachePhase: {
@@ -142,6 +161,9 @@ let transientPhase: {
   tickets: number;
   ticketSessions: string[];
 } | null = null;
+let closedSignalPhase: { panelSignalOpens: number } | null = null;
+let askPhase: { downloads: number; stored: string[]; afterOneAnswer: string[]; afterAllAnswers: number } | null = null;
+let restartPhase: { attemptsBefore: number; attemptsAfter: Record<string, number>; waits: boolean } | null = null;
 let passed = false;
 
 async function until<T>(label: string, read: () => Promise<T>, ready: (value: T) => boolean): Promise<T> {
@@ -204,6 +226,130 @@ function askSend(worker: Worker): Promise<boolean> {
   return worker.evaluate<boolean>(
     `chrome.runtime.sendMessage(${JSON.stringify(message)}).then((value) => value?.reached === true)`,
   );
+}
+
+function storedAsks(worker: Worker): Promise<{ id: string; detail: string }[]> {
+  return worker.evaluate<{ id: string; detail: string }[]>(
+    `chrome.storage.local.get(${JSON.stringify(ASKS_KEY)}).then((items) => items[${JSON.stringify(ASKS_KEY)}] ?? [])`,
+  );
+}
+
+function storedPosts(worker: Worker): Promise<{ id: string; attempts: number; nextAt: number }[]> {
+  return worker.evaluate<{ id: string; attempts: number; nextAt: number }[]>(
+    `chrome.storage.local.get(${JSON.stringify(OUTBOX_KEY)}).then((items) => items[${JSON.stringify(OUTBOX_KEY)}] ?? [])`,
+  );
+}
+
+async function runAskPhase(worker: Worker, extensionId: string): Promise<void> {
+  await worker.evaluate(
+    `chrome.storage.local.set({ ${JSON.stringify(SITES_KEY)}: { ${JSON.stringify(apiUrl)}: "always" } })`,
+  );
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/microphone.html`);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Browser.setDownloadBehavior", { behavior: "default" });
+  const opened = await page.evaluate<{ ok?: boolean; error?: string }>(
+    `chrome.runtime.sendMessage(${JSON.stringify({
+      kind: "openbot-browser-run",
+      event: {
+        type: "client-browser-command",
+        id: "retry-e2e-open",
+        agentId: "retry-e2e-agent",
+        agentName: "Retry agent",
+        command: { kind: "open", url: `${apiUrl}/page` },
+      },
+      labels: { title: "Ask", body: "Ask", working: "Work", takeOver: "Take", userControl: "User", done: "Done" },
+    })})`,
+  );
+  assert.equal(opened.ok, true, `The agent must open the page: ${opened.error ?? ""}`);
+  await worker.evaluate(
+    `void ${JSON.stringify(["one.txt", "two.txt"])}.map((name) => chrome.downloads.download({ url: "${apiUrl}/files/" + name }).catch(() => undefined))`,
+  );
+  await until(
+    "a stored question",
+    () => storedAsks(worker),
+    (asks) => asks.length > 0,
+  );
+  await until(
+    "both downloads",
+    () => worker.evaluate<number>("chrome.downloads.search({ state: 'in_progress' }).then((items) => items.length)"),
+    (count) => count === 2,
+  );
+  const both = await until(
+    "two stored questions",
+    () => storedAsks(worker),
+    (asks) => asks.length === 2,
+  );
+  const answerAll = (ids: string[]) =>
+    page.evaluate(
+      `void ${JSON.stringify(ids)}.map((id) => chrome.runtime.sendMessage({ kind: "openbot-browser-answer", id, choice: "deny" }).catch(() => undefined))`,
+    );
+  await answerAll(both.slice(0, 1).map((ask) => ask.id));
+  const left = await until(
+    "one question after one answer",
+    () => storedAsks(worker),
+    (asks) => asks.length < 2,
+  );
+  await answerAll(left.map((ask) => ask.id));
+  const none = await until(
+    "no question after both answers",
+    () => storedAsks(worker),
+    (asks) => asks.length === 0,
+  );
+  askPhase = {
+    downloads: 2,
+    stored: both.map((ask) => ask.detail).sort(),
+    afterOneAnswer: left.map((ask) => ask.detail),
+    afterAllAnswers: none.length,
+  };
+  const folders = await worker.evaluate<string[]>(
+    "chrome.downloads.search({}).then((items) => items.map((item) => item.filename).filter(Boolean))",
+  );
+  assert.ok(
+    folders.every((file) => file.includes(profile)),
+    `Downloads must stay in the profile: ${folders.join(", ")}`,
+  );
+  assert.deepEqual(askPhase.stored, ["one.txt", "two.txt"]);
+  assert.deepEqual(
+    askPhase.afterOneAnswer,
+    both.slice(1).map((ask) => ask.detail),
+  );
+  await page.close();
+}
+
+async function runRestartPhase(worker: Worker): Promise<void> {
+  const attemptsBefore = 3;
+  const now = Date.now();
+  const posts = [
+    { id: "retry-e2e-waiting", nextAt: now + 3_600_000 },
+    { id: "retry-e2e-due", nextAt: now - 1_000 },
+  ].map((post) => ({
+    ...post,
+    payload: SEND_PAYLOAD,
+    createdAt: now,
+    attempts: attemptsBefore,
+    error: null,
+    reachedAt: null,
+  }));
+  await worker.evaluate(`chrome.storage.local.set({ ${JSON.stringify(OUTBOX_KEY)}: ${JSON.stringify(posts)} })`);
+  await context.close();
+  context = await launch();
+  const restarted = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: WAIT_MS }));
+  const after = await until(
+    "a try of each queued reply after the browser start",
+    () => storedPosts(restarted),
+    (stored) => stored.every((post) => post.attempts > attemptsBefore),
+  );
+  restartPhase = {
+    attemptsBefore,
+    attemptsAfter: Object.fromEntries(after.map((post) => [post.id, post.attempts])),
+    waits: after.every((post) => post.nextAt > Date.now()),
+  };
+  assert.deepEqual(restartPhase, {
+    attemptsBefore,
+    attemptsAfter: { "retry-e2e-waiting": attemptsBefore + 1, "retry-e2e-due": attemptsBefore + 1 },
+    waits: true,
+  });
 }
 
 async function runPhase(worker: Worker, name: string, token: string, listAnswer: ListAnswer): Promise<Phase> {
@@ -353,6 +499,24 @@ try {
   assert.equal(freshLists, 0, `${CACHE_CYCLES} connect cycles listed ${freshLists} times, expected 0.`);
   assert.equal(expiredLists, 1, `Cycles after the end of the TTL listed ${expiredLists} times, expected 1.`);
 
+  signalClosesWithoutError = true;
+  const closedPanel = await context.newPage();
+  const closedPanelSignals = signalOpens;
+  await closedPanel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await until(
+    "the side panel connect again after Signal closed without an error",
+    async () => signalOpens,
+    (count) => count >= closedPanelSignals + 2,
+  );
+  closedSignalPhase = { panelSignalOpens: signalOpens - closedPanelSignals };
+  await closedPanel.close();
+  signalClosesWithoutError = false;
+
+  const failures: string[] = [];
+  for (const run of [() => runAskPhase(worker, extensionId), () => runRestartPhase(worker)])
+    await run().catch((error: unknown) => failures.push(String(error)));
+  assert.deepEqual(failures, []);
+
   passed = true;
 } finally {
   const path = writeReport(NAME, {
@@ -361,6 +525,9 @@ try {
     transient: transientPhase,
     panel: panelPhase,
     cache: cachePhase,
+    closedSignal: closedSignalPhase,
+    asks: askPhase,
+    restart: restartPhase,
     listRequests: lists,
     passed,
   });

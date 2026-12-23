@@ -5,7 +5,8 @@ import {
   SETTING_LINK_IDS,
   type SettingLinkId,
 } from "@openbot/contracts/ipc";
-import { TRANSLATED_LOCALES, translateFor } from "@openbot/i18n";
+import { TRANSLATED_LOCALES, type TranslatedLocale } from "@openbot/i18n/locale";
+import { type PhoneSettingNameKey, type SettingNameKey, settingName } from "@openbot/i18n/setting-names";
 
 interface SettingLinkEntry {
   title: string;
@@ -468,10 +469,9 @@ const proactivityNames = [
   "proactive",
   "follow up",
   "followup",
-  ...TRANSLATED_LOCALES.flatMap((locale) => {
-    const t = translateFor(locale);
-    return [t("followUps.title"), t("followUps.list")].map(normalized);
-  }),
+  ...TRANSLATED_LOCALES.flatMap((locale) =>
+    [settingName("followUps.title", locale), settingName("followUps.list", locale)].map(normalized),
+  ),
 ];
 
 export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary[] {
@@ -494,9 +494,49 @@ const PHONE_SERVERS = "On the phone app: in Servers, touch and hold the server";
 
 export type ServerPlace = Omit<SettingLinkEntry, "words">;
 
+interface NameKeys {
+  computer: SettingNameKey;
+  phone?: PhoneSettingNameKey;
+}
+
+const SERVER_SETTINGS_NAME: NameKeys = {
+  computer: "server.rail.settings",
+  phone: "mobile.server.drawer.serverSettings",
+};
+const GENERAL_SECTION: NameKeys = { computer: "server.settings.generalTitle" };
+const MEMBERS_SECTION: NameKeys = {
+  computer: "server.settings.membersTitle",
+  phone: "mobile.server.settings.members",
+};
+const REMOTE_DESKTOP_SECTION: NameKeys = {
+  computer: "server.settings.desktopTitle",
+  phone: "mobile.app.route.remoteDesktop",
+};
+const TRANSFER_SECTION: NameKeys = {
+  computer: "server.settings.transferTitle",
+  phone: "mobile.server.settings.transfer",
+};
+const IMPORT_SECTION: NameKeys = {
+  computer: "server.settings.importTitle",
+  phone: "mobile.server.settings.importAgents",
+};
+const VAULT_SECTION: NameKeys = { computer: "server.settings.vaultTitle", phone: "mobile.server.settings.vault" };
+const MCP_SECTION: NameKeys = { computer: "server.mcp.title", phone: "mobile.server.incomingMcp.title" };
+const PROVIDERS_SECTION: NameKeys = {
+  computer: "server.settings.providersTitle",
+  phone: "mobile.server.settings.providers",
+};
+const AGENT_DEFAULTS_SECTION: NameKeys = {
+  computer: "server.settings.agentDefaultsTitle",
+  phone: "mobile.server.route.agents",
+};
+const MEMORY_SECTION: NameKeys = { computer: "server.settings.memoryTitle", phone: "mobile.server.route.agents" };
+
 interface ServerPlaceEntry extends SettingLinkEntry {
+  section?: NameKeys;
   matchesQuery?: (query: readonly string[]) => boolean;
   foundWithoutServerWord?: readonly string[];
+  shownBesideOthers?: true;
   answersProviderAccountQuestion?: true;
 }
 
@@ -510,6 +550,12 @@ const PROVIDER_WORDS: readonly string[] = [
 ];
 const PROVIDER_NAMES = PICKER_PROVIDERS.map(agentProviderName).join(", ");
 const ACCOUNT_WORDS = ["account", "subscription"];
+const SERVER_TERMS = ["server", "computer", "machine", "device", "laptop", "macbook", "imac", "mac", "pc", "vps"];
+const OWN_COMPUTER_TERMS = ["computer", "machine", "laptop", "macbook", "imac", "mac", "pc"];
+const COMPUTER_SHARING_TERMS = ["share", "sharing", "let", "allow", "connect", "user"];
+const PEOPLE_TERMS = ["team", "people", "person", "member", "friend", "colleague", "coworker", "family"];
+const REMOTE_DESKTOP_TOOLS = ["sunshine", "moonlight", "vnc", "rdp"];
+const REMOTE_DESKTOP_ACTIONS = ["control", "screen"];
 
 const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   {
@@ -523,19 +569,22 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Remove server",
+    section: GENERAL_SECTION,
     place: `${SERVER_LIST} > Remove server, or ${SERVER_SETTINGS} > General > Remove server. ${PHONE_SERVERS} > Remove server.`,
     about:
-      "Only the owner. Removes the server from the account for all members and ends remote access, for example the server of an old computer that is not used now. It works also when that computer is off. Files and chats on that computer stay. It does not show for a hosted server or for the server on this computer.",
+      "Only the owner. Removes the server from the account for all members and ends remote access, for example the server of an old computer that is not used now. It works also when that computer is off. Files and chats on that computer stay. To use it again: turn on Publish this server on that computer, or, when it has no OpenBot window, run `openbot mobile-connect` there. Other members need a new invitation. It does not show for a hosted server or for the server on this computer.",
     words: "delete forget rid replace unregister old previous",
   },
   {
     title: "Leave server",
+    section: GENERAL_SECTION,
     place: `${SERVER_LIST} > Leave server, or ${SERVER_SETTINGS} > General > Leave server. ${PHONE_SERVERS} > Leave server.`,
     about: "A member who is not the owner removes a joined server from their own server list. The server stays.",
     words: "quit exit joined membership",
   },
   {
     title: "Publish this server",
+    section: MEMBERS_SECTION,
     place: `On the computer that runs the server: ${SERVER_SETTINGS} > Members > Access > Publish this server.`,
     about:
       "Only on the computer that runs the server, by its owner. On: the user's phone, the browser extension, the web app at openbot.run/app and the user's other computers can open this server, and invited people can join it. That computer must stay on, awake and with OpenBot open. Another computer cannot turn it on; when a server of the user's own other computer shows as offline or does not connect, the user turns it on there. Off: only this computer uses the server.",
@@ -544,7 +593,22 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["publish", "published", "reachable"],
   },
   {
+    title: "Remote desktop",
+    section: REMOTE_DESKTOP_SECTION,
+    place: `To control a joined server's computer: in the desktop app, open a chat on that server, then the monitor button in the chat header (Open remote control). On the phone app: open the server menu (Open servers), then Control computer. To choose who can control a computer: on that computer, ${SERVER_SETTINGS} > Remote desktop > Who can control this computer. Not in the browser at openbot.run/app.`,
+    about:
+      "Shows the screen of the computer that runs a server, and the user controls it from another computer or the phone. OpenBot uses Sunshine for it, with no separate password. On the computer that runs the server, its owner chooses Who can control this computer (Only the owner, Owner and admins, or All members), can turn on Ask on this computer, and can Stop all remote control. The Remote desktop page shows for the server of this computer, and for a joined server only in the desktop app on a Mac, where it shows whether that computer is ready.",
+    words: ["remote desktop control screen sharing mouse keyboard", ...REMOTE_DESKTOP_TOOLS].join(" "),
+    matchesQuery: (query) =>
+      query.some((term) => REMOTE_DESKTOP_TOOLS.includes(term)) ||
+      query.join(" ").includes("remote desktop") ||
+      (query.some((term) => hits(term, ["remote", ...SERVER_TERMS])) &&
+        query.some((term) => REMOTE_DESKTOP_ACTIONS.includes(term))),
+    shownBesideOthers: true,
+  },
+  {
     title: "Transfer",
+    section: TRANSFER_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Transfer.`,
     about:
       "Owners and admins move the agents, with their skills, routines, memories and files, to another computer: export a .zip file from the old server, then import it into the new server.",
@@ -552,6 +616,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Import",
+    section: IMPORT_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Import. On the phone app: the server's Server settings > Import agents.`,
     about:
       "Any member copies agents from another app into this server: Grok Bot (an export agent there makes a .zip file) or Hermes Agent (its folder or an exported .zip file). Owners and admins also see Another OpenBot computer, which opens Transfer. The user sees every item before anything changes.",
@@ -560,6 +625,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Vault",
+    section: VAULT_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Vault. The API keys filter shows the saved keys; the menu of a key has Copy API key and Copy variable name.`,
     about:
       "Only the owner or an admin. The saved logins, cards, contact info and API keys that agents use, also the keys that an agent saved with save_api_key. A Marketplace app does not read the Vault: to use a saved key in an app, copy it here, then open Marketplace, open the app, and paste it where the app asks for its key (Change key when the app is connected). A member asks the owner.",
@@ -568,9 +634,10 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "MCP access",
+    section: MCP_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > MCP access. On the phone app: Server settings > MCP access. For an external app, select New connection. For another OpenBot server, look for Server links (Linked servers on the phone).`,
     about:
-      "Only the owner or an admin can let an external app send tasks to OpenBot agents and read their replies. Choose only the agents and permissions the app needs. For an app on another computer, first set up a public HTTPS address on the server, then select Use the public HTTPS address for this key. Create the connection and copy the URL and API key into the app. The key is shown only once. To let OpenBot use an external app instead, go to Marketplace > Apps.",
+      "Only the owner or an admin can let an external app send tasks to OpenBot agents and read their replies. Choose only the agents and permissions the app needs. For an app on another computer, select Use the public HTTPS address for this key. An OpenBot Cloud server has this option; on another server, first set up a public HTTPS address. Create the connection and copy the URL and API key into the app. The key is shown only once. To let OpenBot use an external app instead, go to Marketplace > Apps.",
     words: "incoming inbound connection endpoint external app apps api key keys scopes https origin link",
     matchesQuery: (query) =>
       (query.includes("mcp") && !query.includes("marketplace")) ||
@@ -582,6 +649,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Use my Claude Code setup",
+    section: PROVIDERS_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Providers > Claude > Use my Claude Code setup.`,
     about:
       "Only the owner or an admin. On: Claude agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on that server. Off, the default: each turn sends a shorter prompt. Workspace files load either way. A member asks the owner.",
@@ -599,6 +667,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Providers",
+    section: PROVIDERS_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider. On the phone app: Server settings > Providers.`,
     about: `Only the owner or an admin signs in a provider; a member asks the owner. OpenBot supports these providers: ${PROVIDER_NAMES}. Each agent uses one provider and model: choose them in the agent's settings, Agent model.`,
     words: ["provider providers supported available list sign signin login connect", ...PROVIDER_WORDS].join(" "),
@@ -606,6 +675,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Provider accounts",
+    section: PROVIDERS_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider, such as Claude or ChatGPT > Accounts > Add account. On the phone app: Server settings > Providers > the provider > Add account; for some providers, the phone says to add the account on a computer.`,
     about:
       "Only the owner or an admin of the server. Signs in one more account of a provider, for example a second Claude or ChatGPT subscription, or adds an API key. Each agent uses one account: choose it in the agent's settings. Pool accounts lets the agents of a provider share its accounts.",
@@ -614,6 +684,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Parallel threads",
+    section: AGENT_DEFAULTS_SECTION,
     place: `For one agent, on the phone app: the agent's settings > Advanced > Behavior > Parallel threads. For all agents, on a computer: ${SERVER_SETTINGS} > Agent defaults > Parallel threads per agent and Threads at the same time. On the phone app: the server's Server settings > Agents.`,
     about:
       "Only the owner or an admin changes these rows; a member asks the owner. How many threads of an agent run at the same time; the others wait. An agent's Parallel threads on Default uses the server's Parallel threads per agent, which is 4 until it is changed. Parallel threads per agent applies to each agent with no limit of its own, and Threads at the same time limits all agent threads of the server; more threads use more memory. A provider that runs one turn at a time runs one thread at a time.",
@@ -622,6 +693,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Skill learning",
+    section: MEMORY_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Memory > Skill learning. On the phone app: the server's Server settings > Agents > Skill learning.`,
     about:
       "Only the owner or an admin; a member asks the owner. For all agents of the server. Automatic, the default: agents save what they learn as skills, and a card with Save and Skip shows only when a skill could not be saved. Ask first: that card shows for each skill suggestion. Off: no skill suggestions and no cards. Saved skills stay.",
@@ -630,6 +702,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Memory review",
+    section: MEMORY_SECTION,
     place: `On a computer: ${SERVER_SETTINGS} > Memory > Memory review. On the phone app: the server's Server settings > Agents > Memory review.`,
     about:
       "Only the owner or an admin; a member asks the owner. How often agents of the server look back over their chats in the background to save lasting facts and to find skills. Off stops this background review and its skill suggestions; agents still save a memory when the user asks.",
@@ -641,6 +714,19 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     place: `On a computer: ${SERVER_BUTTON}. It shows the picture of the open server. Click it, then click a server in Servers. Ctrl+1 to Ctrl+9 (Command+1 to Command+9 on a Mac) open the servers in that order. In that menu, Server layout > Server rail shows all servers as a list on the left instead.`,
     about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
     words: "switch change select pick list menu rail layout other",
+  },
+  {
+    title: "Share this computer with agents",
+    section: GENERAL_SECTION,
+    place: `In the OpenBot desktop app on the computer to share: open the server that runs the agent, then ${SERVER_SETTINGS} > General > Your computer > Share this computer with agents. The desktop app and that server must be version 0.90.0 or later. The web app at openbot.run/app and the phone app do not have it.`,
+    about:
+      "Each member, for their own computer. On: the agents of that server can use this computer for the member who turned it on (run commands, read and write files, open links, take screenshots, and Computer Use when it is ready), with Approval set to Ask each time or Full access. The server of this computer does not show it: its agents already run on this computer.",
+    words: "sharing shared let allow use connected user",
+    matchesQuery: (query) =>
+      query.some((term) => hits(term, OWN_COMPUTER_TERMS)) &&
+      query.some((term) => hits(term, COMPUTER_SHARING_TERMS)) &&
+      (query.some((term) => hits(term, ["agent"])) || !query.some((term) => hits(term, PEOPLE_TERMS))),
+    shownBesideOthers: true,
   },
 ];
 
@@ -663,15 +749,73 @@ const CHAT_PLACES: readonly SettingLinkEntry[] = [
   },
 ];
 
-export function searchChatPlaces(query: string, limit = 1): ServerPlace[] {
-  return rank(CHAT_PLACES, (entry) => entry, terms(query), limit, false).map(({ title, place, about }) => ({
+interface PhonePlaceEntry extends SettingLinkEntry {
+  matchesQuery?: (query: readonly string[]) => boolean;
+}
+
+const CAR_WORDS = ["carplay", "car", "cars", "driving"];
+const ONE_SPEAKER_WORDS = [
+  "only",
+  "recognize",
+  "recognise",
+  "identify",
+  "identification",
+  "verification",
+  "isolate",
+  "isolation",
+  "filter",
+  "profile",
+  "noise",
+  "people",
+];
+
+const PHONE_PLACES: readonly PhonePlaceEntry[] = [
+  {
+    title: "Shortcuts",
+    place:
+      "Only on the iPhone app with iOS 26 or later: Settings > Shortcuts, then tap the agent picture at the top (or None) to choose the agent that the shortcuts use. On an older iOS and on Android, the phone app has no Shortcuts row.",
+    about:
+      "The OpenBot actions of the Apple Shortcuts app, Siri and the Action Button: Send Message sends a message without opening the app, Talk to Agent starts a voice conversation, and Open Agent opens the chat. They use the agent chosen in Settings > Shortcuts, and so does the Ask your agent widget.",
+    words: "shortcut shortcuts siri",
+  },
+  {
+    title: "Only my voice",
+    place:
+      "On the phone app: Settings > Voice > Conversation > Only my voice. Download the voice model there, then tap Record my voice and read the text aloud. The desktop app does not have it.",
+    about:
+      "In a voice conversation, OpenBot listens only to the user's voice, not to a TV or other people. It is off until the user records their voice. The voice profile stays on that phone. GPT live voice does not use it. The car has its own recording, in the CarPlay row.",
+    words: ["voice voices speaker speakers", ...ONE_SPEAKER_WORDS].join(" "),
+    matchesQuery: (query) =>
+      query.some((term) => hits(term, ["voice", "speaker"])) && query.some((term) => hits(term, ONE_SPEAKER_WORDS)),
+  },
+  {
+    title: "CarPlay",
+    place:
+      "On the iPhone app: Settings > Voice > Conversation > CarPlay. Download the voice model there, connect the iPhone to CarPlay while the car is parked, then tap Record my voice and read the text aloud. The Android app from Google Play has no Android Auto and no such row for now.",
+    about:
+      "OpenBot shows on the CarPlay screen with the agents, channels and workflows of the server selected on the iPhone. CarPlay needs iOS 26.4 or later. Voice conversations in the car stay off until Only my voice in the car is on in this row: OpenBot then listens only to the user's voice from the car microphone.",
+    words: ["android auto", ...CAR_WORDS].join(" "),
+    matchesQuery: (query) => query.some((term) => hits(term, CAR_WORDS)) || query.join(" ").includes("android auto"),
+  },
+];
+
+function rankPlaces(entries: readonly SettingLinkEntry[], queryTerms: readonly string[], limit: number): ServerPlace[] {
+  return rank(entries, (entry) => entry, queryTerms, limit, false).map(({ title, place, about }) => ({
     title,
     place,
     about,
   }));
 }
 
-const SERVER_TERMS = ["server", "computer", "machine", "device", "laptop", "macbook", "imac", "mac", "pc", "vps"];
+export function searchPhonePlaces(query: string, limit = 2): ServerPlace[] {
+  const queryTerms = terms(query);
+  const places = PHONE_PLACES.filter(({ matchesQuery }) => !matchesQuery || matchesQuery(queryTerms));
+  return rankPlaces(places, queryTerms, limit);
+}
+
+export function searchChatPlaces(query: string, limit = 1): ServerPlace[] {
+  return rankPlaces(CHAT_PLACES, terms(query), limit);
+}
 
 export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
   const queryTerms = terms(query);
@@ -688,9 +832,38 @@ export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
   });
   if (places.length === 0) return [];
   const scored = queryTerms.filter((term) => !hits(term, SERVER_TERMS));
-  return rank(places, (entry) => entry, scored, limit, false).map(({ title, place, about }) => ({
-    title,
-    place,
-    about,
-  }));
+  const besideOthers = new Set(places.flatMap(({ title, shownBesideOthers }) => (shownBesideOthers ? [title] : [])));
+  let others = 0;
+  return rankPlaces(places, scored, places.length).filter(({ title }) => besideOthers.has(title) || ++others <= limit);
+}
+
+type NamesByLanguage = Partial<Record<TranslatedLocale, string>>;
+
+export interface ServerPlaceNames {
+  computer: Record<string, NamesByLanguage>;
+  phone: Record<string, NamesByLanguage>;
+}
+
+function namesByLanguage(name: (locale: TranslatedLocale) => string, usual: (locale: TranslatedLocale) => string) {
+  const names: NamesByLanguage = {};
+  for (const locale of TRANSLATED_LOCALES) if (name(locale) !== usual(locale)) names[locale] = name(locale);
+  return names;
+}
+
+export function serverPlaceNames(places: readonly ServerPlace[]): ServerPlaceNames | null {
+  const titles = new Set(places.map(({ title }) => title));
+  const sections = SERVER_PLACES.flatMap(({ title, section }) => (section && titles.has(title) ? [section] : []));
+  if (sections.length === 0) return null;
+  const names: ServerPlaceNames = { computer: {}, phone: {} };
+  for (const { computer, phone } of new Set([SERVER_SETTINGS_NAME, ...sections])) {
+    const computerName = (locale: TranslatedLocale) => settingName(computer, locale);
+    const english = computerName("en");
+    names.computer[english] = namesByLanguage(computerName, () => english);
+    if (!phone) continue;
+    const phoneName = (locale: TranslatedLocale) => settingName(phone, locale);
+    const phoneEnglish = phoneName("en");
+    const different = namesByLanguage(phoneName, phoneEnglish === english ? computerName : () => phoneEnglish);
+    if (Object.keys(different).length > 0) names.phone[phoneEnglish] = different;
+  }
+  return names;
 }

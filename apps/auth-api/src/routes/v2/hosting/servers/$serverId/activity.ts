@@ -2,7 +2,7 @@ import { parseHostedServerActivityReport } from "@openbot/contracts/hosted-serve
 import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { runApiResponse } from "../../../../../server/effect-runtime";
-import { JsonBodyError, readJsonObject } from "../../../../../server/json-body";
+import { readJsonObject } from "../../../../../server/json-body";
 import {
   apiError,
   bearerToken,
@@ -26,10 +26,7 @@ export const Route = createFileRoute("/v2/hosting/servers/$serverId/activity")({
             yield* requestHostedServerService().reportActivity(token, params.serverId, report);
             return new Response(null, { status: 204 });
           }),
-          (error) => {
-            if (error instanceof JsonBodyError) return apiError(error.status, error.code, error.message);
-            return hostedServerErrorResponse(error);
-          },
+          hostedServerErrorResponse,
         ),
     },
   },

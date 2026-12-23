@@ -1,13 +1,13 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { KeyOnlyProviderId } from "@openbot/contracts/agent-providers";
-import { Effect, Semaphore } from "effect";
+import { Effect } from "effect";
 import { isOpenRouterServiceTier, OPENROUTER_SERVICE_TIERS } from "./openrouter-service-tiers";
+import { piExtensionFolders } from "./pi-extension-folders";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
 
-const FOLDER_PREFIX = "openbot-pi-key-";
+const folders = piExtensionFolders("openbot-pi-key-");
 const KEY_FILE = "key";
 const SERVICE_TIER_FILE = "service-tier";
 
@@ -221,53 +221,23 @@ export default function (pi) {${readKey("openrouter")}
   },
 } as const satisfies Record<KeyOnlyProviderId, { source: string }>;
 
-const ownFolders = new Set<string>();
-const folderGate = Semaphore.makeUnsafe(1);
-
-const removeLeftoverFolders = Effect.fn("PiKeyProviders.removeLeftovers")(function* (root: string) {
-  const names = yield* providerCall(() => readdir(root)).pipe(Effect.orElseSucceed((): string[] => []));
-  for (const name of names) {
-    const folder = join(root, name);
-    if (!name.startsWith(FOLDER_PREFIX) || ownFolders.has(folder)) continue;
-    yield* providerCall(() => rm(folder, { recursive: true, force: true })).pipe(Effect.ignore);
-  }
-});
-
-const makeFolder = Effect.fn("PiKeyProviders.makeFolder")(function* (directory: string | undefined) {
-  if (!directory) return yield* providerCall(() => mkdtemp(join(tmpdir(), FOLDER_PREFIX)));
-  yield* providerCall(() => mkdir(directory, { recursive: true, mode: 0o700 }));
-  return yield* folderGate.withPermit(
-    Effect.gen(function* () {
-      yield* removeLeftoverFolders(directory);
-      const folder = yield* providerCall(() => mkdtemp(join(directory, FOLDER_PREFIX)));
-      ownFolders.add(folder);
-      return folder;
-    }),
-  );
-});
-
-const removeFolder = (folder: string) =>
-  providerCall(() => rm(folder, { recursive: true, force: true })).pipe(
-    Effect.tap(() => Effect.sync(() => ownFolders.delete(folder))),
-  );
-
 export const createPiKeyExtension = Effect.fn("PiKeyProviders.createExtension")(function* (
   provider: KeyOnlyProviderId,
   key: string,
   directory?: string,
 ) {
   const { source } = KEY_EXTENSIONS[provider];
-  const folder = yield* makeFolder(directory);
+  const folder = yield* folders.make(directory);
   const path = join(folder, `${provider}.mjs`);
   yield* providerCall(async () => {
     await writeFile(path, source, { mode: 0o600 });
     await writeFile(join(folder, KEY_FILE), key, { mode: 0o600 });
-  }).pipe(Effect.onError(() => removeFolder(folder).pipe(Effect.orDie)));
+  }).pipe(Effect.onError(() => folders.remove(folder).pipe(Effect.orDie)));
   return {
     path,
     environment: {},
     secrets: [key],
-    close: () => removeFolder(folder),
+    close: () => folders.remove(folder),
   } satisfies PiMcpExtension;
 });
 

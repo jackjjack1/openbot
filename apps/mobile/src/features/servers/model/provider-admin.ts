@@ -50,6 +50,7 @@ import {
   type SaveCustomAgentInput,
   type SaveCustomProviderInput,
   type SignInRelayStatus,
+  type UnreadableCustomProvider,
   type UpdateCustomProviderInput,
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
@@ -59,7 +60,10 @@ import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { BACKGROUND_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
-import { CLAUDE_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/claude-api-key-v1";
+import {
+  CLAUDE_API_KEY_ACCOUNT_ID,
+  CLAUDE_API_KEY_CAPABILITY,
+} from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { CLAUDE_COMPACT_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
@@ -72,6 +76,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { CUSTOM_PROVIDER_UNREADABLE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-unreadable-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "@openbot/contracts/team-protocol/model-visibility-v1";
@@ -148,9 +153,11 @@ import {
   listCustomAgents,
   listCustomProviders,
   listProviderAccountsWithModels,
+  listUnreadableCustomProviders,
   providerAccountCodeLoginStatus,
   providerUsageResets,
   removeProviderAccount,
+  removeUnreadableCustomProvider,
   renameProviderAccount,
   resetProviderUsage,
   saveCustomAgent,
@@ -261,6 +268,16 @@ export function providerAccountsAreKeys(provider: AgentProviderId): boolean {
 
 export function isProviderKeyAccount(provider: AgentProviderId, accountId: string): boolean {
   return providerAccountsAreKeys(provider) && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
+}
+
+export function isPlanlessAccount(
+  provider: AgentProviderId,
+  account: { readonly id: string; readonly usesApiKey?: boolean | undefined },
+): boolean {
+  return (
+    account.id === CLAUDE_API_KEY_ACCOUNT_ID ||
+    (usesAccountKey(provider, account) && agentProviderDescriptor(provider).keyAccountsHavePlan !== true)
+  );
 }
 
 export function usesAccountKey(
@@ -486,6 +503,13 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
         : null,
     deleteCustom: (id: string): Promise<CustomProviderResult> =>
       runTeamRequest(deleteCustomProvider(request, { id }, customRoutes)),
+    unreadableCustom: has(CUSTOM_PROVIDER_UNREADABLE_CAPABILITY)
+      ? {
+          list: (): Promise<UnreadableCustomProvider[]> => runTeamRequest(listUnreadableCustomProviders(request)),
+          remove: (key: string): Promise<UnreadableCustomProvider[]> =>
+            runTeamRequest(removeUnreadableCustomProvider(request, { key })),
+        }
+      : null,
     accounts: has(PROVIDER_ACCOUNTS_CAPABILITY)
       ? {
           list: (): Promise<HostProviderAccounts> =>

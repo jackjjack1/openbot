@@ -1,4 +1,5 @@
 import type { ChatPreviewKind } from "@openbot/contracts/chat-preview";
+import { CHAT_VISUAL_MAX_HEIGHT, chatVisualFrameHeight } from "@openbot/contracts/chat-visual";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Skeleton, Typography } from "heroui-native";
@@ -10,6 +11,7 @@ import { useUniwind } from "uniwind";
 import type { BubbleTone } from "@/features/chat/model/bubble-tone";
 import { type CodePreviewEntry, storeCodePreview } from "@/features/chat/model/code-preview-store";
 import { loadMermaidDiagram, useMermaidDiagram, useMermaidHeld } from "@/features/chat/model/mermaid-diagrams";
+import { useFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
@@ -27,6 +29,16 @@ const PREVIEW_ASPECT = 2;
 const DIAGRAM_MIN_HEIGHT = 72;
 const CARD_SIDE_SPACE = 80;
 const knownCardWidths = new Map<number, number>();
+const PAGE_HEIGHT_RATIO_LIMIT = 40;
+const measuredPageHeightRatios = new Map<string, number>();
+
+function rememberPageHeightRatio(text: string, ratio: number): void {
+  measuredPageHeightRatios.delete(text);
+  measuredPageHeightRatios.set(text, ratio);
+  if (measuredPageHeightRatios.size <= PAGE_HEIGHT_RATIO_LIMIT) return;
+  const oldest = measuredPageHeightRatios.keys().next().value;
+  if (oldest !== undefined) measuredPageHeightRatios.delete(oldest);
+}
 
 export const ChatCodePreview = memo(function ChatCodePreview({
   kind,
@@ -57,6 +69,15 @@ export const ChatCodePreview = memo(function ChatCodePreview({
   const screen = useWindowDimensions();
   const [width, setWidth] = useState(() => knownCardWidths.get(screen.width) ?? 0);
   const previewHeight = Math.round(width / PREVIEW_ASPECT);
+  const full = useFullVisualPreference((state) => state.enabled);
+  const [measured, setMeasured] = useState<{ text: string; ratio: number }>();
+  const pageHeightRatio = measured?.text === text ? measured.ratio : measuredPageHeightRatios.get(text);
+  const pageHeight = full && pageHeightRatio !== undefined ? Math.ceil(width * pageHeightRatio) : undefined;
+  const htmlHeight = pageHeight === undefined ? previewHeight : chatVisualFrameHeight(pageHeight);
+  const reportPageHeightRatio = async (ratio: number) => {
+    rememberPageHeightRatio(text, ratio);
+    setMeasured({ text, ratio });
+  };
   const title = kind === "html" ? t("mobile.chat.preview.htmlTitle") : t("mobile.chat.preview.mermaidTitle");
   const lineCount = text.split("\n").length;
   const Icon = kind === "html" ? CodeXml : Workflow;
@@ -132,9 +153,15 @@ export const ChatCodePreview = memo(function ChatCodePreview({
           ) : width <= 0 ? (
             <View style={{ aspectRatio: PREVIEW_ASPECT }} />
           ) : !settled || (kind === "html" && !historyShown) ? (
-            <View style={{ height: previewHeight }} />
+            <View style={{ height: kind === "html" ? htmlHeight : previewHeight }} />
           ) : kind === "html" ? (
-            <HtmlCardPreview text={text} title={title} height={previewHeight} />
+            <HtmlCardPreview
+              text={text}
+              title={title}
+              height={htmlHeight}
+              cut={pageHeight !== undefined && pageHeight > htmlHeight}
+              onPageHeightRatio={full ? reportPageHeightRatio : undefined}
+            />
           ) : (
             <DiagramCardPreview
               text={text}
@@ -142,6 +169,7 @@ export const ChatCodePreview = memo(function ChatCodePreview({
               width={width}
               height={previewHeight}
               draw={historyShown}
+              full={full}
               remoteContent={remoteContent}
             />
           )}
@@ -177,7 +205,19 @@ function CodeExcerpt({ text, color }: { text: string; color?: string }) {
   );
 }
 
-function HtmlCardPreview({ text, title, height }: { text: string; title: string; height: number }) {
+function HtmlCardPreview({
+  text,
+  title,
+  height,
+  cut,
+  onPageHeightRatio,
+}: {
+  text: string;
+  title: string;
+  height: number;
+  cut: boolean;
+  onPageHeightRatio?: (ratio: number) => Promise<void>;
+}) {
   const background = useThemeColor("background");
   return (
     <View style={{ height }} pointerEvents="none">
@@ -186,6 +226,7 @@ function HtmlCardPreview({ text, title, height }: { text: string; title: string;
         title={title}
         mode="card"
         background={String(background)}
+        onPageHeightRatio={onPageHeightRatio}
         dom={{
           ...expoGoDomOptions,
           style: { flex: 1 },
@@ -194,6 +235,20 @@ function HtmlCardPreview({ text, title, height }: { text: string; title: string;
           scrollEnabled: false,
         }}
       />
+      {cut ? <SeeAllHint /> : null}
+    </View>
+  );
+}
+
+function SeeAllHint() {
+  const { t } = useText();
+  return (
+    <View className="absolute inset-x-0 bottom-2.5 items-center">
+      <View className="rounded-full bg-action px-2.5 py-1">
+        <Typography.Paragraph type="body-xs" className="font-semibold text-action-foreground">
+          {t("mobile.chat.attachment.seeAll")}
+        </Typography.Paragraph>
+      </View>
     </View>
   );
 }
@@ -204,6 +259,7 @@ function DiagramCardPreview({
   width,
   height,
   draw,
+  full,
   remoteContent,
 }: {
   text: string;
@@ -211,6 +267,7 @@ function DiagramCardPreview({
   width: number;
   height: number;
   draw: boolean;
+  full: boolean;
   remoteContent: boolean;
 }) {
   const { t } = useText();
@@ -229,7 +286,7 @@ function DiagramCardPreview({
     );
   if (!diagram.pngUrl || !diagram.width) return <CodeExcerpt text={text} />;
   const imageHeight = (width * diagram.height) / diagram.width;
-  const frameHeight = Math.max(DIAGRAM_MIN_HEIGHT, Math.min(height, imageHeight));
+  const frameHeight = Math.max(DIAGRAM_MIN_HEIGHT, Math.min(full ? CHAT_VISUAL_MAX_HEIGHT : height, imageHeight));
   return (
     <View
       style={{
@@ -245,6 +302,7 @@ function DiagramCardPreview({
         accessibilityLabel={title}
         style={{ width, height: imageHeight }}
       />
+      {full && imageHeight > frameHeight ? <SeeAllHint /> : null}
     </View>
   );
 }

@@ -23,7 +23,7 @@ export class IdleThreadPool<Thread extends IdleThread, Released> {
   readonly #threads = new Map<string, Thread>();
   readonly #released = new Map<string, Released>();
   readonly #waking = new Map<string, Deferred.Deferred<unknown, ProviderClientOperationError>>();
-  readonly #startingTurns = new Set<string>();
+  readonly #keptOpen = new Map<string, number>();
 
   constructor(options: IdleThreadPoolOptions<Thread, Released>) {
     this.#options = options;
@@ -84,17 +84,22 @@ export class IdleThreadPool<Thread extends IdleThread, Released> {
     return threads;
   }
 
-  readonly startTurn = Effect.fn("IdleThreadPool.startTurn")(function* <T>(
+  readonly keepOpen = Effect.fn("IdleThreadPool.keepOpen")(function* <T>(
     this: IdleThreadPool<Thread, Released>,
     threadId: string,
     open: () => Effect.Effect<T, ProviderClientOperationError>,
   ) {
     return yield* Effect.acquireUseRelease(
-      Effect.sync(() => this.#startingTurns.add(threadId)),
+      Effect.sync(() => this.#keptOpen.set(threadId, (this.#keptOpen.get(threadId) ?? 0) + 1)),
       () => open(),
       () =>
         Effect.sync(() => {
-          this.#startingTurns.delete(threadId);
+          const holds = (this.#keptOpen.get(threadId) ?? 1) - 1;
+          if (holds > 0) {
+            this.#keptOpen.set(threadId, holds);
+            return;
+          }
+          this.#keptOpen.delete(threadId);
           const thread = this.#threads.get(threadId);
           if (thread && !thread.activeTurn && thread.idleRelease === null) this.#arm(thread);
         }),
@@ -173,7 +178,7 @@ export class IdleThreadPool<Thread extends IdleThread, Released> {
   }
 
   #isIdle(thread: Thread): boolean {
-    return this.#threads.get(thread.id) === thread && !thread.activeTurn && !this.#startingTurns.has(thread.id);
+    return this.#threads.get(thread.id) === thread && !thread.activeTurn && !this.#keptOpen.has(thread.id);
   }
 
   releaseIdle(): Effect.Effect<void, ProviderClientOperationError> {

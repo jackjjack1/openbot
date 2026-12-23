@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.relayHint": "Anfragen und Antworten laufen über OpenBot. OpenBot speichert sie nicht.",
   "mobile.server.drawer.local": "Lokal",
   "mobile.server.remoteDesktop.title": "Computer steuern",
   "mobile.server.remoteDesktop.unlockPrompt": "Entsperren, um den Computer zu steuern",
@@ -386,7 +387,7 @@ export const messages = {
   "mobile.server.settings.leave": "Server verlassen",
   "mobile.server.settings.removeTitle": "{name} entfernen?",
   "mobile.server.settings.removeBody":
-    "Dadurch wird der Server für alle Mitglieder aus dem Kontodienst entfernt. Dateien und Chats auf seinem Computer bleiben erhalten. Um ihn wieder zu nutzen, registriere ihn auf diesem Computer.",
+    "Dadurch wird der Server auf all deinen Geräten und für alle Mitglieder aus deinem Konto entfernt. Dateien und Chats auf seinem Computer bleiben erhalten. Um ihn wieder zu nutzen, aktiviere in der OpenBot-App auf diesem Computer Server veröffentlichen unter Servereinstellungen > Mitglieder. Wenn dieser Computer kein OpenBot-Fenster hat, führe dort openbot mobile-connect aus. Andere Mitglieder brauchen eine neue Einladung.",
   "mobile.server.settings.remove": "Server entfernen",
   "mobile.server.settings.hide": "Server ausblenden",
   "mobile.server.settings.show": "Server einblenden",
@@ -841,6 +842,15 @@ export const messages = {
     "„Automatisch“ verwendet die Proxy-Einstellungen des Computers, auf dem der Server läuft. Eine Änderung schließt die offenen Tabs des Profils.",
   "mobile.server.browserProxies.shareHint": "Teile deinen Computer in der OpenBot-Desktop-App, um ihn zu verwenden.",
   "mobile.server.vault.importFailedTitle": "Die Passwörter konnten nicht importiert werden",
+  "mobile.server.vault.payWithoutAsking": "Ohne Nachfrage zahlen",
+  "mobile.server.vault.cardLimitPayment": "Limit pro Zahlung (USD)",
+  "mobile.server.vault.cardLimitDay": "Limit pro Tag (USD)",
+  "mobile.server.vault.cardLimitInvalid": "Gib einen Betrag über 0 ein, z. B. 50 oder 12.50.",
+  "mobile.server.vault.cardLimitOverDay": "Das ist mehr als das Tageslimit.",
+  "mobile.server.vault.cardSpent": "{spent} von {limit} heute",
+  "mobile.server.vault.cardAsks": "Agenten fragen vor jeder Zahlung",
+  "mobile.server.vault.fillSitesFooter":
+    "Agenten fragen den Eigentümer, bevor sie diese Karte auf einer anderen Website verwenden.",
   "mobile.server.route.connectors": "Konnektoren",
   "mobile.server.connectors.unavailable":
     "Verbinde dich als Eigentümer oder Administrator mit diesem Server, um seine Konnektoren zu verwalten.",
@@ -1160,6 +1170,8 @@ export const messages = {
     "WhatsApp hat diesen Server aus den verknüpften Geräten entfernt. Verknüpfe die Nummer erneut.",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot kann WhatsApp unter dieser Nummer nicht erreichen. Verbinde sie erneut oder trenne die Nummer.",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot hat die Verbindung zu WhatsApp verloren und verbindet sich selbst neu. Beiträge von Agenten warten einige Minuten darauf.",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable":
     "OpenBot kann die gespeicherten Schlüssel dieser Nummer nicht lesen. Verknüpfe die Nummer erneut.",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp hat OpenBot gebeten zu warten. Neuer Versuch um {time}.",
@@ -1481,6 +1493,8 @@ export const messages = {
   "mobile.server.providers.disconnectTitle": "{name} trennen?",
   "mobile.server.providers.disconnectBody":
     "OpenBot meldet {provider} auf dem Server ab. Die Agenten warten, bis du {provider} wieder verbindest.",
+  "mobile.server.providers.disconnectUsesKeyBody":
+    "OpenBot meldet {provider} auf dem Server ab. Die Agenten verwenden dann den gespeicherten API-Schlüssel, und Anthropic rechnet über das API-Guthaben des Schlüssels ab.",
   "mobile.server.providers.resetUsage": "Nutzung zurücksetzen",
   "mobile.server.providers.resettingUsage": "Wird zurückgesetzt…",
   "mobile.server.providers.resetUsageTitle": "Nutzung von {name} zurücksetzen?",
@@ -1506,11 +1520,14 @@ export const messages = {
   "mobile.server.providers.geminiKeyInUse":
     "Gemini nutzt diesen Schlüssel, nicht dein Google-AI-Abo. Die Nutzung des Abos wird nicht angezeigt.",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic rechnet über das API-Guthaben des Schlüssels ab, nicht über dein Claude-Abo. Wähle das API-Schlüssel-Konto im Modellmenü eines Agenten. Ist Claude nicht angemeldet, nutzen alle Agenten den Schlüssel.",
+    "Anthropic rechnet über das API-Guthaben des Schlüssels ab, nicht über dein Claude-Abo. Wähle das API-Schlüssel-Konto im Modellmenü eines Agenten. Wenn du dich nie bei Claude angemeldet hast oder Claude trennst, verwenden alle Agenten den Schlüssel. Wenn deine Claude-Anmeldung abläuft, halten die Agenten dieses Kontos an, bis du dich erneut anmeldest.",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT nutzt diesen Schlüssel, nicht dein ChatGPT-Abo. OpenAI rechnet jede Anfrage über den Schlüssel ab. Die Nutzung des Abos wird nicht angezeigt.",
   "mobile.server.providers.codexKeyAlternative":
     "Oder melde dich mit einem OpenAI-API-Schlüssel an. OpenAI rechnet jede Anfrage über den Schlüssel ab.",
+  "mobile.server.providers.claudeKeyAlternative":
+    "Oder nutzen Sie einen Anthropic-API-Schlüssel. Er funktioniert ohne Claude-Tarif. Anthropic rechnet jede Anfrage über den Schlüssel ab.",
+  "mobile.server.providers.claudePlanHint": "Die Claude-Anmeldung braucht einen Claude-Tarif mit Claude Code.",
   "mobile.server.providers.museKeyInUse":
     "Muse nutzt diesen Schlüssel, nicht deine Anmeldung. Entferne den Schlüssel, um deine Anmeldung zu nutzen.",
   "mobile.server.providers.sectionUse": "Verwendung",
@@ -1527,6 +1544,11 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailedTitle": "Die Laufzeit konnte nicht entfernt werden",
   "mobile.server.acpRegistry.cancelFailedTitle": "Die Installation konnte nicht abgebrochen werden",
   "mobile.server.customProviders.removeFailedTitle": "Der Endpunkt konnte nicht entfernt werden",
+  "mobile.server.customProviders.unreadableUnnamed": "Endpunkt ohne Namen",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot kann diesen gespeicherten Endpunkt nicht lesen, daher können Agenten seine Modelle nicht verwenden. Entferne ihn und füge ihn dann erneut hinzu.",
+  "mobile.server.customProviders.unreadableRemoveBody":
+    "Dadurch werden die gespeicherte Adresse, die Modelle und der API-Schlüssel gelöscht. Du kannst das nicht rückgängig machen.",
   "mobile.server.mcp.unsupported": "Aktualisiere OpenBot auf diesem Server, um seine MCP-Server hier zu verwalten.",
   "mobile.server.mcp.accessUnsupported":
     "Aktualisiere OpenBot auf diesem Server, um festzulegen, wer seine MCP-Server erhält.",
@@ -1535,6 +1557,8 @@ export const messages = {
   "mobile.server.mcp.gone": "Dieser MCP-Server ist nicht mehr auf diesem Server.",
   "mobile.server.mcp.addTitle": "MCP-Server hinzufügen",
   "mobile.server.mcp.addConfirm": "Hinzufügen",
+  "mobile.server.mcp.fromLink":
+    "Diese Werte stammen aus einem externen Link. Prüfe Name und Adresse, bevor du den Server hinzufügst.",
   "mobile.server.mcp.name": "Name",
   "mobile.server.mcp.namePlaceholder": "Name des MCP-Servers",
   "mobile.server.mcp.nameReserved": "OpenBot verwendet den Namen {name} bereits.",
@@ -1593,6 +1617,33 @@ export const messages = {
     "Dieser MCP-Server verlangt eine Anmeldung. Tippe auf Anmelden und teste dann erneut.",
   "mobile.server.mcp.signInNotOffered":
     "Dieser Server lässt keine Anmeldung durch OpenBot zu. Ein Server, der einen Schlüssel in seiner Adresse oder in den Headern annimmt, braucht keine Anmeldung: Tippe auf Verbindung testen, um zu sehen, ob er die Tools findet. Findet er keine Tools, verbinde dich auf andere Weise, zum Beispiel über einen lokalen MCP-Server.",
+  "mobile.server.mcp.signInApp.needed":
+    "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Öffne auf dieser Seite Anmelde-App, füge deine eigene App hinzu und tippe dann auf Anmelden.",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Speichere zuerst diesen Server. Öffne ihn dann erneut, tippe auf Verbindung testen und füge eine Anmelde-App hinzu.",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Öffne diesen Server in OpenBot auf einem Computer unter Marketplace, Apps, klicke auf Verbindung testen und füge eine Anmelde-App hinzu. Melde dich dann hier an.",
+  "mobile.server.mcp.signInApp.title": "Anmelde-App",
+  "mobile.server.mcp.signInApp.description":
+    "Verwende eine OAuth-App, die du beim Anbieter des Servers registriert hast. OpenBot verwendet sie, wenn der Server OpenBot nicht selbst registrieren kann. Lass das Feld leer, damit OpenBot sich selbst registriert.",
+  "mobile.server.mcp.signInApp.loadFailed": "Die Anmelde-App konnte nicht gelesen werden.",
+  "mobile.server.mcp.signInApp.callbackUrl": "Callback-URL",
+  "mobile.server.mcp.signInApp.callbackUrlHint":
+    "Füge genau diese URL zu den erlaubten Weiterleitungs-URLs der App hinzu.",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "Keine Callback-URL verfügbar.",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "Callback-URL kopieren",
+  "mobile.server.mcp.signInApp.clientId": "Client-ID",
+  "mobile.server.mcp.signInApp.clientSecret": "Client-Secret",
+  "mobile.server.mcp.signInApp.clientSecretHint": "Optional. Nur für eine App mit Secret.",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "Secret gespeichert. Gib ein neues Secret ein, um es zu ersetzen.",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "Das Secret wird entfernt, wenn du die App speicherst.",
+  "mobile.server.mcp.signInApp.removeClientSecret": "Secret entfernen",
+  "mobile.server.mcp.signInApp.scopes": "Scopes",
+  "mobile.server.mcp.signInApp.scopesHint": "Optional. Trenne Scopes mit Leerzeichen.",
+  "mobile.server.mcp.signInApp.save": "App speichern",
+  "mobile.server.mcp.signInApp.remove": "App entfernen",
+  "mobile.server.mcp.signInApp.removeTitle": "Anmelde-App entfernen?",
+  "mobile.server.mcp.signInApp.removeBody": "Dadurch wird OpenBot auch von diesem MCP-Server abgemeldet.",
   "mobile.server.mcp.signedInDescription": "{server} ist bei diesem MCP-Server angemeldet.",
   "mobile.server.mcp.signOut": "Abmelden",
   "mobile.server.mcp.saveFailed": "Die Änderung konnte nicht gespeichert werden. Versuche es erneut.",
@@ -1908,6 +1959,8 @@ export const messages = {
   "mobile.server.import.importAgents": "{agents} importieren",
   "mobile.server.import.importBoth": "{agents} und {channels} importieren",
   "mobile.server.import.importing": "Wird importiert…",
+  "mobile.server.import.waitForResult":
+    "Agenten können erscheinen, bevor OpenBot Dateien, Fähigkeiten, Erinnerungen und Kanäle vollständig importiert hat. Warte auf das Ergebnis. Starte den Import nicht erneut.",
   "mobile.server.import.applyFailed": "Der Import wurde nicht abgeschlossen.",
   "mobile.server.import.duplicatesTitle": "Doppelte Agenten importieren?",
   "mobile.server.import.duplicatesBody":
@@ -1942,7 +1995,7 @@ export const messages = {
   "mobile.server.transfer.loading": "Agenten werden gelesen…",
   "mobile.server.transfer.loadFailed": "Die Agenten dieses Servers konnten nicht gelesen werden.",
   "mobile.server.transfer.contains": "Inhalt der Datei",
-  "mobile.server.transfer.filesSize": "{size} an Dateien",
+  "mobile.server.transfer.filesSize": "{size} an Dateien der Arbeitsbereiche",
   "mobile.server.transfer.noFiles": "Keine Dateien",
   "mobile.server.transfer.settings": "Servereinstellungen",
   "mobile.server.transfer.noSettings": "Keine Servereinstellungen",
@@ -2071,6 +2124,20 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "Aktualisiert sich automatisch",
   "mobile.server.dashboard.autoUpdateFailed": "Die letzte automatische Aktualisierung ist fehlgeschlagen",
   "mobile.server.dashboard.source": "{agent} · „{request}“",
+  "mobile.server.dashboard.updatedNow": "Gerade aktualisiert",
+  "mobile.server.dashboard.updatedMinutes": {
+    one: "Vor {count} Minute aktualisiert",
+    other: "Vor {count} Minuten aktualisiert",
+  },
+  "mobile.server.dashboard.updatedHours": {
+    one: "Vor {count} Stunde aktualisiert",
+    other: "Vor {count} Stunden aktualisiert",
+  },
+  "mobile.server.dashboard.updatedDays": {
+    one: "Vor {count} Tag aktualisiert",
+    other: "Vor {count} Tagen aktualisiert",
+  },
+  "mobile.server.dashboard.updatedOn": "Aktualisiert am {date}",
   "mobile.server.dashboard.askUpdatePrompt":
     "Aktualisiere die Dashboard-Karte „{title}“ (ID {id}) mit aktuellen Daten.",
   "mobile.server.dashboard.changeFailed": "Die Änderung am Dashboard wurde nicht gespeichert.",

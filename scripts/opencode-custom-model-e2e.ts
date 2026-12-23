@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { composedCustomModelId, isAgentModel } from "@openbot/contracts/ipc";
+import { TRANSLATED_LOCALES } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
+import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { AgentClient } from "../src/backend/agent-client";
 import { resolveOpencodeCli } from "../src/backend/cli";
@@ -25,6 +27,65 @@ const AGENT_MODEL = "agent-model";
 const KEYED_ENDPOINT = "vault";
 const KEYED_PATH = "/keyed/v1";
 const KEY = "e2e-endpoint-key";
+const REFUSED_KEY = "e2e-refused-key";
+const LONGEST_PROVIDER_NAME = "V".repeat(80);
+const CHAT_ERROR_LIMIT = 300;
+
+interface EndpointAnswer {
+  readonly status: number;
+  readonly type: string;
+  readonly body: string;
+}
+
+function jsonRefusal(status: number, message: string): EndpointAnswer {
+  return { status, type: "application/json", body: JSON.stringify({ error: { message } }) };
+}
+
+const REFUSALS: readonly { name: string; answer: EndpointAnswer; reason: string | null }[] = [
+  {
+    name: "wrong key",
+    answer: jsonRefusal(401, "The API key is invalid"),
+    reason: "The API key is invalid",
+  },
+  {
+    name: "rate limit",
+    answer: jsonRefusal(403, "rate limit exceeded, retry in 30s"),
+    reason: "rate limit exceeded, retry in 30s",
+  },
+  {
+    name: "region",
+    answer: jsonRefusal(403, "Access denied:\nregion not supported"),
+    reason: "Access denied: region not supported",
+  },
+  {
+    name: "saved key in the reason",
+    answer: jsonRefusal(403, `The key ${REFUSED_KEY} has no access`),
+    reason: "The key [redacted] has no access",
+  },
+  { name: "plain text", answer: { status: 403, type: "text/plain", body: "Plan is paused" }, reason: "Plan is paused" },
+  { name: "no text", answer: { status: 403, type: "text/plain", body: "" }, reason: null },
+  {
+    name: "block page",
+    answer: {
+      status: 403,
+      type: "text/html",
+      body: "<html><title>Attention Required!</title><body>Sorry, you have been blocked</body></html>",
+    },
+    reason: null,
+  },
+  { name: "text that reads as a sign-in error", answer: jsonRefusal(403, "Upstream said HTTP 401"), reason: null },
+];
+const PAYMENT_PATH = "/payment/";
+const paymentRefusals = [
+  {
+    id: "free-plan",
+    message: "This request needs 41200 input tokens, but the free plan allows 32000. Upgrade, or add your own API key.",
+    asksForKey: false,
+  },
+  { id: "input-limit", message: "Prompt tokens limit exceeded: 41200 > 32000.", asksForKey: false },
+  { id: "sign-in", message: "Authentication required", asksForKey: true },
+  { id: "no-key", message: "No API key provided", asksForKey: true },
+] as const;
 const modelLimits = [
   { config: { id: "capped-model", name: "Capped model", contextWindow: 131_072, maxOutput: 16_384 }, expected: 16_384 },
   { config: { id: "wide-model", name: "Wide model", contextWindow: 131_072 }, expected: 16_384 },
@@ -36,7 +97,7 @@ const NO_EFFORT_MODEL = "no-effort-model";
 const PLAIN_MODEL = "plain-model";
 const VISION_MODEL = "vision-model";
 const TEXT_MODEL = "text-model";
-const VENDOR_MODEL = "@cf/openai/gpt-oss-120b";
+const VENDOR_MODELS = ["@cf/openai/gpt-oss-120b", "OpenAI GPT OSS 120B"] as const;
 const READ_PDF = "Read report.pdf.";
 const PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
@@ -68,10 +129,14 @@ interface Report {
   requests: Request[];
   ollamaRequests: string[];
   turns: { reply: string; error: string | null; status: string | null }[];
+  refusals: { name: string; status: number; error: string | null }[];
+  longestRefusal?: Record<string, number>;
+  paymentRefusals?: { endpoint: string; error: string | null; cause: string | null }[];
   error?: string;
 }
 
-const report: Report = { passed: false, requests: [], ollamaRequests: [], turns: [] };
+const report: Report = { passed: false, requests: [], ollamaRequests: [], turns: [], refusals: [] };
+let endpointRefusal = jsonRefusal(401, "The API key is invalid");
 const originalDirectory = process.cwd();
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-model-e2e-"));
 const clients: AgentClient[] = [];
@@ -151,14 +216,20 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
       );
       return;
     }
+    const refusal = paymentRefusals.find(({ id }) => path.startsWith(`${PAYMENT_PATH}${id}`));
+    if (refusal) {
+      response.writeHead(402, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: { message: refusal.message, code: 402 } }));
+      return;
+    }
     if (!path.startsWith(KEYED_PATH)) report.requests.push({ path, ...read });
     else {
       const header = request.headers.authorization;
       const auth = header === `Bearer ${KEY}` ? "key" : header ? "other" : "none";
       report.requests.push({ path, ...read, auth });
       if (auth !== "key") {
-        response.writeHead(401, { "content-type": "application/json" });
-        response.end(JSON.stringify({ error: { message: "The API key is invalid", type: "authentication_error" } }));
+        response.writeHead(endpointRefusal.status, { "content-type": endpointRefusal.type });
+        response.end(endpointRefusal.body);
         return;
       }
     }
@@ -253,7 +324,7 @@ try {
       { id: VISION_MODEL, name: "Vision model", inputs: ["image", "pdf"] },
       { id: TEXT_MODEL, name: "Text model", inputs: [] },
       { id: PLAIN_MODEL, name: "Plain model" },
-      { id: VENDOR_MODEL, name: VENDOR_MODEL },
+      ...VENDOR_MODELS.map((id) => ({ id, name: id })),
     ],
   };
   const reasoning = createModelReasoningSupport(() => [endpoint]);
@@ -294,9 +365,11 @@ try {
   const listed = await runCauseEffect(client.request("model/list", {}, (value) => value));
   report.models = getArray(listed, "data").flatMap((model) => getString(model, "model") ?? []);
   assert.ok(report.models.includes(`${ENDPOINT}/${AGENT_MODEL}`), "OpenCode must list the agent's model.");
-  const vendorModel = composedCustomModelId(ENDPOINT, VENDOR_MODEL);
-  assert.ok(isAgentModel(vendorModel), `${vendorModel} must be a valid model id.`);
-  assert.ok(report.models.includes(vendorModel), `OpenCode must list ${VENDOR_MODEL} as ${vendorModel}.`);
+  for (const vendorId of VENDOR_MODELS) {
+    const vendorModel = composedCustomModelId(ENDPOINT, vendorId);
+    assert.ok(isAgentModel(vendorModel), `${vendorModel} must be a valid model id.`);
+    assert.ok(report.models.includes(vendorModel), `OpenCode must list ${vendorId} as ${vendorModel}.`);
+  }
   report.efforts = Object.fromEntries(
     getArray(listed, "data").map((model) => [
       getString(model, "model") ?? "",
@@ -328,15 +401,18 @@ try {
     assert.equal(turn.error, null, `The turn failed: ${turn.error}`);
   }
 
-  const vendorStart = report.requests.length;
-  const vendorThread = await startThread(client, { cwd: workspace, model: vendorModel });
-  const vendorTurn = await runTurn(client, vendorThread, { text: "Say one word.", timeoutMs: 120_000 });
-  report.turns.push(vendorTurn);
-  assert.equal(vendorTurn.error, null, `The turn on ${vendorModel} failed: ${vendorTurn.error}`);
-  const vendorRequests = report.requests.slice(vendorStart).filter((request) => request.stream);
-  assert.ok(vendorRequests.length > 0, `The endpoint got no request for ${vendorModel}.`);
-  for (const request of vendorRequests) {
-    assert.equal(request.model, VENDOR_MODEL, "A turn must send the vendor's own model id.");
+  for (const vendorId of VENDOR_MODELS) {
+    const vendorModel = composedCustomModelId(ENDPOINT, vendorId);
+    const vendorStart = report.requests.length;
+    const vendorThread = await startThread(client, { cwd: workspace, model: vendorModel });
+    const vendorTurn = await runTurn(client, vendorThread, { text: "Say one word.", timeoutMs: 120_000 });
+    report.turns.push(vendorTurn);
+    assert.equal(vendorTurn.error, null, `The turn on ${vendorModel} failed: ${vendorTurn.error}`);
+    const vendorRequests = report.requests.slice(vendorStart).filter((request) => request.stream);
+    assert.ok(vendorRequests.length > 0, `The endpoint got no request for ${vendorModel}.`);
+    for (const request of vendorRequests) {
+      assert.equal(request.model, vendorId, "A turn must send the vendor's own model id.");
+    }
   }
 
   for (const { config } of modelLimits) {
@@ -444,7 +520,7 @@ try {
     PLAIN_MODEL,
     VISION_MODEL,
     TEXT_MODEL,
-    VENDOR_MODEL,
+    ...VENDOR_MODELS,
     ...modelLimits.map(({ config }) => config.id),
   ]);
   const others = report.requests.filter(
@@ -459,32 +535,97 @@ try {
   }
 
   const keyedModel = `${KEYED_ENDPOINT}/${AGENT_MODEL}`;
-  const keyedTurn = async (apiKey: string | null) => {
+  const keyedClient = (apiKey: string | null, name = "Vault") => {
     const keyed = requireProviderDriver("opencode").createClient(cli, 60_000, {
       apiKey: () => null,
-      customProviders: () => [
-        { ...endpoint, id: KEYED_ENDPOINT, name: "Vault", baseUrl: `${origin}${KEYED_PATH}`, apiKey },
-      ],
+      customProviders: () => [{ ...endpoint, id: KEYED_ENDPOINT, name, baseUrl: `${origin}${KEYED_PATH}`, apiKey }],
       mcpServers: () => [],
       providerStateDirectory: join(root, "provider-state"),
     });
     clients.push(keyed);
     keyed.start();
+    return keyed;
+  };
+  const keyedTurn = async (keyed: AgentClient) => {
     const keyedThread = await startThread(keyed, { cwd: workspace, model: keyedModel });
     const turn = await runTurn(keyed, keyedThread, { text: "Say one word.", timeoutMs: 120_000 });
     report.turns.push(turn);
     return turn;
   };
-  const sent = await keyedTurn(KEY);
+  const sent = await keyedTurn(keyedClient(KEY));
   assert.equal(sent.error, null, `The turn with the saved key failed: ${sent.error}`);
   assert.ok(
     report.requests.some((request) => request.auth === "key"),
     "The endpoint must get the saved key.",
   );
-  const refused = await keyedTurn("e2e-refused-key");
-  assert.equal(refused.error, sourceText("error.provider.customEndpointAccessRefused", { provider: "Vault" }));
-  const missing = await keyedTurn(null);
+  const refusedClient = keyedClient(REFUSED_KEY);
+  for (const { name, answer, reason } of REFUSALS) {
+    endpointRefusal = answer;
+    const { error } = await keyedTurn(refusedClient);
+    report.refusals.push({ name, status: answer.status, error });
+    assert.equal(
+      error,
+      reason === null
+        ? sourceText("error.provider.customEndpointAccessRefused", { provider: "Vault" })
+        : sourceText("error.provider.customEndpointRefusalReason", { provider: "Vault", detail: reason }),
+      `Check the chat error for: ${name}.`,
+    );
+  }
+  endpointRefusal = jsonRefusal(403, "The plan of this account does not include the model. ".repeat(12));
+  const longest = await keyedTurn(keyedClient(REFUSED_KEY, LONGEST_PROVIDER_NAME));
+  report.longestRefusal = Object.fromEntries(
+    TRANSLATED_LOCALES.map((locale) => [locale, userErrorMessage(longest.error, "", locale).length]),
+  );
+  for (const [locale, length] of Object.entries(report.longestRefusal))
+    assert.ok(length > 0 && length <= CHAT_ERROR_LIMIT, `The chat cuts the longest refusal in ${locale}: ${length}.`);
+  const missing = await keyedTurn(keyedClient(null));
   assert.equal(missing.error, sourceText("error.provider.customEndpointKeyMissing", { provider: "Vault" }));
+
+  const paid = requireProviderDriver("opencode").createClient(cli, 60_000, {
+    apiKey: () => null,
+    customProviders: () =>
+      paymentRefusals.flatMap(({ id }) =>
+        [null, KEY].map((apiKey) => ({
+          ...endpoint,
+          id: apiKey ? `${id}-keyed` : id,
+          name: id,
+          baseUrl: `${origin}${PAYMENT_PATH}${id}/v1`,
+          apiKey,
+        })),
+      ),
+    mcpServers: () => [],
+    providerStateDirectory: join(root, "provider-state"),
+  });
+  clients.push(paid);
+  const causes = new Map<string, string | null>();
+  paid.on("notification", ({ method, params }) => {
+    const threadId = getString(params, "threadId");
+    if (method === "error" && threadId) causes.set(threadId, getString(params, "causeCode"));
+  });
+  paid.start();
+  const paymentTurn = async (id: string) => {
+    const paidThread = await startThread(paid, { cwd: workspace, model: `${id}/${AGENT_MODEL}` });
+    const { error } = await runTurn(paid, paidThread, { text: "Say one word.", timeoutMs: 60_000 });
+    return { endpoint: id, error, cause: causes.get(paidThread) ?? null };
+  };
+  report.paymentRefusals = await Promise.all(
+    paymentRefusals.flatMap(({ id }) => [paymentTurn(id), paymentTurn(`${id}-keyed`)]),
+  );
+  assert.deepEqual(
+    report.paymentRefusals,
+    paymentRefusals.flatMap(({ id, message, asksForKey }) => {
+      const limit = { error: message, cause: "usage_limit" };
+      const keyMissing = {
+        error: sourceText("error.provider.customEndpointKeyMissing", { provider: id }),
+        cause: "authentication",
+      };
+      return [
+        { endpoint: id, ...(asksForKey ? keyMissing : limit) },
+        { endpoint: `${id}-keyed`, ...limit },
+      ];
+    }),
+    "A 402 asks for a key only when the endpoint has none and its message asks for one.",
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

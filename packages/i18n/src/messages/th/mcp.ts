@@ -96,12 +96,15 @@ export const messages = {
   "mcp.panel.notTested": "ยังไม่ได้ทดสอบ",
   "mcp.panel.signIn": "ลงชื่อเข้าใช้",
   "mcp.panel.signOut": "ออกจากระบบ",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot ลงชื่อเข้าใช้ {name} อยู่แล้ว หากต้องการลงชื่อเข้าใช้อีกครั้ง ให้เลือก “ออกจากระบบ” แล้วเลือก “ลงชื่อเข้าใช้”",
   "mcp.panel.cancelSignIn": "ยกเลิกการลงชื่อเข้าใช้",
   "mcp.panel.useAddress": "ใช้ที่อยู่นี้",
   "mcp.panel.signInTo": "ลงชื่อเข้าใช้ {name}",
   "mcp.panel.noSignInNeeded": "{name} ไม่ต้องลงชื่อเข้าใช้ ใช้งานได้เลย",
   "mcp.panel.signInWaiting": { other: "ลงชื่อเข้าใช้ในเบราว์เซอร์ให้เสร็จ OpenBot จะหยุดรอหลังจาก {count} นาที" },
   "mcp.panel.signInWaitingOn": { other: "กำลังเปิดหน้าลงชื่อเข้าใช้บน {host} OpenBot จะหยุดรอหลังจาก {count} นาที" },
+  "mcp.panel.addSignInApp": "เพิ่มแอปลงชื่อเข้าใช้",
   "mcp.panel.appTitle": "แอปลงชื่อเข้าใช้",
   "mcp.panel.appDescription":
     "ใช้แอป OAuth ที่คุณลงทะเบียนไว้กับผู้ให้บริการของเซิร์ฟเวอร์ OpenBot จะใช้แอปนี้เมื่อเซิร์ฟเวอร์ลงทะเบียน OpenBot เองไม่ได้ เว้นว่างไว้เพื่อให้ OpenBot ลงทะเบียนเอง",
@@ -139,4 +142,18 @@ export const messages = {
   "mcp.signIn.relaySend": "ส่ง",
   "mcp.panel.callbackUrlRelayed":
     "หน้าลงชื่อเข้าใช้จะเปิดในเบราว์เซอร์ของคุณ และ OpenBot บนคอมพิวเตอร์ของคุณจะส่งการลงชื่อเข้าใช้ไปยัง {host} เพิ่ม URL นี้ตามที่แสดงทุกตัวอักษรลงใน URL เปลี่ยนเส้นทางที่อนุญาตของแอป",
+  "mcp.installLink.title": "เพิ่มเซิร์ฟเวอร์ MCP จากลิงก์",
+  "mcp.installLink.refusedTitle": "OpenBot ใช้ลิงก์ MCP นี้ไม่ได้",
+  "mcp.installLink.description":
+    "แอปภายนอก OpenBot ส่งลิงก์นี้มา OpenBot จะกรอกแบบฟอร์มให้ และจะไม่บันทึกอะไรจนกว่าคุณจะตรวจสอบค่าและเลือกบันทึก",
+  "mcp.installLink.noServer": "คุณเพิ่มเซิร์ฟเวอร์ MCP บนเซิร์ฟเวอร์ OpenBot ของคุณไม่ได้ โปรดขอสิทธิ์จากผู้ดูแลเซิร์ฟเวอร์",
+  "mcp.installLink.server": "เซิร์ฟเวอร์ที่จะเพิ่ม",
+  "mcp.installLink.noticeTitle": "ค่าเหล่านี้มาจากลิงก์",
+  "mcp.installLink.notice": "แอปภายนอก OpenBot ส่งชื่อและที่อยู่นี้มา โปรดตรวจสอบก่อนบันทึก และเพิ่มเฉพาะเซิร์ฟเวอร์ที่คุณเชื่อถือ",
+  "mcp.installLink.refused.config": "ลิงก์เสียหายหรือไม่สมบูรณ์",
+  "mcp.installLink.refused.name": "ชื่อในลิงก์ไม่มี ยาวเกินไป หรือ OpenBot ใช้อยู่แล้ว",
+  "mcp.installLink.refused.stdio": "ลิงก์ขอให้ OpenBot เรียกใช้คำสั่ง OpenBot เพิ่มจากลิงก์ได้เฉพาะเซิร์ฟเวอร์ MCP แบบ HTTP",
+  "mcp.installLink.refused.transport": "เซิร์ฟเวอร์ใช้ SSE OpenBot เชื่อมต่อได้เฉพาะเซิร์ฟเวอร์ MCP แบบ Streamable HTTP",
+  "mcp.installLink.refused.credentials": "ลิงก์มีส่วนหัวหรือตัวแปรสภาพแวดล้อม OpenBot ไม่รับคีย์จากลิงก์ เซิร์ฟเวอร์ต้องใช้การลงชื่อเข้าใช้",
+  "mcp.installLink.refused.url": "ที่อยู่เซิร์ฟเวอร์ในลิงก์ไม่ใช่ที่อยู่ http หรือ https ที่ถูกต้อง",
 } as const satisfies PartialTranslation<typeof source>;

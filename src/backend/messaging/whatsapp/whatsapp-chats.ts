@@ -49,6 +49,16 @@ export class WhatsAppChatState {
     return this.#names.get(userId) ?? null;
   }
 
+  authorNames(chatJid: string, userIds: readonly string[]): Map<string, string> {
+    const unknown = userIds.filter((userId) => !this.#names.has(userId));
+    const names = (unknown.length && this.#archive?.authorNames(chatJid, unknown)) || new Map<string, string>();
+    for (const userId of userIds) {
+      const name = this.name(userId);
+      if (name) names.set(userId, name);
+    }
+    return names;
+  }
+
   rememberName(userId: string, name: string | null | undefined): void {
     const trimmed = name?.trim();
     if (trimmed) this.#names.set(userId, trimmed.slice(0, 256));

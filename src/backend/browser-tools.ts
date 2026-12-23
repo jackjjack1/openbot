@@ -4,6 +4,8 @@ import {
   isNearRecipient,
   isNearRuleDomain,
   NEAR_WALLET_LIMITS,
+  VAULT_CARD_LIMIT_MAX_CENTS,
+  VAULT_CARD_PAYMENT_ITEM_LIMIT,
   VAULT_PASSWORD_LIMIT,
   VAULT_TEXT_LIMIT,
   type VaultContactFields,
@@ -18,10 +20,20 @@ import {
   BROWSER_FILL_FIELDS_MAX_TEXT_BYTES,
   BROWSER_FILL_FIELDS_MAX_TIMEOUT_MS,
 } from "./browser-fill-fields";
-import { BROWSER_ELEMENT_REF, repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
+import {
+  BROWSER_ELEMENT_REF,
+  CHROME_TAB_ELEMENT_REF,
+  repairBrowserStep,
+  repairBrowserToolInput,
+} from "./browser-tool-input";
 import { PASSWORD_MANAGER_BRAND_NAMES } from "./password-vault";
 
 export const OPENBOT_BROWSER_NAMESPACE = "openbot_browser";
+
+export const browserRefusesPasskeys = (platform: NodeJS.Platform = process.platform): boolean =>
+  platform === "darwin" || platform === "linux";
+
+const passkeysRefused = browserRefusesPasskeys();
 
 const identifier = z.string().min(1).max(INPUT_LIMITS.identifier);
 const requiredString = (max: number) =>
@@ -33,7 +45,10 @@ const requiredString = (max: number) =>
 const tabId = requiredString(INPUT_LIMITS.identifier);
 const revision = z.number().int().nonnegative();
 const elementRef = identifier
-  .regex(BROWSER_ELEMENT_REF, 'Copy the full ref from the element line, for example "2:main:17" with revision 2.')
+  .refine(
+    (ref) => BROWSER_ELEMENT_REF.test(ref) || CHROME_TAB_ELEMENT_REF.test(ref),
+    'Copy the full ref from the element line, for example "2:main:17" with revision 2, or "e2" on a Chrome tab.',
+  )
   .describe("Full ref like 2:main:7");
 const timeout = z.number().int().min(0).max(30_000).optional();
 const image = z.enum(["auto", "always", "never"]).optional();
@@ -74,19 +89,19 @@ const browserTargetSchema = z.discriminatedUnion("kind", [
 const vaultText = z.string().max(VAULT_TEXT_LIMIT).optional();
 
 const vaultContactShape = {
-  fullName: vaultText.describe("Contact: the full name."),
-  address: vaultText.describe("Contact: the street address."),
-  address2: vaultText.describe("Contact: the apartment, suite or floor."),
-  city: vaultText.describe("Contact: the city."),
-  region: vaultText.describe("Contact: the state, province or region."),
-  postalCode: vaultText.describe("Contact: the postal code."),
+  fullName: vaultText.describe("Contact."),
+  address: vaultText.describe("Contact: the street."),
+  address2: vaultText.describe("Contact: apartment, suite or floor."),
+  city: vaultText.describe("Contact."),
+  region: vaultText.describe("Contact: state or province."),
+  postalCode: vaultText.describe("Contact."),
   country: z
     .string()
     .regex(/^[A-Za-z]{2}$|^$/u)
     .optional()
-    .describe("Contact: the ISO 3166-1 alpha-2 country code, such as US or DE."),
-  phone: vaultText.describe("Contact: the phone number."),
-  email: vaultText.describe("Contact: the email address."),
+    .describe("Contact: ISO alpha-2 code, such as US."),
+  phone: vaultText.describe("Contact."),
+  email: vaultText.describe("Contact."),
 } satisfies { [Key in Exclude<keyof VaultContactFields, "label">]: z.ZodType };
 
 function browserTool<const Name extends string, Shape extends z.ZodRawShape>(definition: {
@@ -245,10 +260,11 @@ export function parseBrowserStep(value: unknown): BrowserStep {
 export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "open",
-    description: "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot.",
+    description: "Open an HTTP(S) URL in a new tab; returns its first snapshot.",
     shape: {
       url: requiredString(INPUT_LIMITS.browserUrl),
       browser: z.literal("chrome").optional(),
+      keep: z.boolean().optional(),
     },
   }),
   browserTool({
@@ -270,8 +286,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   }),
   browserTool({
     name: "submit_secret",
-    description:
-      "Fill a saved password or authenticator code with loginId from list_logins. Otherwise request secure input. Use otp for email or SMS. Select a method first and check a fresh snapshot. Never pass a secret. The user authorizes one submission to the shown origin. Use takeover for unclear methods or (without loginId) code lengths, recovery or nonnumeric codes, passkeys or bank approval. Use fill_card for cards.",
+    description: `Fill a saved password or authenticator code with loginId from list_logins. Otherwise request secure input. Use otp for email or SMS. Select a method first and check a fresh snapshot. Never pass a secret. The user authorizes one submission to the shown origin. Use takeover for unclear methods or (without loginId) code lengths, recovery or nonnumeric codes, ${passkeysRefused ? "or " : "passkeys or "}bank approval. Use fill_card for cards.`,
     shape: {
       tabId,
       method: z
@@ -303,7 +318,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
       submitTarget: browserTargetSchema
         .optional()
         .describe(
-          "Required with click: the active step’s Continue, Verify, Next, or Sign in button from the same fresh snapshot. A currently disabled button can become enabled after entry.",
+          "Required with click: the active step’s Continue, Verify, Next, or Sign in button from the same fresh snapshot.",
         ),
       loginId: z
         .string()
@@ -330,7 +345,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "list_vault_items",
     description:
-      "List what the user saved in the OpenBot Vault, not a password manager. A login shows id, website, username and hasTwoStepKey; its secrets and notes are never returned, so sign in with list_logins and submit_secret. A card shows id, label, nameOnCard, brand, last4, expiry and hasSecurityCode; its number and security code are never returned, so fill card fields with fill_card. A contact shows every field: type them with fill_fields, type, or select_option. addedBy, when present, names the agent that added the item.",
+      "List what the user saved in the OpenBot Vault, not a password manager. A login shows id, website, username and hasTwoStepKey, never its secrets or notes: sign in with list_logins and submit_secret. A card shows id, label, nameOnCard, brand, last4, expiry, hasSecurityCode and limitUsd (what agents can pay without approval, or null), never its number or security code: use fill_card. A contact shows every field: type them with fill_fields, type, or select_option. addedBy, when present, names the agent that added the item.",
     shape: {},
   }),
   browserTool({
@@ -340,25 +355,22 @@ export const BROWSER_TOOL_DEFINITIONS = [
     shape: {
       kind: z.enum(["contact", "login", "card"]),
       id: identifier.optional().describe("The item to change. Omit it to add a contact or a login."),
-      label: vaultText.describe("Contact or card: a short name, such as Home or Work card."),
+      label: vaultText.describe("Contact or card: a name, such as Home."),
       ...vaultContactShape,
       website: vaultText.describe("New login: the website URL."),
-      username: vaultText.describe("Login: the username or email."),
-      password: z.string().max(VAULT_PASSWORD_LIMIT).optional().describe("Login: the password."),
+      username: vaultText.describe("Login: username or email."),
+      password: z.string().max(VAULT_PASSWORD_LIMIT).optional().describe("Login."),
       twoStepKey: z
         .string()
         .max(TWO_STEP_KEY_LIMIT)
         .optional()
         .describe(
-          "Login: the authenticator setup key or otpauth:// link that a site shows with its 2FA QR code. Empty removes it.",
+          "Login: the authenticator setup key or otpauth:// link from the site's 2FA QR code. Empty removes it.",
         ),
-      nameOnCard: vaultText.describe("Card: the name on the card."),
-      expMonth: z.number().int().min(1).max(12).optional().describe("Card: the expiry month."),
-      expYear: z.number().int().min(2000).max(2099).optional().describe("Card: the four-digit expiry year."),
-      billingContactId: identifier
-        .nullable()
-        .optional()
-        .describe("Card: the id of the contact for the billing address, or null for none."),
+      nameOnCard: vaultText.describe("Card."),
+      expMonth: z.number().int().min(1).max(12).optional().describe("Card."),
+      expYear: z.number().int().min(2000).max(2099).optional().describe("Card: four digits."),
+      billingContactId: identifier.nullable().optional().describe("Card: a contact id for billing, or null."),
     },
   }),
   browserTool({
@@ -370,13 +382,13 @@ export const BROWSER_TOOL_DEFINITIONS = [
       title: requiredString(UI_BLOCK_LIMITS.title).describe(
         "What the item is for, in the user's language, such as Card for the flight to Lisbon.",
       ),
-      label: vaultText.describe("Contact or card: a short name, such as Home or Work card."),
+      label: vaultText.describe("Contact or card: a name, such as Home."),
       ...vaultContactShape,
       website: vaultText.describe("Login: the website URL."),
-      username: vaultText.describe("Login: the username or email."),
-      nameOnCard: vaultText.describe("Card: the name on the card."),
-      expMonth: z.number().int().min(1).max(12).optional().describe("Card: the expiry month."),
-      expYear: z.number().int().min(2000).max(2099).optional().describe("Card: the four-digit expiry year."),
+      username: vaultText.describe("Login: username or email."),
+      nameOnCard: vaultText.describe("Card."),
+      expMonth: z.number().int().min(1).max(12).optional().describe("Card."),
+      expYear: z.number().int().min(2000).max(2099).optional().describe("Card: four digits."),
     },
   }),
   browserTool({
@@ -388,7 +400,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "fill_card",
     description:
-      "Type a saved card from list_vault_items into card fields from one fresh snapshot: the number, and any of the security code, a single expiry field or month and year fields (inputs or native selects), and the name on the card. Fields can be on the HTTPS page or in an HTTPS payment frame. You never see the number or the security code: snapshots hide them. Does not submit. The first fill of a card on a site waits for the server owner's approval. Returns the filled field names and a fresh snapshot. Screenshots, evaluate and recording are unavailable until the page navigates.",
+      "Type a saved card from list_vault_items into card fields (inputs or native selects) from a fresh snapshot, on the HTTPS page or in an HTTPS payment frame. Snapshots hide the number and security code. Does not submit. Call it when the page shows the final total. A payment within the card's limits, on a site that the owner approved before, goes in at once; any other waits for the server owner's approval in the chat: do not ask yourself. Returns the filled field names and a fresh snapshot. Screenshots, evaluate and recording are unavailable until the page navigates.",
     shape: {
       tabId,
       cardId: identifier,
@@ -404,6 +416,19 @@ export const BROWSER_TOOL_DEFINITIONS = [
         .refine((targets) => !(targets.expiry && (targets.expMonth || targets.expYear)), {
           message: "Use expiry, or expMonth and expYear, not both.",
         }),
+      payment: z
+        .strictObject({
+          amountUsd: z
+            .number()
+            .min(0.01)
+            .max(VAULT_CARD_LIMIT_MAX_CENTS / 100)
+            .describe("Final total with tax, shipping and fees. Convert another currency and round up."),
+          item: requiredString(VAULT_CARD_PAYMENT_ITEM_LIMIT).describe("What the user buys, in the user's language."),
+        })
+        .optional()
+        .describe(
+          "Never split or lower it. To correct a field on the same page, send it again: it counts once. Omit only when the page shows no total.",
+        ),
       timeoutMs: timeout,
     },
   }),
@@ -464,8 +489,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   }),
   browserTool({
     name: "request_takeover",
-    description:
-      "For a signed-out site, check list_logins and use submit_secret first. Ask the user to take over a tab for unclear OAuth account selection, unsolved CAPTCHA, passkeys, a payment step that you cannot complete, or when secure password/code handoff or card fill is unavailable.",
+    description: `On a signed-out site, use list_logins and submit_secret first. Ask the user to take over for unclear OAuth account, unsolved CAPTCHA, ${passkeysRefused ? "" : "passkeys, "}payment step you cannot complete, or no secure password/code handoff or card fill.${passkeysRefused ? " Passkeys fail here, even in takeover: use another sign-in method." : ""}`,
     shape: {
       tabId,
       reason: z
@@ -487,7 +511,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   }),
   browserTool({
     name: "type",
-    description: `Type in a unique target via trusted CDP input. ${ACTION_RESULT} Omit target for keystrokes at focus. For a canvas grid, focus the cell first. Tab advances a column and newline commits a row. Check focus for the destination. Mode requires a target.`,
+    description: `Type in a unique target via trusted CDP input. ${ACTION_RESULT} Omit target to type at focus; check it first. Text fields keep newlines if text has no tab; submit or press sends. In grids, Tab moves a column, newline a row. Mode requires a target.`,
     shape: { tabId, ...typeFields, snapshot: actionSnapshot },
   }),
   fillFieldsTool,

@@ -83,8 +83,8 @@ export function FixAgentErrors() {
       <ol>
         <li>Choose a lower effort for the agent, or choose another model.</li>
         <li>
-          If you use a custom endpoint, open Settings, then Custom provider. Click Edit on the endpoint and set a larger
-          Max output for this model. Use a value that the model supports.
+          If you use a custom endpoint, open Server settings, then Providers, then Custom provider. Click Edit on the
+          endpoint and set a larger Max output for this model. Use a value that the model supports.
         </li>
         <li>Send your message again. For a large task, ask for the result in smaller parts or in a file.</li>
       </ol>
@@ -129,7 +129,7 @@ export function FixAgentErrors() {
       </p>
 
       <ol>
-        <li>Open the model picker of the agent, or the ChatGPT provider in Settings.</li>
+        <li>Open the model picker of the agent, or ChatGPT in Server settings, then Providers.</li>
         <li>Click the sign-in action and sign in to ChatGPT again.</li>
         <li>Send your message again. The agent keeps its workspace and conversation.</li>
       </ol>

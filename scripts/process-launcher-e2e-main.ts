@@ -202,10 +202,12 @@ require("node:readline").createInterface({input:process.stdin}).on("line", (line
   rpc.on("exit", () => {
     exits += 1;
   });
-  rpc.start({ command: process.execPath, args: ["-e", source], windowsVerbatimArguments: false }, process.cwd(), {
-    ...process.env,
-    ELECTRON_RUN_AS_NODE: "1",
-  });
+  rpc.start(
+    { command: process.execPath, args: ["-e", source], windowsVerbatimArguments: false },
+    process.cwd(),
+    { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    false,
+  );
   try {
     const [answer, pending] = await Promise.all([
       Effect.runPromise(rpc.request({ type: "get_state" }, 5_000)),

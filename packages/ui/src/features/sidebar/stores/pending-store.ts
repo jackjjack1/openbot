@@ -1,7 +1,8 @@
 import type { ChannelSummary, SidebarSection } from "@openbot/contracts/ipc";
-import { createMemo, createStore } from "solid-js";
+import { createEffect, createMemo, createStore } from "solid-js";
 import { currentText } from "../../../text";
 import type { SidebarProps } from "../sidebar-types";
+import { saveSidebarFolder } from "./layout-actions";
 
 interface SidebarPendingDelete {
   deleting: boolean;
@@ -36,6 +37,7 @@ export function createSidebarPendingStore(deps: {
   const deleting = () => pending.deletion?.deleting === true;
   const deleteError = () => pending.deletion?.error ?? null;
   let sectionNameInput: HTMLInputElement | undefined;
+  let droppedDrafts = 0;
 
   const deleteTarget = createMemo(() => {
     const deletion = pending.deletion;
@@ -119,6 +121,7 @@ export function createSidebarPendingStore(deps: {
   }
 
   function startCreateSection(agentId?: string, parentId?: string): void {
+    if (pending.sectionEditor?.saving) return;
     props.onExpand();
     setPending((state) => {
       state.sectionEditor = {
@@ -133,7 +136,7 @@ export function createSidebarPendingStore(deps: {
 
   function startRenameSection(sectionId: string): void {
     const section = customSectionById().get(sectionId);
-    if (!section) return;
+    if (!section || pending.sectionEditor?.saving) return;
     props.onExpand();
     setPending((state) => {
       state.sectionEditor = { error: null, name: section.name, saving: false, target: { kind: "rename", sectionId } };
@@ -148,19 +151,29 @@ export function createSidebarPendingStore(deps: {
     });
   }
 
+  function dropSectionEditor(): void {
+    droppedDrafts += 1;
+    setPending((state) => {
+      state.sectionEditor = null;
+    });
+  }
+  const serverId = createMemo(() => props.serverId);
+  createEffect(serverId, dropSectionEditor);
+
   function setSectionNameError(message: string): void {
     setPending((state) => {
       if (state.sectionEditor) state.sectionEditor.error = message;
     });
   }
 
-  async function saveSectionEditor(): Promise<void> {
+  async function saveSectionEditor({ refocusOnError = true }: { refocusOnError?: boolean } = {}): Promise<void> {
     const editor = pending.sectionEditor;
     if (!editor || editor.saving) return;
+    const draft = droppedDrafts;
     const name = editor.name.trim();
     if (!name) {
       setSectionNameError(currentText().t("sidebar.section.nameRequired"));
-      focusSectionName();
+      if (refocusOnError) focusSectionName();
       return;
     }
     const target = editor.target;
@@ -171,7 +184,7 @@ export function createSidebarPendingStore(deps: {
     );
     if (duplicate) {
       setSectionNameError(currentText().t("sidebar.section.nameUnique"));
-      focusSectionName();
+      if (refocusOnError) focusSectionName();
       return;
     }
     setPending((state) => {
@@ -180,7 +193,8 @@ export function createSidebarPendingStore(deps: {
       state.sectionEditor.saving = true;
     });
     try {
-      await props.onMutateLayout(
+      await saveSidebarFolder(
+        props,
         target.kind === "create"
           ? {
               type: "create",
@@ -190,18 +204,29 @@ export function createSidebarPendingStore(deps: {
             }
           : { type: "rename", sectionId: target.sectionId, name },
       );
+      if (draft !== droppedDrafts) return;
       setPending((state) => {
         state.sectionEditor = null;
       });
     } catch (error) {
+      if (draft !== droppedDrafts) return;
       setPending((state) => {
         if (!state.sectionEditor) return;
         const text = currentText();
         state.sectionEditor.error = text.errorMessage(error, text.t("sidebar.section.saveFailed"));
         state.sectionEditor.saving = false;
       });
-      focusSectionName();
+      if (refocusOnError) focusSectionName();
     }
+  }
+
+  function leaveSectionEditor(): void {
+    const editor = pending.sectionEditor;
+    const name = editor?.name.trim();
+    const unchanged =
+      editor?.target.kind === "rename" && customSectionById().get(editor.target.sectionId)?.name === name;
+    if (name && !unchanged) void saveSectionEditor({ refocusOnError: false });
+    else cancelSectionEditor();
   }
 
   async function confirmSectionDelete(): Promise<void> {
@@ -225,6 +250,7 @@ export function createSidebarPendingStore(deps: {
     deleteTarget,
     channelDeleteTarget,
     deleting,
+    leaveSectionEditor,
     openDelete,
     pending,
     releaseSectionNameInput,

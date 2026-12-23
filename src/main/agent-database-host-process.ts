@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { join } from "node:path";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
@@ -6,8 +7,10 @@ import {
   AGENT_DATABASE_LIMITS,
   type AgentDatabaseHostMessage,
   type AgentDatabaseHostProcess,
+  type AgentDatabaseResponse,
 } from "../backend/agent-data/agent-database-protocol";
 import { checkDatabaseIntegrityInWorker, isDamagedDatabaseCode } from "../backend/database/database-check-worker";
+import type { DamagedIndexes } from "../backend/database/index-repair";
 
 const logger = createOpenBotLogger("database-check");
 
@@ -49,7 +52,50 @@ export function checkDatabaseIntegrityOffMainThread(
 }
 
 function checkDatabaseIntegrityInHost(databasePath: string): Effect.Effect<readonly unknown[] | null> {
-  return Effect.callback<readonly unknown[] | null>((resume) => {
+  return askDatabaseHost("integrity-check", databasePath).pipe(
+    Effect.map((response) => {
+      if (response === null) return null;
+      if (response.ok) return response.result.rows.map((row) => row[0]);
+      if (isDamagedDatabaseCode(response.failure.sqliteCode)) return [response.failure.message];
+      logger.warn("The database check process could not run the check.", response.failure);
+      return null;
+    }),
+  );
+}
+
+export function findDamagedIndexesInHost(databasePath: string): Effect.Effect<DamagedIndexes | null> {
+  return Effect.suspend(() => askDatabaseHost("index-check", databasePath, indexCheckDeadlineMs(databasePath))).pipe(
+    Effect.map((response) => {
+      if (response === null) return null;
+      if (response.ok) {
+        const { rows } = response.result;
+        const estimatedMs = rows.reduce((total, row) => total + Number(row[1]), 0);
+        return {
+          names: rows.map((row) => String(row[0])),
+          estimatedMs,
+          tooLarge: estimatedMs > AGENT_DATABASE_LIMITS.longestRepairMs,
+        };
+      }
+      logger.warn("The database check process found no index damage that it can name.", response.failure);
+      const { sqliteCode } = response.failure;
+      return sqliteCode === undefined || isDamagedDatabaseCode(sqliteCode)
+        ? { names: [], estimatedMs: 0, tooLarge: false }
+        : null;
+    }),
+  );
+}
+
+function indexCheckDeadlineMs(databasePath: string): number {
+  const gigabytes = (statSync(databasePath, { throwIfNoEntry: false })?.size ?? 0) / 1024 ** 3;
+  return AGENT_DATABASE_LIMITS.indexCheckDeadlineMs + gigabytes * AGENT_DATABASE_LIMITS.indexCheckDeadlinePerGigabyteMs;
+}
+
+function askDatabaseHost(
+  kind: "integrity-check" | "index-check",
+  databasePath: string,
+  answerDeadlineMs?: number,
+): Effect.Effect<AgentDatabaseResponse | null> {
+  return Effect.callback<AgentDatabaseResponse | null>((resume) => {
     let host: AgentDatabaseHostProcess;
     try {
       host = spawnAgentDatabaseHost();
@@ -59,29 +105,29 @@ function checkDatabaseIntegrityInHost(databasePath: string): Effect.Effect<reado
       return;
     }
     let settled = false;
-    const settle = (problems: readonly unknown[] | null) => {
+    const settle = (response: AgentDatabaseResponse | null) => {
       if (settled) return;
       settled = true;
-      clearTimeout(startDeadline);
+      clearTimeout(deadline);
       host.kill();
-      resume(Effect.succeed(problems));
+      resume(Effect.succeed(response));
     };
-    const startDeadline = setTimeout(() => {
+    let deadline = setTimeout(() => {
       logger.warn("The database check process did not start in time.");
       settle(null);
     }, AGENT_DATABASE_LIMITS.hostStartDeadlineMs);
     host.onMessage((message) => {
-      if ("kind" in message) {
-        clearTimeout(startDeadline);
-        host.send({ kind: "integrity-check", id: 1, databasePath });
-      } else if (message.ok) {
-        settle(message.result.rows.map((row) => row[0]));
-      } else if (isDamagedDatabaseCode(message.failure.sqliteCode)) {
-        settle([message.failure.message]);
-      } else {
-        logger.warn("The database check process could not run the check.", message.failure);
-        settle(null);
+      if (!("kind" in message)) {
+        settle(message);
+        return;
       }
+      clearTimeout(deadline);
+      if (answerDeadlineMs !== undefined)
+        deadline = setTimeout(() => {
+          logger.warn("The database check process did not end the check in time.");
+          settle(null);
+        }, answerDeadlineMs);
+      host.send({ kind, id: 1, databasePath });
     });
     host.onExit(() => {
       if (!settled) logger.warn("The database check process stopped before the check ended.");

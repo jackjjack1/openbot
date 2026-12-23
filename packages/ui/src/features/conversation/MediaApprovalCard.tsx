@@ -52,6 +52,12 @@ export interface MediaApprovalControls {
   hold?: CreditsHoldControls | undefined;
 }
 
+export interface MediaApprovalProgress {
+  position: number;
+  total: number;
+  lowerBound: boolean;
+}
+
 export function mediaApprovalCandidate(approval: AgentApproval): boolean {
   return (
     approval.kind === "permissions" &&
@@ -496,6 +502,7 @@ export function MediaApprovalCard(props: {
   onDeny: () => void;
   onAllow: (choice: MediaApprovalChoice) => void;
   onSetDefault?: ((model: string | null) => Promise<void>) | undefined;
+  progress?: MediaApprovalProgress | undefined;
 }) {
   const { t } = useText();
   const initial = untrack(
@@ -518,8 +525,16 @@ export function MediaApprovalCard(props: {
     return model ? costFor(model, state.settings) : null;
   };
   const isDefault = () => state.defaultModel === state.model;
-  const title = () =>
+  const kindTitle = () =>
     props.offer.kind === "image" ? t("prompt.mediaApproval.imageTitle") : t("prompt.mediaApproval.videoTitle");
+  const title = () => {
+    const progress = props.progress;
+    if (!progress) return kindTitle();
+    const values = { title: kindTitle(), position: progress.position, total: progress.total };
+    return progress.lowerBound
+      ? t("prompt.mediaApproval.titleProgressAtLeast", values)
+      : t("prompt.mediaApproval.titleProgress", values);
+  };
   const modelLabel = () =>
     props.offer.kind === "image" ? t("prompt.mediaApproval.imageModel") : t("prompt.mediaApproval.videoModel");
   const duration = () => (picked()?.kind === "video" ? state.settings.duration : null);

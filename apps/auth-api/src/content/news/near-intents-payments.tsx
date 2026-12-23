@@ -18,8 +18,9 @@ export function NearIntentsPayments() {
 
       <p>
         Open the OpenBot desktop app on the computer that will run your agents. In <strong>Server settings</strong>,
-        select <strong>Vault</strong>, then <strong>Crypto</strong>. The wallet is available for this computer. To set
-        it up on a server that you usually join remotely, open the desktop app on that server.
+        select <strong>Vault</strong>, then <strong>Crypto</strong>. The wallet is available for this computer. The
+        owner and admins of a joined server can also set up its wallet from the desktop app or the web client, in the
+        same place. The passkey signature opens in the browser of their own computer.
       </p>
 
       <p>

@@ -49,6 +49,10 @@ export const messages = {
   "error.team.agentNotFound": "エージェントが見つかりません。",
   "error.team.routeNotFound": "ルートが見つかりません。",
   "error.team.requestFailed": "リクエストに失敗しました。",
+  "error.team.browserPageNotOpened":
+    "サーバーのブラウザーでこのページを開けませんでした。アドレスがサーバー上で使えることを確認してください。",
+  "error.team.browserProfileProxyFailed":
+    "このブラウザープロファイルのプロキシが応答しないか、サインインを拒否したため、ページを開けませんでした。オーナーまたは管理者がプロキシを確認できます。",
   "error.team.tooManySignInAttempts": "サインインの試行回数が多すぎます。しばらくしてから再試行してください。",
   "error.team.newAddressSignInLimit":
     "このメールアドレスにはまだ OpenBot アカウントがないため、サインインコードは数回しか送られません。しばらくしてからもう一度お試しください。",

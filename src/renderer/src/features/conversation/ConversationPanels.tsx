@@ -1,4 +1,5 @@
 import { LOCAL_SERVER_ID, type ServerSummary, type SpreadsheetFileTarget } from "@openbot/contracts/ipc";
+import { AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-delete-provider-history-v1";
 import { AGENT_MEMORY_ARCHIVE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
@@ -248,6 +249,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     openExternalMessageUrl,
     openRoutineRunMessage,
     openSharedFile,
+    openFileFromThread,
     previewAttachment,
     openSidebarFileExternally,
     openWorkspaceFolder,
@@ -317,6 +319,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     startNewThread,
     channel,
     replyJump,
+    startNewMainChat,
   } = useConversationViewScope();
   const remoteChatContent = useRemoteChatContent();
   const { t, errorMessage } = useText();
@@ -495,7 +498,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     Boolean(props.agent) && !channel && props.server?.kind === "local" && !props.runtime && !platform.chatWindow;
   const filesSource = (): ChatFilesSource | undefined => {
     if (channel) return { scope: "channel", channelId: channel.id };
-    const threadId = props.agent?.threadId;
+    const openThread = props.threads?.open;
+    if (openThread === null) return { scope: "draft" };
+    const threadId = openThread ? openThread.threadId : props.agent?.threadId;
     return threadId ? { scope: "conversation", conversationId: threadId } : undefined;
   };
   const filesServer = () => {
@@ -504,7 +509,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     if (channel) return serverHasChannelStorage(server) ? server : undefined;
     return serverHasStorage(server) ? server : undefined;
   };
-  const filesTitle = () => channel?.name() ?? props.agent?.name ?? "this chat";
+  const filesTitle = () => channel?.name() ?? props.threads?.open?.title ?? props.agent?.name ?? "this chat";
   const workspaceAgents = createMemo(() => {
     if (!serverSupportsCapability(props.server, WORKSPACE_DIRECTORY_CAPABILITY)) return [];
     if (!channel) return props.agent ? [props.agent] : [];
@@ -513,7 +518,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
   });
   const openAgentWorkspace = (agentId: string) => openWorkspaceFolder(".", agentId, "tab");
   function showFileMessage(messageId: string) {
+    const openThread = props.threads?.open;
     if (channel) void replyJump.reveal(messageId, undefined, undefined);
+    else if (openThread) void props.threads?.onOpenMessage(openThread.id, messageId);
     else void props.onOpenSearchMessage?.(messageId);
   }
   const channelBrowserPane = () => !channel || channel.browserOwner() !== null || browserTabs().length > 0;
@@ -780,7 +787,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 conversationTitle={filesTitle()}
                 canManage={canManageStorage(server())}
                 onClose={() => closeSidePanelPane("files")}
-                onPreviewFile={(file) => void previewAttachment(file)}
+                onPreviewFile={(file) =>
+                  openFileFromThread(props.threads?.open?.id, () => void previewAttachment(file))
+                }
                 onShowMessage={showFileMessage}
                 calls={props.runtime?.storageCalls}
                 workspaceAgents={workspaceAgents()}
@@ -1037,6 +1046,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             onClose={() => closeSidePanelPane("settings")}
           >
             <AgentSettingsPanel
+              providerHistoryDeleted={serverSupportsCapability(props.server, AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY)}
               remoteClient={Boolean(props.runtime)}
               localHost={props.server?.kind === "local"}
               routineCards={serverSupportsCapability(props.server, "routine-cards-v1")}
@@ -1105,7 +1115,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               agentDefaults={localAgentDefaults()}
               memoryLimit={agentMemoryLimit()}
               agents={props.agents}
-              onStartNewChat={props.onClearAgentContext}
+              onStartNewChat={startNewMainChat()}
               onDeleteHistory={props.onDeleteAgentHistory}
               onDeleteAgent={props.onDeleteAgent}
               onCreateSkill={
@@ -1393,7 +1403,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 maxWidth={sidePanelMaxWidth}
                 onWidthChange={setSidePanelWidth}
                 onOpenLink={(url) => void openExternalMessageUrl(url)}
-                onOpenSharedFile={(path) => openSharedFile(path, "here")}
+                onOpenSharedFile={(path, _asWritten, cutPath) => openSharedFile(path, "here", undefined, cutPath)}
                 onOpenWorkspaceFile={previewWorkspaceAgentId() ? openWorkspaceFolderEntry : undefined}
                 onOpenWorkspaceFolder={openWorkspaceFolder}
                 onBack={sidebarFileBack() === null ? undefined : openSidebarFileBack}

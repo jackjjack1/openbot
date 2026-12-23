@@ -1,7 +1,11 @@
 import { avatarHeadColor, serverPlushHex } from "@openbot/brand/bloub-avatar";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import type { ChannelSummary, ConversationMessage, SidebarLayoutSnapshot, SidebarPin } from "@openbot/contracts/ipc";
-import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import {
+  markdownPlainText,
+  markdownPreviewSource,
+  markdownPreviewText,
+} from "@openbot/contracts/markdown-preview-text";
 import {
   WATCH_APPROVAL_LIMIT,
   WATCH_CHANNEL_MEMBERS,
@@ -223,13 +227,15 @@ function questionWait(wait: MobileThreadWait, conversation: MobileConversation |
   };
 }
 
-function lastReply(messages: readonly ConversationMessage[] | undefined): string | null {
+function lastReply(agentKey: string, messages: readonly ConversationMessage[] | undefined): string | null {
   if (!messages) return null;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (!message || (message.author !== "assistant" && message.author !== "agent")) continue;
     const text = cleanAgentMessageText(message.text);
-    if (text.trim()) return watchText(text, WATCH_REPLY_LIMIT);
+    if (!text.trim()) continue;
+    const reply = latestWatchText(agentReplies, agentKey, text, watchAgentReply);
+    if (reply) return reply;
   }
   return null;
 }
@@ -353,6 +359,36 @@ function channelReply(text: string): string | null {
   return reply;
 }
 
+interface LatestWatchText {
+  source: string;
+  text: string | null;
+}
+
+const agentReplies = new Map<string, LatestWatchText>();
+const agentReplyPreviews = new Map<string, LatestWatchText>();
+const agentDetails = new Map<string, LatestWatchText>();
+
+function latestWatchText(
+  cache: Map<string, LatestWatchText>,
+  key: string,
+  source: string,
+  convert: (source: string) => string | null,
+): string | null {
+  const known = cache.get(key);
+  if (known?.source === source) return known.text;
+  const text = convert(source);
+  cache.set(key, { source, text });
+  return text;
+}
+
+function watchAgentReply(text: string): string | null {
+  return watchText(markdownPlainText(markdownPreviewSource(text)), WATCH_REPLY_LIMIT);
+}
+
+function watchAgentDetail(text: string): string | null {
+  return watchText(markdownPreviewText(text), 160);
+}
+
 export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
   const { servers, live, text } = input;
   const listed: WatchAgent[] = [];
@@ -376,7 +412,8 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
       const activity = activities[agent.id];
       const wait = agentWait(agent, approvals, waits, conversation, text) ?? waitingActivity(activity);
       const state = stateOf(wait, activity);
-      sources.set(`${server.id}/${agent.id}`, agent);
+      const agentKey = `${server.id}/${agent.id}`;
+      sources.set(agentKey, agent);
       listed.push({
         serverId: server.id,
         id: agent.id,
@@ -388,11 +425,16 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
         position,
         unread: unreadIds.has(agent.id) ? Math.max(1, live.unreadCounts[agent.id] ?? 1) : 0,
         state,
-        detail: watchText(state === "working" ? (activity?.detail ?? null) : agent.preview, 160),
+        detail:
+          state === "working"
+            ? watchText(activity?.detail ?? null, 160)
+            : latestWatchText(agentDetails, agentKey, agent.preview, watchAgentDetail),
         updated: agent.updatedLabel || null,
         ...watchTimestamp(agent.updatedAt),
         turnId: activity?.turnId ?? null,
-        reply: lastReply(conversation?.messages) ?? watchText(agent.preview, WATCH_REPLY_LIMIT),
+        reply:
+          lastReply(agentKey, conversation?.messages) ??
+          latestWatchText(agentReplyPreviews, agentKey, agent.preview, watchAgentReply),
         wait,
       });
     }

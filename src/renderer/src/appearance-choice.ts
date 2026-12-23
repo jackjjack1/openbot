@@ -242,6 +242,21 @@ export function syncAppearance(options: { windowGlass?: boolean; sweep?: boolean
   });
 }
 
+export function syncAppFonts(): void {
+  applyAppFonts(cachedPreference());
+  let changed = false;
+  void appPort()
+    .getAppAppearancePreference()
+    .then((next) => {
+      if (!changed) applyAppFonts(next);
+    })
+    .catch(() => undefined);
+  appPort().onAppAppearancePreference((next) => {
+    changed = true;
+    applyAppFonts(next);
+  });
+}
+
 function visibleLook(preference: AppAppearancePreference): string {
   const palette = selectedThemePalette(preference);
   if (palette !== null) return `palette:${palette.id}`;

@@ -200,6 +200,11 @@
   transition-timing-function: var(--openbot-ease-out);
 }
 
+.usage-machine-popover .context-meter-action.rail-server-disk {
+  width: auto;
+  margin: calc(-1 * var(--openbot-space-2)) calc(-1 * var(--ui-menu-inset));
+}
+
 .rail-server-always {
   border-top: 1px solid var(--openbot-border);
   padding-top: var(--openbot-space-3);

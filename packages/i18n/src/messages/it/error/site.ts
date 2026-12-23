@@ -26,6 +26,14 @@ export const messages = {
   "error.site.fileType": "Questo tipo di file non è ammesso: {path}",
   "error.site.fileOutsideRoot": "I file del sito devono restare dentro la radice dei sorgenti: {path}",
   "error.site.fileTooLarge": "Un file è più grande del limite di 1 MB: {path}",
+  "error.site.uploadReleased":
+    "OpenBot ha liberato lo spazio per il sito. La prossima pubblicazione avvierà un nuovo caricamento. {reason}",
+  "error.site.uploadUnconfirmed":
+    "Controlla l’elenco dei siti. Se il sito non compare, prova a riprendere la stessa pubblicazione da dove l’hai avviata, senza riavviare OpenBot. Un caricamento incompleto può occupare uno spazio per un massimo di {minutes} min. Un’altra pubblicazione potrebbe riutilizzarlo prima. {reason}",
+  "error.site.hiddenUploadLimit":
+    "Un caricamento incompleto occupa uno spazio per un massimo di {minutes} min e non compare nell’elenco dei siti. Per completarlo, pubblica di nuovo gli stessi file. {reason}",
+  "error.site.notListedHere":
+    "Questo server non trova questo sito. Può appartenere a un altro server o a un altro account OpenBot, oppure è scaduto o è stato eliminato. Chiedi a un agente sul server che lo ha pubblicato, o pubblica un nuovo sito a un nuovo indirizzo.",
   "error.site.serverLimit": {
     one: "Questo server ha raggiunto il limite di {count} sito attivo. Per pubblicare un altro sito, elimina un sito o usa un server cloud con un piano che ha più siti.",
     other:

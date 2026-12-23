@@ -96,18 +96,6 @@ export interface TelegramCallParams {
 
 export type TelegramCallMethod = keyof TelegramCallParams;
 
-export const TELEGRAM_CALL_METHODS = [
-  "getMe",
-  "sendMessage",
-  "editMessageText",
-  "deleteMessage",
-  "setMessageReaction",
-  "answerCallbackQuery",
-  "leaveChat",
-  "getFile",
-  "sendDocument",
-] as const satisfies readonly TelegramCallMethod[];
-
 export interface TelegramCallResult {
   messageId?: number;
   botId?: string;

@@ -306,7 +306,6 @@ export const WORKFLOW_VIDEO_VOICES = [
   { id: "leo", name: "Leo" },
   { id: "rex", name: "Rex" },
 ] as const;
-export type WorkflowVideoVoice = (typeof WORKFLOW_VIDEO_VOICES)[number]["id"];
 
 export function workflowMediaKind(fields: WorkflowFields): WorkflowMediaKind {
   return fields.media === "video" ? "video" : "image";

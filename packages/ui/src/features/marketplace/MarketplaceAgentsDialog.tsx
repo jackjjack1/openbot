@@ -3,6 +3,7 @@ import { assignedSkillCount } from "@openbot/contracts/ipc";
 import { Badge, Button, Checkbox, Dialog, IconButton, Input, Plus, Search, Text, X } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
+import { agentTint } from "@openbot/ui/features/agents/agent-tint";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, createStore, createUniqueId, For, onCleanup, onSettled, Show, untrack } from "solid-js";
@@ -177,6 +178,7 @@ export function AgentSearchList(props: {
   const shown = () => props.agents.filter((agent) => matches(search(), `${agent.name} ${agent.title ?? ""}`));
   const open = () => shown().filter((agent) => !props.blocked(agent));
   const allOn = () => open().length > 0 && open().every((agent) => props.checked(agent.id));
+  const someOn = () => !allOn() && open().some((agent) => props.checked(agent.id));
   const checkedCount = () => props.agents.filter((agent) => props.checked(agent.id)).length;
   const allLabel = () =>
     search().trim()
@@ -211,6 +213,7 @@ export function AgentSearchList(props: {
           <Checkbox
             id={`${id}-all`}
             checked={allOn()}
+            mixed={someOn()}
             disabled={open().length === 0}
             onChange={(event) => set(shown(), event.currentTarget.checked)}
           />
@@ -249,6 +252,7 @@ export function AgentSearchList(props: {
                   <Checkbox
                     id={`${id}-${agent().id}`}
                     checked={props.checked(agent().id)}
+                    tint={agentTint(agent())}
                     disabled={props.blocked(agent())}
                     onChange={(event) => set([agent()], event.currentTarget.checked)}
                   />

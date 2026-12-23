@@ -1,0 +1,181 @@
+@property --app-loading-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.app-loading[data-scene="layers"] {
+  background: var(--openbot-bg-frame);
+  user-select: none;
+}
+
+.app-loading-slow-status {
+  position: absolute;
+  inset: auto 0 40px;
+  margin: 0;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  opacity: 0;
+  text-align: center;
+  transition: opacity var(--openbot-duration-zoom) var(--openbot-ease-out);
+}
+
+.app-loading[data-slow][data-phase="loading"] .app-loading-slow-status {
+  opacity: 1;
+}
+
+.app-loading-room {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 60% 55% at 50% 60%,
+    color-mix(in srgb, var(--openbot-splash-lilac) 9%, transparent),
+    transparent
+  );
+}
+
+.app-loading[data-scene="layers"]:not([data-shown]) .app-loading-room {
+  visibility: hidden;
+}
+
+.app-loading-world {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.app-loading-layer {
+  --app-loading-fill: color-mix(in srgb, var(--openbot-splash-lilac) 6%, var(--openbot-bg-canvas));
+  --app-loading-side: color-mix(in srgb, var(--openbot-splash-lilac) 34%, var(--openbot-bg-canvas));
+
+  position: absolute;
+  border-radius: var(--openbot-radius-lg);
+  transform-style: preserve-3d;
+}
+
+.app-loading-layer-edge,
+.app-loading-layer-face,
+.app-loading-layer-marks {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.app-loading-layer-marks {
+  overflow: hidden;
+}
+
+.app-loading-layer-edge {
+  background: var(--app-loading-side);
+}
+
+.app-loading-layer-face {
+  border: 1px solid color-mix(in srgb, var(--openbot-text-primary) 24%, transparent);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--openbot-splash-lilac) 20%, var(--app-loading-fill)),
+    var(--app-loading-fill) 60%
+  );
+}
+
+.app-loading-layer-face::after {
+  position: absolute;
+  inset: -1px;
+  padding: 2px;
+  border-radius: inherit;
+  animation: app-loading-shine 3200ms linear calc(var(--app-loading-turn) - var(--app-loading-at)) infinite;
+  background: conic-gradient(
+    from var(--app-loading-angle),
+    transparent 0 60%,
+    var(--openbot-splash-lilac) 80%,
+    var(--openbot-splash-shine) 84%,
+    transparent 88%
+  );
+  content: "";
+  mask:
+    linear-gradient(var(--openbot-splash-shine) 0 0) content-box exclude,
+    linear-gradient(var(--openbot-splash-shine) 0 0);
+}
+
+.app-loading-layer-glow {
+  position: absolute;
+  border-radius: var(--openbot-radius-lg);
+  background: color-mix(in srgb, var(--openbot-splash-lilac) 22%, transparent);
+  mask:
+    linear-gradient(90deg, transparent, var(--openbot-splash-shine) 28px calc(100% - 28px), transparent) intersect,
+    linear-gradient(transparent, var(--openbot-splash-shine) 28px calc(100% - 28px), transparent);
+}
+
+.app-loading-layer-glow[data-name="asked"] {
+  background: color-mix(in srgb, var(--openbot-splash-asked) 50%, transparent);
+}
+
+@keyframes app-loading-shine {
+  to {
+    --app-loading-angle: 360deg;
+  }
+}
+
+.app-loading-layer[data-name="window"] {
+  --app-loading-fill: var(--openbot-bg-frame);
+}
+
+.app-loading-layer[data-name="asked"] {
+  --app-loading-side: var(--openbot-splash-asked-side);
+}
+
+.app-loading-layer[data-name="asked"] .app-loading-layer-face {
+  border-color: var(--openbot-splash-asked-edge);
+  background: linear-gradient(115deg, var(--openbot-splash-asked-top), var(--openbot-splash-asked) 60%);
+}
+
+.app-loading-layer-mark {
+  position: absolute;
+  border-radius: var(--openbot-radius-pill);
+  background: color-mix(in srgb, var(--openbot-text-primary) 26%, transparent);
+}
+
+.app-loading-layer-mark[data-name="icon"] {
+  border-radius: var(--openbot-radius-xs);
+  background: color-mix(in srgb, var(--openbot-text-primary) 34%, transparent);
+}
+
+.app-loading-layer-mark[data-name="avatar"]:not([data-picture]) {
+  border-radius: var(--openbot-radius-pill);
+  background: radial-gradient(
+    circle at 35% 28%,
+    var(--openbot-splash-indigo-top),
+    var(--openbot-splash-indigo-bottom) 62%
+  );
+}
+
+.app-loading-layer-mark[data-name="avatar"]:not([data-picture])[data-tint="1"] {
+  background: radial-gradient(circle at 35% 28%, var(--openbot-splash-mint-top), var(--openbot-splash-mint-bottom) 62%);
+}
+
+.app-loading-layer-mark[data-name="avatar"]:not([data-picture])[data-tint="2"] {
+  background: radial-gradient(
+    circle at 35% 28%,
+    var(--openbot-splash-violet-top),
+    var(--openbot-splash-violet-bottom) 62%
+  );
+}
+
+.app-loading-layer-mark[data-picture] {
+  border-radius: 0;
+  background: center / cover no-repeat;
+}
+
+.app-loading-layer[data-name="asked"] .app-loading-layer-mark:not([data-picture]) {
+  background: color-mix(in srgb, var(--openbot-splash-shine) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-loading-layer-face::after {
+    animation: none;
+  }
+}
+
+:root[data-openbot-still-faces] .app-loading-layer-face::after {
+  animation: none;
+}

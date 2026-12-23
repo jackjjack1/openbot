@@ -2,6 +2,7 @@ import { isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-value
 import { decodeDiscordDelivery } from "./discord-api";
 import { DISCORD_ROUTE_GUILDS_LIMIT } from "./discord-route";
 import { GITHUB_DELIVERY_BODY_BYTES_LIMIT, GITHUB_DELIVERY_ID_PATTERN, GITHUB_EVENT_PATTERN } from "./github-route";
+import { MCP_RELAY_REQUEST_BYTES_LIMIT, MCP_RELAY_TOKEN_PATTERN } from "./mcp-relay";
 import {
   type IceServer,
   INGRESS_ROUTES_STATUSES,
@@ -206,6 +207,15 @@ export function decodeSignalServerMessage(value: unknown): SignalServerMessage |
         sealed: request.sealed,
       };
     }
+    case "mcp-delivery":
+      return {
+        type: kind,
+        version,
+        requestId: identifier(value.requestId),
+        routeId: matching(value.routeId, WEBHOOK_ROUTE_ID_PATTERN),
+        token: matching(value.token, MCP_RELAY_TOKEN_PATTERN),
+        bodyBase64: deliveryBody(value.bodyBase64, MCP_RELAY_REQUEST_BYTES_LIMIT),
+      };
     case "telegram-delivery":
       if (value.linked !== undefined && value.linked !== true) invalid();
       return {

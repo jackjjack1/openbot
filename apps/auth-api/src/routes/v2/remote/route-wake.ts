@@ -4,16 +4,14 @@ import { createFileRoute } from "@tanstack/solid-router";
 import { Effect } from "effect";
 import { z } from "zod";
 import { runApiResponse } from "../../../server/effect-runtime";
-import { JSON_BODY_LIMIT, readRequestBytes } from "../../../server/json-body";
 import {
-  apiError,
   hostedServerErrorResponse,
   json,
   requestHostedServerService,
   requestRemoteControlPlane,
   schedule,
-  verifyRemoteServiceRequest,
 } from "../../../server/request-auth";
+import { readSignedRemoteBody } from "../../../server/signed-remote-body";
 
 const slackId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);
 
@@ -37,25 +35,19 @@ export const Route = createFileRoute("/v2/remote/route-wake")({
       POST: ({ request }) =>
         runApiResponse(
           Effect.gen(function* () {
-            const body = new TextDecoder().decode(yield* readRequestBytes(request, JSON_BODY_LIMIT));
-            if (!(yield* verifyRemoteServiceRequest(request, body))) {
-              return apiError(401, "invalid_signature", "The Remote service signature is invalid.");
-            }
-            let parsed: ReturnType<typeof routeWakeSchema.safeParse>;
-            try {
-              parsed = routeWakeSchema.safeParse(JSON.parse(body));
-            } catch {
-              return apiError(400, "invalid_route", "The route is invalid.");
-            }
-            if (!parsed.success) return apiError(400, "invalid_route", "The route is invalid.");
+            const body = yield* readSignedRemoteBody(request, routeWakeSchema, {
+              code: "invalid_route",
+              message: "The route is invalid.",
+            });
+            if (body instanceof Response) return body;
             const remote = requestRemoteControlPlane();
-            const hostId = yield* remote.routeHost(parsed.data.route);
+            const hostId = yield* remote.routeHost(body.route);
             const home = yield* remote.ingressHome(hostId);
             const located = home ? { home } : {};
             if (!hostId) return json({ hostId: null, state: "not_hosted", ...located });
             const hosting = requestHostedServerService();
             const state = yield* hosting.routeState(hostId);
-            if (!parsed.data.wake || (state !== "sleeping" && state !== "starting"))
+            if (!body.wake || (state !== "sleeping" && state !== "starting"))
               return json({ hostId, state, ...located });
             schedule(hosting.startForRoute(hostId));
             return json({ hostId, state: "starting", ...located });

@@ -1,0 +1,33 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <activity
+      android:name=".AssistantPanelActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize"
+      android:taskAffinity=""
+      android:windowSoftInputMode="adjustResize"
+      android:theme="@style/OpenBotAssistantPanel" />
+    <activity
+      android:name=".AssistantActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.NoDisplay" />
+    <service
+      android:name=".AssistantService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION">
+      <intent-filter>
+        <action android:name="android.service.voice.VoiceInteractionService" />
+      </intent-filter>
+      <meta-data android:name="android.voice_interaction" android:resource="@xml/openbot_assistant" />
+    </service>
+    <service
+      android:name=".AssistantSessionService"
+      android:exported="false"
+      android:permission="android.permission.BIND_VOICE_INTERACTION" />
+    <service android:name=".AssistantRecognitionService" android:exported="false" />
+  </application>
+</manifest>

@@ -95,9 +95,9 @@ export class CuaDriverDaemonClient {
     return this.#request({ method: "sessions_list", client_kind: "cli" });
   }
 
-  close(): Effect.Effect<void, CuaDriverFailure> {
+  close(endsDroppedSession = false): Effect.Effect<void, CuaDriverFailure> {
     return Effect.gen({ self: this }, function* () {
-      if (this.#socket)
+      if (this.#socket || endsDroppedSession)
         yield* this.#request({ method: "session_end", session_id: this.#sessionId, client_kind: "cli" }).pipe(
           Effect.catch(() => Effect.void),
         );

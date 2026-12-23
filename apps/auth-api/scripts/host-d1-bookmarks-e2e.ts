@@ -11,7 +11,7 @@ import {
 } from "@openbot/team-client/account-bookmark";
 import { Effect, Schema } from "effect";
 import { CentralAuthTransport } from "../../../src/main/central-auth-effects";
-import { observedD1 } from "../src/server/observed-d1";
+import { observedD1, primaryD1 } from "../src/server/observed-d1";
 import { createWorkerHandler } from "../src/server/worker-handler";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -210,6 +210,25 @@ async function app(request: Request): Promise<Response> {
     await observedD1(HOST_DB).prepare("UPDATE remote_hosts SET name = ? WHERE host_id = ?").bind(name, id).run();
     return Response.json({ ok: true });
   }
+  if (request.method === "POST" && url.pathname === "/v1/test/truth-host") {
+    await primaryD1(HOST_DB).prepare("UPDATE remote_hosts SET name = ? WHERE host_id = ?").bind(name, id).run();
+    return Response.json({ ok: true });
+  }
+  if (request.method === "POST" && url.pathname === "/v1/test/truth-host-batch") {
+    const hosts = primaryD1(HOST_DB);
+    await hosts.batch([
+      hosts.prepare("SELECT name FROM remote_hosts WHERE host_id = ?").bind(id),
+      hosts.prepare("UPDATE remote_hosts SET name = ? WHERE host_id = ?").bind(name, id),
+    ]);
+    return Response.json({ ok: true });
+  }
+  if (request.method === "POST" && url.pathname === "/v1/test/truth-host-read") {
+    const row = await primaryD1(HOST_DB)
+      .prepare("SELECT name FROM remote_hosts WHERE host_id = ?")
+      .bind(id)
+      .first<{ name: string }>();
+    return Response.json({ host: row?.name ?? null });
+  }
   if (url.pathname === "/v1/test/user") return Response.json({ user: (await userName())?.name ?? null });
   if (url.pathname === "/v1/test/host") {
     const row = await hostName(id);
@@ -397,6 +416,40 @@ async function run() {
       hostD1.routesOf("main-only-request").length === 0 &&
       headersOf(noHost).host === null,
     { headers: headersOf(noHost) },
+  );
+
+  hostD1.syncReplica();
+  const olderHostBookmark = hostD1.primaryBookmark;
+  for (const [request, path, name] of [
+    ["truth-write", "/v1/test/truth-host", "Truth host"],
+    ["truth-batch", "/v1/test/truth-host-batch", "Batch host"],
+  ] as const) {
+    const written = await send(request, `${path}?name=${encodeURIComponent(name)}`, { method: "POST", headers: auth });
+    const writtenHeaders = headersOf(written);
+    const read = await send(`${request}-read`, "/v1/test/host", {
+      headers: { ...auth, [ACCOUNT_HOST_BOOKMARK_HEADER]: writtenHeaders.host ?? olderHostBookmark },
+    });
+    const readBody = await bodyOf(read);
+    check(
+      `${request}: a write through the forced HOST_DB primary returns its bookmark, and a client with an older bookmark then reads its own write`,
+      written.status === 200 &&
+        writtenHeaders.host === hostD1.primaryBookmark &&
+        writtenHeaders.main === null &&
+        hostD1.routesOf(request).every((route) => route.instance === "primary") &&
+        readBody.host === name,
+      { headers: writtenHeaders, olderHostBookmark, body: readBody },
+    );
+  }
+
+  const truthRead = await send("truth-read-only", "/v1/test/truth-host-read", { method: "POST", headers: auth });
+  const truthReadBody = await bodyOf(truthRead);
+  check(
+    "a request that only reads the forced HOST_DB primary returns no host bookmark, so a kept list stays valid",
+    truthReadBody.host === "Batch host" &&
+      headersOf(truthRead).host === null &&
+      hostD1.sessionsOf("truth-read-only").length === 0 &&
+      hostD1.routesOf("truth-read-only").every((route) => route.instance === "primary"),
+    { headers: headersOf(truthRead), body: truthReadBody },
   );
 
   const sentHeaders: { main: string | null; host: string | null }[] = [];

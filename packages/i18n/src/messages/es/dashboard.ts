@@ -118,10 +118,10 @@ export const messages = {
   "dashboard.doc.prompt.ask": "Sobre la página del panel «{title}» (ID de página {id}): {request}",
   "dashboard.doc.prompt.comments":
     "Cambia la página del panel «{title}» (ID de página {id}) como dicen estos comentarios:\n\n{comments}",
-  "dashboard.doc.prompt.comment": "En esta parte:\n\n{block}\n\nComentario: {comment}",
-  "dashboard.doc.prompt.commentQuote":
-    "En esta parte:\n\n{block}\n\nSobre este texto: «{quote}»\n\nComentario: {comment}",
-  "dashboard.doc.prompt.choice": "En esta parte:\n\n{block}\n\nElección: {choice} (acción {action})",
+  "dashboard.doc.prompt.part": "En esta parte:\n\n{block}\n\n{notes}",
+  "dashboard.doc.prompt.comment": "Comentario: {comment}",
+  "dashboard.doc.prompt.commentQuote": "Sobre este texto: «{quote}»\n\nComentario: {comment}",
+  "dashboard.doc.prompt.choice": "Elección: {choice} (acción {action})",
   "dashboard.doc.prompt.notes":
     "En la página del panel «{title}» (ID de página {id}), haz lo que dicen estas elecciones y comentarios. Luego vuelve a escribir la página para mostrar el resultado:\n\n{notes}",
   "dashboard.doc.prompt.request": "Sobre toda la página: {request}",

@@ -9,6 +9,7 @@ export const messages = {
   "routine.kind.monthly": "Co miesiąc",
   "routine.kind.yearly": "Co roku",
   "routine.kind.custom": "Własny",
+  "routine.kind.interval": "Interwał",
 
   "routine.feed.calendarName": "Rutyny OpenBot",
   "routine.feed.eventAgent": "Agent: {name}",
@@ -122,6 +123,8 @@ export const messages = {
   "routine.picker.cronExpression": "Wyrażenie cron",
   "routine.picker.lateMonthDay": "Pomijane w miesiącach bez dnia {day}.",
   "routine.picker.cronHint": "Pięć pól: minuta, godzina, dzień miesiąca, miesiąc, dzień tygodnia.",
+  "routine.picker.intervalFirstRun": "Pierwsze uruchomienie: {start}",
+  "routine.picker.intervalStarted": "Start: {start}",
 
   "routine.history.title": "Historia",
   "routine.history.empty": "Brak uruchomień.",
@@ -169,6 +172,12 @@ export const messages = {
     few: "Zatrzymano {count}",
     many: "Zatrzymano {count}",
     other: "Zatrzymano {count}",
+  },
+  "routine.card.showEarlier": {
+    one: "Pokaż {count} wcześniejsze uruchomienie",
+    few: "Pokaż {count} wcześniejsze uruchomienia",
+    many: "Pokaż {count} wcześniejszych uruchomień",
+    other: "Pokaż {count} wcześniejszego uruchomienia",
   },
   "routine.card.progressLabel": "Zakończone rutyny",
   "routine.card.actions": "Więcej działań: {name}",
@@ -344,6 +353,7 @@ export const messages = {
   "routine.trigger.monthlyDescription": "Co miesiąc w wybranym dniu",
   "routine.trigger.yearlyDescription": "Co roku w wybranym dniu",
   "routine.trigger.customDescription": "Według harmonogramu cron",
+  "routine.trigger.intervalDescription": "W stałych odstępach czasu",
   "routine.trigger.webhookDescription": "Gdy ten webhook otrzyma żądanie",
 
   "routine.webhook.url": "Endpoint",

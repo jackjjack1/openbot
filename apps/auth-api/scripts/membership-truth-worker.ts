@@ -2,9 +2,9 @@ import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket
 import { Effect } from "effect";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import type { HostTruthMembershipAnswer } from "../src/server/host-truth-object";
-import { flushMembershipTruthCounts } from "../src/server/membership-truth";
 import { RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
 import { remoteControlPlaneErrorResponse } from "../src/server/request-auth";
+import { flushTruthCounts } from "../src/server/truth-counters";
 import type { AuthUser } from "../src/server/types";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 
@@ -154,7 +154,7 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
         object: await env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId)).probeState(),
       };
     case "flush-counts": {
-      await Effect.runPromise(flushMembershipTruthCounts({ DB: env.DB }, now));
+      await Effect.runPromise(flushTruthCounts({}, env.DB, now));
       const rows = await env.DB.prepare(
         "SELECT kind, sum(count) AS count FROM host_truth_differences WHERE kind LIKE 'membership.%' GROUP BY kind",
       ).all<{ kind: string; count: number }>();

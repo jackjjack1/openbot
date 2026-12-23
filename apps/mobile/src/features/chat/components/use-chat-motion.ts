@@ -39,9 +39,9 @@ const ARRIVAL_MEASURE_FRAMES = 30;
 
 type AnchorReadyInfo = Parameters<NonNullable<AnchoredEndSpaceConfig["onReady"]>>[0];
 
-function useChatVisibility() {
-  const [visible, setVisible] = useState(false);
-  const latest = useRef(false);
+function useChatVisibility(initial: boolean) {
+  const [visible, setVisible] = useState(initial);
+  const latest = useRef(initial);
   const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
     if (timeout.current !== null) clearTimeout(timeout.current);
@@ -157,8 +157,8 @@ export function useChatMotion(
   const responseOpacity = useSharedValue(1);
   const revealed = useSharedValue(false);
   const endSpace = useSharedValue(0);
-  const { visible: atLatest, latest: atLatestNow, update: updateAtLatest } = useChatVisibility();
-  const { visible: atScrollEnd, latest: atScrollEndNow, update: reportEnd } = useChatVisibility();
+  const { visible: atLatest, latest: atLatestNow, update: updateAtLatest } = useChatVisibility(false);
+  const { visible: atScrollEnd, latest: atScrollEndNow, update: reportEnd } = useChatVisibility(true);
   const [sendLanding, setSendLanding] = useState(false);
   const landingSend = useRef(0);
   const landedSend = useRef(0);
@@ -394,7 +394,7 @@ export function useChatMotion(
   );
   useAnimatedReaction(
     () =>
-      revealed.get() &&
+      !revealed.get() ||
       chatContentIsVisible(
         content.get(),
         viewport.get(),
@@ -585,7 +585,7 @@ export function useChatMotion(
       listPlaced,
       startsAtEnd: !holdOpening,
       atLatest,
-      atBottom: atScrollEnd || (sendLanding && atLatest),
+      atBottom: atScrollEnd || ((sendLanding || !userScrolled) && atLatest),
       userScrolled,
       historyVisible,
       responseVisible,

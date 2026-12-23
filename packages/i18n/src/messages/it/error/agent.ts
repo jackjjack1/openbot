@@ -11,6 +11,8 @@ export const messages = {
     "Argomenti della cronologia non corretti: {detail} Correggi gli argomenti e riprova. openbot.tool_describe fornisce lo schema.",
   "error.agent.toolRequestInvalid":
     "Argomenti di individuazione dello strumento non validi. Usa lo schema dichiarato e un nome di strumento qualificato originale.",
+  "error.agent.mcpTaskToolsOff":
+    "Il tool non è stato eseguito. I tool di OpenBot sono disattivati in un’attività inviata da un altro server o da un’app. Funziona solo la delega, quando l’accesso del mittente la consente. Non provare altri tool di OpenBot in questa attività. Dai la risposta come testo. Se un tool del server che ha inviato l’attività accetta file, puoi inviare file con quel tool.",
   "error.agent.toolCallArgumentsNotObject":
     "Il tool non è stato eseguito. In tool_call, arguments deve essere un oggetto JSON, non testo. Invia di nuovo la chiamata con arguments come oggetto.",
   "error.agent.toolCallDiscoveryTool":
@@ -96,6 +98,7 @@ export const messages = {
     "Il modello “{model}” non supporta l’impegno di ragionamento “{effort}”. Impegni supportati: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "Il modello «{model}» non ha un'impostazione del livello di impegno, quindi non puoi modificarlo.",
+  "error.agent.providerNotConnected": "{provider} non è connesso. Connettilo in Impostazioni server → Provider.",
   "error.agent.noStartingModelInSettings":
     "{provider} non ha modelli disponibili, e nessun altro provider con accesso eseguito ne ha. Accedi a un provider, oppure cambia il provider predefinito in Impostazioni server → Provider.",
   "error.agent.noStartingModel":
@@ -162,8 +165,13 @@ export const messages = {
   "error.agent.profileNotStarted": "Il provider non ha avviato la generazione del profilo.",
   "error.agent.deletionBusy": "L’eliminazione dell’agente è già in corso.",
   "error.agent.stopBeforeDelete": "Ferma l’agente e annulla i suoi messaggi in coda prima di eliminarlo.",
+  "error.agent.setupGuideProtected": "Puoi nascondere o spostare l’agente OpenBot. Non puoi eliminarlo.",
   "error.agent.deleteIncomplete":
     "Non è stato possibile rimuovere completamente i dati dell’agente. Riprova a eliminare l’agente.",
+  "error.agent.deleteDataDamaged":
+    "I dati di OpenBot sul computer su cui funziona questo agente sono danneggiati, quindi non è stato possibile eliminare l’agente. Riprovare non serve. Alcuni file di questo agente potrebbero essere già stati rimossi. Conserva una copia della cartella dati di OpenBot di quel computer.",
+  "error.agent.deleteRepairLater":
+    "I dati di OpenBot sul computer su cui funziona questo agente sono danneggiati e OpenBot non è riuscito a ripararli ora. L’agente non è stato eliminato, ma alcuni dei suoi file potrebbero essere già stati rimossi. Assicurati che il computer abbia spazio libero su disco e non sia sovraccarico, poi elimina di nuovo l’agente più tardi.",
   "error.agent.deleteFolderInUse":
     "Il lavoro di un altro agente usa ancora la cartella di questo agente. Eliminalo di nuovo quando quel lavoro finisce, o dopo aver riavviato OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -171,7 +179,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot non ha il permesso di rimuovere alcuni file nella cartella di questo agente. Chiedi all'amministratore del computer su cui funziona questo agente di rimuoverli, poi elimina di nuovo l'agente.",
   "error.agent.deleteWhenFolderFree":
-    "Il lavoro di un altro agente usa ancora la cartella di questo agente. OpenBot elimina questo agente quando quel lavoro finisce.",
+    "Un altro lavoro in OpenBot usa ancora la cartella di questo agente. OpenBot elimina questo agente quando quel lavoro finisce. Se OpenBot si chiude o si riavvia prima, elimina di nuovo questo agente.",
   "error.agent.duplicationBusy": "Questo agente è già in corso di duplicazione.",
   "error.agent.waitBeforeDuplicate": "Attendi che l’agente finisca e svuoti la sua coda prima di duplicarlo.",
   "error.agent.saveOtherAgent": "Questo salvataggio è di un altro agente.",
@@ -219,6 +227,10 @@ export const messages = {
     "Solo workspace richiede {tool}, che OpenBot non ha trovato. Installalo, oppure scegli Accesso completo nelle impostazioni dell’agente.",
   "error.agent.codexSandboxUnavailable":
     "Solo workspace richiede la sandbox di Codex, che Codex non riesce ad avviare su questo computer, quindi i comandi dell'agente non riescono. Scegli Chiedi prima o Accesso completo nelle impostazioni dell'agente.",
+  "error.agent.codexSandboxFolderRefused":
+    "«Limitato al workspace» non può usare la cartella «{folder}»: Windows non ha permesso a Codex di proteggerla. OpenBot l’ha esclusa, quindi invia di nuovo il messaggio. Per far modificare i file lì all’agente, scegli «Chiedi prima» o «Accesso totale» nelle sue impostazioni.",
+  "error.agent.codexSandboxFoldersFailed":
+    "«Limitato al workspace» non è riuscito a preparare le cartelle di questo agente, quindi i suoi comandi non riescono. Nelle impostazioni dell’agente rimuovi le cartelle che non sono sul disco di questo computer, oppure scegli «Chiedi prima» o «Accesso totale».",
   "error.agent.codexSandboxLinkRefused":
     "«Solo workspace» non può usare una cartella di questo agente, perché il suo percorso passa per un collegamento che un agente con «Solo workspace» può cambiare. Rimuovi il collegamento oppure scegli «Chiedi prima» o «Accesso completo» nelle impostazioni dell’agente.",
   "error.agent.claudeSandboxUnavailable":
@@ -227,6 +239,9 @@ export const messages = {
     "Claude non può usare una sandbox su questo computer, quindi Solo workspace non funziona con Claude. Scegli Accesso completo o un altro provider nelle impostazioni dell'agente.",
   "error.agent.claudeSandboxBlocked":
     "Solo workspace richiede la sandbox di Claude, che Claude non riesce ad avviare su questo computer, quindi i comandi dell'agente non riescono. Scegli Accesso completo o un altro provider nelle impostazioni dell'agente.",
+  "error.agent.claudeModelRestricted": "La tua organizzazione non consente {requested}, quindi Claude usa {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "Le impostazioni di Claude della tua organizzazione non permettono a questo agente di usare le sue skill su questo computer. L'agente può comunque chattare e usare gli altri strumenti.",
   "error.agent.screenCaptureOff":
     "L'acquisizione dello schermo è disattivata per questo agente. L'utente può attivare il Controllo del computer nelle impostazioni dell'agente.",
   "error.agent.screenCaptureUnavailable": "L'acquisizione dello schermo non è disponibile su questo computer.",
@@ -253,6 +268,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "L'acquisizione dello schermo non è riuscita. Riprova.",
   "error.agent.screenCaptureDenied":
     "Il tuo desktop non ha permesso a OpenBot di acquisire uno screenshot. Consenti gli screenshot per OpenBot nelle impostazioni della privacy del desktop, poi riprova.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot non riesce a capire quale monitor ha acquisito il sistema. Allega invece uno screenshot alla chat.",
   "error.agent.terminalNoAgent": "La cartella di questo agente non è su questo computer.",
   "error.agent.terminalFailed": "Impossibile avviare il terminale.",
   "error.agent.retryUnavailable": "Questo turno non può essere ripetuto ora.",

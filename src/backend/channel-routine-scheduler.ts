@@ -3,6 +3,7 @@ import {
   type ChannelRoutine,
   type ChannelRoutineRun,
   type ChannelRoutineRunStatus,
+  type ChannelTask,
   type CreateChannelRoutineInput,
   channelRunStatusForTasks,
   type DeleteChannelRoutineInput,
@@ -17,6 +18,7 @@ import { quietRoutineRun } from "./agent/routine-quiet-runs";
 import type { RoutineTriggerAccess } from "./agent/routine-scheduler";
 import { ChannelRoutineStore } from "./channel-routine-store";
 import type { ChannelService } from "./channel-service";
+import { BusyDatabasePeriods, isDatabaseBusy } from "./database/busy-database";
 import { causeHelpers } from "./effect-boundary";
 import { recordRestartActivity } from "./restart-activity";
 import type {
@@ -46,6 +48,8 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   readonly #hooks: ChannelRoutineHooks;
   readonly #routines: ChannelRoutineStore;
   readonly #issuing = new Set<string>();
+  readonly #waitingRuns = new Map<string, ChannelRoutineRun>();
+  readonly #busyPeriods = new BusyDatabasePeriods();
 
   constructor(options: ChannelRoutineSchedulerOptions) {
     this.#channels = options.channels;
@@ -182,8 +186,33 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   }
 
   nextDueAt(): string | null {
-    return this.#routines.nextDueAt(this.#excluded());
+    const excluded = this.#excluded();
+    for (const run of this.#waitingRuns.values()) if (!excluded.has(run.channelId)) return new Date().toISOString();
+    return this.#routines.nextDueAt(excluded);
   }
+
+  #report(code: string, error: unknown, channelId: string): void {
+    const shown = isDatabaseBusy(error) ? this.#busyPeriods.errorToReport(channelId, error) : error;
+    if (shown) this.#hooks.emitError(code, shown);
+  }
+
+  readonly #dispatchWaiting = Effect.fn("ChannelRoutineScheduler.dispatchWaiting")(function* (
+    this: ChannelRoutineScheduler,
+    active: () => boolean,
+    forkRun?: ForkRoutineRun,
+  ) {
+    for (const run of [...this.#waitingRuns.values()]) {
+      if (!active()) return;
+      if (this.#issuing.has(run.id) || this.#excluded().has(run.channelId)) continue;
+      const open = yield* channelRoutineStep(
+        () =>
+          this.#channels.store.exists(run.channelId) &&
+          this.#routines.activeRuns(run.channelId, run.routineId).some((entry) => entry.id === run.id),
+      );
+      this.#waitingRuns.delete(run.id);
+      if (open) yield* this.#dispatchRun(run, forkRun);
+    }
+  });
 
   readonly processDue = Effect.fn("ChannelRoutineScheduler.processDue")(function* (
     this: ChannelRoutineScheduler,
@@ -193,6 +222,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   ) {
     const changed = new Set<string>();
     yield* Effect.gen({ self: this }, function* () {
+      yield* this.#dispatchWaiting(active, forkRun);
       const pending = yield* channelRoutineStep(() => this.#routines.due(now, this.#excluded()));
       for (const due of pending) {
         if (!active()) break;
@@ -204,9 +234,10 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
           changed.add(due.routine.channelId);
           return this.#routines.recordDue(current, now, this.#skipReason(current));
         }).pipe(
+          Effect.tap(() => Effect.sync(() => this.#busyPeriods.ended(due.routine.channelId))),
           Effect.catch((failure) =>
             Effect.sync(() => {
-              this.#hooks.emitError("routine_scheduler_failed", failure.cause);
+              this.#report("routine_scheduler_failed", failure.cause, due.routine.channelId);
               return null;
             }),
           ),
@@ -278,20 +309,26 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   }
 
   #skipReason(routine: Pick<ChannelRoutine, "id" | "channelId" | "limitPolicy">): string | null {
-    if (this.#hasLiveRun(routine.channelId, routine.id)) return sourceText("status.agent.routineSkippedRunOpen");
+    const active = this.#routines.activeRuns(routine.channelId, routine.id);
+    if (active.some((run) => this.#issuing.has(run.id))) return sourceText("status.agent.routineSkippedRunOpen");
+    const liveTasks = this.#liveRunTasks(routine.channelId, active);
+    if (liveTasks.length > 0)
+      return liveTasks.every((task) => task.state === "queued")
+        ? sourceText("status.agent.routineSkippedRunQueued")
+        : sourceText("status.agent.routineSkippedRunOpen");
     if (routine.limitPolicy === "skip" && this.#hooks.usageLimited(routine.channelId))
       return sourceText("status.agent.routineSkippedUsageLimit");
     return null;
   }
 
-  #hasLiveRun(channelId: string, routineId: string): boolean {
-    const active = this.#routines.activeRuns(channelId, routineId);
-    if (active.some((run) => this.#issuing.has(run.id))) return true;
+  #liveRunTasks(channelId: string, active: readonly ChannelRoutineRun[]): ChannelTask[] {
     const requests = requestIds(active);
-    if (!requests.size) return false;
+    if (!requests.size) return [];
     return this.#channels.store
       .tasks(channelId)
-      .some((task) => requests.has(task.requestMessageId) && task.state !== "completed" && task.state !== "cancelled");
+      .filter(
+        (task) => requests.has(task.requestMessageId) && task.state !== "completed" && task.state !== "cancelled",
+      );
   }
 
   readonly #dispatchRun = Effect.fn("ChannelRoutineScheduler.dispatchRun")(function* (
@@ -300,9 +337,16 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     forkRun?: ForkRoutineRun,
   ) {
     if (this.#issuing.has(run.id)) return;
-    const issue = this.#issueEffect(run).pipe(
-      Effect.asVoid,
-      Effect.catch((failure) => Effect.sync(() => this.#hooks.emitError("channel_routine_fire_failed", failure.cause))),
+    const issue = this.#issueEffect(run, true).pipe(
+      Effect.andThen(Effect.sync(() => this.#busyPeriods.ended(run.channelId))),
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          this.#report("channel_routine_fire_failed", failure.cause, run.channelId);
+          if (!isDatabaseBusy(failure.cause)) return;
+          this.#waitingRuns.set(run.id, run);
+          this.#changed(run.channelId);
+        }),
+      ),
     );
     if (!forkRun) return yield* issue;
     this.#issuing.add(run.id);
@@ -312,6 +356,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
   readonly #issueEffect = Effect.fn("ChannelRoutineScheduler.issue")(function* (
     this: ChannelRoutineScheduler,
     run: ChannelRoutineRun,
+    retriesWhenBusy = false,
   ) {
     recordRestartActivity();
     const requestMessageId = run.requestMessageId;
@@ -344,6 +389,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     }
     if (Result.isFailure(issued)) {
       const error = issued.failure.cause;
+      if (retriesWhenBusy && isDatabaseBusy(error)) return yield* issued.failure;
       return yield* channelRoutineStep(() => {
         if (this.#settle(run, { status: "failed", error: error instanceof Error ? error.message : String(error) }))
           this.#changed(run.channelId);

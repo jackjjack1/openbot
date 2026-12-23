@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
+  RoutineCalendarOwner,
   RoutineEnded,
   RoutineEndReason,
   RoutineFields,
@@ -28,6 +29,7 @@ import {
 import type { EventFilter, EventJsonValue, EventRoutineOwner } from "@openbot/contracts/ipc-events";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
+import type { CalendarRange, CalendarRow } from "@openbot/team-client/routine-calendar";
 import {
   collapseMissedOccurrences,
   nextRoutineOccurrence,
@@ -48,6 +50,7 @@ import {
 import { withTransaction } from "./database/sqlite-transaction";
 import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
+import { ROUTINE_TABLES } from "./routine-tables";
 import { hasWebhookReceipt, insertWebhookReceipt, revokeRoutineWebhooks } from "./webhook-route-store";
 import {
   parseEventFilters,
@@ -1676,6 +1679,75 @@ function limitPolicyFor(schedule: RoutineSchedule, requested: RoutineLimitPolicy
 
 function defaultMissedPolicy(schedule: RoutineSchedule): RoutineMissedPolicy {
   return schedule.kind === "once" ? "run-once" : "skip";
+}
+
+export function readRoutineCalendarRows(
+  database: OpenBotDatabase,
+  owners: RoutineCalendarOwner[],
+  range: CalendarRange | null,
+): CalendarRow[] {
+  const result: CalendarRow[] = [];
+  for (const tables of [ROUTINE_TABLES.agent, ROUTINE_TABLES.channel]) {
+    const { ownerKind, routineTable, triggerTable, ownerColumn, runTable } = tables;
+    const ids = owners
+      .filter((owner) => owner.kind === ownerKind)
+      .map((owner) => (owner.kind === "agent" ? owner.agentId : owner.channelId));
+    if (!ids.length) continue;
+    const selected = JSON.stringify(ids);
+    const rows = databaseRows(
+      cachedStatement(
+        database.connection,
+        `SELECT r.routine_id, r.${ownerColumn} AS owner_id, r.name, r.active, r.timezone, t.schedule_json
+       FROM json_each(?) AS o CROSS JOIN ${routineTable} AS r ON r.${ownerColumn}=o.value
+       JOIN ${triggerTable} AS t ON t.routine_id=r.routine_id
+       ORDER BY o.key, r.updated_at DESC, r.routine_id`,
+      ).all(selected),
+    );
+    const histories = new Map<string, CalendarRow["history"]>();
+    if (range && rows.length) {
+      const history = databaseRows(
+        cachedStatement(
+          database.connection,
+          `SELECT h.routine_id, h.run_id, h.scheduled_for, h.status
+         FROM json_each(?) AS o CROSS JOIN ${routineTable} AS r ON r.${ownerColumn}=o.value
+         CROSS JOIN ${runTable} AS h ON h.rowid IN (
+           SELECT rowid FROM ${runTable} WHERE routine_id=r.routine_id AND ${ownerColumn}=r.${ownerColumn}
+             AND missed_count IS NULL ORDER BY created_at DESC, run_id DESC LIMIT ?
+         )
+         WHERE h.scheduled_for>=? AND h.scheduled_for<?
+         ORDER BY h.created_at DESC, h.run_id DESC`,
+        ).all(selected, INPUT_LIMITS.routineRunsPage, range.from.toISOString(), range.to.toISOString()),
+      );
+      for (const row of history) {
+        const id = requiredStringColumn(row, "routine_id");
+        const status = requiredStringColumn(row, "status");
+        if (!isRoutineRunStatus(status)) throw new Error("The stored routine run status is invalid.");
+        const runs = histories.get(id) ?? [];
+        runs.push({
+          id: requiredStringColumn(row, "run_id"),
+          scheduledFor: requiredStringColumn(row, "scheduled_for"),
+          status,
+        });
+        histories.set(id, runs);
+      }
+    }
+    for (const row of rows) {
+      const id = requiredStringColumn(row, "routine_id");
+      const ownerId = requiredStringColumn(row, "owner_id");
+      result.push({
+        routine: {
+          id,
+          name: requiredStringColumn(row, "name"),
+          active: requiredNumberColumn(row, "active") === 1,
+          timezone: requiredStringColumn(row, "timezone"),
+          schedule: scheduleColumn(row),
+          owner: ownerKind === "agent" ? { kind: "agent", agentId: ownerId } : { kind: "channel", channelId: ownerId },
+        },
+        history: histories.get(id) ?? [],
+      });
+    }
+  }
+  return result;
 }
 
 function scheduleColumn(row: DynamicRecord): RoutineSchedule {

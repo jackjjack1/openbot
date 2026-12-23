@@ -95,7 +95,7 @@ export function announceHostPresence(
 ): Effect.Effect<number> {
   const namespace = accountLiveNamespace(bindings);
   if (!namespace) return Effect.succeed(0);
-  return activeMembers(hostD1WriteTruth(bindings) ?? replicaD1(bindings.DB), hostId).pipe(
+  return activeMembers(replicaD1(hostD1WriteTruth(bindings) ?? bindings.DB), hostId).pipe(
     Effect.flatMap((userIds) =>
       Effect.forEach(userIds, (userId) => tellMember(namespace, userId, hostId, online, at), {
         concurrency: HOST_PRESENCE_CONCURRENCY,

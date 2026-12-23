@@ -736,6 +736,21 @@ export function showFileFailure(error: unknown, title: string, text: Pick<Mobile
   );
 }
 
+export async function shareDownloadedAttachment(name: string, download: (uri: string) => Promise<RemoteFileUpload>) {
+  const folder = newShareFolder();
+  try {
+    const target = shareCopy(folder, name);
+    const data = await download(target.uri);
+    await shareLocalAttachment({
+      name: data.name || name,
+      mimeType: data.mimeType,
+      ...(data.file?.ref === target.uri ? { uri: target.uri } : { base64: data.base64 }),
+    });
+  } finally {
+    if (folder.exists) folder.delete();
+  }
+}
+
 export async function shareLocalAttachment(file: { name: string; mimeType: string; base64?: string; uri?: string }) {
   const text = currentText();
   const { t } = text;

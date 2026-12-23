@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Direktnachricht senden",
   "conversation.header.settings": "Agenteneinstellungen",
   "conversation.header.mainChat": "Hauptchat öffnen",
+  "conversation.newChat.mainChatStarted": "Neuer Chat im Hauptchat gestartet. Dieser Nebenthread bleibt unverändert.",
   "conversation.header.resumeRemote": "Fernsteuerung fortsetzen",
   "conversation.header.openRemote": "Fernsteuerung öffnen",
   "conversation.header.publish": "Agenten veröffentlichen",
@@ -51,6 +52,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Modelle sind verfügbar, sobald eine Agenten-CLI verbunden ist.",
   "conversation.header.modelNextTurn": "Nach diesem Durchlauf",
   "conversation.header.modelNextTurnDetail": "{running} beendet diesen Durchlauf. {next} startet mit dem nächsten.",
+  "conversation.header.modelAfterThreads": "Nach Neben-Threads",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} startet, wenn die Neben-Threads fertig sind. Bis dahin warten neue Nachrichten.",
+  "conversation.header.modelKeepRunning": "{running} behalten",
   "conversation.sidePanel.label": "Seitenleiste",
   "conversation.sidePanel.open": "Seitenleiste öffnen",
   "conversation.sidePanel.close": "Seitenleiste schließen",

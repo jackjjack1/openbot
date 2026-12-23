@@ -1,3 +1,4 @@
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
 import { CHANNEL_ASSIGNMENT_LIMIT_ERROR, type ChannelMember, type ChannelTask } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import {
@@ -175,7 +176,9 @@ export function ChannelStoppedTasks(props: ChannelStoppedTasksProps) {
       ? t("channel.retry.ownerRetry", { name: props.name(next.ownerAgentId), time })
       : t("channel.retry.in", { time });
   };
-  const subject = (task: Task) => markdownPreviewText(task.instruction) || props.name(task.ownerAgentId);
+  const currentName = (agentId: string) => props.agents.find((agent) => agent.id === agentId)?.name;
+  const subject = (task: Task) =>
+    markdownPreviewText(withCurrentAgentNames(task.instruction, currentName)) || props.name(task.ownerAgentId);
   const reason = (task: Task) => {
     if (task.error !== CHANNEL_ASSIGNMENT_LIMIT_ERROR) return task.error ? sourceText(task.error) : null;
     const names = (task.runAgentIds ?? []).map((agentId) => props.name(agentId));

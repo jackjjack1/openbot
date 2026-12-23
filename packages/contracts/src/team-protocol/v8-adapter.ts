@@ -4,6 +4,7 @@ import { decodeHostAnalytics } from "../ipc-host-analytics";
 import { copyJsonValue, parseJsonObject, parseJsonValue } from "../json-value";
 import { isBoolean, isDynamicRecord, isOneOf, isString } from "../runtime-values";
 import { isAgentListRoute, withAgentPendingRuntimes } from "./agent-pending-runtime-v1";
+import { isAgentSummaryRoute, withAgentSetupGuide } from "./agent-setup-guide-v1";
 import { decodeAnalyticsV1Response } from "./analytics-v1";
 import {
   decodeBrowserDisplayResponse,
@@ -207,6 +208,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
     usageReadFailed?: boolean;
     usageReadFailedReason?: boolean;
     agentPendingRuntime?: boolean;
+    agentSetupGuide?: boolean;
     memoryChanges?: boolean;
     turnStartedAt?: boolean;
     queueHold?: boolean;
@@ -225,6 +227,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
     usageReadFailed,
     usageReadFailedReason,
     agentPendingRuntime,
+    agentSetupGuide,
     memoryChanges,
     turnStartedAt,
     queueHold,
@@ -248,6 +251,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
   const withMultiSelect = promptMultiSelect && isConversationRoute(method, path);
   const withVideo = videoGeneration && isConversationRoute(method, path);
   const withPending = agentPendingRuntime && isAgentListRoute(method, path);
+  const withGuide = agentSetupGuide && isAgentSummaryRoute(method, path);
   const withMemory = memoryChanges && isConversationRoute(method, path);
   const withTurnStarts = turnStartedAt && isConversationRoute(method, path);
   if (
@@ -260,6 +264,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
     !withMultiSelect &&
     !withVideo &&
     !withPending &&
+    !withGuide &&
     !withMemory &&
     !withTurnStarts
   )
@@ -275,6 +280,7 @@ export function encodeTeamProtocolV8CurrentHttpResponse(
   if (withMultiSelect) output = withConversationPromptMultiSelect(output, value);
   if (withVideo) output = withConversationVideoGeneration(output, value);
   if (withPending) output = withAgentPendingRuntimes(output, value, true);
+  if (withGuide) output = withAgentSetupGuide(output, value);
   if (withMemory) output = withConversationMemoryChanges(output, value);
   if (withTurnStarts) output = withConversationTurnStarts(output, value);
   return JSON.stringify(output);
@@ -345,7 +351,11 @@ export function decodeTeamProtocolV8CurrentHttpResponse(
 ): TeamProtocolV8BaseJsonValue {
   const decoded = decodeFrozenResponse(method, path, status, value);
   if (status >= 400) return decoded;
-  if (isAgentListRoute(method, path)) return withAgentPendingRuntimes(decoded, value);
+  if (isAgentSummaryRoute(method, path))
+    return withAgentSetupGuide(
+      isAgentListRoute(method, path) ? withAgentPendingRuntimes(decoded, value) : decoded,
+      value,
+    );
   const withUsage = isUsageRoute(method, path)
     ? withUsageReadFailedReason(
         withUsageReadFailed(withUsageGroups(withUsageTertiary(decoded, value), value), value),

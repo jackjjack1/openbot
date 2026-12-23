@@ -162,6 +162,101 @@ export interface SaveSetupInput {
   preferredModel: AgentModelId | null;
 }
 
+export const SETUP_HISTORY_PROVIDERS = ["claude", "codex", "antigravity"] as const satisfies readonly AgentProviderId[];
+export type SetupHistoryProvider = (typeof SETUP_HISTORY_PROVIDERS)[number];
+export const SETUP_HISTORY_ROLES = [
+  "debug",
+  "build",
+  "review",
+  "test",
+  "design",
+  "ship",
+  "data",
+  "automate",
+  "research",
+  "write",
+  "inbox",
+  "plan",
+  "language",
+  "marketing",
+] as const;
+export type SetupHistoryRole = (typeof SETUP_HISTORY_ROLES)[number];
+export const SETUP_HISTORY_TOOLS = [
+  "React",
+  "React Native",
+  "TypeScript",
+  "JavaScript",
+  "Next.js",
+  "Vue",
+  "SolidJS",
+  "CSS",
+  "HTML",
+  "Tailwind",
+  "Swift",
+  "SwiftUI",
+  "Kotlin",
+  "Flutter",
+  "iOS",
+  "Android",
+  "Python",
+  "Rust",
+  "Go",
+  "Java",
+  "Ruby",
+  "Node.js",
+  "Bun",
+  "SQL",
+  "PostgreSQL",
+  "SQLite",
+  "Supabase",
+  "GraphQL",
+  "Docker",
+  "Kubernetes",
+  "AWS",
+  "Cloudflare",
+  "GitHub",
+  "GitLab",
+  "Playwright",
+  "Jest",
+  "Vitest",
+  "Figma",
+  "Framer",
+  "Excel",
+  "Google Sheets",
+  "Power BI",
+  "Gmail",
+  "Outlook",
+  "Slack",
+  "Teams",
+  "Linear",
+  "Jira",
+  "Notion",
+  "Google Docs",
+  "PowerPoint",
+  "Salesforce",
+  "HubSpot",
+  "Zapier",
+  "n8n",
+  "WordPress",
+  "Shopify",
+  "LinkedIn",
+  "YouTube",
+  "Instagram",
+  "TikTok",
+  "Google Ads",
+] as const;
+export type SetupHistoryTool = (typeof SETUP_HISTORY_TOOLS)[number];
+export const SETUP_HISTORY_LIMIT = 100;
+export interface SetupHistoryMatch {
+  role: SetupHistoryRole;
+  count: number;
+  tools: SetupHistoryTool[];
+}
+export interface SetupHistorySummary {
+  requests: number;
+  matches: SetupHistoryMatch[];
+}
+
 export type HostDefaultProvider = Pick<AppSetupState, "preferredProvider" | "preferredModel">;
 
 export interface AnalyticsPreference {

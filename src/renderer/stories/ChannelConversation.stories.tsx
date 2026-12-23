@@ -104,6 +104,21 @@ const waitingSubtasks: AwaitingReplyItem[] = [
   { id: "task-sales", agent: sales, name: sales.name, state: "working", preview: "Check the sources in the notes" },
 ];
 
+const longSubtaskList: AwaitingReplyItem[] = [
+  ...Array.from({ length: 24 }, (_, index): AwaitingReplyItem => {
+    const agent = index % 2 === 0 ? research : sales;
+    return {
+      id: `task-replied-${index + 1}`,
+      agent,
+      name: agent.name,
+      state: "replied",
+      preview: `Check part ${index + 1} of the launch plan`,
+      detail: `${chief.name} reads it next`,
+    };
+  }),
+  { id: "task-working", agent: sales, name: sales.name, state: "working", preview: "Write the final launch post" },
+];
+
 const stoppedTask = (agentId: string, long = false) => ({
   id: `stopped-${agentId}`,
   ownerAgentId: agentId,
@@ -165,6 +180,10 @@ export const WaitingSubtasksAboveStoppedTask: Story = {
 
 export const WaitingSubtasksAboveComposer: Story = {
   args: { messages: longHistory(40), awaiting: waitingSubtasks },
+};
+
+export const LongSubtaskList: Story = {
+  args: { messages: longHistory(40), awaiting: longSubtaskList },
 };
 
 export const LongHistory: Story = {
@@ -252,6 +271,10 @@ export const ReplyBurstWhileReadingLongHistory: Story = {
 
 export const UnreadReplies: Story = {
   args: { messages: longHistory(40), unreadCount: 4, firstUnreadMessageId: "long-35" },
+};
+
+export const UnreadRepliesInLongHistory: Story = {
+  args: { messages: longHistory(120), unreadCount: 4, firstUnreadMessageId: "long-117" },
 };
 
 export const Archived: Story = {

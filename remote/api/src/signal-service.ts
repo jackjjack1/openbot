@@ -25,6 +25,13 @@ import {
   type IngressResumeRoutes,
 } from "@openbot/contracts/signal-protocol/ingress-resume";
 import {
+  MCP_RELAY_CAPABILITY,
+  MCP_RELAY_HOST_TIMEOUT_MS,
+  MCP_RELAY_PENDING_PER_HOST,
+  MCP_RELAY_RESPONSE_BYTES_LIMIT,
+  type McpRelayHostStatus,
+} from "@openbot/contracts/signal-protocol/mcp-relay";
+import {
   INGRESS_ROUTES_CAPABILITY,
   SIGNAL_GO_AWAY_CAPABILITY,
   SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
@@ -60,7 +67,7 @@ import {
   type WebhookRoute,
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText } from "@openbot/i18n/source-english";
 import { Context, Deferred, Effect, Fiber, Layer, Result, Schema } from "effect";
 import {
   type HandedOverQueue,
@@ -179,6 +186,7 @@ export interface SignalSocket {
   id: string;
   ip: string;
   send(message: string): void;
+  bufferedBytes(): number;
   close(code: number, reason: string): void;
 }
 
@@ -192,14 +200,15 @@ interface AuthenticatedPeer {
   multiplex: boolean;
   teamRelay: boolean;
   peerClients: boolean;
-  slackTeams: string[];
-  telegramChats: string[];
-  discordGuilds: string[];
+  slackTeams: Map<string, number>;
+  telegramChats: Map<string, number>;
+  discordGuilds: Map<string, number>;
   discordSession: string | null;
   webhookRoutes: Map<string, number>;
   webhookFormats: ReadonlySet<string>;
   githubRepositories: string[];
   watchRelay: boolean;
+  mcpRelay: boolean;
   largeSlackBodies: boolean;
   largeWebhookBodies: boolean;
   goAway: boolean;
@@ -463,6 +472,27 @@ type WatchDeliveryResult = Extract<SignalClientMessage, { type: "watch-delivery-
 
 type WatchDeliveryOutcome = WatchDeliveryResult | "timeout" | "closed";
 
+export type McpRelayAnswer =
+  | { status: McpRelayHostStatus; body: Uint8Array<ArrayBuffer> | null }
+  | { status: 429 | 504; body: null };
+
+type McpDeliveryResult = Extract<SignalClientMessage, { type: "mcp-delivery-result" }>;
+
+interface PendingMcpRequest {
+  socketId: string;
+  hostId: string;
+  timer: ReturnType<typeof setTimeout>;
+  chunks: Buffer[];
+  bytes: number;
+  resolve(answer: McpRelayAnswer): void;
+}
+
+const MCP_HOST_OFFLINE: McpRelayAnswer = { status: 503, body: null };
+const MCP_RATE_LIMITED: McpRelayAnswer = { status: 429, body: null };
+const MCP_TIMEOUT: McpRelayAnswer = { status: 504, body: null };
+const MCP_TOO_LARGE: McpRelayAnswer = { status: 502, body: null };
+const MCP_BUFFERED_BYTES_LIMIT = 64 * 1024 * 1024;
+
 interface PendingWatchRequest {
   socketId: string;
   hostId: string;
@@ -587,6 +617,8 @@ export class SignalService {
   readonly #pendingDeliveries = new Map<string, PendingDelivery>();
   readonly #watchRelays = new Map<string, string>();
   readonly #pendingWatchRequests = new Map<string, PendingWatchRequest>();
+  readonly #pendingMcpRequests = new Map<string, PendingMcpRequest>();
+  #mcpBufferedBytes = 0;
   readonly #hostWaker: HostWaker | null;
   readonly #hostWakes = new Map<string, { at: number; outcome: Deferred.Deferred<WatchRelayAnswer> }>();
   readonly #queue: IngressQueue;
@@ -931,6 +963,7 @@ export class SignalService {
     this.#drain?.timers.clear();
     for (const requestId of [...this.#pendingDeliveries.keys()]) this.#settleDelivery(requestId, null);
     for (const requestId of [...this.#pendingWatchRequests.keys()]) this.#settleWatch(requestId, "closed");
+    for (const requestId of [...this.#pendingMcpRequests.keys()]) this.#settleMcp(requestId, MCP_HOST_OFFLINE);
     this.#queue.close();
   }
 
@@ -1044,6 +1077,10 @@ export class SignalService {
         this.#settleWatch(message.requestId, message);
         return;
       }
+      if (message.type === "mcp-delivery-result") {
+        this.#receiveMcpResult(socket.id, message);
+        return;
+      }
       if (message.type === "ingress-routes") {
         if (peer.peer !== "ingress") {
           this.#fail(socket, "permission_denied", "Only an ingress socket can add routes.");
@@ -1104,12 +1141,32 @@ export class SignalService {
         }
       }
       if (peer.peer === "ingress") {
-        for (const route of peer.slackTeams) {
-          if (this.#slackTeams.get(route) === socket.id) this.#slackTeams.delete(route);
-        }
-        for (const route of peer.telegramChats) {
-          if (this.#telegramChats.get(route) === socket.id) this.#telegramChats.delete(route);
-        }
+        const heirs = new Set<AuthenticatedPeer>();
+        const passRoutes = (
+          owners: Map<string, string>,
+          routes: Map<string, number>,
+          heirOf: (route: string) => AuthenticatedPeer | null,
+        ) => {
+          for (const route of routes.keys()) {
+            if (owners.get(route) !== socket.id) continue;
+            const heir = heirOf(route);
+            if (heir) {
+              owners.set(route, heir.socket.id);
+              heirs.add(heir);
+            } else owners.delete(route);
+          }
+        };
+        const { hostId } = peer.claims;
+        passRoutes(this.#slackTeams, peer.slackTeams, (route) =>
+          this.#chatRouteHeir(hostId, this.#slackRouteFloor.get(route), (copy) => copy.slackTeams.get(route)),
+        );
+        passRoutes(this.#telegramChats, peer.telegramChats, (route) =>
+          this.#chatRouteHeir(hostId, this.#telegramRouteFloor.get(route), (copy) => copy.telegramChats.get(route)),
+        );
+        passRoutes(this.#discordGuilds, peer.discordGuilds, (guildId) =>
+          this.#chatRouteHeir(hostId, this.#discordRouteFloor.get(guildId), (copy) => copy.discordGuilds.get(guildId)),
+        );
+        passRoutes(this.#webhookRoutes, peer.webhookRoutes, (route) => this.#webhookRouteHeir(peer, route));
         const calls = this.#telegramCalls.get(socket.id);
         this.#telegramCalls.delete(socket.id);
         if (calls) yield* Fiber.interruptAll([...calls]);
@@ -1119,21 +1176,15 @@ export class SignalService {
         for (const [requestId, pending] of [...this.#pendingWatchRequests]) {
           if (pending.socketId === socket.id) this.#settleWatch(requestId, "closed");
         }
+        for (const [requestId, pending] of [...this.#pendingMcpRequests]) {
+          if (pending.socketId === socket.id) this.#settleMcp(requestId, MCP_HOST_OFFLINE);
+        }
         if (this.#watchRelays.get(peer.claims.hostId) === socket.id) {
           this.#watchRelays.delete(peer.claims.hostId);
           for (const other of this.#hostPeers(peer.claims.hostId)) {
             if (other.peer === "ingress" && other.watchRelay)
               this.#watchRelays.set(peer.claims.hostId, other.socket.id);
           }
-        }
-        const heirs = new Set<AuthenticatedPeer>();
-        for (const route of peer.webhookRoutes.keys()) {
-          if (this.#webhookRoutes.get(route) !== socket.id) continue;
-          const heir = this.#webhookRouteHeir(peer, route);
-          if (heir) {
-            this.#webhookRoutes.set(route, heir.socket.id);
-            heirs.add(heir);
-          } else this.#webhookRoutes.delete(route);
         }
         for (const route of peer.githubRepositories) {
           const hosts = this.#githubRepositories.get(route);
@@ -1146,9 +1197,6 @@ export class SignalService {
           }
           hosts.delete(peer.claims.hostId);
           if (hosts.size === 0) this.#githubRepositories.delete(route);
-        }
-        for (const guildId of peer.discordGuilds) {
-          if (this.#discordGuilds.get(guildId) === socket.id) this.#discordGuilds.delete(guildId);
         }
         if (peer.discordSession) this.#discordSessions.delete(peer.discordSession);
         for (const heir of heirs) yield* this.#sendIngressResume(heir);
@@ -1357,6 +1405,10 @@ export class SignalService {
     return this.#acceptRateKey(`webhook:${key}`, Date.now());
   }
 
+  acceptMcpRequest(key: string): boolean {
+    return this.#acceptRateKey(`mcp:${key}`, Date.now());
+  }
+
   recordWebhookAnswer(status: WebhookAnswerStatus): void {
     this.#metrics.webhookAnswers[status] += 1;
   }
@@ -1377,10 +1429,9 @@ export class SignalService {
     this.#revokedSessions.set(sessionId, expiresAt);
     this.#rememberEndedHostSession(hostId, sessionId, expiresAt);
     this.#tokens.revokeSession?.(sessionId);
-    for (const connection of [...this.#connections.values()]) {
-      if (connection.sessionId === sessionId) this.#dropConnection(connection.id, connection.client.id);
-    }
-    for (const peer of [...this.#peers.values()]) {
+    for (const connection of this.#indexedConnections(this.#connectionsBySession, hostSessionKey(hostId, sessionId)))
+      this.#dropConnection(connection.id, connection.client.id);
+    for (const peer of this.#hostPeers(hostId)) {
       if (peer.peer === "client" && peer.claims.sessionId === sessionId) {
         if (peer.connectionId) this.#dropConnection(peer.connectionId, peer.socket.id);
         this.#fail(peer.socket, "session_revoked", "The remote session ended.", 1008);
@@ -1513,6 +1564,82 @@ export class SignalService {
       }),
     );
   });
+
+  readonly relayMcp = Effect.fn("Signal.relayMcp")(function* (
+    this: SignalService,
+    routeId: string,
+    token: string,
+    body: Uint8Array,
+  ): Effect.fn.Return<McpRelayAnswer> {
+    const socketId = this.#webhookRoutes.get(routeId);
+    const ingress = socketId === undefined ? undefined : this.#peers.get(socketId);
+    if (!ingress) return MCP_HOST_OFFLINE;
+    if (!ingress.mcpRelay) return { status: 404, body: null };
+    const hostId = ingress.claims.hostId;
+    const bytes = Math.ceil(body.byteLength / 3) * 4;
+    let hostPending = 0;
+    for (const pending of this.#pendingMcpRequests.values()) if (pending.hostId === hostId) hostPending += 1;
+    if (
+      hostPending >= MCP_RELAY_PENDING_PER_HOST ||
+      this.#pendingMcpRequests.size >= this.#deliveryLimits.maximumPending ||
+      !this.#hasRoom(ingress.socket, bytes)
+    )
+      return MCP_RATE_LIMITED;
+    const requestId = randomIdentifier();
+    return yield* Effect.callback<McpRelayAnswer>((resume) => {
+      const timer = setTimeout(() => this.#settleMcp(requestId, MCP_TIMEOUT), MCP_RELAY_HOST_TIMEOUT_MS);
+      timer.unref?.();
+      this.#pendingMcpRequests.set(requestId, {
+        socketId: ingress.socket.id,
+        hostId,
+        timer,
+        chunks: [],
+        bytes: 0,
+        resolve: (answer) => resume(Effect.succeed(answer)),
+      });
+      this.#send(ingress.socket, {
+        type: "mcp-delivery",
+        version: 1,
+        requestId,
+        routeId,
+        token,
+        bodyBase64: Buffer.from(body).toString("base64"),
+      });
+    }).pipe(Effect.ensuring(Effect.sync(() => this.#takeMcpRequest(requestId))));
+  });
+
+  #receiveMcpResult(socketId: string, message: McpDeliveryResult): void {
+    const pending = this.#pendingMcpRequests.get(message.requestId);
+    if (pending?.socketId !== socketId) return;
+    if (message.bodyBase64) {
+      const chunk = Buffer.from(message.bodyBase64, "base64");
+      pending.chunks.push(chunk);
+      pending.bytes += chunk.byteLength;
+      this.#mcpBufferedBytes += chunk.byteLength;
+      if (pending.bytes > MCP_RELAY_RESPONSE_BYTES_LIMIT || this.#mcpBufferedBytes > MCP_BUFFERED_BYTES_LIMIT) {
+        this.#settleMcp(message.requestId, MCP_TOO_LARGE);
+        return;
+      }
+    }
+    if (message.more === true) return;
+    this.#settleMcp(message.requestId, {
+      status: message.status,
+      body: pending.bytes > 0 ? Buffer.concat(pending.chunks) : null,
+    });
+  }
+
+  #settleMcp(requestId: string, answer: McpRelayAnswer): void {
+    this.#takeMcpRequest(requestId)?.resolve(answer);
+  }
+
+  #takeMcpRequest(requestId: string): PendingMcpRequest | undefined {
+    const pending = this.#pendingMcpRequests.get(requestId);
+    if (!pending) return undefined;
+    this.#pendingMcpRequests.delete(requestId);
+    this.#mcpBufferedBytes -= pending.bytes;
+    clearTimeout(pending.timer);
+    return pending;
+  }
 
   acceptGitHubRequest(key: `installation:${number}` | `address:${string}`): boolean {
     return this.#acceptRateKey(`github-${key}`, Date.now(), key.startsWith("installation:") ? INGRESS_RATE_FACTOR : 1);
@@ -1681,7 +1808,8 @@ export class SignalService {
         if (
           this.#pendingDeliveries.size >= this.#deliveryLimits.maximumPending ||
           hostPending >= this.#deliveryLimits.maximumPendingPerHost ||
-          hostBytes + bytes > this.#deliveryLimits.maximumPendingBytesPerHost
+          hostBytes + bytes > this.#deliveryLimits.maximumPendingBytesPerHost ||
+          !this.#hasRoom(ingress.socket, bytes)
         ) {
           return this.#undelivered(kind);
         }
@@ -1859,7 +1987,7 @@ export class SignalService {
       for (const peer of this.#hostPeers(link.hostId)) if (peer.peer === "ingress") ingress = peer;
       if (ingress) {
         this.#telegramChats.set(route, ingress.socket.id);
-        ingress.telegramChats.push(route);
+        ingress.telegramChats.set(route, link.linkedAt);
         ingress.ingressResume?.telegram?.set(route, { id: chatId, botId, linkedAt: link.linkedAt });
         yield* this.#sendIngressResume(ingress);
       } else this.#telegramChats.delete(route);
@@ -2045,6 +2173,7 @@ export class SignalService {
       ...(this.#telegram ? [TELEGRAM_CAPABILITY] : []),
       ...(this.#queue.enabled ? [INGRESS_QUEUE_CAPABILITY] : []),
       WATCH_RELAY_CAPABILITY,
+      MCP_RELAY_CAPABILITY,
       INGRESS_ROUTES_CAPABILITY,
       ...(this.#ingressResumeAvailable() ? [INGRESS_RESUME_CAPABILITY] : []),
     ];
@@ -2095,11 +2224,11 @@ export class SignalService {
   #flushQueue(peer: AuthenticatedPeer): void {
     const socketId = peer.socket.id;
     const held = new Set<string>();
-    for (const key of peer.slackTeams)
+    for (const key of peer.slackTeams.keys())
       if (this.#slackTeams.get(key) === socketId) held.add(queueRouteKey("slack", key));
-    for (const key of peer.telegramChats)
+    for (const key of peer.telegramChats.keys())
       if (this.#telegramChats.get(key) === socketId) held.add(queueRouteKey("telegram", key));
-    for (const key of peer.discordGuilds)
+    for (const key of peer.discordGuilds.keys())
       if (this.#discordGuilds.get(key) === socketId) held.add(queueRouteKey("discord", key));
     for (const frame of this.#queue.take(peer.claims.hostId, socketId, (route) => held.has(route))) {
       if (frame.telegramCallback)
@@ -2358,9 +2487,9 @@ export class SignalService {
           multiplex: message.peer === "host" && message.multiplex === true,
           teamRelay: message.peer !== "ingress" && message.teamRelay === true,
           peerClients: message.peer === "host" && message.peerClients === true,
-          slackTeams: slackRoute.teams.map((team) => slackRouteKey(team.appId, team.id)),
-          telegramChats: [],
-          discordGuilds: discordRoute.guilds.map((guild) => guild.id),
+          slackTeams: new Map(),
+          telegramChats: new Map(),
+          discordGuilds: new Map(),
           discordSession: null,
           webhookRoutes: new Map(webhookRoute.routes.map((route) => [route.id, route.linkedAt])),
           webhookFormats: new Set(message.peer === "ingress" ? (message.webhookFormats ?? []) : []),
@@ -2368,6 +2497,7 @@ export class SignalService {
             githubRepositoryKey(repository.installationId, repository.id),
           ),
           watchRelay: message.peer === "ingress" && message.watchRelay === true,
+          mcpRelay: message.peer === "ingress" && message.mcpRelay === true,
           largeSlackBodies: message.peer === "ingress" && message.largeSlackBodies === true,
           largeWebhookBodies: message.peer === "ingress" && message.largeWebhookBodies === true,
           goAway: message.peer !== "ingress" && message.goAway === true,
@@ -2387,6 +2517,7 @@ export class SignalService {
             if (team.linkedAt < (this.#slackRouteFloor.get(route) ?? 0)) continue;
             this.#slackRouteFloor.set(route, team.linkedAt);
             this.#slackTeams.set(route, socket.id);
+            peer.slackTeams.set(route, team.linkedAt);
             peer.ingressResume?.slack?.set(route, team);
           }
           for (const chat of telegramRoute.chats) {
@@ -2394,11 +2525,10 @@ export class SignalService {
             if (chat.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) continue;
             this.#telegramRouteFloor.set(route, chat.linkedAt);
             this.#telegramChats.set(route, socket.id);
-            peer.telegramChats.push(route);
+            peer.telegramChats.set(route, chat.linkedAt);
             peer.ingressResume?.telegram?.set(route, chat);
           }
           if (routeKinds.has("telegram") && this.#telegram) this.#holdTelegramLinks(peer);
-          const heldGuilds: string[] = [];
           for (const guild of discordRoute.guilds) {
             if (guild.linkedAt < (this.#discordRouteFloor.get(guild.id) ?? 0)) continue;
             if (
@@ -2410,7 +2540,7 @@ export class SignalService {
             }
             this.#discordRouteFloor.set(guild.id, guild.linkedAt);
             this.#discordGuilds.set(guild.id, socket.id);
-            heldGuilds.push(guild.id);
+            peer.discordGuilds.set(guild.id, guild.linkedAt);
             peer.ingressResume?.discord?.set(guild.id, guild);
           }
           for (const route of webhookRoute.routes) {
@@ -2443,7 +2573,7 @@ export class SignalService {
             const token = randomBytes(DISCORD_SESSION_TOKEN_BYTES).toString("base64url");
             peer.discordSession = discordSessionKey(token);
             this.#discordSessions.set(peer.discordSession, socket.id);
-            this.#send(socket, { type: "discord-session", version: 1, token, guilds: heldGuilds });
+            this.#send(socket, { type: "discord-session", version: 1, token, guilds: [...peer.discordGuilds.keys()] });
           }
           const queueKey = message.queueKey && isIngressQueueKey(message.queueKey) ? message.queueKey : null;
           this.#queue.rememberKey(claims.hostId, queueKey);
@@ -2632,7 +2762,7 @@ export class SignalService {
           if (chat.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) continue;
           this.#telegramRouteFloor.set(route, chat.linkedAt);
           this.#telegramChats.set(route, socket.id);
-          if (!peer.telegramChats.includes(route)) peer.telegramChats.push(route);
+          peer.telegramChats.set(route, chat.linkedAt);
           resume?.telegram?.set(route, chat);
         }
         if (message.telegramRoute && this.#telegram) this.#holdTelegramLinks(peer);
@@ -2651,10 +2781,10 @@ export class SignalService {
   #holdTelegramLinks(peer: AuthenticatedPeer): void {
     const now = Date.now();
     for (const [route, link] of this.#telegramLinks) {
-      if (link.hostId !== peer.claims.hostId || link.expiresAt <= now || peer.telegramChats.includes(route)) continue;
+      if (link.hostId !== peer.claims.hostId || link.expiresAt <= now || peer.telegramChats.has(route)) continue;
       if (link.linkedAt < (this.#telegramRouteFloor.get(route) ?? 0)) continue;
       this.#telegramChats.set(route, peer.socket.id);
-      peer.telegramChats.push(route);
+      peer.telegramChats.set(route, link.linkedAt);
       peer.ingressResume?.telegram?.set(route, { id: link.chatId, botId: link.botId, linkedAt: link.linkedAt });
     }
   }
@@ -2771,7 +2901,6 @@ export class SignalService {
   #addSocket(socket: SignalSocket): void {
     this.#sockets.set(socket.id, socket);
     this.#socketsPerIp.set(socket.ip, this.#socketIpCount(socket.ip) + 1);
-    this.#metrics.activeSockets = this.#sockets.size;
   }
 
   #removeSocket(socketId: string): void {
@@ -2781,7 +2910,6 @@ export class SignalService {
     const remaining = this.#socketIpCount(socket.ip) - 1;
     if (remaining > 0) this.#socketsPerIp.set(socket.ip, remaining);
     else this.#socketsPerIp.delete(socket.ip);
-    this.#metrics.activeSockets = this.#sockets.size;
   }
 
   #addPeer(peer: AuthenticatedPeer): void {
@@ -2811,7 +2939,6 @@ export class SignalService {
     addToIndex(this.#connectionsBySession, hostSessionKey(connection.hostId, connection.sessionId), connection.id);
     addToIndex(this.#connectionsBySocket, connection.client.id, connection.id);
     addToIndex(this.#connectionsBySocket, connection.host.id, connection.id);
-    this.#metrics.activePeerConnections = this.#connections.size;
   }
 
   #removeConnection(connectionId: string): void {
@@ -2823,7 +2950,6 @@ export class SignalService {
     removeFromIndex(this.#connectionsBySession, hostSessionKey(connection.hostId, connection.sessionId), connectionId);
     removeFromIndex(this.#connectionsBySocket, connection.client.id, connectionId);
     removeFromIndex(this.#connectionsBySocket, connection.host.id, connectionId);
-    this.#metrics.activePeerConnections = this.#connections.size;
   }
 
   #indexedPeers(index: Map<string, Set<string>>, key: string): AuthenticatedPeer[] {
@@ -2859,6 +2985,18 @@ export class SignalService {
     );
   }
 
+  #chatRouteHeir(
+    hostId: string,
+    floor: number | undefined,
+    linkedAt: (copy: AuthenticatedPeer) => number | undefined,
+  ): AuthenticatedPeer | null {
+    return (
+      this.#liveIngressCopies(hostId).findLast(
+        (copy) => (linkedAt(copy) ?? Number.NEGATIVE_INFINITY) >= (floor ?? 0),
+      ) ?? null
+    );
+  }
+
   #webhookRouteHeir(closing: AuthenticatedPeer, routeId: string): AuthenticatedPeer | null {
     const floor = this.#webhookRouteFloor.get(routeId) ?? 0;
     return (
@@ -2866,6 +3004,7 @@ export class SignalService {
         (peer) =>
           (peer.webhookRoutes.get(routeId) ?? Number.NEGATIVE_INFINITY) >= floor &&
           (peer.largeWebhookBodies || !closing.largeWebhookBodies) &&
+          (peer.mcpRelay || !closing.mcpRelay) &&
           [...closing.webhookFormats].every((format) => peer.webhookFormats.has(format)),
       ) ?? null
     );
@@ -3134,6 +3273,10 @@ export class SignalService {
     for (const [key, window] of this.#rateWindows) {
       if (now - window.startedAt >= RATE_WINDOW_MILLISECONDS) this.#rateWindows.delete(key);
     }
+  }
+
+  #hasRoom(socket: SignalSocket, bytes: number): boolean {
+    return socket.bufferedBytes() + bytes <= this.#deliveryLimits.maximumPendingBytesPerHost;
   }
 
   #send(socket: SignalSocket, message: SignalServerMessage): void {

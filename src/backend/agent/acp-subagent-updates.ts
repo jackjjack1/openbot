@@ -119,6 +119,7 @@ export function foldAcpSubagentTool(
 }
 
 interface OpenCodeLaunch {
+  sessionId: string | null;
   title: string;
   prompt: string | null;
   agentType: string | null;
@@ -131,30 +132,39 @@ const OPENCODE_LAUNCH_LIMIT = 24;
 
 const OPENCODE_STREAM_LIMIT = 2_000;
 
-export function noteOpenCodeLaunch(launches: OpenCodeLaunches, call: AcpSubagentToolCall): void {
+export function foldOpenCodeLaunch(
+  state: SubagentState,
+  launches: OpenCodeLaunches,
+  call: AcpSubagentToolCall,
+): SubagentChange | null {
+  const output = call.status === "completed" && isRecord(call.rawOutput) ? call.rawOutput : null;
+  const metadata = isRecord(output?.metadata) ? output.metadata : null;
+  const sessionId = metadata?.status === "running" ? firstString(metadata, ["sessionID"]) : null;
+  if (sessionId) {
+    const subagent = subagentFor(state, sessionId);
+    if (subagent) {
+      launches.delete(call.id);
+      if (subagent.background || subagent.status !== "running") return null;
+      subagent.background = true;
+      return subagentChange(state, state.turnOf.get(subagent.id));
+    }
+  }
   const input = isRecord(call.rawInput) ? call.rawInput : null;
   const title = firstString(input, ["description"]);
   const prompt = firstString(input, ["prompt"]);
-  if (!title || !prompt || isString(input?.sessionID)) return;
+  if (!sessionId && (!title || !prompt || isString(input?.sessionID))) return null;
   launches.set(call.id, {
-    title,
+    sessionId,
+    title: title ?? "",
     prompt,
     agentType: firstString(input, ["agent", "subagent_type"]),
-    background: input?.background === true,
+    background: !!sessionId || input?.background === true,
   });
   for (const id of launches.keys()) {
     if (launches.size <= OPENCODE_LAUNCH_LIMIT) break;
     launches.delete(id);
   }
-}
-
-export function markOpenCodeBackground(state: SubagentState, rawOutput: unknown): SubagentChange | null {
-  const metadata = isRecord(rawOutput) && isRecord(rawOutput.metadata) ? rawOutput.metadata : null;
-  if (metadata?.status !== "running" || !isString(metadata.sessionID)) return null;
-  const subagent = subagentFor(state, metadata.sessionID);
-  if (!subagent || subagent.background || subagent.status !== "running") return null;
-  subagent.background = true;
-  return subagentChange(state, state.turnOf.get(subagent.id));
+  return null;
 }
 
 function acpStepKind(kind: unknown): ConversationSubagentStepKind {
@@ -180,7 +190,7 @@ function acpStepKind(kind: unknown): ConversationSubagentStepKind {
 
 export function foldOpenCodeChildUpdate(
   state: SubagentState,
-  launches: OpenCodeLaunches,
+  launches: OpenCodeLaunches | undefined,
   turnId: string | null,
   params: unknown,
   now: string,
@@ -207,7 +217,7 @@ export function foldOpenCodeChildUpdate(
         return subagentChange(state, state.turnOf.get(id));
       }
       if (!turnId) return null;
-      const launch = takeLaunch(launches, childTitle);
+      const launch = launches && takeLaunch(launches, id, childTitle);
       return startSubagent(state, turnId, {
         id,
         title: childTitle,
@@ -274,11 +284,12 @@ export function foldOpenCodeChildUpdate(
   return pushed && started ? subagentChange(state, state.turnOf.get(id)) : null;
 }
 
-function takeLaunch(launches: OpenCodeLaunches, title: string): OpenCodeLaunch | undefined {
-  for (const [callId, launch] of launches)
-    if (launch.title === title) {
-      launches.delete(callId);
-      return launch;
-    }
-  return undefined;
+function takeLaunch(launches: OpenCodeLaunches, id: string, title: string): OpenCodeLaunch | undefined {
+  const entries = [...launches];
+  const match =
+    entries.find(([, launch]) => launch.sessionId === id) ??
+    entries.find(([, launch]) => launch.sessionId === null && launch.title === title);
+  if (!match) return undefined;
+  launches.delete(match[0]);
+  return match[1];
 }

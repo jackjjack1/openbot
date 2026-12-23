@@ -36,6 +36,14 @@ export const messages = {
   "error.import.zipInvalid": "ไฟล์ที่เลือกไม่ใช่ .zip ที่ถูกต้อง หาก Grok Bot ยังบันทึกไฟล์อยู่ ให้รอแล้วเลือกอีกครั้ง",
   "error.import.entryDamaged": "ไฟล์ในไฟล์ส่งออกเสียหาย",
   "error.import.foldersSkipped": "ไม่รวมไฟล์ {number} ไฟล์ในโฟลเดอร์ .git และ node_modules เครื่องมือสามารถสร้างไฟล์เหล่านี้ใหม่ได้",
+  "error.import.fullPathsSkipped": {
+    other: "ไม่รวมไฟล์ {count} ไฟล์ เพราะชื่อไฟล์เป็นพาธแบบเต็มของคอมพิวเตอร์",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    other: "{name}: ไม่รวมสกิล {count} รายการ เพราะชื่อโฟลเดอร์เป็นพาธแบบเต็มของคอมพิวเตอร์",
+  },
+  "error.import.onlyFullPaths":
+    "ชื่อไฟล์ทั้งหมดในไฟล์ส่งออกเป็นพาธแบบเต็มของคอมพิวเตอร์ จึงนำเข้าอะไรไม่ได้ ส่งออกใหม่อีกครั้งด้วยเอเจนต์ส่งออกของ OpenBot",
   "error.import.empty": "ไฟล์ส่งออกว่างเปล่า",
   "error.import.remoteZipTooLarge": "หากต้องการนำเข้าไปยังเซิร์ฟเวอร์ที่เข้าร่วม ไฟล์ส่งออกต้องเป็น .zip ที่เล็กกว่า 100 MB",
   "error.import.hostBusy": "เซิร์ฟเวอร์กำลังอ่านไฟล์ส่งออกอื่น ลองอีกครั้งในอีกไม่กี่นาที",
@@ -88,6 +96,11 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: ไฟล์มีเฉพาะ {limit} สกิลแรกจากทั้งหมด {total} สกิล เนื่องจากเอเจนต์มีสกิลได้ {limit} รายการ",
   "error.import.transferFilesGone": "ไฟล์ {number} ไฟล์ถูกลบระหว่างการส่งออก จึงไม่มีอยู่ในไฟล์",
+  "error.import.transferFileBusy": "โปรแกรมอื่นกำลังใช้ “{item}” การส่งออกจึงอ่านไม่ได้ ปิดโปรแกรมนั้นแล้วลองอีกครั้ง",
+  "error.import.transferFileNoAccess": "OpenBot ไม่มีสิทธิ์อ่าน “{item}” เปลี่ยนสิทธิ์แล้วลองอีกครั้ง",
+  "error.import.transferFilePathLong":
+    "พาธของ “{item}” ยาวเกินไป การส่งออกจึงอ่านไม่ได้ ย้ายหรือเปลี่ยนชื่อเพื่อให้พาธสั้นลง แล้วลองอีกครั้ง",
+  "error.import.transferFileUnreadable": "การส่งออกอ่าน “{item}” ไม่ได้ ปิดโปรแกรมที่ใช้อยู่ หรือย้ายออกจากโฟลเดอร์นี้ แล้วลองอีกครั้ง",
   "error.import.transferProviderKey": "{name}: ป้อนคีย์ API อีกครั้งในการตั้งค่า",
   "error.import.transferAgentEnv": "{name}: ป้อนค่าของ {names} อีกครั้งในการตั้งค่า",
   "error.import.transferMcpValues":
@@ -121,6 +134,7 @@ export const messages = {
     "{name}: เอเจนต์ใช้โฟลเดอร์ {number} โฟลเดอร์นอกเวิร์กสเปซ เพิ่มอีกครั้งในการตั้งค่าของเอเจนต์ ที่หัวข้อโฟลเดอร์",
   "error.import.transferPartsClosed": "การย้ายข้อมูลกับเซิร์ฟเวอร์หยุดลง ลองอีกครั้ง",
   "error.import.transferPartInvalid": "บางส่วนของไฟล์ย้ายข้อมูลมาถึงไม่ถูกต้อง ลองอีกครั้ง",
+  "error.import.transferStalled": "การอัปโหลดหยุดลงเพราะเซิร์ฟเวอร์ไม่ตอบกลับ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "error.import.transferStepFailed": "เซิร์ฟเวอร์นี้ไม่ได้บันทึกรายการนี้",
   "error.import.transferNoSpace": "พื้นที่ดิสก์ว่างบนเซิร์ฟเวอร์ไม่พอสำหรับไฟล์ย้ายข้อมูลนี้",
 } as const satisfies PartialTranslation<typeof source>;

@@ -411,6 +411,22 @@ async function run() {
       alerts.slice(alertsBeforeDead).some((text) => text.includes("not alive") && text.includes(`contabo:${orphan}`)),
     { deadRun, alerts: alerts.slice(alertsBeforeDead) },
   );
+  const unpaid = [...contabo.instances.values()].at(-1);
+  if (unpaid) unpaid.status = "pending_payment";
+  const ordersBeforeUnpaid = contabo.orders.length;
+  const alertsBeforeUnpaid = alerts.length;
+  const unpaidRun = value(await refill(hourly + MINUTE));
+  check(
+    "a machine that waits for a Contabo payment is counted, is not replaced, and is named in an hourly alert",
+    unpaid !== undefined &&
+      unpaidRun?.waitingForOwner.includes(`contabo:${unpaid.instanceId} (pending_payment)`) === true &&
+      contabo.orders.length === ordersBeforeUnpaid &&
+      alerts
+        .slice(alertsBeforeUnpaid)
+        .some((text) => text.includes("wait for the account owner") && text.includes(`contabo:${unpaid.instanceId}`)),
+    { unpaidRun, alerts: alerts.slice(alertsBeforeUnpaid) },
+  );
+  if (unpaid) unpaid.status = "provisioning";
   check(
     "the lease is released after a run",
     database.prepare("SELECT COUNT(*) AS n FROM hosted_pool_refill_lease").get()?.n === 0,

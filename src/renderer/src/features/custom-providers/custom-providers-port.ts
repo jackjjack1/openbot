@@ -20,6 +20,8 @@ export function hostCustomProvidersApi(
     save: (input) => admin().saveCustomProvider(input, serverId),
     update: (input) => admin().updateCustomProvider(input, serverId),
     delete: (input) => admin().deleteCustomProvider(input, serverId),
+    listUnreadable: () => admin().listUnreadableCustomProviders(serverId),
+    removeUnreadable: (input) => admin().removeUnreadableCustomProvider(input, serverId),
   };
 }
 

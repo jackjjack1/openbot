@@ -8,6 +8,7 @@ import { signInTransition } from "./result-waves";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
 export type McpSignInCardState =
+  | "loading"
   | "sign-in"
   | "checking"
   | "signed-in"
@@ -43,6 +44,7 @@ function SignInCard(props: McpSignInCardProps) {
   const canContinue = () =>
     (props.state === "signed-in" || props.state === "not-needed") && props.onContinue !== undefined;
   const canSignIn = () => props.state !== "unavailable" && !notNeeded() && props.onSignIn !== undefined;
+  const busy = () => props.state === "loading" || props.state === "checking";
   const status = () => (sent() ? "answered" : "pending");
   const outcome = () => {
     if (props.state === "not-needed-sent") return t("chat.mcpSignIn.notNeededOutcome");
@@ -68,8 +70,8 @@ function SignInCard(props: McpSignInCardProps) {
             type="button"
             variant={props.state === "signed-in" ? "outline" : "default"}
             size="sm"
-            disabled={props.state === "checking"}
-            aria-busy={props.state === "checking" ? "true" : undefined}
+            disabled={busy()}
+            aria-busy={busy() ? "true" : undefined}
             aria-label={t("chat.mcpSignIn.signInNamed", { name: props.name })}
             onClick={() => props.onSignIn?.()}
           >

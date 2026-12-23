@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { app } from "electron";
+import { app, screen } from "electron";
 import { ChatVisualPreviewer } from "../src/main/chat-visual-preview";
 import { argument } from "./electron-fixture";
 
@@ -15,6 +15,23 @@ const PICTURE = Buffer.from(
   "base64",
 );
 const BUILT_HEIGHT = 320;
+const ROW_HEIGHT = 20;
+const CELL_WIDTH = 100;
+
+function oneRowPage(cells: number): string {
+  const cell = `<span style="flex:none;width:${CELL_WIDTH}px;height:${ROW_HEIGHT}px"></span>`;
+  return `<!doctype html><html><body style="margin:0">
+<main style="display:flex;flex-wrap:wrap">${cell.repeat(cells)}</main>
+</body></html>`;
+}
+
+interface WideResult {
+  width: number;
+  displayWidth: number;
+  contentHeight: number;
+  imageWidth: number;
+  screenshot: string;
+}
 
 interface ModeResult {
   staticPage: boolean;
@@ -35,6 +52,10 @@ panel.style.height = "${BUILT_HEIGHT}px";
 panel.textContent = "Built by the page script.";
 document.getElementById("tabs").append(panel);
 </script></body></html>`;
+}
+
+function pngWidth(imageUrl: string): number {
+  return Buffer.from(imageUrl.split(",", 2)[1] ?? "", "base64").readUInt32BE(16);
 }
 
 function failureReason(error: unknown): string {
@@ -58,6 +79,7 @@ async function main() {
   const { port } = address;
   const previewer = new ChatVisualPreviewer();
   const results: ModeResult[] = [];
+  let wide: WideResult | undefined;
   try {
     for (const staticPage of [false, true]) {
       pictureRequests = 0;
@@ -74,6 +96,21 @@ async function main() {
         screenshot,
       });
     }
+    const displayWidth = screen.getPrimaryDisplay().workAreaSize.width;
+    const cells = Math.ceil(displayWidth / CELL_WIDTH) + 2;
+    const width = cells * CELL_WIDTH;
+    const capture = await Effect.runPromise(
+      previewer.capture({ html: oneRowPage(cells), width, appearance: "light", staticPage: false }),
+    );
+    const screenshot = join(outDir, "wider-than-display.png");
+    await writeFile(screenshot, Buffer.from(capture.imageUrl.split(",", 2)[1] ?? "", "base64"));
+    wide = {
+      width,
+      displayWidth,
+      contentHeight: capture.contentHeight,
+      imageWidth: pngWidth(capture.imageUrl),
+      screenshot,
+    };
   } finally {
     server.close();
   }
@@ -83,7 +120,13 @@ async function main() {
   assert.ok(run.contentHeight >= BUILT_HEIGHT, "The page that runs draws the part that its script builds.");
   assert.equal(still.pictureRequests, 0, "The static page loads no picture.");
   assert.ok(still.contentHeight < BUILT_HEIGHT, "The static page does not run its script.");
-  await writeFile(join(outDir, "report.json"), `${JSON.stringify({ status: "passed", runId, results }, null, 2)}\n`);
+  assert.ok(wide);
+  assert.ok(wide.contentHeight < ROW_HEIGHT * 2, "A page wider than the display is measured at the requested width.");
+  assert.ok(wide.imageWidth >= wide.width, "A page wider than the display is captured at the requested width.");
+  await writeFile(
+    join(outDir, "report.json"),
+    `${JSON.stringify({ status: "passed", runId, results, wide }, null, 2)}\n`,
+  );
 }
 
 main().then(

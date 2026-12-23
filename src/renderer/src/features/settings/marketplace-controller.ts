@@ -898,6 +898,9 @@ export function createMarketplaceController(
   };
   const accountName = (app: MarketplacePluginApp, row: McpServerConfig) =>
     row.name === app.server.name ? app.name : row.name;
+  const accountRenamable = (app: MarketplacePluginApp, row: McpServerConfig) =>
+    mcpAccountFragment(row.url) !== null ||
+    (app.server.transport === "http" && sameSignInAddress(row.url, app.server.url));
   function appConnection(app: MarketplacePluginApp): MarketplaceAppConnection {
     const rows = heldApps(app);
     const accounts = rows.map((row) => ({
@@ -905,7 +908,7 @@ export function createMarketplaceController(
       name: accountName(app, row),
       signInNeeded: signIns()[row.id]?.needsSignIn === true,
       signedIn: signIns()[row.id]?.signedIn ?? true,
-      renamable: mcpAccountFragment(row.url) !== null,
+      renamable: accountRenamable(app, row),
     }));
     return {
       held: accounts.length > 0,
@@ -1752,7 +1755,7 @@ export function createMarketplaceController(
     const serverId = props.pluginServerId;
     const row = heldApps(app).find((candidate) => candidate.id === accountId);
     const next = name.trim();
-    if (!serverId || !row || mcpAccountFragment(row.url) === null) return false;
+    if (!serverId || !row || !next || !accountRenamable(app, row)) return false;
     if (next === row.name) return true;
     const key = `app:${plugin.slug}`;
     if (busy[key]) return false;

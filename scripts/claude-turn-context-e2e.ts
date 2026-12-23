@@ -311,7 +311,7 @@ async function run(release: "before" | "after"): Promise<void> {
     );
     const same = await turn(agent.id, "turn with the same memories", "Say one word.");
     assert.equal(same.memoryBlock, null, `${release}: the same memories are not sent again`);
-    await runCauseEffect(agents.refreshAgentRuntime(agent.id));
+    await runCauseEffect(agents.skillsChanged(agent.id, "manual"));
     const refreshed = await turn(agent.id, "turn after a runtime refresh", "Say one more word.");
     assert.ok(refreshed.resumed, `${release}: the turn after the refresh resumes the session`);
     assert.equal(refreshed.sessionId, same.sessionId, `${release}: the resumed session is the same conversation`);

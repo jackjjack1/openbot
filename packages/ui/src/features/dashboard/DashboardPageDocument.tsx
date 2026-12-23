@@ -72,6 +72,7 @@ import {
 import { prefersReducedMotion } from "../../utils";
 import { DashboardChart, DashboardChartToggle } from "./DashboardChart";
 import { DashboardPageIconMenu } from "./DashboardPageIcon";
+import { dashboardChartHeight } from "./dashboard-chart-height";
 import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
 
 export type DashboardModelPicker = ComponentProps<typeof ProviderModelPicker>;
@@ -158,10 +159,10 @@ type Comments = {
   edit: (id: string) => void;
 };
 type StatusKind = "sending" | "waiting" | "sent" | "failed";
-type Status = { kind: StatusKind; pageId: string; updatedAt: string };
+type Status = { kind: StatusKind; pageId: string; updatedAt: string; error?: unknown };
+type PromptGroup = { partId: string; block: string; notes: string[] };
 
 const STATS_LANGUAGE = "stats";
-const CHART_HEIGHT = 240;
 const WAIT_MS = 180_000;
 const LABEL_LENGTH = 60;
 const TRAILING_ACTIONS = /(?:\s*\[[^\]\n]+\]\(action:[^)\s]+(?:\s+"[^"\n]*")?\))+\s*$/u;
@@ -1025,8 +1026,8 @@ function AskTrigger(props: {
   );
 }
 
-function PageStatus(props: { kind: StatusKind; agent: string; onOpenChat: (() => void) | undefined }) {
-  const { t } = useText();
+function PageStatus(props: { kind: StatusKind; agent: string; error: unknown; onOpenChat: (() => void) | undefined }) {
+  const { t, errorMessage } = useText();
   return (
     <p class="dashboard-ask-status" role="status" data-kind={props.kind}>
       <Switch>
@@ -1039,7 +1040,7 @@ function PageStatus(props: { kind: StatusKind; agent: string; onOpenChat: (() =>
         </Match>
         <Match when={props.kind === "failed"}>
           <TriangleAlert aria-hidden="true" />
-          <span>{`${t("dashboard.error.askUpdate")} ${t("dashboard.error.tryAgain")}`}</span>
+          <span>{`${t("dashboard.error.askUpdate")} ${errorMessage(props.error, t("dashboard.error.tryAgain"))}`}</span>
         </Match>
       </Switch>
       <Show when={props.kind !== "failed" && props.onOpenChat}>
@@ -1078,6 +1079,15 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   );
   const intro = createMemo(() => pageRows(document().sections[0]?.parts ?? []));
   const panels = createMemo(() => pagePanels(document().sections.slice(1)));
+  const partOrder = createMemo(
+    () =>
+      new Map(
+        document()
+          .sections.flatMap((section) => section.parts)
+          .flatMap((part) => (part.kind === "stats" ? part.tiles.map((tile) => tile.id) : [part.id]))
+          .map((id, index) => [id, index]),
+      ),
+  );
   const state = untrack(() => props.draftState);
   const [comments, setComments] = state.comments;
   const [choices, setChoices] = state.choices;
@@ -1337,9 +1347,9 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     setStatus({ kind: "sending", pageId, updatedAt });
     try {
       await props.onSend(text);
-    } catch {
+    } catch (error) {
       if (state.disposed) return;
-      setStatus({ kind: "failed", pageId, updatedAt });
+      setStatus({ kind: "failed", pageId, updatedAt, error });
       setComments((list) => list.map((item) => (item.sent === batch ? { ...item, sent: false } : item)));
       setChoices((list) => list.map((item) => (item.sent === batch ? { ...item, sent: false } : item)));
       if (restore) setDraft((current) => (current ? [restore, current].join("\n") : restore));
@@ -1385,19 +1395,34 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
 
   const notesPrompt = (picked: readonly PageChoice[], notes: readonly PageComment[], request: string) => {
     const page = props.page;
-    const choiceParts = picked.map((choice) =>
-      t("dashboard.doc.prompt.choice", { block: choice.context, choice: choice.label, action: choice.action }),
-    );
-    const commentParts = notes.map((comment) =>
-      comment.quote === ""
-        ? t("dashboard.doc.prompt.comment", { block: comment.context, comment: comment.text })
-        : t("dashboard.doc.prompt.commentQuote", {
-            block: comment.context,
-            quote: comment.quote,
-            comment: comment.text,
-          }),
-    );
-    const parts = [...choiceParts, ...commentParts];
+    const groups = new Map<string, PromptGroup>();
+    const add = (partId: string, block: string, note: string) => {
+      const key = `${partId}\n${block}`;
+      const group = groups.get(key);
+      if (group) group.notes.push(note);
+      else groups.set(key, { partId, block, notes: [note] });
+    };
+    for (const choice of picked) {
+      add(
+        choice.partId,
+        choice.context,
+        t("dashboard.doc.prompt.choice", { choice: choice.label, action: choice.action }),
+      );
+    }
+    for (const comment of notes) {
+      add(
+        comment.partId,
+        comment.context,
+        comment.quote === ""
+          ? t("dashboard.doc.prompt.comment", { comment: comment.text })
+          : t("dashboard.doc.prompt.commentQuote", { quote: comment.quote, comment: comment.text }),
+      );
+    }
+    const order = partOrder();
+    const rank = (group: PromptGroup) => order.get(group.partId) ?? order.size;
+    const parts = [...groups.values()]
+      .sort((first, second) => rank(first) - rank(second))
+      .map((group) => t("dashboard.doc.prompt.part", { block: group.block, notes: group.notes.join("\n\n") }));
     if (request !== "") parts.push(t("dashboard.doc.prompt.request", { request }));
     const joined = parts.join("\n\n");
     return picked.length > 0
@@ -1603,7 +1628,9 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
         <div class="dashboard-ask-dock">
           <form class="dashboard-ask" onSubmit={submit}>
             <Show when={statusKind()}>
-              {(kind) => <PageStatus kind={kind()} agent={agent()} onOpenChat={props.onOpenChat} />}
+              {(kind) => (
+                <PageStatus kind={kind()} agent={agent()} error={status()?.error} onOpenChat={props.onOpenChat} />
+              )}
             </Show>
             <Show when={hasNotes()}>
               <div class="dashboard-ask-notes">
@@ -1727,7 +1754,7 @@ function ChartRow(props: {
                 spec={chart().spec}
                 showTable={showTable()}
                 title={props.label(chart())}
-                fit={{ height: CHART_HEIGHT, legend: true, narrow: false }}
+                fit={{ height: dashboardChartHeight(chart().spec), legend: true, narrow: false, spreadLabels: true }}
               />
             </PartFrame>
           );

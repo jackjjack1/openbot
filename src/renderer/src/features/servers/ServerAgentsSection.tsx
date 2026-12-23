@@ -3,16 +3,30 @@ import {
   type AgentDefaultSetting,
   type AgentDefaultsAgentValues,
   type AgentDefaultsOverview,
+  type AgentStatus,
   type AgentVoiceChange,
   type AgentVoiceChanges,
   agentDefaultChoiceValues,
+  type CustomProviderSummary,
   type OpenBotDesktopApi,
   type UpdateAgentDefaultsInput,
   withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
+import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { Alert, AlertContent, AlertDescription, ItemGroup, SettingsSection } from "@openbot/ui";
 import type { RoleAgent } from "@openbot/ui/features/servers/ServerRoles";
+import { AgentModelsHubSection, AgentModelsPage } from "@openbot/ui/features/settings/AgentModelsPage";
 import { AgentVoicesList, type AgentVoiceValue } from "@openbot/ui/features/settings/AgentVoiceSelect";
+import {
+  type AgentModelChange,
+  type AgentModelsAgent,
+  type AgentModelsCatalog,
+  type AgentModelTarget,
+  agentRuntimeKey,
+  restoreAgentModel,
+  usesTarget,
+  withAgentModelChange,
+} from "@openbot/ui/features/settings/agent-models";
 import {
   type AgentDefaultsAgent,
   agentDefaultSettingTitle,
@@ -20,9 +34,16 @@ import {
 } from "@openbot/ui/features/settings/SettingsAgentsTab";
 import { currentText, useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createStore, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, onSettled, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { MeetModelSetting } from "../settings/MeetModelSetting";
+import {
+  agentModelTargetName,
+  sendAgentModelChanges,
+  showAgentModelFailure,
+  showAgentModelFailures,
+  showAgentModelsChanged,
+} from "./agent-model-writes";
 import { ServerAgentLimitSetting } from "./ServerAgentLimitSetting";
 import { ServerGeminiLiveKeySetting } from "./ServerGeminiLiveKeySetting";
 import { ServerMediaApprovalSetting } from "./ServerMediaApprovalSetting";
@@ -37,20 +58,35 @@ export type HostAgentDefaultsCalls = Pick<
   "getAgentDefaultsOverview" | "updateAgentDefaultsOverview" | "setAgentDefaultChoice"
 >;
 
-type VoicedAgent = RoleAgent & AgentVoiceValue;
+export type AgentModelCalls = Pick<OpenBotDesktopApi["agent"], "getStatus" | "listModels"> & {
+  listAgents: (serverId: string) => Promise<readonly AgentModelsAgent[]>;
+  updateAgent: (input: AgentModelChange, serverId: string) => Promise<unknown>;
+};
+
+interface ServerAgentModelsOptions {
+  calls: AgentModelCalls;
+  agentStatus?: AgentStatus | undefined;
+  customProviders?: readonly CustomProviderSummary[] | undefined;
+  onModelsChanged?: (listener: (serverId: string) => void) => () => void;
+}
+
+type SettingsAgent = RoleAgent & AgentVoiceValue & AgentModelsAgent;
 
 export interface ServerAgentDefaultsOptions {
   calls?: HostAgentDefaultsCalls;
-  listAgents: () => Promise<readonly VoicedAgent[]>;
+  listAgents: () => Promise<readonly SettingsAgent[]>;
+  models?: ServerAgentModelsOptions;
   setAgentVoices?: (input: AgentVoiceChanges) => Promise<unknown>;
   onAgentsChanged?: (listener: (serverId: string) => void) => () => void;
 }
 
 interface AgentsState {
   overview: AgentDefaultsOverview | null;
-  profiles: VoicedAgent[];
+  profiles: SettingsAgent[];
   loadFailed: boolean;
   setting: AgentDefaultSetting | null;
+  modelsOpen: boolean;
+  modelsFailed: boolean;
 }
 
 export interface ServerAgentsSection {
@@ -97,8 +133,13 @@ export function createServerAgentsSection(
     profiles: [],
     loadFailed: false,
     setting: null,
+    modelsOpen: false,
+    modelsFailed: false,
   });
+  const [hostCatalog, setHostCatalog] = createSignal<AgentModelsCatalog | null>(null);
   let generation = 0;
+  let catalogGeneration = 0;
+  let modelWrites: Promise<void> = Promise.resolve();
   let writeGeneration = 0;
   let writes = 0;
   let reloadAfterWrites = false;
@@ -137,7 +178,11 @@ export function createServerAgentsSection(
     const current = ++generation;
     Promise.all([calls().getAgentDefaultsOverview(serverId), options.listAgents()]).then(
       ([overview, profiles]) => {
-        if (current !== generation || writes > 0) return;
+        if (current !== generation) return;
+        if (writes > 0) {
+          reloadAfterWrites = true;
+          return;
+        }
         setState((draft) => {
           draft.overview = overview;
           draft.profiles = [...profiles];
@@ -153,9 +198,51 @@ export function createServerAgentsSection(
     );
   }
 
+  function loadCatalog(serverId: string): void {
+    const calls = props.agentDefaults?.models?.calls;
+    if (!calls) return;
+    const current = ++catalogGeneration;
+    Promise.all([calls.listModels(serverId), calls.getStatus(serverId)]).then(
+      ([models, status]) => {
+        if (current !== catalogGeneration) return;
+        setHostCatalog({ models, status });
+        setState((draft) => {
+          draft.modelsFailed = false;
+        });
+      },
+      () => {
+        if (current !== catalogGeneration) return;
+        setState((draft) => {
+          draft.modelsFailed = true;
+        });
+      },
+    );
+  }
+
+  const catalog = createMemo((): AgentModelsCatalog | null => {
+    const read = hostCatalog();
+    const options = props.agentDefaults?.models;
+    if (!read || !options) return null;
+    return {
+      models: read.models,
+      status: options.agentStatus ?? read.status,
+      customProviders: options.customProviders,
+    };
+  });
+
+  function finishWrite(): void {
+    writes--;
+    if (writes > 0 || !reloadAfterWrites) return;
+    reloadAfterWrites = false;
+    if (shown()) load(props.server.id);
+  }
+
+  const onList = () => !state.setting && !state.modelsOpen;
+
   function showList(): void {
     setState((draft) => {
       draft.setting = null;
+      draft.modelsOpen = false;
     });
   }
 
@@ -163,7 +250,9 @@ export function createServerAgentsSection(
 
   onSettled(() => {
     const listener = (serverId: string) => {
-      if (serverId === props.server.id && shown()) load(serverId);
+      if (serverId !== props.server.id || !shown()) return;
+      if (writes > 0) reloadAfterWrites = true;
+      else load(serverId);
     };
     const options = props.agentDefaults;
     if (!options) return;
@@ -173,11 +262,30 @@ export function createServerAgentsSection(
     });
   });
 
+  onSettled(() => {
+    const listener = (serverId: string) => {
+      if (serverId === props.server.id && shown()) loadCatalog(serverId);
+    };
+    const options = props.agentDefaults?.models;
+    if (!options) return;
+    if (options.onModelsChanged) return options.onModelsChanged(listener);
+    return window.openbot.agent.onScopedEvent(({ serverId, event }) => {
+      if (event.type === "status" && (event.status.phase === "ready" || event.status.phase === "blocked"))
+        listener(serverId);
+    });
+  });
+
   createEffect(
     () => (shown() ? props.server.id : null),
     (serverId) => {
-      if (serverId) untrack(() => load(serverId));
-      else showList();
+      if (!serverId) {
+        showList();
+        return;
+      }
+      untrack(() => {
+        load(serverId);
+        loadCatalog(serverId);
+      });
     },
   );
 
@@ -214,12 +322,7 @@ export function createServerAgentsSection(
           reloadAfterWrites = true;
         },
       )
-      .finally(() => {
-        writes--;
-        if (writes > 0 || !reloadAfterWrites) return;
-        reloadAfterWrites = false;
-        if (serverId === props.server.id) load(serverId);
-      });
+      .finally(finishWrite);
   }
 
   function updateDefaults(input: UpdateAgentDefaultsInput): void {
@@ -265,12 +368,84 @@ export function createServerAgentsSection(
         showVoicesSaveFailure(error);
         reloadAfterWrites = true;
       })
-      .finally(() => {
-        writes--;
-        if (writes > 0 || !reloadAfterWrites) return;
-        reloadAfterWrites = false;
-        if (serverId === props.server.id) load(serverId);
-      });
+      .finally(finishWrite);
+  }
+
+  function showModelChanges(serverId: string, changes: readonly AgentModelChange[]): void {
+    if (serverId !== props.server.id) return;
+    setState((draft) => {
+      for (const change of changes) {
+        const index = draft.profiles.findIndex((item) => item.id === change.agentId);
+        const profile = draft.profiles[index];
+        if (profile) draft.profiles[index] = withAgentModelChange(profile, change);
+      }
+    });
+  }
+
+  function queueModelWrites(work: (calls: AgentModelCalls) => Promise<void>): void {
+    const modelCalls = props.agentDefaults?.models?.calls;
+    if (!modelCalls) return;
+    writes++;
+    const done = modelWrites.then(() => work(modelCalls));
+    modelWrites = done.catch(() => undefined);
+    void done.finally(() => {
+      reloadAfterWrites = true;
+      finishWrite();
+    });
+  }
+
+  function undoAgentModels(
+    serverId: string,
+    before: readonly AgentModelChange[],
+    written: ReadonlyMap<string, string>,
+  ): void {
+    queueModelWrites(async ({ listAgents, updateAgent }) => {
+      try {
+        const current = new Map((await listAgents(serverId)).map((agent) => [agent.id, agentRuntimeKey(agent)]));
+        const changes = before.filter(({ agentId }) => current.get(agentId) === written.get(agentId));
+        showModelChanges(serverId, changes);
+        const { errors } = await sendAgentModelChanges(changes, (change) => updateAgent(change, serverId));
+        showAgentModelFailures(errors);
+      } catch (error) {
+        showAgentModelFailures([error]);
+      }
+    });
+  }
+
+  function changeAgentModel(change: AgentModelChange): void {
+    const serverId = props.server.id;
+    showModelChanges(serverId, [change]);
+    queueModelWrites(async ({ updateAgent }) => {
+      const { errors } = await sendAgentModelChanges([change], (item) => updateAgent(item, serverId));
+      if (errors.length > 0) showAgentModelFailure(change, errors[0]);
+    });
+  }
+
+  function changeAgentModels(agents: readonly AgentModelsAgent[], target: AgentModelTarget): void {
+    const read = catalog();
+    if (!read || agents.length === 0) return;
+    const serverId = props.server.id;
+    const model = agentModelTargetName(target, read);
+    const before = agents.flatMap((agent) => restoreAgentModel(agent) ?? []);
+    const changes = agents.map((agent) => ({ agentId: agent.id, ...target }));
+    showModelChanges(serverId, changes);
+    queueModelWrites(async ({ listAgents, updateAgent }) => {
+      const { changed, errors } = await sendAgentModelChanges(changes, (change) => updateAgent(change, serverId));
+      showAgentModelFailures(errors);
+      if (changed.length === 0) return;
+      const saved = await listAgents(serverId).catch(() => null);
+      const written = new Map(
+        saved
+          ?.filter((agent) => changed.includes(agent.id) && usesTarget(agent, target))
+          .map((agent) => [agent.id, agentRuntimeKey(agent)]),
+      );
+      const undo = before.filter((change) => written.has(change.agentId));
+      showAgentModelsChanged(
+        changed.length,
+        model,
+        undo.length > 0 ? () => undoAgentModels(serverId, undo, written) : undefined,
+      );
+    });
   }
 
   const scope = () => (local() ? "computer" : "server");
@@ -278,7 +453,10 @@ export function createServerAgentsSection(
   function Panel() {
     return (
       <>
-        <Show when={!state.setting && (timezone() || turnLimits() || agentLimit())}>
+        <Show when={defaultsAvailable() && !state.setting}>
+          <AgentModels />
+        </Show>
+        <Show when={onList() && (timezone() || turnLimits() || agentLimit())}>
           <SettingsSection title={t("server.settings.threadsCard")}>
             <ItemGroup class="settings-modal-card">
               <Show when={timezone()}>
@@ -317,7 +495,7 @@ export function createServerAgentsSection(
             </ItemGroup>
           </SettingsSection>
         </Show>
-        <Show when={!state.setting && mediaApprovalCredits()}>
+        <Show when={onList() && mediaApprovalCredits()}>
           {(options) => (
             <SettingsSection title={t("server.settings.creditsCard")}>
               <ItemGroup class="settings-modal-card">
@@ -331,7 +509,7 @@ export function createServerAgentsSection(
             </SettingsSection>
           )}
         </Show>
-        <Show when={!state.setting && voiceModel()}>
+        <Show when={onList() && voiceModel()}>
           {(options) => (
             <ServerVoiceModelSetting
               {...options()}
@@ -342,7 +520,7 @@ export function createServerAgentsSection(
             />
           )}
         </Show>
-        <Show when={!state.setting && meetModel()}>
+        <Show when={onList() && meetModel()}>
           {(options) => (
             <MeetModelSetting
               serverId={props.server.id}
@@ -353,13 +531,13 @@ export function createServerAgentsSection(
             />
           )}
         </Show>
-        <Show when={!state.setting && geminiLiveKey()}>
+        <Show when={onList() && geminiLiveKey()}>
           {(options) => <ServerGeminiLiveKeySetting {...options()} serverId={props.server.id} run={run} />}
         </Show>
-        <Show when={defaultsAvailable()}>
+        <Show when={defaultsAvailable() && !state.modelsOpen}>
           <AgentDefaults />
         </Show>
-        <Show when={!state.setting && voicesAvailable() && state.overview}>
+        <Show when={onList() && voicesAvailable() && state.overview}>
           <AgentVoicesList
             agents={state.profiles}
             onChange={changeVoices}
@@ -368,6 +546,50 @@ export function createServerAgentsSection(
           />
         </Show>
       </>
+    );
+  }
+
+  function AgentModels() {
+    return (
+      <Show
+        when={state.profiles.length > 0 && catalog()}
+        fallback={
+          <Show when={state.modelsFailed}>
+            <Alert tone="danger" role="alert">
+              <AlertContent>
+                <AlertDescription>{t("settings.agentModels.loadFailed")}</AlertDescription>
+              </AlertContent>
+            </Alert>
+          </Show>
+        }
+      >
+        {(read) => (
+          <Show
+            when={state.modelsOpen}
+            fallback={
+              <AgentModelsHubSection
+                agents={state.profiles}
+                catalog={read()}
+                onOpen={() =>
+                  setState((draft) => {
+                    draft.modelsOpen = true;
+                  })
+                }
+              />
+            }
+          >
+            <AgentModelsPage
+              agents={state.profiles}
+              catalog={read()}
+              accountChoice={serverCanAdminister(props.server, PROVIDER_ACCOUNTS_CAPABILITY)}
+              disabled={Boolean(busy())}
+              menuMount={host.menuMount()}
+              onAgentChange={changeAgentModel}
+              onBulkChange={changeAgentModels}
+            />
+          </Show>
+        )}
+      </Show>
     );
   }
 
@@ -418,6 +640,7 @@ export function createServerAgentsSection(
     available,
     Panel,
     crumb() {
+      if (state.modelsOpen) return { title: t("settings.agentModels.title"), back: showList };
       const setting = state.setting;
       if (!setting) return null;
       return { title: t(agentDefaultSettingTitle(setting)), back: showList };
@@ -425,11 +648,15 @@ export function createServerAgentsSection(
     resetForServer() {
       generation++;
       writeGeneration++;
+      catalogGeneration++;
+      setHostCatalog(null);
       setState((draft) => {
         draft.overview = null;
         draft.profiles = [];
         draft.loadFailed = false;
         draft.setting = null;
+        draft.modelsOpen = false;
+        draft.modelsFailed = false;
       });
     },
   };

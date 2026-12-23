@@ -7,14 +7,16 @@ import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import { queryKeys } from "@/features/workspace/model/query-keys";
+import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
+import { useAppForeground } from "@/shared/lib/use-app-foreground";
 
 function isOnline(servers: readonly { id: string; state: string }[], serverId: string) {
   return servers.some((server) => server.id === serverId && server.state === "online");
 }
 
 export function useHomeThreadState(serverId: string, agentIds: readonly string[]): void {
-  const queryScope = useQueryScope();
+  const [apiUrl, userId, sessionScope] = useQueryScope();
+  const foreground = useAppForeground();
   const queryClient = useQueryClient();
   const workspace = useMobileWorkspaceReader();
   const tasksEnabled = useMobileWorkspaceSelector(
@@ -24,20 +26,21 @@ export function useHomeThreadState(serverId: string, agentIds: readonly string[]
   useAgentThreadUnreadCounts(serverId, agentIds);
 
   useEffect(() => {
-    if (!tasksEnabled) return;
+    if (!foreground || !tasksEnabled) return;
+    const queryScope: QueryScope = [apiUrl, userId, sessionScope];
     const lists = queryClient.getQueriesData<AgentTasksSnapshot>({
       queryKey: [...queryKeys.serverTasks(queryScope, serverId), "agent"],
     });
-    for (const [, snapshot] of lists) {
+    for (const [queryKey, snapshot] of lists) {
       if (!snapshot?.tasks.some((task) => task.state === "running")) continue;
       const { agentId } = snapshot;
       void queryClient
         .fetchQuery({
-          queryKey: queryKeys.agentTasks(queryScope, serverId, agentId),
+          queryKey,
           queryFn: () => workspace().loadAgentTasks(agentId, serverId),
           staleTime: 0,
         })
         .catch(() => undefined);
     }
-  }, [tasksEnabled, serverId, queryScope, queryClient, workspace]);
+  }, [foreground, tasksEnabled, serverId, apiUrl, userId, sessionScope, queryClient, workspace]);
 }

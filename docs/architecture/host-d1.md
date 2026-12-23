@@ -536,6 +536,12 @@ bookmark. It can have written a host row, and a `HOST_DB` replica can be older t
 rule costs `HOST_DB` primary reads, not main D1 primary reads. It can go when the minimum app version
 is at or after the release with this step.
 
+In the mode `write`, the services use the forced `HOST_DB` primary (`primaryD1`). A write statement, or
+a batch with a write, opens a `first-primary` session of the request, so the answer has the bookmark
+of the write. Without it, a client with an older host bookmark could read a replica that does not
+have its own change. A read on the forced primary opens no session and gives no bookmark, so it does
+not make a kept list or a cached list too old. A write in a Durable Object gives no bookmark here.
+
 A session opens only when a statement uses it. Code reaches the `HOST_DB` session through
 `observedD1(HOST_DB)`, and the helpers in `observed-d1.ts` (`requestBookmarkD1`, `clientBookmarkD1`,
 `clientReplicaD1`, `replicaShowsClientWrites`, `requestRechecksOnPrimary`) find the session of the
@@ -550,9 +556,33 @@ account origin. `accountBookmarkHeaders` sends both, and `rememberAccountBookmar
 server failure (5xx) deletes both. The desktop main process, the web client and mobile use these
 functions, so they send the host header from this release.
 
-`adoptAccountBookmark` (the bookmark from AccountLive) changes only the main bookmark. AccountLive,
-`withD1ReplicaReads` in Durable Objects, and the host list copy (`host-list-copy.ts`) use only the
-main bookmark. A later step adds the host bookmark to them when they read `HOST_DB`.
+`adoptAccountBookmark` (the bookmark from AccountLive) changes only the main bookmark.
+
+### Host list in AccountLive
+
+The host list copy (`host-list-copy.ts`) gets both bookmarks of `GET /v2/remote/hosts/` and gives the
+`HOST_DB` bookmark of its read back in the host header. `HostListReads` (`host-list-reads.ts`) selects
+where the `HOST_DB` session starts:
+
+| State of the object | Start of the `HOST_DB` session |
+| --- | --- |
+| A `servers` or `profile` change came after the last read | `first-primary` |
+| The object read the list after its last change | The newer of its own bookmark and the client bookmark |
+| New or evicted object, last change less than 5 minutes ago | `first-primary` |
+| New or evicted object, client host bookmark | The client host bookmark |
+| New or evicted object, client with only the main bookmark | `first-primary` |
+| New or evicted object, client with no bookmark | `first-unconstrained`; an empty list is not read again |
+| New or evicted object, list over the live socket | `first-primary` |
+
+The object keeps the time of a change in SQLite (`host_list_change`, 1 row), so an eviction between a
+change and the next list does not lose it. It writes the time at most once each minute, and uses it for
+6 minutes, so each change has at least 5 minutes. Most lists come to a new or evicted object. Before
+this rule, each of them read the primary.
+
+The object gives its kept list only to a client whose two bookmarks are not newer than the bookmarks of
+that list. Thus a client that wrote a host row does not get a list from a replica that lags.
+
+`apps/auth-api/scripts/host-list-replica-reads-e2e.ts` checks the rules.
 
 ### Host state copy
 
@@ -1319,7 +1349,9 @@ server credit grant and an expired remote session, and the retention cron with a
 session. With the gate off, each flow sends the same SQL, in the same order, to the same database as
 the code before this step. The baseline is
 `apps/auth-api/scripts/host-d1-write-outer-wiring.unset.json`; `--write-baseline` writes it again.
-With the gate on, each host row statement runs on the `HOST_DB` primary and not on the main D1,
+With the gate on, each host row statement runs on the `HOST_DB` primary and not on the main D1.
+The hosted server list is the exception: it reads a `HOST_DB` replica with the
+[bookmark rule](#bookmarks-for-each-database) of the request. Also,
 the flows give the same results as with the gate off, and the Signal cron sends the host outbox
 event. The only host table statements on the main D1 are the main prunes of `remote_sessions`.
 Both crons delete the expired remote session on the `HOST_DB` primary with a bounded `LIMIT`, and
@@ -1482,6 +1514,13 @@ they read `HOST_DB`:
   first a `HOST_DB` replica, then the `HOST_DB` primary for the sessions that the replica does not
   find. The result only selects the host state objects to ask, and their answer decides if the
   session is valid.
+- With `HOST_TRUTH_SOURCE` `object`, `#objectHost` (host tickets) and `#peerHost` (peer tickets and
+  peer resume claims) use only the host truth and read no `remote_hosts` row, with two exceptions:
+  - `#peerHost` reads the row when the object gives no answer: first a `HOST_DB` replica, then the
+    `HOST_DB` primary. When there is no row, the host is unknown and the answer is 404. When there is
+    a row, the answer is 503. The hosted absence cache keeps an unknown peer host for 60 seconds.
+  - `#signalFailure` reads the last Signal home failure from a `HOST_DB` replica, only when the host
+    does not keep its Signal home.
 - The credentials read of `#truthHosts` (`HOST_COPY_CREDENTIALS_SQL`): a `HOST_DB` replica, as the
   main D1 replica before. The host truth gives the owner, the epoch, the token hash, the device key
   and the Signal home, and these values replace the values of the row.

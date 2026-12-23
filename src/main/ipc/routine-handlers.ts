@@ -13,6 +13,11 @@ import {
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import {
+  decodeRoutineCalendarPage,
+  ROUTINE_CALENDAR_PAGE_ROUTE,
+  ROUTINE_CALENDAR_PAGES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
+import {
   decodeRoutineCalendarResponse,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
@@ -60,7 +65,11 @@ import {
 } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
-import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
+import {
+  buildRoutineCalendar,
+  type RoutineCalendarSource,
+  readCalendarRecords,
+} from "@openbot/team-client/routine-calendar";
 import {
   createOnceAgentRoutine,
   isOnceSchedule,
@@ -221,6 +230,16 @@ export function routineIpcHandlers({
       routineCalendar: scopedHandler(parseRoutineCalendar, {
         local: (input) => calendar(input, localRoutineCalendarSource(service)),
         remote: async (input, serverId) => {
+          if (remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_PAGES_CAPABILITY)) {
+            return runCauseEffect(
+              readCalendarRecords(input, (cursor) =>
+                remoteServers.request(serverId, ROUTINE_CALENDAR_PAGE_ROUTE, decodeRoutineCalendarPage, {
+                  method: "POST",
+                  body: { ...input, kind: "records", ...(cursor ? { cursor } : {}) },
+                }),
+              ),
+            );
+          }
           const fromHost = remoteServers.supportsCapability(serverId, ROUTINE_CALENDAR_CAPABILITY)
             ? await runCauseEffect(
                 remoteServers.request(serverId, ROUTINE_CALENDAR_ROUTES.calendar, decodeRoutineCalendarResponse, {

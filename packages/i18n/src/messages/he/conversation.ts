@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "שליחת הודעה ישירה",
   "conversation.header.settings": "הצגת הגדרות הסוכן",
   "conversation.header.mainChat": "פתיחת הצ'אט הראשי",
+  "conversation.newChat.mainChatStarted": "צ׳אט חדש התחיל בצ׳אט הראשי. השרשור הצדדי הזה לא השתנה.",
   "conversation.header.resumeRemote": "חידוש השליטה מרחוק",
   "conversation.header.openRemote": "פתיחת השליטה מרחוק",
   "conversation.header.publish": "פרסום הסוכן",
@@ -51,6 +52,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "מודלים זמינים לאחר שה-CLI של סוכן מתחבר.",
   "conversation.header.modelNextTurn": "אחרי התור הזה",
   "conversation.header.modelNextTurnDetail": "{running} מסיים את התור הזה. {next} מתחיל מהתור הבא.",
+  "conversation.header.modelAfterThreads": "אחרי השרשורים הצדדיים",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} מתחיל כשהשרשורים הצדדיים מסתיימים. עד אז הודעות חדשות ממתינות.",
+  "conversation.header.modelKeepRunning": "להשאיר את {running}",
   "conversation.sidePanel.label": "פאנל צד",
   "conversation.sidePanel.open": "פתיחת פאנל הצד",
   "conversation.sidePanel.close": "סגירת פאנל הצד",

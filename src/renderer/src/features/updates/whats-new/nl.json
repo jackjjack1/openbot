@@ -1,5 +1,150 @@
 [
   {
+    "version": "0.95.0",
+    "date": "2026-12-22",
+    "notices": [
+      "Werk je aangesloten server bij naar 0.95.0 om de nieuwe serverfuncties en oplossingen te gebruiken.",
+      "Je Claude-agents kunnen na deze update stoppen als je Claude-inlog is verlopen en ze je opgeslagen API-sleutel gebruikten. Open Serverinstellingen › Aanbieders › Claude en selecteer “Opnieuw inloggen” om door te gaan."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stel het model en de inspanning van alle agents op één pagina in. Open Serverinstellingen › Standaarden voor agents › Model en inspanning. “Ongedaan maken” zet de oude modellen terug.",
+          "Stel OpenBot op een nieuwe computer in via een korte chat. Gebruik je AI-abonnement of een gratis model, kies je taken en krijg drie agents die daarbij passen.",
+          "Laat een agent de CAPTCHA’s van een site zelf oplossen. OpenBot vraagt het je eerst, en je kunt het uitschakelen in de instellingen van de agent.",
+          "Bekijk in de paginabalk hoe vol de schijf van je server is. Klik op de schijf om Serverinstellingen › Opslag te openen.",
+          "Verbind Paper Cloud in de Marktplaats. Je logt in met de browser en hebt Paper Desktop niet nodig."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Nieuwe Claude-agents gebruiken Claude Sonnet 5.6. De agents die je al hebt, behouden hun model.",
+          "Claude Opus 5.6 en Claude Sonnet 5.6 starten op de inspanning “Middel”. Een agent die al een inspanning heeft, behoudt die.",
+          "OpenBot gebruikt minder CPU wanneer je het niet gebruikt, en ongeveer 70 MB minder geheugen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot sluit niet meer kort na elke start wanneer een Codex- of Claude-chat een heel grote beurt heeft.",
+          "Een kanaal gaat weer open, ook als de app een van de berichten niet kan lezen. Eerder kon één zo’n bericht na een herstart ook alle agents stoppen.",
+          "Agents gebruiken je Anthropic API-sleutel niet meer zonder waarschuwing wanneer je Claude-inlog verloopt.",
+          "Een video- of audiobestand in een chat blijft afspelen terwijl de agent werkt.",
+          "Een gepauzeerde routine start geen runs meer die in de wachtrij stonden.",
+          "/compact en je vaardigheidscommando’s werken weer in Claude Code-chats.",
+          "Spraakinvoer verliest geen opname meer wanneer de transcriptie mislukt. Klik op “Probeer opnieuw” om dezelfde opname te gebruiken.",
+          "De Chrome-extensie toont de kaart wanneer een agent om je goedkeuring vraagt. Je kunt het verzoek toestaan of weigeren in het zijpaneel."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Stop het achtergrondwerk van een Claude-agent. Klik op “Achtergrondwerk stoppen” op de regel die zegt dat de agent erop wacht. De agent behoudt zijn chat.",
+          "Bekijk de voortgang en de resterende tijd wanneer je een aangesloten server exporteert in Serverinstellingen › Overdracht.",
+          "Schrijf en verstuur een bericht terwijl het spraakmodel wordt gedownload. Je kunt ook de spraakinvoer annuleren."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten tonen de kosten en wachten op je ja voordat ze je credits gebruiken in een verbonden app, zoals Higgsfield. Dit is geen uitgavenlimiet.",
+          "Excalidraw staat niet meer in de catalogus met apps. Agenten tekenen nu diagrammen die je in de chat ziet. Een geïnstalleerde Excalidraw-app blijft in je apps.",
+          "Een Telegram-workflow met tekst in “Tekst bevat” start nu ook vanuit een directe chat met de bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "De pagina Schema stopt de app niet meer wanneer een server veel routineruns heeft.",
+          "Bestanden in een concept verdwijnen niet meer wanneer het venster opnieuw laadt of de app opnieuw start.",
+          "Een gehoste server start niet meer steeds opnieuw op wanneer agenten grote tijdelijke bestanden achterlaten.",
+          "Overdrachten en grote bijlagen naar een aangesloten server gaan verder waar ze stopten wanneer de verbinding terugkomt.",
+          "Verbonden apps zoals Gmail, Google Drive en Linear werken nu ook op een trage netwerkverbinding.",
+          "Een login-, kaart- of contactformulier van een agent blijft open wanneer je een nieuw bericht schrijft.",
+          "Berichten in een chat springen niet meer wanneer oudere berichten worden geladen.",
+          "OpenBot gebruikt veel minder CPU en GPU wanneer het inactief is."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.0",
+    "date": "2026-12-21",
+    "notices": ["Werk je aangesloten server bij naar 0.94.0 om de nieuwe serverfuncties en oplossingen te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gebruik OpenBot in Bahasa Indonesia. Selecteer het in Instellingen › Taal.",
+          "Een agent kan een nieuwe chat starten voor een andere agent. Zet “Agent start nieuwe chats” aan in de instellingen van de andere agent."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Routine-uitvoeringen in een chat zijn compacter. Elke uitvoering toont één regel, en alleen een mislukte uitvoering toont de reden eronder.",
+          "Een pagina in een chat wordt niet meer met één klik de achtergrond. Klik op de pagina op “Meer acties” en daarna op “Als achtergrond gebruiken”."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot kan weer starten met een zeer grote berichtgeschiedenis. De databasecontrole bij de start is ook veel sneller op een trage schijf.",
+          "Grote schema’s vertragen de server niet meer.",
+          "Een chat blijft niet meer staan op “Even goed nadenken…” nadat de agent klaar is met zijn werk.",
+          "Claude comprimeert een chat op de grootte die je instelt bij “Chats comprimeren bij”. Een omgevingsvariabele vervangt die grootte niet meer.",
+          "Bij Gebruik telt nu ook het werk van Codex- en Claude-subagents mee.",
+          "De overdracht stopt en toont een fout wanneer de server niet antwoordt. Eerder kon de voortgangsbalk tot 40 minuten op hetzelfde percentage blijven staan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Werk je aangesloten server bij naar 0.93.0 om de nieuwe serverfuncties te gebruiken."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Laat geselecteerde tekst voorlezen. Zet dit aan in Instellingen › Toetsenbord, selecteer tekst in een app en klik op het luidsprekerpictogram.",
+          "Agents kunnen deelnemen aan een Google Meet-gesprek. Ze beantwoorden gesproken vragen en slaan het transcript en een samenvatting op in een vergaderthread.",
+          "Bewerk de cellen van een Excel-werkmap in het zijpaneel van een chat.",
+          "Geef een routine een eindtijd. De routine stopt op dat tijdstip, of wanneer de agent het antwoord krijgt waarop hij wacht.",
+          "Herinneringen van agents hebben een archief. Heeft een agent te veel herinneringen, dan archiveert hij de minst gebruikte. Je kunt die terugzetten in Instellingen › Herinneringen.",
+          "Voeg Outlook Mail en Outlook Calendar toe vanuit Marktplaats, en meer dan één OpenCode-account in Instellingen › Aanbieders."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Je kunt chatten terwijl een agent routines uitvoert. Elke routine-uitvoering heeft zijn eigen thread.",
+          "Een thread zonder activiteit van 14 dagen gaat naar Gearchiveerd. Je kunt hem op elk moment terugzetten.",
+          "Agents met computerbesturing kunnen je aangemelde Chrome-profielen gebruiken. Om dit te stoppen, zet je “Aangemelde browserprofielen gebruiken” uit in Instellingen › PC-besturing.",
+          "OpenBot werkt de Kimi CLI 1.x die het installeerde bij naar Kimi Code 2.x. Je chats blijven behouden. Je moet je misschien opnieuw aanmelden."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Lange antwoorden worden sneller opgeslagen. Bij een lange geschiedenis bevriest de app minder vaak even.",
+          "De Bibliotheek opent veel sneller.",
+          "Stoppen beëindigt ook de opdrachten die een gestopte Codex-beurt heeft gestart.",
+          "De app maakt betrouwbaarder opnieuw verbinding wanneer de accountservice traag is of een toegangstoken verloopt."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.92.0",
     "date": "2026-12-17",
     "notices": [

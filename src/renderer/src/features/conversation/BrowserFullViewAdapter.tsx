@@ -51,6 +51,9 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     browserTabs,
     changeBrowserElementNotes,
     startedBrowserElementPickers,
+    liveViewTakeoverFocus,
+    clearTakeoverPageFocus,
+    browserPressHold,
   } = useConversationViewScope();
   const { t } = useText();
   const controls = createBrowserFullViewControls();
@@ -105,6 +108,10 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   if (adapter.pane) onCleanup(() => releaseBrowserPaneSurface(paneSurface));
   else onCleanup(localSignIn.cancel);
   const full = () => adapter.pane === undefined;
+  const renderDock = () => (
+    <BrowserDockAdapter tab={activeBrowserTab()} overlay={!props.runtime && props.server?.kind === "local"} />
+  );
+  const dock = () => (full() && props.agent ? renderDock : undefined);
 
   const pickerLabels = (): BrowserElementPickerLabels => ({
     placeholder: t("browser.elementNotes.placeholder"),
@@ -184,6 +191,10 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       }
       liveViewRuntime={props.browserRuntime ?? conversationPort().browser}
       liveViewClipboard={serverSupportsCapability(props.server, "browser-view-clipboard")}
+      liveViewFocus={full() && liveViewTakeoverFocus()}
+      onLiveViewFocused={clearTakeoverPageFocus}
+      onLiveViewPress={full() ? browserPressHold.press : undefined}
+      onLiveViewLeave={full() ? browserPressHold.leave : undefined}
       pageShownElsewhere={nativePageShownElsewhere() ? pageShownHere : undefined}
       onBack={() => setActiveRightPanel("browser")}
       onOpenFullView={full() ? undefined : () => setActiveRightPanel("browser-expanded")}
@@ -197,11 +208,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       }
       teach={full() ? teach() : undefined}
       onPickElements={elementPicker()}
-      dock={
-        <Show when={full()}>
-          <BrowserDockAdapter tab={activeBrowserTab()} overlay={!props.runtime && props.server?.kind === "local"} />
-        </Show>
-      }
+      dock={dock()}
       dialogs={
         <Show when={full() && localSignIn.state()}>
           {(current) => (

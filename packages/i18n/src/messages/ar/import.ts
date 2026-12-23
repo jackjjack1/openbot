@@ -111,6 +111,8 @@ export const messages = {
   "import.review.selected": "حُدّد {selected} من {total}",
   "import.review.importItem": "استيراد {name}",
   "import.review.importing": "جارٍ الاستيراد…",
+  "import.review.waitForResult":
+    "قد يظهر الوكلاء قبل أن ينتهي OpenBot من استيراد الملفات والمهارات والذكريات والقنوات. انتظر النتيجة ولا تبدأ الاستيراد مرة أخرى.",
   "import.review.channelNeedsMember": "حدّد وكيلًا واحدًا على الأقل من وكلائها لاستيرادها.",
   "import.review.channelWithout": "تُستورد دون {names}.",
   "import.review.nameExists": "يوجد وكيل باسم {name} بالفعل. يضيف الاستيراد وكيلًا آخر.",
@@ -146,6 +148,8 @@ export const messages = {
   "import.source.grokNote": "في السحابة. يُنشئ وكيل تصدير هناك ملف .zip.",
   "import.source.transfer": "حاسوب OpenBot آخر",
   "import.source.transferNote": "استخدم «النقل» لنقل الوكلاء والإعدادات معًا.",
+  "import.hermes.waitForResult":
+    "قد يظهر الوكلاء قبل أن ينتهي OpenBot من استيراد المهارات والذكريات. انتظر النتيجة ولا تبدأ الاستيراد مرة أخرى.",
   "import.hermes.reading": "جارٍ قراءة ملفات تعريف Hermes…",
   "import.hermes.readFailed": "تعذّرت قراءة مجلد Hermes",
   "import.hermes.notFound": "لا ملفات تعريف Hermes على هذا الحاسوب",

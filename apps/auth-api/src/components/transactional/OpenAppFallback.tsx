@@ -18,25 +18,23 @@ export function createOpenAppFallback(): OpenAppFallback {
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const cancel = () => {
-    if (timer !== undefined) clearTimeout(timer);
+    if (timer === undefined) return;
+    clearTimeout(timer);
     timer = undefined;
+    window.removeEventListener("pagehide", cancel);
+    document.removeEventListener("visibilitychange", cancelWhenHidden);
+  };
+  const cancelWhenHidden = () => {
+    if (document.visibilityState === "hidden") cancel();
   };
   onCleanup(cancel);
 
   const arm = () => {
     cancel();
-    const stop = () => {
-      cancel();
-      window.removeEventListener("pagehide", stop);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") stop();
-    };
-    window.addEventListener("pagehide", stop);
-    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", cancel);
+    document.addEventListener("visibilitychange", cancelWhenHidden);
     timer = setTimeout(() => {
-      stop();
+      cancel();
       setOpen(true);
     }, OPEN_APP_HINT_DELAY_MS);
   };

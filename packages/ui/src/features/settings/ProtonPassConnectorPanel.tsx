@@ -199,7 +199,6 @@ export function ProtonPassConnectorPanel(props: ProtonPassConnectorPanelProps) {
         </Switch>
       }
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
       danger={
         <VaultDangerZone

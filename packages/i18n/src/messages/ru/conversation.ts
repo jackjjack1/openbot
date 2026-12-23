@@ -43,6 +43,7 @@ export const messages = {
   "conversation.direct.send": "Отправить в личку",
   "conversation.header.settings": "Посмотреть настройки агента",
   "conversation.header.mainChat": "Открыть основной чат",
+  "conversation.newChat.mainChatStarted": "В основном чате начат новый чат. Эта побочная ветка не изменилась.",
   "conversation.header.resumeRemote": "Продолжить удалённое управление",
   "conversation.header.openRemote": "Перейти к удалённому управлению",
   "conversation.header.publish": "Опубликовать этого агента",
@@ -51,6 +52,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Модели появятся после подключения CLI агента.",
   "conversation.header.modelNextTurn": "После этого хода",
   "conversation.header.modelNextTurnDetail": "{running} завершит этот ход. {next} начнёт со следующего.",
+  "conversation.header.modelAfterThreads": "После боковых тредов",
+  "conversation.header.modelAfterThreadsDetail":
+    "{next} начнёт, когда боковые треды завершатся. До тех пор новые сообщения ждут.",
+  "conversation.header.modelKeepRunning": "Оставить {running}",
   "conversation.sidePanel.label": "Боковая панель",
   "conversation.sidePanel.open": "Открыть боковую панель",
   "conversation.sidePanel.close": "Закрыть боковую панель",

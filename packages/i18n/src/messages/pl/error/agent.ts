@@ -11,6 +11,8 @@ export const messages = {
     "Nieprawidłowe argumenty historii: {detail} Popraw argumenty i spróbuj ponownie. openbot.tool_describe podaje schemat.",
   "error.agent.toolRequestInvalid":
     "Nieprawidłowe argumenty wyszukiwania narzędzi. Użyj zadeklarowanego schematu i oryginalnej kwalifikowanej nazwy narzędzia.",
+  "error.agent.mcpTaskToolsOff":
+    "Narzędzie nie zostało uruchomione. Narzędzia OpenBot są wyłączone w zadaniu wysłanym przez inny serwer lub aplikację. Działa tylko delegowanie, gdy dostęp nadawcy na nie pozwala. Nie próbuj innych narzędzi OpenBot w tym zadaniu. Podaj odpowiedź jako tekst. Jeśli narzędzie serwera, który wysłał zadanie, przyjmuje pliki, możesz nim wysłać pliki.",
   "error.agent.toolCallArgumentsNotObject":
     "Narzędzie nie zostało uruchomione. W tool_call pole arguments musi być obiektem JSON, a nie tekstem. Wyślij wywołanie ponownie z arguments jako obiektem.",
   "error.agent.toolCallDiscoveryTool":
@@ -89,6 +91,8 @@ export const messages = {
     "Model „{model}” nie obsługuje poziomu rozumowania „{effort}”. Obsługiwane poziomy: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "Model „{model}” nie ma ustawienia poziomu rozumowania, więc nie można go zmienić.",
+  "error.agent.providerNotConnected":
+    "{provider} nie jest połączony. Połącz go w sekcji Ustawienia serwera → Dostawcy.",
   "error.agent.noStartingModelInSettings":
     "{provider} nie ma dostępnego modelu i nie ma go też żaden inny zalogowany dostawca. Zaloguj się do dostawcy lub zmień domyślnego dostawcę w sekcji Ustawienia serwera → Dostawcy.",
   "error.agent.noStartingModel":
@@ -149,7 +153,12 @@ export const messages = {
   "error.agent.profileNotStarted": "Dostawca nie mógł rozpocząć generowania profilu.",
   "error.agent.deletionBusy": "Usuwanie agenta już trwa.",
   "error.agent.stopBeforeDelete": "Zatrzymaj agenta i anuluj wiadomości w kolejce, zanim go usuniesz.",
+  "error.agent.setupGuideProtected": "Możesz ukryć lub przenieść agenta OpenBot. Nie możesz go usunąć.",
   "error.agent.deleteIncomplete": "Nie udało się całkowicie usunąć danych agenta. Spróbuj ponownie usunąć agenta.",
+  "error.agent.deleteDataDamaged":
+    "Dane OpenBot na komputerze, na którym działa ten agent, są uszkodzone, dlatego nie udało się usunąć agenta. Ponowna próba nie pomoże. Niektóre pliki tego agenta mogły już zostać usunięte. Zachowaj kopię folderu danych OpenBot z tego komputera.",
+  "error.agent.deleteRepairLater":
+    "Dane OpenBot na komputerze, na którym działa ten agent, są uszkodzone i OpenBot nie mógł ich teraz naprawić. Agent nie został usunięty, ale niektóre jego pliki mogły już zostać usunięte. Upewnij się, że komputer ma wolne miejsce na dysku i nie jest obciążony, i usuń agenta ponownie później.",
   "error.agent.deleteFolderInUse":
     "Praca innego agenta nadal używa folderu tego agenta. Usuń agenta ponownie, gdy ta praca się zakończy, lub po ponownym uruchomieniu OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -157,7 +166,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot nie ma uprawnień do usunięcia niektórych plików w folderze tego agenta. Poproś administratora komputera, na którym działa ten agent, o ich usunięcie, a potem usuń agenta ponownie.",
   "error.agent.deleteWhenFolderFree":
-    "Praca innego agenta nadal używa folderu tego agenta. OpenBot usunie tego agenta, gdy ta praca się zakończy.",
+    "Inna praca w OpenBot nadal używa folderu tego agenta. OpenBot usunie tego agenta, gdy ta praca się zakończy. Jeśli OpenBot zostanie wcześniej zamknięty lub uruchomiony ponownie, usuń tego agenta ponownie.",
   "error.agent.duplicationBusy": "Ten agent jest już duplikowany.",
   "error.agent.waitBeforeDuplicate": "Poczekaj, aż agent skończy i opróżni kolejkę, zanim go zduplikujesz.",
   "error.agent.saveOtherAgent": "Ten zapis należy do innego agenta.",
@@ -202,6 +211,10 @@ export const messages = {
     "Tryb „Tylko obszar roboczy” wymaga narzędzia {tool}, którego OpenBot nie znalazł. Zainstaluj je lub wybierz pełny dostęp w ustawieniach agenta.",
   "error.agent.codexSandboxUnavailable":
     "Tryb „Tylko obszar roboczy” wymaga piaskownicy Codex, której Codex nie może uruchomić na tym komputerze, więc polecenia agenta kończą się błędem. Wybierz „Najpierw pytaj” lub „Pełny dostęp” w ustawieniach agenta.",
+  "error.agent.codexSandboxFolderRefused":
+    "„Tylko obszar roboczy” nie może użyć folderu „{folder}”: Windows nie pozwolił Codex go zabezpieczyć. OpenBot go pominął, więc wyślij wiadomość jeszcze raz. Aby agent mógł zmieniać tam pliki, wybierz „Najpierw pytaj” lub „Pełny dostęp” w ustawieniach agenta.",
+  "error.agent.codexSandboxFoldersFailed":
+    "„Tylko obszar roboczy” nie może przygotować folderów tego agenta, więc jego polecenia kończą się błędem. W ustawieniach agenta usuń foldery, których nie ma na dysku tego komputera, albo wybierz „Najpierw pytaj” lub „Pełny dostęp”.",
   "error.agent.codexSandboxLinkRefused":
     "„Tylko obszar roboczy” nie może użyć jednego z folderów tego agenta, bo jego ścieżka prowadzi przez link, który agent z „Tylko obszar roboczy” może zmienić. Usuń ten link albo wybierz „Najpierw pytaj” lub „Pełny dostęp” w ustawieniach agenta.",
   "error.agent.claudeSandboxUnavailable":
@@ -210,6 +223,9 @@ export const messages = {
     "Claude nie może używać piaskownicy na tym komputerze, więc tryb „Tylko obszar roboczy” z nim nie działa. Wybierz pełny dostęp lub innego dostawcę w ustawieniach agenta.",
   "error.agent.claudeSandboxBlocked":
     "Tryb „Tylko obszar roboczy” wymaga piaskownicy Claude, której Claude nie może uruchomić na tym komputerze, więc polecenia agenta kończą się błędem. Wybierz pełny dostęp lub innego dostawcę w ustawieniach agenta.",
+  "error.agent.claudeModelRestricted": "Twoja organizacja nie zezwala na {requested}, więc Claude używa {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "Ustawienia Claude Twojej organizacji nie pozwalają temu agentowi używać jego umiejętności na tym komputerze. Agent nadal może czatować i używać innych narzędzi.",
   "error.agent.screenCaptureOff":
     "Przechwytywanie ekranu jest wyłączone dla tego agenta. Użytkownik może włączyć Sterowanie komputerem w ustawieniach agenta.",
   "error.agent.screenCaptureUnavailable": "Przechwytywanie ekranu nie jest dostępne na tym komputerze.",
@@ -236,6 +252,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "Przechwycenie ekranu nie powiodło się. Spróbuj ponownie.",
   "error.agent.screenCaptureDenied":
     "Twój pulpit nie pozwolił OpenBot zrobić zrzutu ekranu. Zezwól OpenBot na zrzuty ekranu w ustawieniach prywatności pulpitu, a potem spróbuj ponownie.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot nie może ustalić, który monitor przechwycił system. Zamiast tego dołącz zrzut ekranu do czatu.",
   "error.agent.terminalNoAgent": "Folderu tego agenta nie ma na tym komputerze.",
   "error.agent.terminalFailed": "Nie udało się uruchomić terminala.",
   "error.agent.retryUnavailable": "Tej tury nie można teraz ponowić.",

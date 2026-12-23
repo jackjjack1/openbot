@@ -13,8 +13,10 @@ export interface OutboxRowStatus {
   message: OutboxMessage;
   online: boolean;
   heldByFailed: boolean;
+  heldBy: OutboxMessage | null;
   showStatus: boolean;
   retry: () => void;
+  retryHeld: () => void;
   edit: () => void;
   cancel: () => void;
 }
@@ -101,12 +103,22 @@ export function ChatOutboxStatus({ status }: { status: OutboxRowStatus }) {
     : heldByFailed
       ? t("mobile.chat.outbox.waitingForFailed")
       : t("mobile.chat.outbox.waiting");
+  const retryHeld = online && status.heldBy !== null && outboxRetrySafe(status.heldBy, Date.now());
   return (
-    <View accessible accessibilityLabel={text} className="flex-row items-start gap-1 self-end px-1">
-      <Clock size={12} color={String(muted)} style={{ marginTop: 2 }} />
-      <Typography.Paragraph type="body-xs" numberOfLines={3} className="shrink text-muted">
-        {text}
-      </Typography.Paragraph>
+    <View className="max-w-[88%] flex-row flex-wrap items-center justify-end gap-x-3 self-end px-1">
+      <View accessible accessibilityLabel={text} className="shrink flex-row items-start gap-1">
+        <Clock size={12} color={String(muted)} style={{ marginTop: 2 }} />
+        <Typography.Paragraph type="body-xs" numberOfLines={3} className="shrink text-muted">
+          {text}
+        </Typography.Paragraph>
+      </View>
+      {retryHeld ? (
+        <InlineAction
+          label={t("common.retry")}
+          accessibilityLabel={t("mobile.chat.outbox.retryHeld")}
+          onPress={status.retryHeld}
+        />
+      ) : null}
     </View>
   );
 }

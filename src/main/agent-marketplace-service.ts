@@ -1,7 +1,4 @@
-import { readFile } from "node:fs/promises";
 import type {
-  AgentPublicationPreview,
-  AgentSubmission,
   AgentSummary,
   AvatarImageInput,
   InstalledSkill,
@@ -10,20 +7,14 @@ import type {
   MarketplaceAgentDetail,
   MarketplaceAgentPage,
   MarketplaceAgentQuery,
-  MarketplaceAgentSkill,
   RoutineSchedule,
-  SubmitMarketplaceAgentInput,
 } from "@openbot/contracts/ipc";
 import {
   decodeMarketplaceAgentDetail,
   decodeMarketplaceAgentPage,
-  isAvatarHue,
-  isAvatarSeed,
-  isReleasedRoutineSchedule,
-  isSkillCategory,
   marketplaceQueryParams,
 } from "@openbot/contracts/ipc";
-import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
 import type { AgentLifecycleFailed } from "../backend/agent-service";
@@ -53,7 +44,6 @@ interface AgentMarketplaceAgents {
     createdAt: string;
     updatedAt: string;
   }>;
-  resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
   createAgentProfile(input: {
     name: string;
     title?: string;
@@ -91,7 +81,6 @@ interface AgentMarketplaceAgents {
 
 interface AgentMarketplaceSkills {
   listInstalled(agentId: string): Effect.Effect<InstalledSkill[], SkillMarketplaceFailure>;
-  listPublishable(agentId: string): Effect.Effect<MarketplaceAgentSkill[], SkillMarketplaceFailure>;
   installVersion(input: {
     agentId: string;
     skillId: string;
@@ -140,62 +129,6 @@ export class AgentMarketplaceService {
         )
         .pipe(toAgentMarketplaceFailure);
       return this.withAbsoluteAvatar(detail);
-    });
-  }
-
-  listMine(): Effect.Effect<AgentSubmission[], AgentMarketplaceFailure> {
-    return Effect.gen({ self: this }, function* (): Effect.fn.Return<AgentSubmission[], AgentMarketplaceFailure> {
-      const values = yield* this.auth
-        .requestAuthorized("/v1/marketplace/agents/mine", { method: "GET" }, decodeAgentSubmissions)
-        .pipe(toAgentMarketplaceFailure);
-      return values.map((value) => this.withAbsoluteAvatar(value));
-    });
-  }
-
-  preview(agentId: string): Effect.Effect<AgentPublicationPreview, AgentMarketplaceFailure> {
-    return Effect.gen({ self: this }, function* (): Effect.fn.Return<AgentPublicationPreview, AgentMarketplaceFailure> {
-      const agent = this.agents.listAgents().find((candidate) => candidate.id === agentId);
-      if (!agent)
-        return yield* new AgentMarketplaceFailure({ cause: new Error(sourceText("error.skill.chooseLocalAgent")) });
-      const skills = yield* this.skills.listPublishable(agentId).pipe(toAgentMarketplaceFailure);
-      const routines = this.agents
-        .listRoutines(agentId)
-        .flatMap(({ name, instruction, active, trigger }) =>
-          isReleasedRoutineSchedule(trigger.schedule)
-            ? [{ name, instruction, active, schedule: trigger.schedule }]
-            : [],
-        );
-      return {
-        agentId: agentId,
-        name: agent.name,
-        title: agent.title,
-        description: agent.description,
-        avatarSeed: agent.avatarSeed,
-        avatarHue: agent.avatarHue,
-        avatarUrl: agent.avatarUrl,
-        skills,
-        routines,
-      };
-    });
-  }
-
-  submit(input: SubmitMarketplaceAgentInput): Effect.Effect<AgentSubmission, AgentMarketplaceFailure> {
-    return Effect.gen({ self: this }, function* (): Effect.fn.Return<AgentSubmission, AgentMarketplaceFailure> {
-      const snapshot = yield* this.preview(input.agentId);
-      const form = new FormData();
-      if (input.category) form.set("category", input.category);
-      if (input.showCreatorAvatar !== undefined) form.set("showCreatorAvatar", String(input.showCreatorAvatar));
-      form.set("snapshot", JSON.stringify(toMarketplaceSnapshotWire(snapshot)));
-      if (input.listingId) form.set("agentId", input.listingId);
-      const avatar = this.agents.resolveAvatar(input.agentId);
-      if (avatar) {
-        const bytes = new Uint8Array(yield* marketplaceIO(() => readFile(avatar.path)));
-        form.set("avatar", new Blob([toArrayBuffer(bytes)], { type: avatar.mimeType }), "avatar");
-      }
-      const submission = yield* this.auth
-        .requestAuthorized("/v1/marketplace/agents/", { method: "POST", body: form }, decodeAgentSubmission, 30_000)
-        .pipe(toAgentMarketplaceFailure);
-      return this.withAbsoluteAvatar(submission);
     });
   }
 
@@ -394,54 +327,9 @@ export function imageMimeType(bytes: Uint8Array): AvatarImageInput["mimeType"] |
   return null;
 }
 
-function decodeAgentSubmissions(value: unknown): AgentSubmission[] {
-  if (!Array.isArray(value) || !value.every(isAgentSubmissionWire)) throw new Error("Invalid agent submissions.");
-  return value.map(toCurrentSubmission);
-}
-
-function decodeAgentSubmission(value: unknown): AgentSubmission {
-  if (!isAgentSubmissionWire(value)) throw new Error("Invalid agent submission.");
-  return toCurrentSubmission(value);
-}
-
-function toCurrentSubmission({ agentId, ...rest }: AgentSubmissionWire): AgentSubmission {
-  return { ...rest, listingId: agentId };
-}
-
 function decodeInstallReceipt(value: unknown): { installed: true } {
   if (!isDynamicRecord(value) || value.installed !== true) throw new Error("Invalid agent install receipt.");
   return { installed: true };
-}
-
-type AgentSubmissionWire = Omit<AgentSubmission, "listingId"> & { agentId: string };
-
-type MarketplaceSnapshotWire = Omit<AgentPublicationPreview, "agentId"> & { botId: string };
-
-function toMarketplaceSnapshotWire({ agentId, ...rest }: AgentPublicationPreview): MarketplaceSnapshotWire {
-  return { ...rest, botId: agentId, avatarUrl: null };
-}
-
-function isAgentSubmissionWire(value: unknown): value is AgentSubmissionWire {
-  return (
-    isDynamicRecord(value) &&
-    isString(value.id) &&
-    isString(value.agentId) &&
-    (value.category === undefined || isSkillCategory(value.category)) &&
-    (value.showCreatorAvatar === undefined || isBoolean(value.showCreatorAvatar)) &&
-    isString(value.name) &&
-    isString(value.title) &&
-    isString(value.description) &&
-    isNumber(value.version) &&
-    isOneOf(["pending", "approved", "rejected"], value.status) &&
-    (value.rejectionNote === null || isString(value.rejectionNote)) &&
-    isAvatarSeed(value.avatarSeed) &&
-    (value.avatarHue === null || isAvatarHue(value.avatarHue)) &&
-    (value.avatarUrl === null || isString(value.avatarUrl)) &&
-    isNumber(value.skillCount) &&
-    isNumber(value.routineCount) &&
-    isNumber(value.activeRoutineCount) &&
-    isString(value.createdAt)
-  );
 }
 
 export function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -452,8 +340,4 @@ export class AgentMarketplaceFailure extends Schema.TaggedError<AgentMarketplace
   cause: Schema.Defect(),
 }) {}
 
-const {
-  io: marketplaceIO,
-  sync: marketplaceSync,
-  rewrap: toAgentMarketplaceFailure,
-} = causeHelpers(AgentMarketplaceFailure);
+const { sync: marketplaceSync, rewrap: toAgentMarketplaceFailure } = causeHelpers(AgentMarketplaceFailure);

@@ -107,7 +107,7 @@ export function whatsAppIdentity(handle: WhatsAppConnectionHandle): WhatsAppIden
   const me = handle.store.creds.me;
   const number = me?.id ? userPart(me.id) : null;
   if (!number) return null;
-  return { number, lid: me?.lid ? `${userPart(me.lid)}@lid` : null };
+  return { number, lid: me?.lid ? `${userPart(me.lid)}@lid` : null, name: me?.name?.trim() || null };
 }
 
 function withDirection(
@@ -391,7 +391,7 @@ class WhatsAppAdapter implements MessagingAdapter {
     if (!message) return yield* new MessagingAdapterError({ cause: new Error("file_unavailable") });
     const session = this.#handle.session;
     yield* Effect.tryPromise({
-      try: () => downloadWhatsAppMedia(session, message, destination, maxBytes),
+      try: (signal) => downloadWhatsAppMedia(session, message, destination, maxBytes, signal),
       catch: (cause) => new MessagingAdapterError({ cause }),
     });
   });
@@ -637,7 +637,10 @@ export function whatsAppDriver(options: WhatsAppDriverOptions): MessagingDriver 
       return new WhatsAppTransport({
         runtime,
         handle,
-        identity: () => ({ ...me, lid: whatsAppIdentity(handle)?.lid ?? me.lid }),
+        identity: () => {
+          const current = whatsAppIdentity(handle);
+          return { ...me, lid: current?.lid ?? me.lid, name: current?.name ?? me.name ?? null };
+        },
         workspaceId: identity.workspaceId,
       });
     },

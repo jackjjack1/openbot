@@ -21,6 +21,7 @@ export interface ComposerUploadFile {
   size: number;
   sent: number | null;
   error: string | null;
+  reattach?: boolean | undefined;
 }
 
 export function ComposerAttachmentRow(props: {
@@ -193,6 +194,10 @@ function ComposerUploadChip(props: {
       />
     </Show>
   );
+  const retryLabel = () =>
+    props.upload.reattach
+      ? t("composer.attachment.attachAgain", { name: props.upload.name })
+      : t("composer.upload.retry", { name: props.upload.name });
   const chip = () => (
     <div
       class="composer-attachment ui-removable-image"
@@ -220,8 +225,8 @@ function ComposerUploadChip(props: {
             size="icon-xs"
             type="button"
             class="composer-upload-retry"
-            aria-label={t("composer.upload.retry", { name: props.upload.name })}
-            title={t("composer.upload.retry", { name: props.upload.name })}
+            aria-label={retryLabel()}
+            title={retryLabel()}
             onClick={() => retry()(props.upload.uploadId)}
           >
             <RotateCcw aria-hidden="true" />

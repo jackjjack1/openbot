@@ -248,6 +248,7 @@ async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, o
           sessionTruth: {
             source: "object",
             answer: () => Effect.succeed(request.valid ? {} : null),
+            count: () => undefined,
           },
           hashes: request.hashes,
           now: now(),

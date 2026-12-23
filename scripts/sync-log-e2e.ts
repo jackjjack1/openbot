@@ -35,6 +35,7 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
+import { TEAM_REPLY_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/reply-steps-v1";
 import { SYNC_SNAPSHOT_KEY, type SyncLogSpec } from "@openbot/contracts/team-protocol/sync-collections";
 import { SYNC_LOG_META_CAPABILITY } from "@openbot/contracts/team-protocol/sync-log-meta-v1";
 import {
@@ -603,6 +604,7 @@ try {
   const historyAgent = await createAgent("History");
   const bulkAgent = await createAgent("Bulk");
   const queueAgent = await createAgent("Queue");
+  const stepsAgent = await createAgent("Steps");
   const service = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
   agents = service;
   const createInvite: TeamApiOptions["createInvite"] = (input) =>
@@ -1586,6 +1588,77 @@ try {
     assert.notEqual(secondMember, "u7", "The second member got the readState of the other member.");
     return { member, secondMember };
   });
+
+  await step(
+    "reply steps: HTTP, a side thread and a sync row carry the same steps, and no command or cost",
+    async () => {
+      const agentId = stepsAgent.id;
+      const times = { startedAt: at(1), endedAt: at(2) };
+      const shown = { id: "read", kind: "tool" as const, text: "Reading the notes", ...times };
+      const reply = (id: string): ConversationMessage => ({
+        ...message(id, "assistant", 2, "Done.", "turn-steps"),
+        trace: {
+          ...times,
+          tokens: 987_654,
+          costUsd: 0.4242,
+          steps: [
+            { ...shown, toolName: "PrivateTool", command: "cat private.txt", recipientAgentIds: [spareAgent.id] },
+          ],
+        },
+      });
+      const expected = { ...times, steps: [shown] };
+      writeAgentMessages(agentId, [message("steps-q", "user", 1, "Read my notes.", "turn-steps"), reply("steps-a")]);
+      const { taskId, threadId } = new AgentThreadStore(database).create({
+        agentId,
+        origin: "user",
+        title: "Steps",
+        titleSource: "auto",
+      });
+      database.persistConversationChanges({
+        agentId,
+        threadId,
+        activeTurnId: null,
+        eventType: "conversation.sync-log-e2e",
+        changedMessages: [reply("steps-thread"), message("steps-last", "user", 3, "Thanks.")],
+      });
+      const read = async (capabilities: string[]) => {
+        const http = await call("GET", TEAM_API_ROUTES.agent.conversationPage(agentId), {
+          token: memberToken,
+          capabilities,
+        });
+        const thread = await call("POST", AGENT_THREAD_PAGES_ROUTES.readOlder, {
+          token: memberToken,
+          capabilities,
+          body: { agentId, taskId, beforeMessageId: "steps-last", limit: 5 },
+        });
+        assert.deepEqual([http.status, thread.status], [200, 200]);
+        const socket = await openSync(memberToken, undefined, [...capabilities, SYNC_CAPABILITY]);
+        const window = await subscribeLog(socket, syncName(AGENT_MESSAGES_SYNC_LOG.name, agentId), 100);
+        const page = record(http.body, "conversation page");
+        const messages = list(page.messages, "conversation page messages");
+        sameAsHttp(AGENT_MESSAGES_SYNC_LOG, window.rows, messages);
+        const older = record(record(thread.body, "thread page").conversation, "thread conversation");
+        const sent = JSON.stringify([http.body, thread.body, window.rows]);
+        for (const secret of ["PrivateTool", "private.txt", "987654", "0.4242"])
+          assert.ok(!sent.includes(secret), `The member got "${secret}".`);
+        const traceIn = (values: readonly unknown[], id: string) =>
+          values.map((value) => record(value, "message")).find((value) => value.id === id)?.trace ?? null;
+        return {
+          http: traceIn(messages, "steps-a"),
+          thread: traceIn(list(older.messages, "thread messages"), "steps-thread"),
+          sync: traceIn(
+            window.rows.map((row) => row.value),
+            "steps-a",
+          ),
+        };
+      };
+      const current = await read([...CAPABILITIES, TEAM_REPLY_STEPS_CAPABILITY]);
+      const older = await read(CAPABILITIES);
+      assert.deepEqual(current, { http: expected, thread: expected, sync: expected });
+      assert.deepEqual(older, { http: null, thread: null, sync: null });
+      return { current, older };
+    },
+  );
 
   report.passed = true;
 } catch (error) {

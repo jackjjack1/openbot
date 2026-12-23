@@ -1,4 +1,4 @@
-import type { QueueDelivery } from "@openbot/contracts/ipc";
+import type { AgentContextState, QueueDelivery } from "@openbot/contracts/ipc";
 import { Button } from "@openbot/ui";
 import { ComposerErrorBanner } from "@openbot/ui/features/conversation/ComposerErrorBanner";
 import {
@@ -70,6 +70,34 @@ const WAITS: OpenWaitItem[] = [
     state: "woken",
   },
 ];
+
+const COMPACTION_RUN_MS = 2_500;
+
+function emitCompaction(mock: MockOpenBotControls, compaction: AgentContextState["compaction"]) {
+  const completed = compaction?.status === "completed";
+  mock.setRuntimeSnapshot({
+    contextStates: ["chief", "research"].map((agentId) => ({
+      agentId,
+      threadId: mock.readConversationSnapshot(agentId).threadId ?? `thread-${agentId}`,
+      usage: {
+        usedTokens: completed ? 19_400 : 611_000,
+        windowTokens: 1_000_000,
+        autoCompactAt: 0.8,
+        nativeManaged: false,
+      },
+      compaction: compaction && { ...compaction, id: `${compaction.id}-${agentId}` },
+    })),
+    agents: [],
+    activeTurns: [],
+    work: [],
+    latestMessages: [],
+    attentionComplete: true,
+    pendingPrompts: [],
+    pendingApprovals: [],
+    pendingBrowserTakeovers: [],
+    failedTurns: [],
+  });
+}
 
 const CASES = [
   "Error with a title and an action",
@@ -252,6 +280,26 @@ function ComposerStackPlayground() {
           }
         >
           Error
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          type="button"
+          onClick={() => {
+            const startedAt = Date.now();
+            const run = {
+              id: `compaction-${startedAt}`,
+              startedAt,
+              expectedMs: COMPACTION_RUN_MS,
+              reason: "cacheExpiry",
+            } as const;
+            if (mock) emitCompaction(mock, { ...run, status: "running" });
+            window.setTimeout(() => {
+              if (mock) emitCompaction(mock, { ...run, status: "completed" });
+            }, COMPACTION_RUN_MS);
+          }}
+        >
+          Compaction cycle
         </Button>
         <For each={CASES}>
           {(name) => (

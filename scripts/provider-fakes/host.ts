@@ -1,12 +1,15 @@
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
+import { Effect } from "effect";
 import type { MemoryContext } from "../../src/backend/agent/developer-instructions";
+import type { AgentBrowserHost } from "../../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../../src/backend/agent-client";
 import type { ClaudeAgentClient } from "../../src/backend/claude-client";
 import { runCauseEffect } from "../../src/backend/effect-boundary";
 import { type AppServerNotification, getRecord, getString, isRecord } from "../../src/backend/protocol";
 import type { CustomProviderCipher } from "../../src/main/custom-provider-store";
+import type { TeamApiBrowser } from "../../src/main/team-api/dependencies";
 import { completeLines } from "../complete-lines";
 
 export async function prepareLoginShell(home: string, profile: string, extraPath?: string) {
@@ -246,3 +249,57 @@ export async function runTurn(
 export async function stopClients(clients: readonly AgentClient[]): Promise<void> {
   await Promise.all(clients.map((client) => runCauseEffect(client.stop()).catch(() => undefined)));
 }
+
+const unusedInCheck = () => Effect.die(new Error("Not used by this check."));
+
+export const idleAgentBrowser: AgentBrowserHost = {
+  listTabs: () => [],
+  toolCanUseTab: () => false,
+  beginTakeover: unusedInCheck,
+  endTakeover: () => {},
+  userControlTabFor: () => null,
+  awaitUserControlRelease: unusedInCheck,
+  resolveUploadTarget: unusedInCheck,
+  handleDynamicTool: unusedInCheck,
+  onChanged: () => () => {},
+  onControlChanged: () => () => {},
+  onDocumentChanged: () => () => {},
+  clearControls: () => {},
+  endControl: () => {},
+  close: () => Effect.void,
+  clearAgentSession: () => Effect.void,
+  shareTab: () => undefined,
+  unshareThread: () => undefined,
+  agentTab: () => null,
+};
+
+export const idleTeamBrowser: TeamApiBrowser = {
+  listTabs: () => [],
+  getControlState: () => ({ sessions: [] }),
+  open: unusedInCheck,
+  activate: unusedInCheck,
+  navigate: unusedInCheck,
+  reload: unusedInCheck,
+  stop: unusedInCheck,
+  answerPermission: unusedInCheck,
+  takeUserControl: unusedInCheck,
+  startTeach: unusedInCheck,
+  stopTeach: () => [],
+  releaseUserControl: () => {},
+  releaseUserControlHeldBy: () => {},
+  releaseUserControlRefused: () => {},
+  close: unusedInCheck,
+  capturePreview: unusedInCheck,
+  setVisible: unusedInCheck,
+  getDisplayState: () => ({ tabs: [], activeTabId: null }),
+  loadUrl: unusedInCheck,
+  isPrivate: () => false,
+  startView: unusedInCheck,
+  dispatchViewInput: unusedInCheck,
+  copyViewSelection: unusedInCheck,
+  answerViewDialog: unusedInCheck,
+  importSignIn: unusedInCheck,
+  answerHttpSignIn: unusedInCheck,
+  changeElementNotes: unusedInCheck,
+  takeElementNotes: unusedInCheck,
+};

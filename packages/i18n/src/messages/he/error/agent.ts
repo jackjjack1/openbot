@@ -10,6 +10,8 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "ארגומנטים שגויים להיסטוריה: {detail} תקן את הארגומנטים ונסה שוב. openbot.tool_describe מחזיר את הסכמה.",
   "error.agent.toolRequestInvalid": "ארגומנטים לא תקינים לגילוי כלים. יש להשתמש בסכימה המוצהרת ובשם כלי מקורי מלא.",
+  "error.agent.mcpTaskToolsOff":
+    "הכלי לא רץ. הכלים של OpenBot כבויים במשימה ששלח שרת אחר או אפליקציה. רק האצלה פועלת, כשהגישה של השולח מתירה אותה. אין לנסות כלים אחרים של OpenBot במשימה הזו. יש לתת את התשובה כטקסט. אם כלי של השרת ששלח את המשימה מקבל קבצים, אפשר לשלוח בו קבצים.",
   "error.agent.toolCallArgumentsNotObject":
     "הכלי לא רץ. ב-tool_call, arguments חייב להיות אובייקט JSON ולא טקסט. יש לשלוח את הקריאה שוב עם arguments כאובייקט.",
   "error.agent.toolCallDiscoveryTool":
@@ -80,6 +82,7 @@ export const messages = {
   "error.agent.reasoningEffortUnsupported":
     'המודל "{model}" אינו תומך ברמת החשיבה "{effort}". הרמות הנתמכות: {efforts}.',
   "error.agent.reasoningEffortNotConfigurable": 'למודל "{model}" אין הגדרה של רמת חשיבה, ולכן אי אפשר לשנות אותה.',
+  "error.agent.providerNotConnected": "{provider} אינו מחובר. יש לחבר אותו בהגדרות השרת ← ספקים.",
   "error.agent.noStartingModelInSettings":
     "אין מודל זמין ב-{provider}, וגם לאף ספק מחובר אחר אין. יש להתחבר לספק, או לשנות את ספק ברירת המחדל בהגדרות השרת ← ספקים.",
   "error.agent.noStartingModel":
@@ -135,7 +138,12 @@ export const messages = {
   "error.agent.profileNotStarted": "הספק לא הצליח להתחיל ליצור את הפרופיל.",
   "error.agent.deletionBusy": "מחיקת הסוכן כבר מתבצעת.",
   "error.agent.stopBeforeDelete": "יש לעצור את הסוכן ולבטל את ההודעות שלו בתור לפני המחיקה.",
+  "error.agent.setupGuideProtected": "אפשר להסתיר או להעביר את הסוכן של OpenBot. אי אפשר למחוק אותו.",
   "error.agent.deleteIncomplete": "לא ניתן היה להסיר את נתוני הסוכן לגמרי. יש לנסות למחוק את הסוכן שוב.",
+  "error.agent.deleteDataDamaged":
+    "הנתונים של OpenBot במחשב שהסוכן הזה פועל בו פגומים, ולכן לא ניתן היה למחוק את הסוכן. ניסיון נוסף לא יעזור. ייתכן שחלק מהקבצים של הסוכן הזה כבר הוסרו. יש לשמור עותק של תיקיית הנתונים של OpenBot במחשב ההוא.",
+  "error.agent.deleteRepairLater":
+    "הנתונים של OpenBot במחשב שהסוכן הזה פועל בו פגומים, ו-OpenBot לא הצליח לתקן אותם כרגע. הסוכן לא נמחק, אבל ייתכן שחלק מהקבצים שלו כבר הוסרו. יש לוודא שיש במחשב מקום פנוי בדיסק ושהוא לא עמוס, ואז למחוק את הסוכן שוב מאוחר יותר.",
   "error.agent.deleteFolderInUse":
     "עבודה של סוכן אחר עדיין משתמשת בתיקייה של הסוכן הזה. יש למחוק את הסוכן שוב כשהעבודה הזו מסתיימת, או אחרי הפעלה מחדש של OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -143,7 +151,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "ל-OpenBot אין הרשאה להסיר חלק מהקבצים בתיקייה של הסוכן הזה. יש לבקש ממנהל המחשב שהסוכן הזה פועל בו להסיר אותם, ואז למחוק את הסוכן שוב.",
   "error.agent.deleteWhenFolderFree":
-    "עבודה של סוכן אחר עדיין משתמשת בתיקייה של הסוכן הזה. OpenBot ימחק את הסוכן הזה כשהעבודה הזו תסתיים.",
+    "עבודה אחרת ב-OpenBot עדיין משתמשת בתיקייה של הסוכן הזה. OpenBot ימחק את הסוכן הזה כשהעבודה הזו תסתיים. אם OpenBot נסגר או מופעל מחדש לפני כן, יש למחוק את הסוכן שוב.",
   "error.agent.duplicationBusy": "הסוכן הזה כבר משוכפל.",
   "error.agent.waitBeforeDuplicate": "יש להמתין שהסוכן יסיים ולרוקן את התור שלו לפני השכפול.",
   "error.agent.saveOtherAgent": "השמירה הזו שייכת לסוכן אחר.",
@@ -185,6 +193,10 @@ export const messages = {
     "מצב סביבת עבודה בלבד דורש את {tool}, ש-OpenBot לא מצא. יש להתקין אותו, או לבחור גישה מלאה בהגדרות הסוכן.",
   "error.agent.codexSandboxUnavailable":
     "מצב סביבת עבודה בלבד דורש את ארגז החול של Codex, ש-Codex לא מצליח להפעיל במחשב הזה, ולכן הפקודות של הסוכן נכשלות. יש לבחור לשאול קודם או גישה מלאה בהגדרות הסוכן.",
+  "error.agent.codexSandboxFolderRefused":
+    "„סביבת עבודה בלבד” לא יכולה להשתמש בתיקייה „{folder}”: Windows לא אפשר ל-Codex להגן עליה. OpenBot השאיר אותה בחוץ, אז שלח את ההודעה שוב. כדי שהסוכן יוכל לשנות שם קבצים, בחר „לשאול קודם” או „גישה מלאה” בהגדרות הסוכן.",
+  "error.agent.codexSandboxFoldersFailed":
+    "„סביבת עבודה בלבד” לא הצליחה להכין את התיקיות של הסוכן הזה, ולכן הפקודות שלו נכשלות. הסר בהגדרות הסוכן תיקיות שאינן בדיסק של המחשב הזה, או בחר „לשאול קודם” או „גישה מלאה”.",
   "error.agent.codexSandboxLinkRefused":
     "„סביבת עבודה בלבד” לא יכולה להשתמש באחת התיקיות של הסוכן הזה, כי הנתיב שלה עובר דרך קישור שסוכן עם „סביבת עבודה בלבד” יכול לשנות. הסר את הקישור, או בחר „לשאול קודם” או „גישה מלאה” בהגדרות הסוכן.",
   "error.agent.claudeSandboxUnavailable":
@@ -193,6 +205,9 @@ export const messages = {
     "Claude לא יכול להשתמש בארגז חול במחשב הזה, ולכן מצב סביבת עבודה בלבד לא עובד איתו. יש לבחור גישה מלאה או ספק אחר בהגדרות הסוכן.",
   "error.agent.claudeSandboxBlocked":
     "מצב סביבת עבודה בלבד דורש את ארגז החול של Claude, ש-Claude לא מצליח להפעיל במחשב הזה, ולכן הפקודות של הסוכן נכשלות. יש לבחור גישה מלאה או ספק אחר בהגדרות הסוכן.",
+  "error.agent.claudeModelRestricted": "הארגון שלך לא מאפשר את {requested}, ולכן Claude משתמש ב-{effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "הגדרות Claude של הארגון שלך לא מאפשרות לסוכן הזה להשתמש במיומנויות שלו במחשב הזה. הסוכן עדיין יכול לשוחח ולהשתמש בכלים האחרים שלו.",
   "error.agent.screenCaptureOff": "צילום מסך כבוי עבור הסוכן הזה. המשתמש יכול להפעיל שליטה במחשב בהגדרות הסוכן.",
   "error.agent.screenCaptureUnavailable": "צילום מסך אינו זמין במחשב הזה.",
   "error.agent.screenCaptureShared":
@@ -227,6 +242,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "צילום המסך נכשל. יש לנסות שוב.",
   "error.agent.screenCaptureDenied":
     "שולחן העבודה לא אפשר ל-OpenBot לצלם את המסך. יש לאפשר צילומי מסך ל-OpenBot בהגדרות הפרטיות של שולחן העבודה ולנסות שוב.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "OpenBot לא יכול לזהות איזה מסך המערכת צילמה. אפשר לצרף צילום מסך לצ׳אט במקום זאת.",
   "error.agent.terminalNoAgent": "התיקייה של הסוכן הזה לא נמצאת במחשב הזה.",
   "error.agent.terminalFailed": "לא ניתן היה להפעיל את המסוף.",
   "error.agent.retryUnavailable": "אי אפשר לנסות שוב את התור הזה עכשיו.",

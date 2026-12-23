@@ -140,7 +140,7 @@ export function SidebarAgentContextMenu(menuProps: { agent: AgentProfile; pinned
                   <span>{t("sidebar.agentMenu.hide")}</span>
                 </ContextMenu.Item>
               </Show>
-              <Show when={props.deleteSupported !== false}>
+              <Show when={!menuProps.agent.setupGuide && props.deleteSupported !== false}>
                 <ContextMenu.Separator />
                 <ContextMenu.Item
                   class="ui-action-menu-danger agent-context-danger"

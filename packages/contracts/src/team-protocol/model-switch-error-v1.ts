@@ -1,11 +1,24 @@
 import { isIdentifier } from "../ipc-bounded-values";
-import { isDynamicRecord, isString } from "../runtime-values";
+import { isDynamicRecord, isNumber, isString } from "../runtime-values";
 
 export const MODEL_SWITCH_ERROR_CAPABILITY = "model-switch-error-v1";
 export const MODEL_SWITCH_ERROR_MODEL_LIMIT = 512;
 export const MODEL_SWITCH_ERROR_REASON_LIMIT = 4_000;
+export const MODEL_SWITCH_ERROR_RETURN_MINUTES_LIMIT = 24 * 60;
 
-export type ModelSwitchErrorEvent = { type: "model-switch-error"; agentId: string; model: string; reason: string };
+export type ModelSwitchErrorEvent = {
+  type: "model-switch-error";
+  agentId: string;
+  model: string;
+  reason: string;
+  returnsInMinutes?: number;
+};
+
+function isReturnMinutes(value: unknown): value is number {
+  return (
+    isNumber(value) && Number.isSafeInteger(value) && value > 0 && value <= MODEL_SWITCH_ERROR_RETURN_MINUTES_LIMIT
+  );
+}
 
 export function isModelSwitchErrorEvent(value: unknown): value is ModelSwitchErrorEvent {
   return (
@@ -17,12 +30,19 @@ export function isModelSwitchErrorEvent(value: unknown): value is ModelSwitchErr
     value.model.length <= MODEL_SWITCH_ERROR_MODEL_LIMIT &&
     isString(value.reason) &&
     value.reason.length > 0 &&
-    value.reason.length <= MODEL_SWITCH_ERROR_REASON_LIMIT
+    value.reason.length <= MODEL_SWITCH_ERROR_REASON_LIMIT &&
+    (value.returnsInMinutes === undefined || isReturnMinutes(value.returnsInMinutes))
   );
 }
 
 export function modelSwitchErrorEvent(input: unknown): ModelSwitchErrorEvent | null {
   if (!isDynamicRecord(input) || input.type !== "model-switch-error") return null;
   if (!isModelSwitchErrorEvent(input)) throw new Error("Invalid model switch error event.");
-  return { type: "model-switch-error", agentId: input.agentId, model: input.model, reason: input.reason };
+  return {
+    type: "model-switch-error",
+    agentId: input.agentId,
+    model: input.model,
+    reason: input.reason,
+    ...(input.returnsInMinutes === undefined ? {} : { returnsInMinutes: input.returnsInMinutes }),
+  };
 }

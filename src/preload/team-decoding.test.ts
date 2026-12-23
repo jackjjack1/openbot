@@ -21,7 +21,6 @@ import type {
 } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
-  decodeDirectConversation,
   decodeDirectConversationPage,
   decodeDirectMessage,
   decodeDirectReadState,
@@ -326,8 +325,6 @@ describe("team decoders", () => {
         },
       ] satisfies DirectThreadSummary[],
     ],
-    ["direct conversation", decodeDirectConversation, conversation],
-    ["direct conversation with a read state", decodeDirectConversation, { ...conversation, readState }],
     ["direct conversation page", decodeDirectConversationPage, page],
     ["direct message", decodeDirectMessage, directMessage],
     ["direct read state", decodeDirectReadState, readState],
@@ -421,7 +418,6 @@ describe("team decoders", () => {
     ["pending invite that is not text", decodePendingInvite, undefined],
     ["server presence without a server", decodeScopedTeamPresence, { snapshot: presence }],
     ["direct thread without a last message", decodeDirectThreads, [{ threadId: "thread-1" }]],
-    ["direct conversation with a malformed read state", decodeDirectConversation, { ...conversation, readState: {} }],
     ["direct conversation page without page info", decodeDirectConversationPage, conversation],
     ["direct message without a sequence", decodeDirectMessage, { ...directMessage, sequence: undefined }],
     ["direct read state without a sequence", decodeDirectReadState, { unreadCount: 0, firstUnreadMessageId: null }],

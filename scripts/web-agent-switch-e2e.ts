@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
@@ -48,6 +49,48 @@ async function openAgent(page: Page, name: string): Promise<number> {
     .click();
   await page.getByRole("textbox", { name: `Message ${name}` }).waitFor({ state: "visible", timeout: 15_000 });
   return Math.round(performance.now() - start);
+}
+
+function removeIfEmpty(path: string) {
+  try {
+    rmdirSync(path);
+  } catch {
+    return;
+  }
+}
+
+async function checkNewHomeSkillAfterSwitch(page: Page) {
+  const agentsFolder = join(homedir(), ".agents");
+  const root = join(agentsFolder, "skills");
+  const createdFolders = [root, agentsFolder].filter((path) => !existsSync(path));
+  const slug = `web-agent-switch-e2e-${process.pid}`;
+  const directory = join(root, slug);
+  mkdirSync(directory, { recursive: true });
+  try {
+    writeFileSync(
+      join(directory, "SKILL.md"),
+      `---\nname: ${slug}\ndescription: Agent switch check.\n---\nSay ${slug}.\n`,
+    );
+    await openAgent(page, "Research");
+    await openAgent(page, "Builder");
+    await page.getByRole("textbox", { name: "Message Builder" }).click();
+    await page.keyboard.type(`$${slug}`);
+    const shown = await page
+      .getByRole("option", { name: new RegExp(literal(slug)) })
+      .first()
+      .waitFor({ state: "visible", timeout: 15_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check("a revisited chat offers a skill added to the home folder after its first visit", shown);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.press("Backspace");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    for (const folder of createdFolders) removeIfEmpty(folder);
+  }
 }
 
 async function checkHostDeletion(page: Page) {
@@ -150,8 +193,10 @@ try {
     check(`${name} revisit skips conversation page fetch`, repeatedConversation.length === 0, repeatedConversation);
     check(`${name} revisit skips cached admin settings fetches`, repeatedCachedAdmin.length === 0, repeatedCachedAdmin);
     check(`${name} revisit skips routine fetches`, repeatedRoutines.length === 0, repeatedRoutines);
-    check(`${name} revisit skips skills fetches`, repeatedSkills.length === 0, repeatedSkills);
+    check(`${name} revisit loads its skills at most once`, repeatedSkills.length <= 1, repeatedSkills);
   }
+
+  await checkNewHomeSkillAfterSwitch(page);
 
   if (process.argv.includes("--delete-seed-message")) await checkHostDeletion(page);
 

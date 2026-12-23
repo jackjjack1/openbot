@@ -7,9 +7,11 @@ import {
   Circle,
   ErrorReference,
   IconButton,
+  ItemGroup,
   Link2,
   Plug,
   Puzzle,
+  SettingsSection,
   Skeleton,
   Sparkles,
   Text,
@@ -265,5 +267,38 @@ export function ListingPanel(props: {
         </div>
       </Show>
     </Show>
+  );
+}
+
+export function InformationSection(props: { description: string; facts: readonly { label: string; value: string }[] }) {
+  const { t } = useText();
+  return (
+    <SettingsSection title={t("plugin.section.information")}>
+      <ItemGroup class="settings-modal-card">
+        <div class="integration-card-body">
+          <Text as="p" variant="body-sm">
+            {props.description}
+          </Text>
+          <dl class="marketplace-props marketplace-info">
+            <For each={props.facts} keyed={(fact) => fact.label}>
+              {(fact) => (
+                <>
+                  <dt>
+                    <Text as="span" variant="caption" tone="muted">
+                      {fact().label}
+                    </Text>
+                  </dt>
+                  <dd>
+                    <Text as="span" variant="body-sm">
+                      {fact().value}
+                    </Text>
+                  </dd>
+                </>
+              )}
+            </For>
+          </dl>
+        </div>
+      </ItemGroup>
+    </SettingsSection>
   );
 }

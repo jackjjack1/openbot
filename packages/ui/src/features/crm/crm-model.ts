@@ -1,7 +1,6 @@
 import type {
   CrmActivity,
   CrmBuiltinStatusId,
-  CrmChange,
   CrmCustomer,
   CrmEvery,
   CrmMethod,
@@ -457,21 +456,6 @@ export function monthlyMinor(plan: CrmPlan): number {
 
 export function activePlans(customer: CrmCustomer, today: string) {
   return customer.plans.filter((plan) => plan.endsOn === null || daysBetween(today, plan.endsOn) >= 0);
-}
-
-export function changeCustomerId(change: CrmChange): string | null {
-  switch (change.kind) {
-    case "customer-update":
-    case "customer-tags":
-    case "customer-delete":
-      return change.customerId;
-    case "plan-create":
-      return change.plan.customerId;
-    case "payment-create":
-      return change.payment.customerId;
-    default:
-      return null;
-  }
 }
 
 export function detailText(activity: CrmActivity, key: string): string {

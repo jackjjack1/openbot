@@ -9,7 +9,7 @@ import { router, useIsFocused } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, useColorScheme, View } from "react-native";
+import { Keyboard, Pressable, useColorScheme, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
 import Animated, { useSharedValue } from "react-native-reanimated";
@@ -21,7 +21,7 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
 import { channelRecipient } from "@/features/channels/model/channel-draft";
 import type { ApprovalDecision, ApprovalScope } from "@/features/chat/components/chat-approval-card";
-import type { MentionReference, MentionSkill } from "@/features/chat/components/chat-composer";
+import type { MentionReference } from "@/features/chat/components/chat-composer";
 import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat-end-pull";
 import { ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import { ChatHeader } from "@/features/chat/components/chat-header";
@@ -42,6 +42,7 @@ import {
   type PendingChatMessage,
   presentChatMessages,
 } from "@/features/chat/model/chat-messages";
+import type { MentionSkill } from "@/features/chat/model/mention-skills";
 import { answerlessTurnSummaries, chatTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { useChatBackgroundColor } from "@/features/settings/model/chat-background";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
@@ -73,14 +74,15 @@ import type { MobileAgentActivity } from "@/features/workspace/model/agent-activ
 import type { PendingApproval } from "@/features/workspace/model/pending-approvals";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { composerBottomGap, composerKeyboardOffset } from "@/shared/lib/composer-metrics";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
-import { END_X } from "@/shared/lib/text-direction";
+import { END_X, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useAppActive } from "@/shared/lib/use-app-active";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
-import { ArrowDown } from "@/shared/ui/icons";
+import { ArrowDown, ChevronRight } from "@/shared/ui/icons";
 import { mentionDraft } from "../model/chat-mentions";
 import type { ChatTarget } from "../model/chat-target";
 import { getComposerDraft, useComposerDraftSetter } from "../model/composer-drafts";
@@ -144,6 +146,7 @@ export interface ChatViewProps {
   canSend: boolean;
   notice?: string | null;
   statusNotes?: readonly string[];
+  statusSummary?: { label: string; open: () => void } | null;
   readOnly?: boolean;
   activity?: MobileAgentActivity;
   activities?: MobileAgentActivity[];
@@ -194,6 +197,7 @@ export interface ChatViewProps {
   onFocusPlaced?: () => void;
   detached?: boolean;
   showLatestMessages?: () => Promise<void>;
+  loadPrompt?: (byUser: boolean) => Promise<void>;
   onLeave: () => void;
   onSwipeForward?: (() => void) | null;
   onPullPastEnd?: (() => void) | null;
@@ -260,6 +264,7 @@ export function ChatView({
   canSend,
   notice = null,
   statusNotes,
+  statusSummary = null,
   readOnly = false,
   activity,
   activities,
@@ -307,6 +312,7 @@ export function ChatView({
   onFocusPlaced,
   detached = false,
   showLatestMessages,
+  loadPrompt,
   onLeave: leaveConversation,
   onSwipeForward = null,
   onPullPastEnd = null,
@@ -357,7 +363,7 @@ export function ChatView({
   const reducedTransparency = useReducedTransparency();
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === target.serverId));
   const insets = useSafeAreaInsets();
-  const keyboardOffset = Math.max(insets.bottom, 10) - 10;
+  const keyboardOffset = composerKeyboardOffset(insets.bottom);
   const [foreground, muted, fieldBackground, raised, action, actionForeground, background] = useThemeColor([
     "foreground",
     "muted",
@@ -1159,20 +1165,26 @@ export function ChatView({
   const outboxStatuses = useMemo(() => {
     const statuses = new Map<string, OutboxRowStatus>();
     const lastWaiting = outboxMessages.findLast((message) => message.state === "waiting");
-    const heldByFailed = outboxMessages.find((message) => message.state !== "sent")?.state === "failed";
+    const firstUnsent = outboxMessages.find((message) => message.state !== "sent");
+    const heldByFailed = firstUnsent?.state === "failed";
+    const heldBy = heldByFailed && target.kind === "agent" ? firstUnsent : null;
     for (const message of outboxMessages)
       if (message.state === "waiting" || message.state === "failed")
         statuses.set(outboxRowId(message), {
           message,
           online: serverOnline,
           heldByFailed,
+          heldBy,
           showStatus: message.state === "failed" || message === lastWaiting,
           retry: () => outbox.retry(message.clientMessageId),
+          retryHeld: () => {
+            if (heldBy) outbox.retry(heldBy.clientMessageId);
+          },
           edit: () => void editOutboxMessage.current(message.clientMessageId),
           cancel: () => void outbox.cancel(message.clientMessageId),
         });
     return statuses;
-  }, [outboxMessages, serverOnline, outbox]);
+  }, [outboxMessages, serverOnline, outbox, target.kind]);
 
   const replyToMessage = useCallback((message: ChatBubbleMessage) => {
     setReplyTarget(message);
@@ -1186,6 +1198,14 @@ export function ChatView({
     if (writable) deliver(t("mobile.chat.keepWorkingMessage"), null, []);
   };
   const keepWorking = useCallback(() => latestKeepWorking.current(), []);
+  const latestCardReply = useRef<(text: string) => boolean>(() => false);
+  latestCardReply.current = (text) => {
+    const pending = sendsToQueue || awaitingTurn || outboxMessages.some((message) => message.state !== "sent");
+    if (!writable || pending || !mounted.current || !stillShown(target.id)) return false;
+    deliver(text, null, []);
+    return true;
+  };
+  const sendCardReply = useCallback((text: string) => latestCardReply.current(text), []);
   const cancelReply = useCallback(() => setReplyTarget(null), []);
   const respondToApproval = useCallback(
     (approval: PendingApproval, decision: ApprovalDecision, scope?: ApprovalScope) =>
@@ -1325,6 +1345,7 @@ export function ChatView({
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
                 onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
+                onSendCardReply={target.kind === "agent" && writable ? sendCardReply : undefined}
                 questionForm={questionForm?.messageId ? questionForm : undefined}
                 onSelectQuestion={readOnly ? undefined : onSelectQuestion}
                 selectableQuestionIds={selectableQuestionIds}
@@ -1368,6 +1389,7 @@ export function ChatView({
                 }
                 topInset={insets.top}
                 onRetryHistory={fetchHistory}
+                onLoadPrompt={loadPrompt}
                 focusMessageId={focusMessageId}
                 focusUnread={focusUnread}
                 onFocusPlaced={onFocusPlaced}
@@ -1382,11 +1404,12 @@ export function ChatView({
                 {onPullPastEnd !== null ? (
                   <ChatEndPullRing pull={endPull} target={target} leadAgentId={channelLeadAgentId} />
                 ) : null}
-                {!voiceOpen && (detached || !motion.atBottom) && motion.historyVisible && messages.length > 0 ? (
-                  <View className="absolute -top-14 self-center">
+                {!voiceOpen && motion.historyVisible && messages.length > 0 ? (
+                  <View className="absolute -top-14 self-center" pointerEvents="box-none">
                     <ChatGlassIconButton
                       accessibilityLabel={t("mobile.chat.scrollToLatest")}
                       fallbackBackground={fieldBackground}
+                      hidden={!detached && motion.atBottom}
                       liquidGlassAvailable={liquidGlassAvailable}
                       onPress={() => showLatest(true)}
                     >
@@ -1474,6 +1497,30 @@ export function ChatView({
                         {note}
                       </Typography.Paragraph>
                     ))}
+                {statusSummary && !notice ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLiveRegion="polite"
+                    accessibilityLabel={statusSummary.label}
+                    className="flex-row items-center gap-1 py-1.5"
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.55 : 1,
+                      backgroundColor: chatBackground,
+                      paddingLeft: insets.left + 16,
+                      paddingRight: insets.right + 16,
+                    })}
+                    onPress={statusSummary.open}
+                  >
+                    <Typography.Paragraph
+                      type="body-xs"
+                      numberOfLines={1}
+                      className="min-w-0 flex-1 text-text-secondary"
+                    >
+                      {statusSummary.label}
+                    </Typography.Paragraph>
+                    <ChevronRight size={14} color={muted} style={MIRROR_IN_RTL} />
+                  </Pressable>
+                ) : null}
                 {queue && !notice ? (
                   <ChatQueueButton
                     queue={queue}
@@ -1499,7 +1546,7 @@ export function ChatView({
                     style={{
                       paddingLeft: insets.left + 24,
                       paddingRight: insets.right + 24,
-                      paddingBottom: Math.max(insets.bottom, 10) + 6,
+                      paddingBottom: composerBottomGap(insets.bottom) + 6,
                     }}
                   >
                     {notice}
@@ -1540,6 +1587,7 @@ export function ChatView({
                     handoffFocusVersion={handoffFocusVersion}
                     onCancelReply={cancelReply}
                     mentionAgents={mentionAgents}
+                    mentionEveryone={target.kind === "channel" && mentionAgents.length > 1}
                     mentionSkills={mentionSkills}
                     mentionReferences={mentionReferences}
                     skillPickerVersion={skillPickerVersion}

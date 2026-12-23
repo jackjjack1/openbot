@@ -29,6 +29,7 @@ interface Report {
   timedOut?: { refused: string; queueCleared: boolean; status: string | null; reply: string };
   wrongTurn?: { refused: string; steers: number };
   afterTurn?: { refused: string; steers: number; prompts: number };
+  stopWithRefusedClear?: { stopError: string | null; aborts: number; status: string | null };
   failure?: string;
 }
 
@@ -237,6 +238,24 @@ try {
     steers: (await count(log, "steer")) - steers,
     prompts: (await count(log, "prompt")) - prompts,
   };
+
+  const stopped = await startWork(client, thread, log);
+  assert.equal(await steer(client, thread, stopped.id, "hold and refuse the clear"), stopped.id);
+  const clearsBeforeStop = await count(log, "clear_queue");
+  const abortsBeforeStop = await count(log, "abort");
+  const stopError = await runCauseEffect(
+    client.request("turn/interrupt", { threadId: thread, turnId: stopped.id }, (value) => value),
+  ).then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+  assert.equal(await count(log, "clear_queue"), clearsBeforeStop + 1);
+  const aborts = (await count(log, "abort")) - abortsBeforeStop;
+  assert.equal(aborts, 1, `A refused queue clear must not keep Pi from the abort. Stop answered: ${stopError}`);
+  assert.equal(stopError, null);
+  const stoppedFinished = await stopped.done;
+  assert.equal(stoppedFinished.status, "interrupted");
+  report.stopWithRefusedClear = { stopError, aborts, status: stoppedFinished.status };
 
   report.passed = true;
 } catch (error) {

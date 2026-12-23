@@ -1,16 +1,19 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import { ROUTINE_MINIMUM_INTERVAL_MINUTES } from "@openbot/contracts/ipc";
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { useCSSVariable } from "uniwind";
 import { useAppLock } from "@/features/app-lock/model/app-lock";
 import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
+import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useShortcutAgent } from "@/features/shortcuts/model/shortcut-agent";
 import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { buildWatchSnapshot, WATCH_SNAPSHOT_LIVE_KEYS } from "@/features/watch/model/watch-snapshot";
 import { useMobileWorkspaceActions, useMobileWorkspaceSelector } from "@/features/workspace/context/workspace-store";
 import { phoneSidebarPins } from "@/features/workspace/model/agent-pins";
+import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
@@ -18,7 +21,7 @@ import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { CustomWidgetSync, resetCustomWidget } from "./custom-widget-sync";
 import { resetWidgetLinks } from "./model/widget-links";
 import { removeWidgetPictures, syncWidgetPictures, widgetPicture } from "./model/widget-pictures";
-import { buildWidgetProps, type ServerRoutines, WIDGET_ROUTINE_LIMIT, type WidgetPropsSet } from "./model/widget-props";
+import { buildWidgetProps, WIDGET_ROUTINE_LIMIT, type WidgetPropsSet } from "./model/widget-props";
 import { widgetKit } from "./widget-kit";
 import type { WidgetKit } from "./widget-kit.types";
 
@@ -152,20 +155,45 @@ function WidgetKitSync({
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
   const folderPinsByServer = useMobileWorkspaceSelector((current) => current.folderPinsByServer);
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
-  const shortcutTarget = useShortcutAgent((state) => state.target);
+  const shortcutTarget = useShortcutAgent((state) => (shortcutsSupported ? state.target : null));
   const lastShortcutRef = useRef<MobileAgent | null>(null);
-  const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
+  const scope = useQueryScope();
+  const routines = useQueries({
+    queries:
+      locked || !serversReady
+        ? []
+        : servers.map((server) => ({
+            queryKey: queryKeys.widgetRoutines(scope, server.id),
+            enabled: server.state === "online",
+            gcTime: 0,
+            staleTime: ROUTINE_REFRESH_MS,
+            refetchInterval: ROUTINE_REFRESH_MS,
+            retry: false,
+            queryFn: async () => {
+              const now = Date.now();
+              const range = {
+                from: new Date(now - ROUTINE_PAST_MS).toISOString(),
+                to: new Date(now + ROUTINE_AHEAD_MS).toISOString(),
+              };
+              const calendar = await actions.loadRoutineCalendar(
+                range,
+                server.id,
+                undefined,
+                ROUTINE_RUNS_PER_ROUTINE,
+                "widget",
+              );
+              return { serverId: server.id, calendar };
+            },
+          })),
+    combine: (queries) =>
+      queries.flatMap((query) =>
+        query.data && !query.isError
+          ? [{ ...query.data, updatedAt: query.dataUpdatedAt, refreshing: query.isFetching }]
+          : [],
+      ),
+  });
   const routinesRef = useRef(routines);
   routinesRef.current = routines;
-  const routinesLoadedAt = useRef(new Map<string, number>());
-  const routinesLoading = useRef(new Map<string, symbol>());
-  const reloadRoutines = useRef(() => {});
-  const serversRef = useRef(servers);
-  serversRef.current = servers;
-  const onlineKey = servers
-    .filter(showsOnline)
-    .map((server) => server.id)
-    .join(",");
   const sentWidgets = useRef<SentWidgets>({});
   const sentAt = useRef(Date.now());
   const foreground = useAppForeground();
@@ -243,7 +271,17 @@ function WidgetKitSync({
         shortcutAgentChoosable: shortcutsSupported,
         routines: routines.flatMap((item) => {
           const server = servers.find((candidate) => candidate.id === item.serverId);
-          return server && showsOnline(server) ? [{ ...item, serverName: server.name }] : [];
+          return server && showsOnline(server)
+            ? [
+                {
+                  ...item,
+                  serverName: server.name,
+                  channelName: (channelId: string) =>
+                    actions.channelStore.get(server.id).channels.find((channel) => channel.id === channelId)?.name ??
+                    null,
+                },
+              ]
+            : [];
         }),
         picture: ({ serverId, agentId }) => {
           const agent = withPictures ? byKey.get(`${serverId}/${agentId}`) : undefined;
@@ -277,14 +315,9 @@ function WidgetKitSync({
   const send = useCallback(() => {
     const set = buildRef.current();
     const now = Date.now();
-    const shownRoutines = routinesRef.current.filter((item) =>
-      showsOnline(serversRef.current.find((server) => server.id === item.serverId)),
-    );
     const routinesOutdated =
       set.routines.status === "ready" &&
-      shownRoutines.some((item) => item.calendar.routines.length > 0) &&
-      shownRoutines.some((item) => now - (routinesLoadedAt.current.get(item.serverId) ?? 0) > ROUTINE_REFRESH_MS);
-    if (routinesOutdated) reloadRoutines.current();
+      routinesRef.current.some((item) => item.refreshing && now - item.updatedAt > ROUTINE_REFRESH_MS);
     const { parts, next } = changedWidgets(set, sentWidgets.current, routinesOutdated ? ["routines"] : []);
     if (Object.keys(parts).length === 0) return;
     if (!sendWidgets(kit, parts, now)) return;
@@ -321,76 +354,6 @@ function WidgetKitSync({
       picturesSynced.current = true;
     }
   }, [kit, agents, locked, serversReady, servers.length]);
-
-  useEffect(() => {
-    const kept = new Set(servers.map((server) => server.id));
-    for (const serverId of routinesLoadedAt.current.keys()) {
-      if (!kept.has(serverId)) routinesLoadedAt.current.delete(serverId);
-    }
-    setRoutines((current) =>
-      current.every((item) => kept.has(item.serverId)) ? current : current.filter((item) => kept.has(item.serverId)),
-    );
-  }, [servers]);
-
-  useEffect(() => {
-    if (locked || !serversReady) return;
-    const run = Symbol("routines");
-    const online = new Set(onlineKey.split(","));
-    const stale = (serverId: string, now: number) =>
-      now - (routinesLoadedAt.current.get(serverId) ?? 0) > ROUTINE_REFRESH_MS;
-    const load = async (due: (serverId: string, now: number) => boolean) => {
-      const now = Date.now();
-      const targets = serversRef.current.filter(
-        (server) => online.has(server.id) && routinesLoading.current.get(server.id) !== run && due(server.id, now),
-      );
-      if (targets.length === 0) return;
-      for (const server of targets) routinesLoading.current.set(server.id, run);
-      const range = {
-        from: new Date(now - ROUTINE_PAST_MS).toISOString(),
-        to: new Date(now + ROUTINE_AHEAD_MS).toISOString(),
-      };
-      const loaded = await Promise.all(
-        targets.map(async (server): Promise<ServerRoutines | null> => {
-          try {
-            const calendar = await actions.loadRoutineCalendar(range, server.id, undefined, ROUTINE_RUNS_PER_ROUTINE);
-            return {
-              serverId: server.id,
-              serverName: server.name,
-              calendar,
-              channelName: (channelId) =>
-                actions.channelStore.get(server.id).channels.find((channel) => channel.id === channelId)?.name ?? null,
-            };
-          } catch {
-            return null;
-          } finally {
-            if (routinesLoading.current.get(server.id) === run) routinesLoading.current.delete(server.id);
-          }
-        }),
-      );
-      const kept = new Set(serversRef.current.map((server) => server.id));
-      const fresh = loaded.filter(
-        (item): item is ServerRoutines =>
-          item !== null && kept.has(item.serverId) && (routinesLoadedAt.current.get(item.serverId) ?? 0) <= now,
-      );
-      const expired = targets.filter((server, index) => loaded[index] === null && stale(server.id, Date.now()));
-      if (fresh.length === 0 && expired.length === 0) return;
-      for (const item of fresh) routinesLoadedAt.current.set(item.serverId, now);
-      for (const server of expired) routinesLoadedAt.current.delete(server.id);
-      const replaced = new Set([...fresh.map((item) => item.serverId), ...expired.map((server) => server.id)]);
-      setRoutines((current) => [
-        ...current.filter((item) => !replaced.has(item.serverId) && kept.has(item.serverId)),
-        ...fresh,
-      ]);
-    };
-    const loadStale = () => void load(stale);
-    reloadRoutines.current = loadStale;
-    loadStale();
-    const timer = setInterval(() => void load(() => true), ROUTINE_REFRESH_MS);
-    return () => {
-      reloadRoutines.current = () => {};
-      clearInterval(timer);
-    };
-  }, [locked, serversReady, onlineKey, actions]);
 
   useEffect(() => {
     if (!serversReady && !locked) return;

@@ -12,7 +12,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Chip, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View, type ViewInstance } from "react-native";
+import { Pressable, RefreshControl, useWindowDimensions, View, type ViewInstance } from "react-native";
+import { ScrollView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -21,6 +22,7 @@ import { useAttachmentFile } from "@/features/chat/components/attachment-preview
 import { ChatGalleryTile } from "@/features/chat/components/chat-image-gallery";
 import { ChatImageViewerProvider, isViewableImage } from "@/features/chat/components/chat-image-viewer";
 import { useAttachmentPreview } from "@/features/chat/components/use-attachment-preview";
+import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { LibraryPathCapsule, useLibraryCapsuleRoom } from "@/features/servers/components/library-path-capsule";
 import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
@@ -310,15 +312,17 @@ function TypeFilters({
   value: FileTypeFilter;
   onChange: (type: FileTypeFilter) => void;
 }) {
+  const { openingGesture } = useAppDrawer();
   const { t, format } = useText();
   const [foreground, background] = useThemeColor(["foreground", "background"]);
   const types = FILE_TYPE_FILTER_VALUES.filter((type) => type === "all" || counts[type] > 0);
   return (
     <ScrollView
       horizontal
+      block={openingGesture}
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={t("mobile.server.library.fileType")}
-      contentContainerClassName="gap-2 px-5 pb-3"
+      contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingBottom: 12 }}
     >
       {types.map((type) => {
         const active = type === value;

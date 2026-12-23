@@ -39,7 +39,7 @@ export function slackTriggerMatches(node: WorkflowNode, mention: MessagingSlackM
   const placeId = text(node, "placeId");
   if (placeId && placeId !== mention.channelId) return false;
   const contains = text(node, "text").toLocaleLowerCase();
-  return !contains || mention.text.toLocaleLowerCase().includes(contains);
+  return contains ? mention.text.toLocaleLowerCase().includes(contains) : !mention.linked;
 }
 
 export function workflowSlackPayload(nodeId: string, mention: MessagingSlackMention): string {

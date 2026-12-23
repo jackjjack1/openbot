@@ -10,6 +10,8 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "وسائط السجل غير صحيحة: {detail} صحّح الوسائط وحاول مرة أخرى. يعطي openbot.tool_describe المخطط.",
   "error.agent.toolRequestInvalid": "وسائط اكتشاف الأدوات غير صالحة. استخدم المخطط المُعلَن واسم الأداة المؤهَّل الأصلي.",
+  "error.agent.mcpTaskToolsOff":
+    "لم تعمل الأداة. أدوات OpenBot متوقفة في مهمة أرسلها خادم آخر أو تطبيق. يعمل التفويض فقط، عندما يسمح به وصول المرسل. لا تجرّب أدوات OpenBot أخرى في هذه المهمة. قدّم إجابتك نصًا. إذا كانت أداة من الخادم الذي أرسل المهمة تقبل الملفات، فيمكنك إرسال الملفات بها.",
   "error.agent.toolCallArgumentsNotObject":
     "لم تعمل الأداة. في tool_call يجب أن تكون arguments كائن JSON وليست نصًا. أرسل الاستدعاء مرة أخرى مع arguments ككائن.",
   "error.agent.toolCallDiscoveryTool":
@@ -79,6 +81,7 @@ export const messages = {
     "النموذج «{model}» لا يدعم مستوى الاستدلال «{effort}». المستويات المدعومة: {efforts}.",
   "error.agent.reasoningEffortNotConfigurable":
     "النموذج «{model}» ليس له إعداد لمستوى الاستدلال، لذلك لا يمكنك تغيير مستواه.",
+  "error.agent.providerNotConnected": "{provider} غير متصل. اربطه في إعدادات الخادم ← المزوّدون.",
   "error.agent.noStartingModelInSettings":
     "لا يتوفر نموذج لدى {provider}، ولا لدى أي مزوّد آخر مسجّل الدخول. سجّل الدخول إلى مزوّد، أو غيّر المزوّد الافتراضي في إعدادات الخادم ← المزوّدون.",
   "error.agent.noStartingModel":
@@ -135,7 +138,12 @@ export const messages = {
   "error.agent.profileNotStarted": "تعذّر على المزوّد بدء إنشاء الملف التعريفي.",
   "error.agent.deletionBusy": "حذف الوكيل قيد التنفيذ بالفعل.",
   "error.agent.stopBeforeDelete": "أوقف الوكيل وألغِ رسائله في قائمة الانتظار قبل حذفه.",
+  "error.agent.setupGuideProtected": "يمكنك إخفاء وكيل OpenBot أو نقله. لا يمكنك حذفه.",
   "error.agent.deleteIncomplete": "تعذّرت إزالة بيانات الوكيل بالكامل. أعد محاولة حذف الوكيل.",
+  "error.agent.deleteDataDamaged":
+    "بيانات OpenBot على الكمبيوتر الذي يعمل عليه هذا الوكيل تالفة، لذلك تعذّر حذف الوكيل. لن تفيد إعادة المحاولة. قد تكون بعض ملفات هذا الوكيل قد حُذفت بالفعل. احتفظ بنسخة من مجلد بيانات OpenBot على ذلك الكمبيوتر.",
+  "error.agent.deleteRepairLater":
+    "بيانات OpenBot على الكمبيوتر الذي يعمل عليه هذا الوكيل تالفة، وتعذّر على OpenBot إصلاحها الآن. لم يُحذف الوكيل، لكن قد تكون بعض ملفاته قد حُذفت بالفعل. تأكد من وجود مساحة خالية على قرص ذلك الكمبيوتر ومن أنه غير مشغول، ثم احذف الوكيل مرة أخرى لاحقًا.",
   "error.agent.deleteFolderInUse":
     "لا يزال عمل وكيل آخر يستخدم مجلد هذا الوكيل. احذف هذا الوكيل مرة أخرى عند انتهاء ذلك العمل، أو بعد إعادة تشغيل OpenBot.",
   "error.agent.deleteFolderLocked":
@@ -143,7 +151,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "لا يملك OpenBot إذنًا لإزالة بعض الملفات في مجلد هذا الوكيل. اطلب من مسؤول الكمبيوتر الذي يعمل عليه هذا الوكيل إزالتها، ثم احذف الوكيل مرة أخرى.",
   "error.agent.deleteWhenFolderFree":
-    "لا يزال عمل وكيل آخر يستخدم مجلد هذا الوكيل. يحذف OpenBot هذا الوكيل عند انتهاء ذلك العمل.",
+    "لا يزال عمل آخر في OpenBot يستخدم مجلد هذا الوكيل. يحذف OpenBot هذا الوكيل عند انتهاء ذلك العمل. إذا أُغلق OpenBot أو أُعيد تشغيله قبل ذلك، فاحذف هذا الوكيل مرة أخرى.",
   "error.agent.duplicationBusy": "يجري تكرار هذا الوكيل بالفعل.",
   "error.agent.waitBeforeDuplicate": "انتظر انتهاء الوكيل وإفراغ قائمة انتظاره قبل تكراره.",
   "error.agent.saveOtherAgent": "عملية الحفظ هذه تخص وكيلًا آخر.",
@@ -186,6 +194,10 @@ export const messages = {
     "يحتاج خيار «مساحة العمل فقط» إلى {tool}، ولم يجده OpenBot. ثبّته، أو اختر الوصول الكامل في إعدادات الوكيل.",
   "error.agent.codexSandboxUnavailable":
     "يحتاج خيار «مساحة العمل فقط» إلى بيئة Codex المعزولة، ولا يستطيع Codex تشغيلها على هذا الحاسوب، لذلك تفشل أوامر الوكيل. اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
+  "error.agent.codexSandboxFolderRefused":
+    "لا يمكن لوضع «مساحة العمل فقط» استخدام المجلد «{folder}»: لم يسمح Windows لـ Codex بحمايته. استبعده OpenBot، لذا أرسل رسالتك مرة أخرى. للسماح للوكيل بتغيير الملفات فيه، اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
+  "error.agent.codexSandboxFoldersFailed":
+    "تعذّر على وضع «مساحة العمل فقط» تجهيز مجلدات هذا الوكيل، لذلك تفشل أوامره. أزل من إعدادات الوكيل المجلدات غير الموجودة على قرص هذا الحاسوب، أو اختر «السؤال أولًا» أو «وصول كامل».",
   "error.agent.codexSandboxLinkRefused":
     "لا يمكن لوضع «مساحة العمل فقط» استخدام أحد مجلدات هذا الوكيل، لأن مساره يمر عبر رابط يستطيع وكيل بوضع «مساحة العمل فقط» تغييره. احذف هذا الرابط، أو اختر «السؤال أولًا» أو «وصول كامل» في إعدادات الوكيل.",
   "error.agent.claudeSandboxUnavailable":
@@ -194,6 +206,9 @@ export const messages = {
     "لا يستطيع Claude استخدام بيئة معزولة على هذا الحاسوب، لذا لا يعمل معه خيار «مساحة العمل فقط». اختر الوصول الكامل أو مزوّدًا آخر في إعدادات الوكيل.",
   "error.agent.claudeSandboxBlocked":
     "يحتاج خيار «مساحة العمل فقط» إلى بيئة Claude المعزولة، ولا يستطيع Claude تشغيلها على هذا الحاسوب، لذلك تفشل أوامر الوكيل. اختر الوصول الكامل أو مزوّدًا آخر في إعدادات الوكيل.",
+  "error.agent.claudeModelRestricted": "لا تسمح مؤسستك بـ {requested}، لذلك يستخدم Claude النموذج {effective}.",
+  "error.agent.claudeSkillsBlocked":
+    "لا تسمح إعدادات Claude الخاصة بمؤسستك لهذا الوكيل باستخدام مهاراته على هذا الكمبيوتر. لا يزال بإمكان الوكيل الدردشة واستخدام أدواته الأخرى.",
   "error.agent.screenCaptureOff":
     "التقاط الشاشة متوقف لهذا الوكيل. يمكن للمستخدم تشغيل التحكم في الحاسوب في إعدادات الوكيل.",
   "error.agent.screenCaptureUnavailable": "التقاط الشاشة غير متاح على هذا الحاسوب.",
@@ -229,6 +244,8 @@ export const messages = {
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
   "error.agent.screenCaptureDenied":
     "لم يسمح سطح المكتب لـ OpenBot بالتقاط لقطة شاشة. اسمح بلقطات الشاشة لـ OpenBot في إعدادات الخصوصية لسطح المكتب، ثم أعد المحاولة.",
+  "error.agent.screenCaptureMonitorUnknown":
+    "لا يستطيع OpenBot معرفة الشاشة التي التقطها النظام. أرفق لقطة شاشة بالدردشة بدلًا من ذلك.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
   "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",

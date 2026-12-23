@@ -32,6 +32,7 @@ type WorkspaceFrameProps = ParentProps<
     page?: JSX.Element;
     connection?: JSX.Element;
     initialLoading?: boolean;
+    pageLoading?: boolean;
     empty?: JSX.Element;
     after?: JSX.Element;
   } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "children">
@@ -60,6 +61,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
     "children",
     "connection",
     "initialLoading",
+    "pageLoading",
     "empty",
     "class",
   );
@@ -126,7 +128,11 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
         <Show when={!fullScreen()}>
           <WorkspaceLeftPanelResizer />
         </Show>
-        <div class="app-frame-panes server-connection-workspace" aria-hidden={pageOpen() ? "true" : undefined}>
+        <div
+          class="app-frame-panes server-connection-workspace"
+          data-page-loading={flag(props.pageLoading === true)}
+          aria-hidden={pageOpen() ? "true" : undefined}
+        >
           {props.connection}
           <div class="server-connection-content" hidden={props.initialLoading && !props.blockedServer}>
             <Show when={paywallView()} fallback={blockedContent()}>

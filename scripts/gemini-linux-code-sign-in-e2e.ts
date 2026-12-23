@@ -18,6 +18,7 @@ import {
 const OUT = resolve(import.meta.dirname, "../.openbot-build/gemini-linux-code-sign-in-e2e");
 const REAL_CLI = process.env.OPENBOT_E2E_ANTIGRAVITY_CLI?.trim() || null;
 const CODE = "4/0-openbot-e2e-code";
+const FAILING_CODE = "4/0-openbot-e2e-failing-code";
 const PLATFORMS = ["linux", "darwin", "win32"] as const;
 
 interface Report {
@@ -27,6 +28,7 @@ interface Report {
   accounts: Record<string, boolean>;
   noBrowserError: string | null;
   codeLogin: { flow: string | null; linkHost: string | null; browserOpened: boolean; submitted: string | null };
+  failedExit: { message: string | null };
   cancel: { stopped: boolean };
   error?: string;
 }
@@ -38,6 +40,7 @@ const report: Report = {
   accounts: {},
   noBrowserError: null,
   codeLogin: { flow: null, linkHost: null, browserOpened: false, submitted: null },
+  failedExit: { message: null },
   cancel: { stopped: false },
 };
 
@@ -48,6 +51,7 @@ for arg in "$@"; do
     if [ -z "$SSH_CONNECTION" ]; then xdg-open "https://accounts.google.com/o/oauth2/auth?client_id=e2e"; fi
     printf 'Open this link in a browser to log in with Google:\\n\\n  https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=e2e&state=s\\n\\nThen paste the authorization code, or the full URL of the page you land on, and press Enter:\\n'
     read -r code || exit 3
+    if [ "$code" = '${FAILING_CODE}' ]; then echo 'failed to exchange code for token' >&2; exit 1; fi
     printf '%s' "$code" > '${stdinFile}'
     exit 0
   fi
@@ -148,7 +152,7 @@ try {
 
   const command = codeSignIn.command;
   const argv = typeof command.argv === "function" ? await Effect.runPromise(command.argv(cli, "global")) : command.argv;
-  const start = (submit: boolean) =>
+  const start = (submit: boolean, code = CODE) =>
     Effect.scoped(
       Effect.gen(function* () {
         const login = yield* startCliCodeLogin({
@@ -161,7 +165,7 @@ try {
         });
         const prompt = yield* login.prompt;
         if (submit) {
-          login.submit(CODE);
+          login.submit(code);
           yield* login.done;
         }
         return { prompt, child: login.child };
@@ -180,6 +184,19 @@ try {
   assert.equal(report.codeLogin.linkHost, "accounts.google.com");
   assert.equal(report.codeLogin.browserOpened, false, "The code sign-in does not open a browser on this computer.");
   if (!REAL_CLI) assert.equal(report.codeLogin.submitted, CODE);
+
+  if (!REAL_CLI) {
+    const failed = await Effect.runPromiseExit(start(true, FAILING_CODE));
+    assert.ok(Exit.isFailure(failed), "A CLI that exits with an error after the code fails the sign-in.");
+    const failure = Cause.squash(failed.cause);
+    const inner = failure instanceof Error && failure.cause instanceof Error ? failure.cause : failure;
+    report.failedExit.message = inner instanceof Error ? inner.message : String(inner);
+    assert.equal(
+      report.failedExit.message,
+      sourceText("error.provider.codeLoginNotFinished"),
+      "A CLI error after the code does not say that the provider refused the code.",
+    );
+  }
 
   const second = await Effect.runPromise(start(false));
   await Effect.runPromise(

@@ -51,11 +51,13 @@ const X_FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><title>X</ti
 <main>
 <article data-testid="tweet"><div data-testid="User-Name"><span>Alice</span><span>@alice</span></div>
 <a href="/x-fixture/alice/status/1"><time datetime="2026-11-19T10:00:00.000Z">10:00</time></a>
-<div data-testid="tweetText">Eggs are a superfood. Thoughts?</div></article>
+<div data-testid="tweetText">Eggs are a superfood. Thoughts?</div>
+<div data-testid="videoPlayer"><div data-testid="videoComponent"><video poster="https://pbs.twimg.com/amplify_video_thumb/1/img/eggs-video.jpg"></video></div></div></article>
 <article data-testid="tweet" tabindex="-1"><div data-testid="User-Name"><span>Bob</span><span>@bob</span></div>
 <a href="/x-fixture/bob/status/2"><time datetime="2026-11-19T10:05:00.000Z">10:05</time></a>
 <div data-testid="tweetText">Studies show two eggs a day cut heart risk by 40%.</div>
-<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/egg.jpg" alt=""></div></article>
+<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/egg.jpg" alt=""></div>
+<div data-testid="tweetPhoto"><video poster="https://pbs.twimg.com/tweet_video_thumb/egg-gif.jpg"></video></div></article>
 <section><div data-testid="tweetTextarea_0" role="textbox" contenteditable="true" style="min-height:40px;border:1px solid #ccc"></div>
 <div><button type="button" data-testid="replyComposerSubmit" style="border-radius:999px;padding:8px 16px">Reply</button></div></section>
 <article data-testid="tweet"><div data-testid="User-Name"><span>Bob</span><span>@bob</span></div>
@@ -82,6 +84,7 @@ const X_REDESIGN_FIXTURE = `<!doctype html><html><head><meta charset="utf-8"><ti
 <div><span><a href="/dana"><div dir="auto">Dana</div></a></span><span><a href="/dana"><span>@dana</span></a></span></div>
 <div dir="auto" lang="en">Coffee doubles your focus for ten hours.</div>
 <a data-engagement-action="media" href="${X_REDESIGN_PATH}/photo/1"><img src="https://pbs.twimg.com/media/coffee.jpg" alt=""></a>
+<a data-engagement-action="media" href="${X_REDESIGN_PATH}/video/2"><video poster="https://pbs.twimg.com/amplify_video_thumb/2/img/coffee-video.jpg"></video></a>
 <a data-base-ui-tooltip-trigger="" href="${X_REDESIGN_PATH}">Nov 23</a>
 <div><div aria-hidden="true"></div><textarea aria-label="Post your reply" aria-multiline="true" rows="1"></textarea>
 <button data-slot="xds-button" type="button" class="x-button bg-btn-primary" style="border-radius:999px;padding:8px 16px">Reply</button></div>
@@ -848,6 +851,8 @@ try {
     sent.text.includes("my uncle, a cardiologist") &&
     sent.text.includes("@bob") &&
     sent.text.includes("https://pbs.twimg.com/media/egg.jpg") &&
+    sent.text.includes("https://pbs.twimg.com/tweet_video_thumb/egg-gif.jpg") &&
+    sent.text.includes("https://pbs.twimg.com/amplify_video_thumb/1/img/eggs-video.jpg") &&
     !sent.text.includes("@OpenBot_");
   const otherReplyLeftOut = !sent.text.includes("Carol thinks");
   const postedAtOnce = posted.text.includes(xQuestion) && posted.at - clickedAt < 5_000;
@@ -918,6 +923,8 @@ try {
     redesignSent.text.includes(`${xBase}${X_REDESIGN_PATH}`) &&
     !redesignSent.text.includes(`${X_REDESIGN_PATH}/photo`) &&
     redesignSent.text.includes("https://pbs.twimg.com/media/coffee.jpg") &&
+    redesignSent.text.includes("https://pbs.twimg.com/amplify_video_thumb/2/img/coffee-video.jpg") &&
+    !redesignSent.text.includes(`${X_REDESIGN_PATH}/video`) &&
     !redesignSent.text.includes("Erin thinks") &&
     !redesignSent.text.includes("@OpenBot_");
   report.x = {
@@ -1129,7 +1136,7 @@ try {
       (event) =>
         event.clientId !== null &&
         event.surface === "extension" &&
-        event.generation === 1 &&
+        event.generation === 2 &&
         event.platform === "chrome",
     ),
     optOutLinked: optOut.profileId === accountId,

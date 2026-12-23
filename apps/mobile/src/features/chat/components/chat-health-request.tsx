@@ -11,7 +11,7 @@ import { type ConversationUiBlock, UI_HEALTH_FIELD_ID } from "@openbot/contracts
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
@@ -140,6 +140,101 @@ function HealthRequestIcon({ answered, color }: { answered: boolean; color: stri
   return (
     <View className="h-10 w-10 items-center justify-center rounded-xl bg-control" style={{ borderCurve: "continuous" }}>
       {answered ? <Check color={color} size={18} /> : <HeartPulse color={color} size={18} />}
+    </View>
+  );
+}
+
+export function ChatHealthRequestLoading({
+  prompt,
+  controller,
+  canSend,
+  onActivate,
+  onLoad,
+}: {
+  prompt: ConversationQuestionPrompt;
+  controller?: QuestionPromptController | undefined;
+  canSend: boolean;
+  onActivate?: (() => void) | undefined;
+  onLoad?: ((byUser: boolean) => Promise<void>) | undefined;
+}) {
+  const { t } = useText();
+  const card = useChatCardSurface();
+  const muted = useThemeColor("muted");
+  const [load, setLoad] = useState<"loading" | "done" | "failed">(onLoad ? "loading" : "done");
+  const onLoadRef = useRef(onLoad);
+  onLoadRef.current = onLoad;
+  const reload = useCallback((byUser: boolean) => {
+    const run = onLoadRef.current;
+    if (!run) return;
+    setLoad("loading");
+    void run(byUser).then(
+      () => setLoad("done"),
+      () => setLoad("failed"),
+    );
+  }, []);
+  useEffect(() => reload(false), [reload]);
+  const resolution = prompt.resolution ?? controller?.resolution ?? null;
+  const open = !resolution && Boolean(controller?.question);
+  const busy = Boolean(controller?.disabled) || !canSend;
+
+  return (
+    <View className="w-full gap-2.5" accessibilityLabel={t("mobile.chat.question.form")}>
+      <View
+        className={`max-w-[92%] flex-row items-start gap-3 self-start rounded-[20px] ${card.fillClass} px-4 py-3`}
+        style={card.style}
+      >
+        <HealthRequestIcon answered={false} color={String(muted)} />
+        <View className="min-w-0 flex-1 gap-1">
+          <Typography type="body-xs" className="text-text-secondary">
+            {t("mobile.chat.healthRequest.appName")}
+          </Typography>
+          <Typography type="body-xs" className="text-text-secondary" accessibilityLiveRegion="polite">
+            {t(
+              resolution
+                ? resolution.status === "expired"
+                  ? "mobile.chat.question.formExpired"
+                  : "mobile.chat.healthRequest.declined"
+                : load === "loading"
+                  ? "mobile.chat.healthRequest.loading"
+                  : load === "failed"
+                    ? "mobile.chat.history.loadFailed"
+                    : "mobile.chat.healthRequest.notLoaded",
+            )}
+          </Typography>
+        </View>
+      </View>
+      {open && controller ? (
+        <View className="flex-row flex-wrap gap-2">
+          {onLoad && load !== "loading" ? (
+            <Button size="sm" className="rounded-full" onPress={() => reload(true)}>
+              <Button.Label className="font-sans font-semibold">{t("common.tryAgain")}</Button.Label>
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="tertiary"
+            className="rounded-full"
+            isDisabled={busy}
+            onPress={() => {
+              void haptics.selection();
+              void controller.submit({});
+            }}
+          >
+            <Button.Label className="font-sans font-semibold">{t("mobile.chat.question.skip")}</Button.Label>
+          </Button>
+        </View>
+      ) : !resolution && onActivate ? (
+        <View className="flex-row">
+          <Button size="sm" variant="ghost" className="rounded-full" onPress={onActivate}>
+            <Button.Label>{t("mobile.chat.question.answerForm")}</Button.Label>
+          </Button>
+        </View>
+      ) : null}
+      {open && controller?.failedAnswers ? (
+        <Typography type="body-xs" accessibilityRole="alert">
+          {t("mobile.chat.question.sendFailed")}
+        </Typography>
+      ) : null}
     </View>
   );
 }

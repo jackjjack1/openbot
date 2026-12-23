@@ -1,5 +1,6 @@
 import ActivityKit
 import AppIntents
+import AVFAudio
 import Foundation
 import os
 
@@ -192,6 +193,10 @@ extension VoiceStartingIntent {
     guard let directory = ShortcutDirectory.read(), !directory.locked else { return try await openApp("home") }
     guard let agent = agentOf(directory) else { return try await openApp("settings") }
     let voiceScreen = ["agentId": agent.id, "serverId": agent.serverId]
+    guard AVAudioApplication.shared.recordPermission == .granted else {
+      voiceIntentLog.notice("The app needs microphone access: the call starts in the app")
+      return try await openApp("voice", with: voiceScreen)
+    }
     guard ActivityAuthorizationInfo().areActivitiesEnabled else {
       voiceIntentLog.notice("Live Activities are off: the call starts in the app")
       return try await openApp("voice", with: voiceScreen)

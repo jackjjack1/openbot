@@ -148,7 +148,7 @@ function useBackupModelOptions(
         !blocked &&
         (models === undefined || model !== undefined) &&
         (providerAccounts !== undefined
-          ? account?.state === "connected"
+          ? account?.state === "connected" || (accountId === DEFAULT_PROVIDER_ACCOUNT_ID && account?.state === "error")
           : accounts === null || accountId === DEFAULT_PROVIDER_ACCOUNT_ID),
     };
   };

@@ -151,9 +151,17 @@ the user removes the activity, so until the app runs again such an event shows n
 The host sends it to `POST /v2/remote/hosts/:hostId/notification` with its machine credential and the
 account session of the phone. The Worker checks the credential and a per-host rate limit, and sends
 nothing for a session that has ended, a revoked membership, or a signed-out device, because the host
-does not learn about these. It makes the APNs alert itself, with "OpenBot" as the only text,
+does not learn about these. It makes the APNs alert itself, with "OpenBot" as the title,
 `mutable-content`, the sound, and the sealed bytes. It stores and logs nothing. A `410` answer, from
 the Worker or Apple, removes the registration.
+
+The host also sends `fallbackBody`: the sentence `mobile.app.notification.unreadable` in the locale
+that the phone registered. The Worker puts it in the alert body only when it is a string of at most
+`NOTIFICATION_FALLBACK_BODY_LIMIT` characters and the APNs payload stays within 4,096 bytes;
+otherwise it sends the title only, as for a host that does not send the field. The extension
+replaces the body when it opens the notification, or when it has its own copy of the sentence. So
+when the phone has lost its keys file and that copy too (#33895), the card shows this sentence and
+not "OpenBot" with an empty body.
 
 The same APNs relay sends the empty watch widget pushes (`POST /v2/remote/hosts/:hostId/widget-push`);
 see [Widget push](watch-relay.md#widget-push). The Firebase sender of the Android notifications sends
@@ -385,12 +393,19 @@ them. A lead change does not move a task that already has an owner. The member p
 Channel tools retrieve history, assign a child task, transfer ownership, and report results. The
 runtime supplies channel and caller identity. A child keeps its parent owner; a transfer changes it.
 Only assignments and awaited results start turns. Completed child results are combined before the
-owner returns. `channel_assign` and `channel_transfer` refuse a member that answers the same request in a root
-task of its own: another task made it post the same answer again (#11082). The limit is eight automatic assignments per root request and, by default, two active assignments
+owner returns. `channel_assign` and `channel_transfer` refuse a member whose own root task for the same
+request is queued, running or waiting: another task made it post the same answer again (#11082). When
+that root task is completed, a call is refused too, and the refusal gives the member's answer and the id of
+that task, because the caller's packet leaves the answer out. A call with that id in `dependencies` starts
+a later step, such as a deploy after a merge (#36362). After the member has completed such a step, more
+steps need no id. The packet of the step tells the member not to write its earlier answer again. The limit is eight automatic assignments per root request and, by default, two active assignments
 per channel (`CHANNEL_PARALLEL_LIMIT`). A person who can chat with every member sets 1 to 8 for one
 channel in Channel settings > Agents at once (command `set-parallel-limit`, stored as
 `parallelLimit`). A higher limit starts queued work at once; a lower limit lets running work finish.
 A joined server has the setting with the optional `channel-parallel-limit-v1` capability.
+A follow-up from a person that continues a task sets the count of its root
+task to 0, as **Continue** does, so the agents get eight new assignments for the changed request (#27349).
+A handoff or a routine request does not change the count.
 
 An agent can also give work to a channel from another conversation, such as its direct chat with
 the user. `list_channels` lists the open channels with their lead and members.
@@ -407,6 +422,16 @@ message. Inside a channel task, `send_to_channel` is refused; use `channel_assig
 `channel_transfer`. It is also refused in an external chat thread and in a turn that answers a
 teammate request from one (`answersMessagingRequest`): the channel result comes back to the agent,
 not to the external chat, so the person would get no answer (#6160).
+
+With `note: true`, `send_to_channel` posts a note, not a request (`ChannelService.postAgentNote`,
+#29803): a progress update or a notice that needs no work. A note is a finished message of the agent
+(author kind `agent`, no task), so the clients show it as a reply of that agent, and a member who
+cannot see the agent does not get it. It starts no task and no turn, also not for an @mention, and
+no result comes back. The text gets the same mask as a chat reply (`redactModelText`). The refusals
+in a channel task and an external chat apply to a note too. `recipientAgentIds`, `paths` and
+`historyScope` are refused with it. The packet of a continued channel session leaves out the agent's
+own messages, because the session has them; it keeps the agent's notes, because they come from
+another conversation (`isAgentNote`).
 
 `send_to_channel` takes an optional `historyScope` (#26050): `after` and `before` (UTC times, `after`
 included, `before` not), `taskIds` and `excludeTaskIds` (task ids or request message ids, at most
@@ -603,6 +628,15 @@ access, and the reason names the channel (`status.agent.screenCaptureChannel`). 
 still refuse these tools. `history_search`, `history_read` and `start_task` stay refused in a
 channel turn; `channel_history` gives the channel history.
 
+The channel also copies the MCP Sign in card, the setting card and the Marketplace app card
+(`suggest_marketplace_app`) from the agent's thread for the channel (`channelCandidate` in
+`src/backend/channel-service.ts`). These cards stay out of the unread count, the channel preview of
+the app card and the history that the other members get. The Team API sends the app card in a
+channel only to a client with `channel-app-suggestions-v1`, and the setting card only to a client
+with `setting-link-markers-v1` (`shownChannelMessage`). In a channel the tool result tells the agent
+that the card is in the channel and to give the Marketplace path too, for an older app. A member who
+cannot manage apps asks an owner or admin.
+
 A hidden lead does not route. When the user hides an agent, `ChannelService.releaseAgent` gives its
 queued and starting assignments back to the channel. The task keeps its owner and gets a new
 revision, so the work continues after restore or after a reassign. When an agent that owns waiting
@@ -678,8 +712,9 @@ the person asks for another member or for help, or when a part clearly needs ano
 - A change to `supersededAt` only does not reset the summary or the contexts. A text edit resets them
   (#3761).
 - The summary uses the lead's provider. `backgroundModel` (`src/backend/agent/background-model.ts`)
-  selects the provider's default model when its price is lower than the lead's model, as a memory
-  review does. When the lead's provider or model is not available, the summary uses the model of
+  selects the provider's light model (Haiku 5.5 for Claude), or its default model when no light model is
+  listed, when that price is lower than the price of the lead's model, as a memory review does. When the
+  lead's provider or model is not available, the summary uses the model of
   another visible member (#3957).
 - An isolated channel (`Channel.isolated`, off by default, in `channel_json`, so no migration) keeps
   what its members learn there (#4332). `OpenBotToolRouter` saves `openbot.remember` of a channel turn
@@ -932,8 +967,9 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   mention starts or continues a conversation; a reply without a mention continues only a linked one.
   Telegram has no history API, so `TelegramChatState` keeps the names and last messages it saw, in
   memory. One Telegram Orchestrator (`telegram-orchestrator.ts`) answers every chat. A new
-  conversation in a group goes first to the workflows' Telegram triggers; a message that starts a run
-  does not go to the orchestrator ([events.md](events.md#workflow-telegram-triggers)).
+  conversation in a group, and a direct message, go first to the workflows' Telegram triggers (in a
+  direct chat, only the triggers with a text filter); a message that starts a run does not go to the
+  orchestrator ([events.md](events.md#workflow-telegram-triggers)).
 
 The code has two halves. `MessagingThreads` (`src/backend/messaging/`) is built by `AgentService`
 beside `ChannelService` and knows no platform. `MessagingService` is built in the main process and
@@ -969,9 +1005,10 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   it, so each one is its own conversation. `MessagingThreads.event` takes that thread's conversation
   and turn events, so the public chat, the renderer and Team peers never see them. Approvals still
   reach the host.
-- **Workflows.** Before a channel mention that is not in a linked thread goes to the orchestrator,
-  `MessagingService` gives it to `Workflows.receiveSlack`. A matched Slack trigger takes the mention,
-  and no agent conversation starts. A Slack output replies, posts or reacts through
+- **Workflows.** `MessagingService` checks channel mentions with `Workflows.receiveSlack`.
+  In a linked thread, only a trigger with a matching, nonempty text filter can take an explicit
+  mention. If no workflow starts or queues a run, the linked agent gets the mention.
+  A Slack output replies, posts or reacts through
   `MessagingThreads.slackSend`. See [Workflow Slack triggers](events.md#workflow-slack-triggers).
 - **Deliveries.** An external message is a mailbox message from `user` with a `messaging` origin
   (link, author, platform message). No new sender kind, so the frozen Team protocol codecs are
@@ -1209,7 +1246,10 @@ is one linked number (`workspace_id` is the number in digits).
   download stops after 10 minutes or when the connection closes. The copies of one connection stay
   under 2 GB (`trimFiles`, the oldest first, by the size on disk). A delete for everyone deletes the row
   and its copy, and an edit changes the text, only when the sender is the saved `author_id`: the sender
-  chooses the message id. A group admin's delete of another person's message is not followed. `MessagingService` deletes the rows and copies older than 90 days at start and
+  chooses the message id. A group admin's delete of another person's message is not followed. The saved
+  text has names for the people in WhatsApp's mention list (`historyText`): the account name for the
+  linked number, else the last name that the person used, or the name of the allowed contact. A person
+  with no known name keeps the number, and digits that somebody typed do not change. `MessagingService` deletes the rows and copies older than 90 days at start and
   each hour, also those of a number that is off; a disconnect deletes all of them for the connection.
   `messaging_history` gives each WhatsApp message a `direction` from the saved `author_id`: `outgoing`
   when it is the linked number (the owner's messages from any device and OpenBot's posts), else

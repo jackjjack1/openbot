@@ -96,7 +96,7 @@ export const ProviderSetup: StoryEntry = {
     <MockedOnboardingApi>
       <FakeProviderDownloads
         initialAgentStatus={freeInstalled}
-        failGrokOnce
+        failOnce="grok"
         render={(settings) => (
           <ServerOnboarding
             serverName="OpenBot"

@@ -94,7 +94,7 @@ const autoconfigUrls = (domain: string, address: string) => [
   `https://autoconfig.thunderbird.net/v1.1/${domain}`,
 ];
 
-const fromMx = Effect.fn("EmailDetect.fromMx")(function* (domain: string, address: string) {
+const lookupMx = Effect.fn("EmailDetect.lookupMx")(function* (domain: string) {
   const records = yield* dnsLookup(() => resolveMx(domain));
   const lowest = Math.min(...records.map((record) => record.priority));
   const hosts = records
@@ -103,11 +103,7 @@ const fromMx = Effect.fn("EmailDetect.fromMx")(function* (domain: string, addres
   const host = hosts[0];
   if (!host) return null;
   const preset = hosts.flatMap((entry) => MX_PRESETS.find(([suffix]) => hostMatches(entry, suffix))?.[1] ?? [])[0];
-  if (preset) return fromPreset(preset, address);
-  const base = baseDomain(host);
-  if (base === domain) return null;
-  const servers = yield* fetchAutoconfig(`https://autoconfig.thunderbird.net/v1.1/${base}`, address);
-  return servers ? fromServers(servers, address) : null;
+  return { host, preset };
 });
 
 const srvServer = Effect.fn("EmailDetect.srvServer")(function* (name: string, security: EmailSecurity) {
@@ -138,13 +134,18 @@ export const detectEmailSettings = Effect.fn("EmailDetect.detect")(function* (in
   const domain = domainOf(address);
   const preset = presetForDomain(domain);
   if (preset) return fromPreset(preset, address);
-  const configs = yield* Effect.all(
-    autoconfigUrls(domain, address).map((url) => fetchAutoconfig(url, address)),
+  const [mx, ...configs] = yield* Effect.all(
+    [lookupMx(domain), ...autoconfigUrls(domain, address).map((url) => fetchAutoconfig(url, address))],
     { concurrency: "unbounded" },
   );
+  if (mx?.preset === GMAIL) return fromPreset(GMAIL, address);
   const config = configs.find((servers) => servers !== null);
   if (config) return fromServers(config, address);
-  const mx = yield* fromMx(domain, address);
-  if (mx) return mx;
+  if (mx?.preset) return fromPreset(mx.preset, address);
+  const base = mx && baseDomain(mx.host);
+  if (base && base !== domain) {
+    const servers = yield* fetchAutoconfig(`https://autoconfig.thunderbird.net/v1.1/${base}`, address);
+    if (servers) return fromServers(servers, address);
+  }
   return (yield* fromSrv(domain, address)) ?? NOTHING_FOUND;
 });

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { Schema } from "effect";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { ReadCutsProbeRequest, ReadCutsProbeResult } from "./session-read-cuts-worker";
 
@@ -38,10 +39,20 @@ const RATE_LIMITERS = [
   "AUTH_TICKET_IP_RATE_LIMITER",
   "CONTACT_IP_RATE_LIMITER",
 ];
-const USERS = ["alice", "bob", "carol", "dave", "erin"] as const;
+const USERS = ["alice", "bob", "carol", "dave", "erin", "frank"] as const;
 const SESSIONS = USERS.flatMap((userId) =>
   ["warm", "1", "2"].map((suffix) => ({ id: `auth-${userId}-${suffix}`, userId })),
 );
+
+const decodeOwnUser = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      followUpPreferences: Schema.optional(Schema.NullOr(Schema.Struct({ revision: Schema.Number }))),
+    }),
+  ),
+);
+
+const PHONE_SESSION = "auth-frank-2";
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
 const timings: Record<string, number | null> = {};
@@ -71,6 +82,7 @@ function seedSql(): string {
       (session) =>
         `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(session.id)}, ${quote(session.userId)}, ${quote(tokenHash(sessionToken(session.id)))}, ${FAR_FUTURE}, 1, ${now}, NULL);`,
     ),
+    `INSERT INTO mobile_auth_sessions(session_id, user_id, device_id, device_name, platform, created_at) VALUES (${quote(PHONE_SESSION)}, 'frank', 'frank-phone', 'Phone', 'ios', 1);`,
     `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(HOST_ID)}, 'carol', ${quote(HOST_ID)}, ${quote(tokenHash("host-read-cuts-machine-token"))}, 'host-read-cuts-device-key', 1, 1, 1);`,
     `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (${quote(`${HOST_ID}:carol`)}, ${quote(HOST_ID)}, 'carol', 'owner', 'active', 1, 1);`,
   ].join("\n");
@@ -195,7 +207,12 @@ async function status(path: string, credential: string, init: { method?: string;
   return { status: response.status, text: text.slice(0, 500) };
 }
 
-const meStatus = async (credential: string) => (await status("/v1/me", credential)).status;
+const cachedStatus = async (credential: string) => (await status("/__cached", credential)).status;
+async function ownPreferences(path: string, credential: string): Promise<{ status: number; revision: number | null }> {
+  const reply = await worker.fetch(`${origin}${path}`, { headers: { Authorization: `Bearer ${credential}` } });
+  if (reply.status !== 200) return { status: reply.status, revision: null };
+  return { status: 200, revision: decodeOwnUser(await reply.text()).followUpPreferences?.revision ?? null };
+}
 const strictStatus = async (credential: string) => (await status("/__strict", credential, { method: "POST" })).status;
 
 async function issue(sessionId: string): Promise<string> {
@@ -212,7 +229,7 @@ async function measured<T>(userId: string, action: () => Promise<T>): Promise<{ 
 }
 
 try {
-  const warm = await Promise.all(USERS.map((userId) => meStatus(sessionToken(`auth-${userId}-warm`))));
+  const warm = await Promise.all(USERS.map((userId) => cachedStatus(sessionToken(`auth-${userId}-warm`))));
   check(
     "each user object is synced before the measured reads",
     warm.every((code) => code === 200),
@@ -222,13 +239,13 @@ try {
   const aliceIssue = await measured("alice", () => issue("auth-alice-1"));
   const aliceAccess = aliceIssue.result;
   check("a session-token auth miss reads the object 1 time", aliceIssue.reads === 1, aliceIssue);
-  const aliceAccessMe = await measured("alice", () => meStatus(aliceAccess));
+  const aliceAccessMe = await measured("alice", () => cachedStatus(aliceAccess));
   check(
     "change 1: the next request by access token makes 0 more object reads",
     aliceAccessMe.result === 200 && aliceAccessMe.reads === 0,
     aliceAccessMe,
   );
-  const aliceTokenMe = await measured("alice", () => meStatus(sessionToken("auth-alice-1")));
+  const aliceTokenMe = await measured("alice", () => cachedStatus(sessionToken("auth-alice-1")));
   check(
     "change 1: the next request by session token makes 0 more object reads",
     aliceTokenMe.result === 200 && aliceTokenMe.reads === 0,
@@ -238,7 +255,7 @@ try {
   const bobToken = sessionToken("auth-bob-1");
   const joined = await measured("bob", async () => {
     await probe({ op: "hold", userId: "bob", ms: HOLD_MS });
-    return await Promise.all(Array.from({ length: CONCURRENT_READS }, () => meStatus(bobToken)));
+    return await Promise.all(Array.from({ length: CONCURRENT_READS }, () => cachedStatus(bobToken)));
   });
   check(
     `change 2: ${CONCURRENT_READS} concurrent identical cached reads make 1 object read`,
@@ -259,7 +276,7 @@ try {
 
   const erinToken = sessionToken("auth-erin-1");
   await probe({ op: "hold", userId: "erin", ms: HOLD_MS });
-  const sharedRead = meStatus(erinToken);
+  const sharedRead = cachedStatus(erinToken);
   await new Promise((settle) => setTimeout(settle, HOLD_MS / 6));
   const revoke = probe({
     op: "object-revoke",
@@ -313,7 +330,7 @@ try {
   );
 
   const daveAccess = await issue("auth-dave-1");
-  const daveBefore = [await meStatus(daveAccess), await meStatus(sessionToken("auth-dave-1"))];
+  const daveBefore = [await cachedStatus(daveAccess), await cachedStatus(sessionToken("auth-dave-1"))];
   check(
     "revocation: before sign-out both keys answer from the cache",
     daveBefore.every((code) => code === 200),
@@ -321,8 +338,8 @@ try {
   );
   const logout = await status("/v1/auth/logout", sessionToken("auth-dave-1"), { method: "POST" });
   const daveAfter = {
-    access: await meStatus(daveAccess),
-    token: await meStatus(sessionToken("auth-dave-1")),
+    access: await cachedStatus(daveAccess),
+    token: await cachedStatus(sessionToken("auth-dave-1")),
     accessStart: (await status("/v2/remote/sessions/", daveAccess, { method: "POST", body: startBody })).status,
   };
   check(
@@ -332,7 +349,7 @@ try {
   );
 
   const daveOtherAccess = await issue("auth-dave-2");
-  const daveOtherBefore = [await meStatus(daveOtherAccess), await meStatus(sessionToken("auth-dave-2"))];
+  const daveOtherBefore = [await cachedStatus(daveOtherAccess), await cachedStatus(sessionToken("auth-dave-2"))];
   check(
     "revocation: before a revoke by another D1 writer both keys answer",
     daveOtherBefore.every((code) => code === 200),
@@ -340,14 +357,48 @@ try {
   );
   await probe({ op: "foreign-revoke", sessionId: "auth-dave-2" });
   timings.foreignTokenRefusedMs = await waitFor(
-    async () => (await meStatus(sessionToken("auth-dave-2"))) === 401,
+    async () => (await cachedStatus(sessionToken("auth-dave-2"))) === 401,
     REVOKE_LIMIT_MS,
   );
-  const foreignAccess = await meStatus(daveOtherAccess);
+  const foreignAccess = await cachedStatus(daveOtherAccess);
   check(
     "revocation: after a revoke by another D1 writer the session token is refused in 60 s and the access token at the same time",
     timings.foreignTokenRefusedMs !== null && foreignAccess === 401,
     { timings, foreignAccess },
+  );
+
+  const frank = {
+    desktopToken: sessionToken("auth-frank-1"),
+    desktopAccess: await issue("auth-frank-1"),
+    phone: sessionToken(PHONE_SESSION),
+  };
+  const own = async () => ({
+    desktopToken: await ownPreferences("/v1/me", frank.desktopToken),
+    desktopAccess: await ownPreferences("/v1/me", frank.desktopAccess),
+    phone: await ownPreferences("/v1/mobile-auth/session", frank.phone),
+  });
+  for (const credential of Object.values(frank)) await cachedStatus(credential);
+  const ownBefore = await own();
+  check(
+    "own account: before a change every client reads the account with no saved switches",
+    Object.values(ownBefore).every((answer) => answer.status === 200 && answer.revision === null),
+    ownBefore,
+  );
+  for (const revision of [1, 2]) {
+    await probe({ op: "other-isolate-save", userId: "frank", revision });
+    const after = await own();
+    check(
+      `own account: change ${revision} that another Worker instance saved is in the next read of the desktop and the phone`,
+      Object.values(after).every((answer) => answer.revision === revision),
+      after,
+    );
+  }
+  const ownCost = await measured("frank", () => ownPreferences("/v1/me", frank.desktopAccess));
+  const cachedCost = await measured("frank", () => cachedStatus(frank.desktopAccess));
+  check(
+    "own account: a read makes at most 2 object reads, and the next cached check makes 0",
+    ownCost.result.revision === 2 && ownCost.reads >= 1 && ownCost.reads <= 2 && cachedCost.reads === 0,
+    { ownCost, cachedCost },
   );
 } catch (error) {
   check("run completed", false, error instanceof Error ? (error.stack ?? error.message) : String(error));

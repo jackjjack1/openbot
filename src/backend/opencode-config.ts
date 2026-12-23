@@ -127,9 +127,10 @@ interface OpenCodeConfig {
   readonly provider?: Readonly<Record<string, OpenCodeProviderEntry | OpenCodeKeyEntry>>;
   readonly providers?: Readonly<Record<string, OpenCodeNativeProviderEntry>>;
   readonly experimental?: Schema.JsonObject;
+  readonly plugins?: readonly string[];
 }
 
-export type OpenCodeConfigBase = Omit<OpenCodeConfig, "agent" | "provider" | "providers">;
+export type OpenCodeConfigBase = Omit<OpenCodeConfig, "agent" | "provider" | "providers" | "plugins">;
 
 const OPENCODE_TITLE_OFF = { title: { disable: true } } as const;
 
@@ -308,17 +309,21 @@ function mergeOpenCodeConfig(
   base: OpenCodeConfigBase,
   providers: readonly CustomProviderConfig[],
   apiKey: string | null,
+  goKeyPlugin: string | null,
 ): OpenCodeConfig {
+  const customEntries = customProviderEntries(providers);
   const entries = {
     ...(apiKey ? { [OPENCODE_GO_PROVIDER]: { options: { apiKey } } } : {}),
-    ...customProviderEntries(providers),
+    ...customEntries,
   };
+  const sendsGoKey = apiKey !== null && customEntries?.[OPENCODE_GO_PROVIDER] === undefined;
   const native = nativeProviderEntries(providers);
   return {
     ...base,
     agent: OPENCODE_TITLE_OFF,
     ...(Object.keys(entries).length > 0 ? { provider: entries } : {}),
     ...(native ? { providers: native } : {}),
+    ...(sendsGoKey && goKeyPlugin ? { plugins: [goKeyPlugin] } : {}),
   };
 }
 
@@ -330,8 +335,9 @@ export function openCodeConfigEnv(
   base: OpenCodeConfigBase,
   source: CustomProviderSource,
   apiKey: string | null,
+  goKeyPlugin: string | null = null,
 ): Record<string, string> {
-  return { [OPENCODE_CONFIG_ENV]: JSON.stringify(mergeOpenCodeConfig(base, source(), apiKey)) };
+  return { [OPENCODE_CONFIG_ENV]: JSON.stringify(mergeOpenCodeConfig(base, source(), apiKey, goKeyPlugin)) };
 }
 
 const OPENCODE_PROVIDER_NAMES: Readonly<Record<string, string>> = {

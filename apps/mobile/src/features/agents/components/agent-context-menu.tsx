@@ -220,9 +220,11 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
         <Link.MenuAction icon="plus.square.on.square" onPress={handleDuplicate}>
           {t("mobile.agent.menu.duplicate")}
         </Link.MenuAction>
-        <Link.MenuAction destructive icon="trash" onPress={handleDelete}>
-          {t("common.delete")}
-        </Link.MenuAction>
+        {agent.setupGuide ? null : (
+          <Link.MenuAction destructive icon="trash" onPress={handleDelete}>
+            {t("common.delete")}
+          </Link.MenuAction>
+        )}
       </Link.Menu>
     </Link.Menu>
   );
@@ -351,6 +353,12 @@ function OpenAgentMenu({
     title: t("mobile.agent.publish.title"),
     image: "square.and.arrow.up",
   };
+  const deleteAction: MenuAction = {
+    id: "delete",
+    title: t("common.delete"),
+    image: "trash",
+    attributes: { destructive: true },
+  };
   const actions: MenuAction[] = [
     {
       id: "read",
@@ -390,7 +398,7 @@ function OpenAgentMenu({
         ...(canPublish ? [publishAction] : []),
         { id: "copy", title: t("mobile.agent.menu.copyId"), image: "doc.on.doc" },
         { id: "duplicate", title: t("mobile.agent.menu.duplicate"), image: "plus.square.on.square" },
-        { id: "delete", title: t("common.delete"), image: "trash", attributes: { destructive: true } },
+        ...(agent.setupGuide ? [] : [deleteAction]),
       ],
     },
   ];

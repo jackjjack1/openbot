@@ -131,6 +131,9 @@ const SALES_ANALYTICS_EVENT_PROPERTIES = {
     "mrr",
     "arr",
     "overdue_mrr",
+    "renewing_mrr",
+    "cancel_scheduled_mrr",
+    "trial_mrr",
     "paying_accounts",
     "paid_servers",
     "cancellations_scheduled",
@@ -139,6 +142,10 @@ const SALES_ANALYTICS_EVENT_PROPERTIES = {
     "checkout_pending_accounts",
     "skipped_subscriptions",
     "license_mrr",
+    "license_renewing_mrr",
+    "license_cancel_scheduled_mrr",
+    "license_overdue_mrr",
+    "license_trial_mrr",
     "license_accounts",
     "licensed_users",
     "total_mrr",
@@ -164,6 +171,7 @@ const SALES_ANALYTICS_EVENT_PROPERTIES = {
     "cancel_at_period_end",
     "payment_kind",
     "end_reason",
+    "before_first_payment",
     "direction",
     "reactivated",
     "failure_reason",
@@ -507,6 +515,9 @@ function eventPropertyValuesAreValid(name: SalesAnalyticsEventName, properties: 
           "mrr",
           "arr",
           "overdue_mrr",
+          "renewing_mrr",
+          "cancel_scheduled_mrr",
+          "trial_mrr",
           "paying_accounts",
           "paid_servers",
           "cancellations_scheduled",
@@ -515,6 +526,10 @@ function eventPropertyValuesAreValid(name: SalesAnalyticsEventName, properties: 
           "checkout_pending_accounts",
           "skipped_subscriptions",
           "license_mrr",
+          "license_renewing_mrr",
+          "license_cancel_scheduled_mrr",
+          "license_overdue_mrr",
+          "license_trial_mrr",
           "license_accounts",
           "licensed_users",
           "total_mrr",
@@ -545,7 +560,8 @@ function eventPropertyValuesAreValid(name: SalesAnalyticsEventName, properties: 
     if (["fx_date", "snapshot_date"].includes(key) && !DATE_PATTERN.test(value)) return false;
     if (key === "status" && !isOneOf(BILLING_SUBSCRIPTION_STATUSES, value)) return false;
     if (key === "source" && !isOneOf(BILLING_HISTORY_SOURCES, value)) return false;
-    if (["cancel_at_period_end", "reactivated"].includes(key) && !isOneOf(BOOLEAN_TEXT, value)) return false;
+    if (["cancel_at_period_end", "reactivated", "before_first_payment"].includes(key) && !isOneOf(BOOLEAN_TEXT, value))
+      return false;
     if (key === "end_reason" && !isOneOf(PLAN_END_REASONS, value)) return false;
     if (key === "period_end" && !PERIOD_END_PATTERN.test(value)) return false;
     if (key === "subscription_id" && !STRIPE_SUBSCRIPTION_ID_PATTERN.test(value)) return false;

@@ -37,11 +37,11 @@ export function remoteVaultCalls(
   calls: Omit<VaultCalls, "onChanged">,
   changes: (read: () => void) => () => void,
 ): VaultCalls {
-  let generation = 0;
+  let changed = 0;
   const change =
     <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
     (...args: A) => {
-      generation++;
+      changed++;
       return call(...args);
     };
   return {
@@ -50,16 +50,19 @@ export function remoteVaultCalls(
     remove: change(calls.remove),
     reset: change(calls.reset),
     ...(calls.importCsv ? { importCsv: change(calls.importCsv) } : {}),
-    onChanged: (listener) =>
-      changes(() => {
-        const current = ++generation;
+    onChanged: (listener) => {
+      let latestRead = 0;
+      return changes(() => {
+        const read = ++latestRead;
+        const changedBefore = changed;
         calls.list().then(
           (state) => {
-            if (current === generation) listener(state);
+            if (read === latestRead && changedBefore === changed) listener(state);
           },
           () => {},
         );
-      }),
+      });
+    },
   };
 }
 

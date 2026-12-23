@@ -12,7 +12,7 @@ const PROCESS_GROUPS = [
 ] as const;
 export type ProcessGroup = (typeof PROCESS_GROUPS)[number];
 
-const RESOURCE_PROVIDERS = [...AGENT_PROVIDERS, "other"] as const;
+const RESOURCE_PROVIDERS = [...AGENT_PROVIDERS, "local_server", "other"] as const;
 export type ResourceProvider = (typeof RESOURCE_PROVIDERS)[number];
 
 const GONE_REASONS = ["crashed", "oom", "killed", "abnormal_exit", "launch_failed", "other"] as const;
@@ -47,7 +47,10 @@ type GroupPropertyName =
   | `${ProcessGroup}_rss_mb_p95`
   | `${ProcessGroup}_private_mb_p95`
   | `${ProcessGroup}_cpu_pct_p95`;
-type ProviderPropertyName = `provider_${ResourceProvider}_rss_mb_p95` | `provider_${ResourceProvider}_cpu_pct_p95`;
+type ProviderPropertyName =
+  | `provider_${ResourceProvider}_rss_mb_p95`
+  | `provider_${ResourceProvider}_cpu_pct_p95`
+  | `provider_${ResourceProvider}_sample_pct`;
 type GonePropertyName = `gone_${GoneReason}_count`;
 type ChildGonePropertyName = `child_gone_${ChildType}_count`;
 
@@ -71,6 +74,7 @@ export const RESOURCE_PROPERTY_NAMES = [
   ...RESOURCE_PROVIDERS.flatMap((provider): ProviderPropertyName[] => [
     `provider_${provider}_rss_mb_p95`,
     `provider_${provider}_cpu_pct_p95`,
+    `provider_${provider}_sample_pct`,
   ]),
   "main_loop_delay_ms_p95",
   "main_loop_delay_ms_max",
@@ -223,7 +227,7 @@ export function providerTrees(input: {
   processes: readonly OsProcess[];
   rootPid: number;
   excludedPids: ReadonlySet<number>;
-  registry: ReadonlyMap<number, AgentProviderId>;
+  registry: ReadonlyMap<number, ResourceProvider>;
   previousCpuSeconds: ReadonlyMap<number, number> | null;
   elapsedSeconds: number;
 }): { usage: ProviderTreeUsage[]; cpuSeconds: Map<number, number> } {
@@ -235,7 +239,7 @@ export function providerTrees(input: {
   }
   const totals = new Map<ResourceProvider, { rssKb: number; cpuSeconds: number; count: number }>();
   const cpuSeconds = new Map<number, number>();
-  const stack: { process: OsProcess; inherited: AgentProviderId | undefined }[] = (
+  const stack: { process: OsProcess; inherited: ResourceProvider | undefined }[] = (
     children.get(input.rootPid) ?? []
   ).map((process) => ({ process, inherited: undefined }));
   const visited = new Set<number>();
@@ -351,6 +355,12 @@ function percentile(day: ResourceDay, metric: string, fraction: number): number 
   return entries.at(-1)?.[0];
 }
 
+function samplePercent(day: ResourceDay, metric: string): number | undefined {
+  const counted = Object.values(day.histograms[metric] ?? {}).reduce((sum, count) => sum + count, 0);
+  if (counted === 0 || day.samples === 0) return undefined;
+  return Math.min(100, Math.max(1, Math.round((counted / day.samples) * 100)));
+}
+
 export const METRIC = {
   rss: (target: string) => `rss_mb.${target}`,
   cpu: (target: string) => `cpu_pct.${target}`,
@@ -440,6 +450,7 @@ export function resourceEventProperties(day: ResourceDay, device: DeviceClass): 
   for (const provider of RESOURCE_PROVIDERS) {
     properties[`provider_${provider}_rss_mb_p95`] = roundMb(percentile(day, METRIC.providerRss(provider), 0.95));
     properties[`provider_${provider}_cpu_pct_p95`] = roundWhole(percentile(day, METRIC.providerCpu(provider), 0.95));
+    properties[`provider_${provider}_sample_pct`] = samplePercent(day, METRIC.providerRss(provider));
   }
   for (const type of CHILD_TYPES) {
     const count = day.counters[COUNTER.childType(type)];

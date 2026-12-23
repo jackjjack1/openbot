@@ -10,7 +10,7 @@ import { useConversationViewScope } from "./conversation-scope";
 
 export interface McpSignInChatCardProps {
   config: McpServerConfig;
-  signedIn: boolean;
+  signedIn: boolean | undefined;
   onSignIn?: ((trigger: HTMLElement | null) => void) | undefined;
   onContinue: (body: string) => boolean | Promise<boolean>;
 }
@@ -46,6 +46,7 @@ export function McpSignInChatCard(props: McpSignInChatCardProps) {
     if (sent()) return "sent";
     if (!props.onSignIn) return "unavailable";
     if (checking()) return "checking";
+    if (props.signedIn === undefined) return "loading";
     return props.signedIn ? "signed-in" : "sign-in";
   };
   const savedRow = async (serverId: string) => {
@@ -121,7 +122,7 @@ export function useThreadMcpSignInCard(onContinue: (body: string) => Promise<boo
         {(row) => (
           <McpSignInChatCard
             config={row()}
-            signedIn={props.mcpSignedIn?.(row().id) ?? false}
+            signedIn={props.mcpSignedIn ? props.mcpSignedIn(row().id) : false}
             onSignIn={props.onOpenMcpSignIn ? (trigger) => props.onOpenMcpSignIn?.(row().id, trigger) : undefined}
             onContinue={onContinue}
           />

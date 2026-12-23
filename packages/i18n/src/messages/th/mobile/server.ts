@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.relayHint": "คำขอและคำตอบจะผ่าน OpenBot โดย OpenBot ไม่จัดเก็บข้อมูลเหล่านี้",
   "mobile.server.drawer.local": "ในเครื่อง",
   "mobile.server.remoteDesktop.title": "ควบคุมคอมพิวเตอร์",
   "mobile.server.remoteDesktop.unlockPrompt": "ปลดล็อกเพื่อควบคุมคอมพิวเตอร์",
@@ -364,7 +365,7 @@ export const messages = {
   "mobile.server.settings.leave": "ออกจากเซิร์ฟเวอร์",
   "mobile.server.settings.removeTitle": "นำ {name} ออกไหม",
   "mobile.server.settings.removeBody":
-    "การดำเนินการนี้จะนำเซิร์ฟเวอร์ออกจากบริการบัญชีสำหรับสมาชิกทุกคน ไฟล์และแชทบนคอมพิวเตอร์ของเซิร์ฟเวอร์ยังคงอยู่ หากต้องการใช้อีกครั้ง ให้ลงทะเบียนจากคอมพิวเตอร์นั้น",
+    "การดำเนินการนี้จะนำเซิร์ฟเวอร์ออกจากบัญชีของคุณบนอุปกรณ์ทุกเครื่องและสำหรับสมาชิกทุกคน ไฟล์และแชทบนคอมพิวเตอร์ของเซิร์ฟเวอร์ยังคงอยู่ หากต้องการใช้อีกครั้ง ให้เปิด “เผยแพร่เซิร์ฟเวอร์นี้” ใน การตั้งค่าเซิร์ฟเวอร์ > สมาชิก ในแอป OpenBot บนคอมพิวเตอร์เครื่องนั้น หากคอมพิวเตอร์เครื่องนั้นไม่มีหน้าต่าง OpenBot ให้เรียกใช้ openbot mobile-connect บนเครื่องนั้น สมาชิกคนอื่นต้องได้รับคำเชิญใหม่",
   "mobile.server.settings.remove": "นำเซิร์ฟเวอร์ออก",
   "mobile.server.settings.hide": "ซ่อนเซิร์ฟเวอร์",
   "mobile.server.settings.show": "แสดงเซิร์ฟเวอร์",
@@ -818,7 +819,14 @@ export const messages = {
   "mobile.server.vault.billingContact": "ที่อยู่สำหรับเรียกเก็บเงิน",
   "mobile.server.vault.billingNone": "ไม่มี",
   "mobile.server.vault.fillSites": "ไซต์ที่อนุมัติแล้ว",
-  "mobile.server.vault.fillSitesFooter": "เอเจนต์จะกรอกบัตรนี้บนไซต์เหล่านี้โดยไม่ต้องอนุมัติ นำไซต์ออกเพื่อให้ถามเจ้าของอีกครั้ง",
+  "mobile.server.vault.payWithoutAsking": "จ่ายโดยไม่ต้องถาม",
+  "mobile.server.vault.cardLimitPayment": "ขีดจำกัดต่อการจ่ายเงิน (USD)",
+  "mobile.server.vault.cardLimitDay": "ขีดจำกัดต่อวัน (USD)",
+  "mobile.server.vault.cardLimitInvalid": "ป้อนจำนวนที่มากกว่า 0 เช่น 50 หรือ 12.50",
+  "mobile.server.vault.cardLimitOverDay": "มากกว่าขีดจำกัดรายวัน",
+  "mobile.server.vault.cardSpent": "{spent} จาก {limit} วันนี้",
+  "mobile.server.vault.cardAsks": "เอเจนต์จะถามก่อนการจ่ายเงินแต่ละครั้ง",
+  "mobile.server.vault.fillSitesFooter": "เอเจนต์จะถามเจ้าของก่อนใช้บัตรนี้บนไซต์อื่น",
   "mobile.server.vault.remove": "นำออก",
   "mobile.server.vault.removeSite": "นำ {site} ออก",
   "mobile.server.vault.fullName": "ชื่อเต็ม",
@@ -1161,6 +1169,8 @@ export const messages = {
   "mobile.server.connectors.whatsapp.helpLoggedOut": "WhatsApp นำเซิร์ฟเวอร์นี้ออกจากอุปกรณ์ที่ลิงก์แล้ว ลิงก์หมายเลขอีกครั้ง",
   "mobile.server.connectors.whatsapp.helpError":
     "OpenBot เข้าถึง WhatsApp บนหมายเลขนี้ไม่ได้ เชื่อมต่อใหม่ หรือยกเลิกการเชื่อมต่อหมายเลข",
+  "mobile.server.connectors.whatsapp.helpReconnecting":
+    "OpenBot ขาดการเชื่อมต่อกับ WhatsApp และกำลังเชื่อมต่ออีกครั้งเอง โพสต์ของเอเจนต์จะรอสักครู่",
   "mobile.server.connectors.whatsapp.helpKeysUnreadable": "OpenBot ไม่สามารถอ่านคีย์ที่บันทึกไว้ของหมายเลขนี้ได้ ลิงก์หมายเลขอีกครั้ง",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp ขอให้ OpenBot รอ OpenBot จะลองอีกครั้งเวลา {time}",
   "mobile.server.connectors.whatsapp.linkAgain": "ลิงก์อีกครั้ง",
@@ -1467,6 +1477,8 @@ export const messages = {
   "mobile.server.providers.disconnectTitle": "ยกเลิกการเชื่อมต่อ {name} ไหม",
   "mobile.server.providers.disconnectBody":
     "OpenBot จะออกจากระบบ {provider} บนเซิร์ฟเวอร์ เอเจนต์ของผู้ให้บริการนี้จะรอจนกว่าคุณจะเชื่อมต่อ {provider} อีกครั้ง",
+  "mobile.server.providers.disconnectUsesKeyBody":
+    "OpenBot จะออกจากระบบ {provider} บนเซิร์ฟเวอร์ จากนั้นเอเจนต์จะใช้คีย์ API ที่บันทึกไว้ และ Anthropic จะเรียกเก็บจากเครดิต API ของคีย์",
   "mobile.server.providers.resetUsage": "รีเซ็ตการใช้งาน",
   "mobile.server.providers.resettingUsage": "กำลังรีเซ็ต…",
   "mobile.server.providers.resetUsageTitle": "รีเซ็ตการใช้งานของ {name} ไหม",
@@ -1490,10 +1502,13 @@ export const messages = {
   "mobile.server.providers.keyOptional": "ไม่บังคับ คีย์จะเพิ่มโมเดลแบบเสียเงิน",
   "mobile.server.providers.geminiKeyInUse": "Gemini ใช้คีย์นี้ ไม่ใช่แพ็กเกจ Google AI ของคุณ ระบบจะไม่แสดงการใช้งานของแพ็กเกจ",
   "mobile.server.providers.claudeKeyInUse":
-    "Anthropic เรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ เมื่อ Claude ไม่ได้ลงชื่อเข้าใช้ เอเจนต์ทั้งหมดจะใช้คีย์นี้",
+    "Anthropic เรียกเก็บจากเครดิต API ของคีย์ ไม่ใช่แพ็กเกจ Claude ของคุณ เลือกบัญชีคีย์ API ในเมนูโมเดลของเอเจนต์ หากไม่เคยลงชื่อเข้าใช้ Claude หรือยกเลิกการเชื่อมต่อ เอเจนต์ทั้งหมดจะใช้คีย์นี้ หากการลงชื่อเข้าใช้ Claude หมดอายุ เอเจนต์ในบัญชีนั้นจะหยุดจนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT ใช้คีย์นี้ ไม่ใช่แพ็กเกจ ChatGPT ของคุณ OpenAI เรียกเก็บแต่ละคำขอจากคีย์ ระบบจะไม่แสดงการใช้งานของแพ็กเกจ",
   "mobile.server.providers.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI โดย OpenAI จะเรียกเก็บแต่ละคำขอจากคีย์",
+  "mobile.server.providers.claudeKeyAlternative":
+    "หรือใช้คีย์ API ของ Anthropic ซึ่งใช้ได้โดยไม่ต้องมีแพ็กเกจ Claude และ Anthropic เรียกเก็บเงินแต่ละคำขอกับคีย์",
+  "mobile.server.providers.claudePlanHint": "การลงชื่อเข้าใช้ Claude ต้องมีแพ็กเกจ Claude ที่รวม Claude Code",
   "mobile.server.providers.museKeyInUse": "Muse ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้นำคีย์ออก",
   "mobile.server.providers.sectionUse": "การใช้งาน",
   "mobile.server.providers.useProvider": "ใช้ {name}",
@@ -1637,7 +1652,7 @@ export const messages = {
   "mobile.server.customProviders.addModel": "เพิ่มโมเดล",
   "mobile.server.customProviders.modelIdRequired": "ป้อน ID โมเดล",
   "mobile.server.customProviders.modelIdDuplicate": "ผู้ให้บริการนี้มี {id} ในรายการอยู่แล้ว",
-  "mobile.server.customProviders.modelIdInvalid": "ใช้ ID โมเดลนี้ไม่ได้ นำช่องว่าง เครื่องหมายคำพูด และเครื่องหมายวรรคตอนอื่นออก",
+  "mobile.server.customProviders.modelIdInvalid": "ใช้ ID โมเดลนี้ไม่ได้ นำเครื่องหมายคำพูดและเครื่องหมายวรรคตอนอื่นออก",
   "mobile.server.customProviders.headers": "เฮดเดอร์",
   "mobile.server.customProviders.headersHint": "ไม่บังคับ เซิร์ฟเวอร์จะส่งไปพร้อมแต่ละคำขอถึงเอนด์พอยต์",
   "mobile.server.customProviders.headersKeptHint": "ว่างค่าของเฮดเดอร์ที่บันทึกไว้เพื่อคงค่าเดิม นำเฮดเดอร์ออกเพื่อลบออกจากเซิร์ฟเวอร์",
@@ -1659,6 +1674,10 @@ export const messages = {
   "mobile.server.customProviders.removeBody": "เอเจนต์บนเซิร์ฟเวอร์นี้จะใช้โมเดลของผู้ให้บริการนี้ไม่ได้อีก",
   "mobile.server.customProviders.removeFailed": "OpenBot ไม่สามารถนำเอนด์พอยต์นี้ออกได้",
   "mobile.server.customProviders.removeFailedTitle": "นำ Endpoint ออกไม่ได้",
+  "mobile.server.customProviders.unreadableUnnamed": "เอนด์พอยต์ที่ไม่มีชื่อ",
+  "mobile.server.customProviders.unreadable":
+    "OpenBot อ่านเอนด์พอยต์ที่บันทึกไว้นี้ไม่ได้ เอเจนต์จึงใช้โมเดลของเอนด์พอยต์นี้ไม่ได้ นำออก แล้วเพิ่มอีกครั้ง",
+  "mobile.server.customProviders.unreadableRemoveBody": "ที่อยู่ โมเดล และคีย์ API ที่บันทึกไว้จะถูกลบ คุณเลิกทำสิ่งนี้ไม่ได้",
   "mobile.server.mcp.unsupported": "อัปเดต OpenBot บนเซิร์ฟเวอร์นี้เพื่อจัดการเซิร์ฟเวอร์ MCP จากที่นี่",
   "mobile.server.mcp.accessUnsupported": "อัปเดต OpenBot บนเซิร์ฟเวอร์นี้เพื่อเลือกผู้ที่ได้รับเซิร์ฟเวอร์ MCP",
   "mobile.server.mcp.loading": "กำลังโหลดเซิร์ฟเวอร์ MCP…",
@@ -1666,6 +1685,7 @@ export const messages = {
   "mobile.server.mcp.gone": "เซิร์ฟเวอร์ MCP นี้ไม่อยู่บนเซิร์ฟเวอร์นี้แล้ว",
   "mobile.server.mcp.addTitle": "เพิ่มเซิร์ฟเวอร์ MCP",
   "mobile.server.mcp.addConfirm": "เพิ่ม",
+  "mobile.server.mcp.fromLink": "ค่าเหล่านี้มาจากลิงก์ภายนอก ตรวจสอบชื่อและที่อยู่ก่อนเพิ่มเซิร์ฟเวอร์",
   "mobile.server.mcp.name": "ชื่อ",
   "mobile.server.mcp.namePlaceholder": "ชื่อเซิร์ฟเวอร์ MCP",
   "mobile.server.mcp.nameReserved": "OpenBot ใช้ชื่อ {name} อยู่แล้ว",
@@ -1719,6 +1739,32 @@ export const messages = {
   "mobile.server.mcp.signInHere": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ แตะลงชื่อเข้าใช้ แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signInNotOffered":
     "เซิร์ฟเวอร์นี้ไม่ให้ OpenBot ลงชื่อเข้าใช้ เซิร์ฟเวอร์ที่รับคีย์ในที่อยู่หรือในเฮดเดอร์ไม่ต้องลงชื่อเข้าใช้ แตะทดสอบการเชื่อมต่อเพื่อดูว่าพบเครื่องมือหรือไม่ หากไม่พบเครื่องมือ ให้เชื่อมต่อด้วยวิธีอื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
+  "mobile.server.mcp.signInApp.needed":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ สาเหตุไม่ได้อยู่ที่บัญชีของคุณ เปิด “แอปลงชื่อเข้าใช้” ในหน้านี้ เพิ่มแอปของคุณเอง แล้วแตะ “ลงชื่อเข้าใช้”",
+  "mobile.server.mcp.signInApp.neededSaveFirst":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ สาเหตุไม่ได้อยู่ที่บัญชีของคุณ บันทึกเซิร์ฟเวอร์นี้ก่อน จากนั้นเปิดอีกครั้ง แตะ “ทดสอบการเชื่อมต่อ” แล้วเพิ่มแอปลงชื่อเข้าใช้",
+  "mobile.server.mcp.signInApp.neededOnComputer":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ สาเหตุไม่ได้อยู่ที่บัญชีของคุณ ใน OpenBot บนคอมพิวเตอร์ ให้เปิดเซิร์ฟเวอร์นี้ใน มาร์เก็ตเพลส, แอป คลิก “ทดสอบการเชื่อมต่อ” แล้วเพิ่มแอปลงชื่อเข้าใช้ จากนั้นลงชื่อเข้าใช้ที่นี่",
+  "mobile.server.mcp.signInApp.title": "แอปลงชื่อเข้าใช้",
+  "mobile.server.mcp.signInApp.description":
+    "ใช้แอป OAuth ที่คุณลงทะเบียนไว้กับผู้ให้บริการของเซิร์ฟเวอร์ OpenBot จะใช้แอปนี้เมื่อเซิร์ฟเวอร์ลงทะเบียน OpenBot เองไม่ได้ เว้นว่างไว้เพื่อให้ OpenBot ลงทะเบียนเอง",
+  "mobile.server.mcp.signInApp.loadFailed": "อ่านแอปลงชื่อเข้าใช้ไม่สำเร็จ",
+  "mobile.server.mcp.signInApp.callbackUrl": "URL สำหรับเรียกกลับ",
+  "mobile.server.mcp.signInApp.callbackUrlHint": "เพิ่ม URL นี้ตามที่แสดงทุกตัวอักษรลงใน URL เปลี่ยนเส้นทางที่อนุญาตของแอป",
+  "mobile.server.mcp.signInApp.callbackUrlUnavailable": "ไม่มี URL สำหรับเรียกกลับ",
+  "mobile.server.mcp.signInApp.copyCallbackUrl": "คัดลอก URL สำหรับเรียกกลับ",
+  "mobile.server.mcp.signInApp.clientId": "รหัสไคลเอนต์",
+  "mobile.server.mcp.signInApp.clientSecret": "ข้อมูลลับของไคลเอนต์",
+  "mobile.server.mcp.signInApp.clientSecretHint": "ไม่บังคับ ใช้เฉพาะแอปที่มีข้อมูลลับ",
+  "mobile.server.mcp.signInApp.clientSecretSaved": "บันทึกข้อมูลลับแล้ว ป้อนข้อมูลลับใหม่เพื่อแทนที่",
+  "mobile.server.mcp.signInApp.clientSecretRemoved": "ข้อมูลลับจะถูกลบเมื่อคุณบันทึกแอป",
+  "mobile.server.mcp.signInApp.removeClientSecret": "ลบข้อมูลลับ",
+  "mobile.server.mcp.signInApp.scopes": "ขอบเขตสิทธิ์",
+  "mobile.server.mcp.signInApp.scopesHint": "ไม่บังคับ คั่นแต่ละขอบเขตด้วยการเว้นวรรค",
+  "mobile.server.mcp.signInApp.save": "บันทึกแอป",
+  "mobile.server.mcp.signInApp.remove": "ลบแอป",
+  "mobile.server.mcp.signInApp.removeTitle": "ลบแอปลงชื่อเข้าใช้ไหม",
+  "mobile.server.mcp.signInApp.removeBody": "การดำเนินการนี้จะทำให้ OpenBot ออกจากระบบของเซิร์ฟเวอร์ MCP นี้ด้วย",
   "mobile.server.mcp.signedInDescription": "{server} ลงชื่อเข้าใช้เซิร์ฟเวอร์ MCP นี้แล้ว",
   "mobile.server.mcp.signOut": "ออกจากระบบ",
   "mobile.server.mcp.saveFailed": "ไม่สามารถบันทึกการเปลี่ยนแปลงได้ ลองอีกครั้ง",
@@ -2011,6 +2057,8 @@ export const messages = {
   "mobile.server.import.importAgents": "นำเข้า {agents}",
   "mobile.server.import.importBoth": "นำเข้า {agents} และ {channels}",
   "mobile.server.import.importing": "กำลังนำเข้า…",
+  "mobile.server.import.waitForResult":
+    "เอเจนต์อาจปรากฏก่อนที่ OpenBot จะนำเข้าไฟล์ สกิล ความจำ และช่องเสร็จ โปรดรอผลและอย่าเริ่มนำเข้าอีกครั้ง",
   "mobile.server.import.applyFailed": "การนำเข้าไม่สำเร็จ",
   "mobile.server.import.duplicatesTitle": "นำเข้าเอเจนต์ที่ซ้ำกันไหม",
   "mobile.server.import.duplicatesBody":
@@ -2043,7 +2091,7 @@ export const messages = {
   "mobile.server.transfer.loading": "กำลังอ่านเอเจนต์…",
   "mobile.server.transfer.loadFailed": "ไม่สามารถอ่านเอเจนต์ของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.transfer.contains": "สิ่งที่อยู่ในไฟล์",
-  "mobile.server.transfer.filesSize": "ไฟล์ {size}",
+  "mobile.server.transfer.filesSize": "ไฟล์เวิร์กสเปซ {size}",
   "mobile.server.transfer.noFiles": "ไม่มีไฟล์",
   "mobile.server.transfer.settings": "การตั้งค่าเซิร์ฟเวอร์",
   "mobile.server.transfer.noSettings": "ไม่มีการตั้งค่าเซิร์ฟเวอร์",
@@ -2162,6 +2210,11 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "อัปเดตอัตโนมัติ",
   "mobile.server.dashboard.autoUpdateFailed": "การอัปเดตอัตโนมัติครั้งล่าสุดล้มเหลว",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
+  "mobile.server.dashboard.updatedNow": "เพิ่งอัปเดต",
+  "mobile.server.dashboard.updatedMinutes": { other: "อัปเดตเมื่อ {count} นาทีที่แล้ว" },
+  "mobile.server.dashboard.updatedHours": { other: "อัปเดตเมื่อ {count} ชั่วโมงที่แล้ว" },
+  "mobile.server.dashboard.updatedDays": { other: "อัปเดตเมื่อ {count} วันที่แล้ว" },
+  "mobile.server.dashboard.updatedOn": "อัปเดตเมื่อ {date}",
   "mobile.server.dashboard.askUpdatePrompt": "อัปเดตการ์ดแดชบอร์ด “{title}” (ID {id}) ด้วยข้อมูลปัจจุบัน",
   "mobile.server.dashboard.changeFailed": "ไม่ได้บันทึกการเปลี่ยนแปลงแดชบอร์ด",
   "mobile.server.dashboard.tryAgain": "ลองอีกครั้ง",

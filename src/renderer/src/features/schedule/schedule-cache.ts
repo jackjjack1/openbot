@@ -12,7 +12,6 @@ import {
   calendarMonthStart,
   calendarWeekStart,
 } from "@openbot/team-client/routine-calendar-dates";
-import type { ScheduleSource } from "./schedule-port";
 
 const DAY = 86_400_000;
 export const SMALLEST_LOADED_SPAN = 28 * DAY;
@@ -25,12 +24,9 @@ export interface LoadedSchedule {
 }
 
 const loadedSchedules = new Map<string, LoadedSchedule[]>();
-const prefetching = new Set<string>();
 let cacheAccount: string | null = null;
-let forgets = 0;
 
 export function keepLoadedSchedules(accountId: string | null, keepServerIds: readonly string[] = []): void {
-  forgets += 1;
   if (accountId === null || accountId !== cacheAccount) {
     loadedSchedules.clear();
     cacheAccount = accountId;
@@ -41,7 +37,6 @@ export function keepLoadedSchedules(accountId: string | null, keepServerIds: rea
 }
 
 export function forgetLoadedSchedules(serverId: string): void {
-  forgets += 1;
   loadedSchedules.delete(serverId);
 }
 
@@ -91,18 +86,4 @@ export function rememberSchedule(serverId: string, loaded: LoadedSchedule): void
     (kept) => kept.range.from !== loaded.range.from || kept.range.to !== loaded.range.to,
   );
   loadedSchedules.set(serverId, [loaded, ...others].slice(0, KEPT_RANGES));
-}
-
-export function prefetchSchedule(source: Pick<ScheduleSource, "calendar" | "workflows">, serverId: string): void {
-  if (prefetching.has(serverId) || loadedSchedule(serverId, firstVisibleRange())) return;
-  prefetching.add(serverId);
-  const forgetsAtStart = forgets;
-  const range = firstScheduleRange();
-  void Promise.all([source.calendar({ ...range }, serverId), source.workflows({ ...range }, serverId)])
-    .then(([calendar, workflows]) => {
-      if (forgets === forgetsAtStart && !loadedSchedule(serverId, firstVisibleRange()))
-        rememberSchedule(serverId, { range, calendar, workflows });
-    })
-    .catch(() => undefined)
-    .finally(() => prefetching.delete(serverId));
 }

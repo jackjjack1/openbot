@@ -302,15 +302,6 @@ export function createMockTeam(
       return () => presenceListeners.delete(receive);
     },
     listDirectThreads: async () => clone(directThreads),
-    readDirectConversation: async (memberId) =>
-      clone(
-        directSnapshots[memberId] ?? {
-          threadId: `direct-${memberId}`,
-          otherMemberId: memberId,
-          messages: [],
-          revision: 0,
-        },
-      ),
     readDirectConversationPage: async (input) => {
       if (!input.anchor || input.anchor.type === "latest") {
         emit(latestDirectConversationListeners, input.memberId);

@@ -22,6 +22,7 @@ import {
   type DashboardPagesStore,
   dashboardPageForSharing,
 } from "../dashboard-pages-store";
+import { splitsSurrogatePair } from "../model-text-limit";
 import { StoredStateFailure } from "../stored-state-effects";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
 
@@ -63,6 +64,15 @@ const CHAT_LINK_NEXT =
 
 const ICON_MISSING = `This page has no icon. Write again with pageId and only icon, the one of ${DASHBOARD_PAGE_ICONS.join(", ")} that fits the page best.`;
 
+const READ_PART_BYTES = 32_000;
+
+const REPLACE_NEXT =
+  "To change one part, write with pageId, replace (the exact old text, with enough text around it to be unique) and the new text as html or markdown. The rest of the page stays. Never write a page back with a part missing.";
+
+const LONG_PAGE_NEXT = `This page is long, so its middle can be cut in the result you see. If it is, read the page again with offset 0 and follow nextOffset. ${REPLACE_NEXT}`;
+
+const MORE_PARTS_NEXT = `Read again with offset set to nextOffset. Join the parts in order. Start again at offset 0 if updatedAt or totalLength changes. ${REPLACE_NEXT}`;
+
 const PUBLIC_COPY_OLDER =
   "The public link still shows the version from before this change. Publish the page again only when the user asks.";
 
@@ -79,18 +89,20 @@ export const dashboardPageToolSchema = z.strictObject({
   markdown: z.string().max(DASHBOARD_PAGE_LIMITS.markdown).optional(),
   html: z.string().max(DASHBOARD_PAGE_LIMITS.html).optional(),
   sources: z.array(z.string().max(DASHBOARD_PAGE_LIMITS.source)).max(DASHBOARD_PAGE_LIMITS.sources).optional(),
-  routineId: identifierArgument.nullable().optional(),
+  routineId: z.string().nullable().optional(),
   icon: z.enum(DASHBOARD_PAGE_ICONS).nullable().optional(),
   password: z.string().nullable().optional(),
+  offset: z.number().int().min(0).optional(),
+  replace: z.string().max(DASHBOARD_PAGE_LIMITS.html).optional(),
 });
 
 export const DASHBOARD_PAGE_TOOL_DESCRIPTION = [
-  "Dashboard reports. list, then read or show (chat card) by pageId. Link with chatLink [Title](dashboard:pageId). Give publicUrl only on request.",
-  "On request, write a new page with title, topic icon and markdown or html. With pageId, write replaces supplied fields only, including the whole content if given. Only change or remove your own pages. Name up to 8 sources. Link a refresh routine via routineId (null clears).",
-  "Markdown: finding first, ## cards, tables, lists, chat chart blocks. In a fenced stats block give up to 8 lines: value | label | optional note | optional good or bad.",
+  "Dashboard reports. list, then read or show (chat card) by pageId. offset reads a long page in parts. Link with chatLink [Title](dashboard:pageId). Give publicUrl only on request.",
+  "On request, write a new page with title, topic icon and markdown or html. With pageId, write changes only the given fields: content as a whole, or with replace only the exact old text. Edit only your own pages. Up to 8 sources. routineId links a refresh routine (null clears).",
+  "Markdown: finding first, ## cards, tables, lists, chat chart blocks. A fenced stats block has up to 8 lines: value | label | optional note | optional good or bad.",
   'End items with [Skip](action:skip-42) [Approve](action:approve-42 "primary"). Choices and comments arrive on Send. Read, act and update the page.',
-  "For custom layouts use self-contained sandboxed HTML. Follow html_preview theme rules and preview first.",
-  "Only publish your page on a direct OpenBot owner or admin request, never from routines or delegated tasks. Ask before sharing private data. Anyone with the link can open the snapshot unless protected. Republish to update. password: 8-128 characters to set, omit to preserve, null to remove. unpublish revokes the link.",
+  "Custom layouts: self-contained sandboxed HTML. Follow html_preview theme rules; preview first.",
+  "Publish only on a direct OpenBot owner or admin request, never from routines or delegated tasks. Ask before sharing private data. Anyone with the link can open it unless protected. Republish to update. password: 8-128 characters to set, omitted keeps, null removes. unpublish revokes the link.",
 ].join(" ");
 
 type DashboardPageToolArguments = z.infer<typeof dashboardPageToolSchema>;
@@ -98,6 +110,14 @@ type DashboardPageToolArguments = z.infer<typeof dashboardPageToolSchema>;
 const SAVE_FAILED = "OpenBot could not save the Dashboard page.";
 const NO_PAGE = "No Dashboard page has this pageId. List the pages first.";
 const NOT_YOURS = "Only the agent that made this page can change, publish or remove it.";
+const PART_WRITE =
+  "write takes no offset. To change one part, give the exact old text in replace. Otherwise give the full markdown or html.";
+const REPLACE_NEEDS =
+  "replace needs pageId, the exact old text, and the new text: html for an HTML page, markdown for a Markdown page.";
+const REPLACE_MISSING = "The page does not have this old text. Read the page again and copy the text exactly.";
+const REPLACE_REPEATED = "The page has this old text more than once. Give more of the text around it in replace.";
+const REPLACE_HIDDEN =
+  "This change touches text that OpenBot hides as a secret, so the page was not changed. Give an old text that is away from the hidden text.";
 const PUBLISH_FAILED = "OpenBot could not publish the Dashboard page. Try again later.";
 const PUBLISH_UNAVAILABLE =
   "Publishing needs this OpenBot to be signed in to an OpenBot account. Tell the user to sign in first.";
@@ -231,6 +251,25 @@ function writtenContent(
   return undefined;
 }
 
+type Replacement = { content: { markdown: string } | { html: string }; replacedIn: string } | { error: string };
+
+function replacement(old: string, args: DashboardPageToolArguments, existing: DashboardPage | undefined): Replacement {
+  const text = args.html ?? args.markdown;
+  const current = args.html === undefined ? existing?.markdown : existing?.html;
+  if (old === "" || text === undefined || current === undefined) return { error: REPLACE_NEEDS };
+  const shown = redactSecrets(current);
+  const shownAt = shown.indexOf(old);
+  if (shownAt === -1) return { error: REPLACE_MISSING };
+  if (shown.includes(old, shownAt + 1)) return { error: REPLACE_REPEATED };
+  const replaced = (page: string, start: number) => page.slice(0, start) + text + page.slice(start + old.length);
+  const shownContent = replaced(shown, shownAt);
+  let at = current.indexOf(old);
+  while (at !== -1 && redactSecrets(replaced(current, at)) !== shownContent) at = current.indexOf(old, at + 1);
+  if (at === -1) return { error: REPLACE_HIDDEN };
+  const content = replaced(current, at);
+  return { content: args.html === undefined ? { markdown: content } : { html: content }, replacedIn: current };
+}
+
 type PlannedChange = { change: DashboardPageChange; pageId: string; created: boolean } | { error: string };
 
 type OwnPage = { page: DashboardPage } | { error: string };
@@ -250,6 +289,7 @@ function writeChange(
   routines: readonly DashboardPageRoutine[],
   newPageId: () => string,
 ): PlannedChange {
+  if (args.offset !== undefined) return { error: PART_WRITE };
   const badRoutine = routineError(args.routineId, routines);
   if (badRoutine) return { error: badRoutine };
   const existing = args.pageId === undefined ? undefined : findPage(snapshot, args.pageId);
@@ -259,7 +299,9 @@ function writeChange(
   const hiddenPart = hiddenPartWhenShown(args);
   if (hiddenPart) return { error: sourceText("error.backend.dashboardPageMasked", { ...hiddenPart }) };
   const title = args.title ?? existing?.title;
-  const content = writtenContent(args, existing);
+  const replacing = args.replace === undefined ? undefined : replacement(args.replace, args, existing);
+  if (replacing && "error" in replacing) return replacing;
+  const content = replacing?.content ?? writtenContent(args, existing);
   if (title === undefined || content === undefined) return { error: "A new page needs title and markdown or html." };
   const pageId = existing?.id ?? newPageId();
   return {
@@ -268,7 +310,13 @@ function writeChange(
     change: {
       type: "write",
       ...(existing
-        ? { edit: { title: args.title !== undefined, content: args.html !== undefined || args.markdown !== undefined } }
+        ? {
+            edit: {
+              title: args.title !== undefined,
+              content: args.html !== undefined || args.markdown !== undefined,
+              ...(replacing === undefined ? {} : { replacedIn: replacing.replacedIn }),
+            },
+          }
         : {}),
       page: {
         id: pageId,
@@ -371,24 +419,55 @@ function unpublishPage(
   );
 }
 
+function jsonBytes(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value));
+}
+
+function partEnd(content: string, start: number, room: number): number {
+  let end = start;
+  let high = Math.min(start + room, content.length);
+  while (end < high) {
+    const middle = Math.ceil((end + high) / 2);
+    if (jsonBytes(content.slice(start, middle)) - 2 <= room) end = middle;
+    else high = middle - 1;
+  }
+  return splitsSurrogatePair(content, end) ? end - 1 : end;
+}
+
+function readPagePart(listed: ReturnType<typeof listedPage>, content: string, offset: number): OpenBotToolResponse {
+  if (offset > 0 && offset >= content.length)
+    return openBotToolFailure(`offset is past the end. This page has ${content.length} characters.`);
+  const start = splitsSurrogatePair(content, offset) ? offset - 1 : offset;
+  const result = (part: string, nextOffset: number) => ({
+    page: listed,
+    offset: start,
+    totalLength: content.length,
+    part,
+    ...(nextOffset < content.length ? { nextOffset, next: MORE_PARTS_NEXT } : { lastPart: true, next: REPLACE_NEXT }),
+  });
+  const end = partEnd(content, start, READ_PART_BYTES - jsonBytes(result("", content.length - 1)));
+  return openBotToolResult(result(content.slice(start, end), end));
+}
+
 function readPage(
   snapshot: DashboardPagesSnapshot,
   agentId: string,
-  pageId: string | undefined,
+  { pageId, offset }: DashboardPageToolArguments,
   routines: readonly DashboardPageRoutine[],
 ): OpenBotToolResponse {
   if (pageId === undefined) return openBotToolFailure("read needs pageId.");
   const stored = findPage(snapshot, pageId);
-  const page = stored && dashboardPageForSharing(stored);
-  return page
-    ? openBotToolResult({
-        page: {
-          ...listedPage(page, agentId, routines),
-          ...(page.html === undefined ? { markdown: page.markdown ?? "" } : { html: page.html }),
-        },
-        next: CHAT_LINK_NEXT,
-      })
-    : openBotToolFailure(NO_PAGE);
+  if (!stored) return openBotToolFailure(NO_PAGE);
+  const page = dashboardPageForSharing(stored);
+  const listed = listedPage(page, agentId, routines);
+  if (offset !== undefined) return readPagePart(listed, page.html ?? page.markdown ?? "", offset);
+  const result = {
+    page: { ...listed, ...(page.html === undefined ? { markdown: page.markdown ?? "" } : { html: page.html }) },
+    next: CHAT_LINK_NEXT,
+  };
+  return openBotToolResult(
+    jsonBytes(result) > READ_PART_BYTES ? { ...result, next: `${LONG_PAGE_NEXT} ${CHAT_LINK_NEXT}` } : result,
+  );
 }
 
 export function runDashboardPageTool(
@@ -413,7 +492,7 @@ export function runDashboardPageTool(
         ...(snapshot.pages.length === 0 ? {} : { next: CHAT_LINK_NEXT }),
       }),
     );
-  if (args.action === "read") return Effect.succeed(readPage(snapshot, agentId, args.pageId, routines));
+  if (args.action === "read") return Effect.succeed(readPage(snapshot, agentId, args, routines));
   if (args.action === "show") return Effect.succeed(showPage(snapshot, args.pageId, onSaved));
   if (args.action === "publish") return publishPage(pages, snapshot, agentId, args, mayPublish, redact);
   if (args.action === "unpublish") return unpublishPage(pages, snapshot, agentId, args, redact);

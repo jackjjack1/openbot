@@ -13,7 +13,7 @@ import { VIEWER_NETWORK_FILE, VIEWER_STATS_FILE } from "./viewer-page-script";
 
 type ViewerState = "connecting" | "connected" | "error";
 export type ViewerRoute = "p2p" | "relay";
-type ViewerNetworkState = "checking" | "connected" | "failed";
+type ViewerNetworkState = "checking" | "connected" | "failed" | "unavailable";
 
 export interface ViewerNetworkReport {
   page: number;
@@ -97,7 +97,7 @@ function decodeNetworkReport(body: string): ViewerNetworkReport | null {
     if (!isDynamicRecord(value)) return null;
     const { page, peer, seq, state } = value;
     if (!Number.isSafeInteger(page) || !Number.isSafeInteger(peer) || !Number.isSafeInteger(seq)) return null;
-    if (state !== "checking" && state !== "connected" && state !== "failed") return null;
+    if (state !== "checking" && state !== "connected" && state !== "failed" && state !== "unavailable") return null;
     return { page: Number(page), peer: Number(peer), seq: Number(seq), state };
   } catch {
     return null;

@@ -23,6 +23,7 @@ import { BillingError, type BillingOperationError } from "../src/server/billing-
 import { BillingSales } from "../src/server/billing-sales";
 import { creditActivity as readCreditActivity } from "../src/server/credit-activity";
 import { CREDIT_AUDIT_RETENTION_MS, CreditAudit } from "../src/server/credit-audit";
+import { CreditBalanceSnapshots, ledgerTenthsSql } from "../src/server/credit-balance-snapshots";
 import {
   CREDIT_CODE_LIMIT_WINDOW_MS,
   CREDIT_CODE_LIMITS,
@@ -1751,6 +1752,110 @@ async function freeMonthlyCredits() {
   );
 }
 
+function recordBinds(database: D1Database, record: (query: string, values: unknown[]) => void): D1Database {
+  const prepare = database.prepare.bind(database);
+  return Object.assign(database, {
+    prepare: (query: string) => {
+      const statement = prepare(query);
+      const bind = statement.bind.bind(statement);
+      return Object.assign(statement, {
+        bind: (...values: unknown[]) => {
+          record(query, values);
+          return bind(...values);
+        },
+      });
+    },
+  });
+}
+
+async function monthlyCreditsOfManyLicenses() {
+  const { database } = await harness("unissued");
+  const licenses = 4_500;
+  const now = Date.now();
+  const id = (index: number) => `sub_1QxScaleLicense${String(index).padStart(10, "0")}`;
+  const insertLicense = database.prepare(
+    `INSERT INTO licenses(stripe_subscription_id, user_id, stripe_customer_id, users, currency, status,
+       current_period_end, cancel_at_period_end, tier, billing_interval, bundle, updated_at)
+     VALUES (?, ?, 'cus_scale', 1, 'eur', 'active', ?, 0, 'starter', 'month', 0, 1)`,
+  );
+  const insertGrant = database.prepare(
+    `INSERT INTO credit_grants(grant_id, user_id, server_id, credits_tenths, remaining_tenths, source, starts_at,
+       expires_at, created_at)
+     VALUES (?1, ?2, NULL, 500, 500, 'license:' || ?1, 1, ?3, 1)`,
+  );
+  const end = now + 10 * DAY_MS;
+  const due = [0, 2_500, licenses - 1];
+  database.exec("BEGIN");
+  for (let index = 0; index < licenses; index += 1) {
+    insertLicense.run(id(index), OWNER.id, end);
+    if (!due.includes(index)) insertGrant.run(id(index), OWNER.id, end);
+  }
+  database.exec("COMMIT");
+  let largestValue = 0;
+  const d1 = recordBinds(sqliteD1(database), (_query, values) => {
+    for (const value of values) if (typeof value === "string") largestValue = Math.max(largestValue, value.length);
+  });
+  const grants = new CreditGrants({ database: d1, billing: d1, now: () => now });
+  const first = await Effect.runPromise(grants.sweep());
+  const second = await Effect.runPromise(grants.sweep());
+  const granted = database
+    .prepare("SELECT source FROM credit_grants WHERE created_at = ? ORDER BY source")
+    .all(now)
+    .map((row) => row.source);
+  check(
+    "the monthly sweep finds each due license among 4,500 and never sends more than 100 KB in one value",
+    first.issued === due.length &&
+      second.issued === 0 &&
+      JSON.stringify(granted) === JSON.stringify(due.map((index) => `license:${id(index)}`)) &&
+      largestValue < 100_000,
+    { first, second, granted, largestValue },
+  );
+}
+
+async function balancesFoldInShortWindows() {
+  const { database } = await harness("unissued");
+  const now = Date.now();
+  const firstDay = Math.floor(now / DAY_MS) * DAY_MS - 9 * DAY_MS;
+  const insert = database.prepare(
+    `INSERT INTO credit_ledger(entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at)
+     VALUES (?, ?, ?, ?, 'grant', NULL, ?, ?)`,
+  );
+  for (let hour = 0; hour < 9 * 24; hour += 5) {
+    const at = firstDay + hour * 60 * 60 * 1_000 + 1;
+    insert.run(`fold-user-${hour}`, OWNER.id, null, 10 + hour, `fold-user-${hour}`, at);
+    insert.run(`fold-server-${hour}`, null, SERVER_ID, 7, `fold-server-${hour}`, at);
+  }
+  const balances = () =>
+    database
+      .prepare(
+        `SELECT ${ledgerTenthsSql("user_id", "?1")} AS user_tenths, ${ledgerTenthsSql("server_id", "?2")} AS server_tenths`,
+      )
+      .get(OWNER.id, SERVER_ID);
+  const before = JSON.stringify(balances());
+  const windows: number[] = [];
+  const d1 = recordBinds(sqliteD1(database), (query, values) => {
+    const [from, to] = values;
+    if (query.includes("GROUP BY") && typeof from === "number" && typeof to === "number")
+      windows.push(to - Math.max(from, firstDay));
+  });
+  const snapshots = new CreditBalanceSnapshots(d1, () => now);
+  const folded: number[] = [];
+  for (let run = 0; run < 6; run += 1) {
+    folded.push(await Effect.runPromise(snapshots.fold()));
+    if (JSON.stringify(balances()) !== before) break;
+  }
+  const throughAt = database.prepare("SELECT through_at FROM credit_balance_snapshot_state WHERE id = 1").get();
+  check(
+    "the balance fold moves at most one hour of the ledger in one statement and keeps each balance",
+    JSON.stringify(balances()) === before &&
+      folded.at(-1) === 0 &&
+      throughAt?.through_at === firstDay + 2 * DAY_MS &&
+      windows.length > 0 &&
+      Math.max(...windows) <= 60 * 60 * 1_000,
+    { before, after: balances(), folded, throughAt, longest: Math.max(...windows) },
+  );
+}
+
 async function welcomeOncePerInbox() {
   const { database, state, creditEvents } = await harness("unissued");
   const addUser = (id: string, email: string) =>
@@ -2297,8 +2402,15 @@ async function hostWalletAccess() {
     exec: (sql) => hosts.exec(sql),
     dump: () => hosts.dump(),
     withSession(constraint) {
-      sessions.push(String(constraint));
-      return hosts.withSession(constraint);
+      const session = hosts.withSession(constraint);
+      return {
+        prepare: (sql) => {
+          if (sql.includes("remote_memberships")) sessions.push(String(constraint));
+          return session.prepare(sql);
+        },
+        batch: (statements) => session.batch(statements),
+        getBookmark: () => session.getBookmark(),
+      };
     },
   };
   const inMode = (mode: "read" | "write") => {
@@ -2312,15 +2424,25 @@ async function hostWalletAccess() {
       "INSERT INTO credit_ledger(entry_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at) VALUES ('purchase:studio', ?, 2000, 'purchase', ?, 'studio', ?)",
     )
     .run(SERVER_ID, OUTSIDER.id, Date.now());
+  const displaySessions: Record<string, string[]> = {};
   for (const reads of ["request", "replica"] as const) {
+    const start = sessions.length;
     const former = await Effect.runPromise(credits.getState(OWNER.id, reads));
     const current = await Effect.runPromise(credits.getState(MEMBER.id, reads));
+    displaySessions[reads] = sessions.splice(start);
     check(
       `${reads} reads use the current host owner even when the main database has the former owner`,
       former.servers.length === 0 && current.servers[0]?.role === "owner" && current.servers[0].balance === 200,
       { former: former.servers, current: current.servers },
     );
   }
+  check(
+    "the wallet page server list reads a HOST_DB replica, and other wallet reads stay on the host primary",
+    (displaySessions.replica ?? []).length > 0 &&
+      (displaySessions.replica ?? []).every((constraint) => constraint === "first-unconstrained") &&
+      (displaySessions.request ?? []).every((constraint) => constraint === "first-primary"),
+    displaySessions,
+  );
   const formerActivity = await Effect.runPromise(credits.activity(OWNER.id));
   const currentActivity = await Effect.runPromise(credits.activity(MEMBER.id));
   check(
@@ -2515,6 +2637,8 @@ try {
   await holdsAndSpending();
   await holdLimits();
   await freeMonthlyCredits();
+  await monthlyCreditsOfManyLicenses();
+  await balancesFoldInShortWindows();
   await welcomeCredits();
   await welcomeOncePerInbox();
   await creditCodes();

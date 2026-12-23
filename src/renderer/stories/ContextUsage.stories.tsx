@@ -2,6 +2,7 @@ import { ArrowUp, Button, Mic, Plus } from "@openbot/ui";
 import type { AgentMessage } from "@openbot/ui/data";
 import { ChatMessageRow } from "@openbot/ui/features/conversation/ChatMessageRow";
 import { ComposerEditor } from "@openbot/ui/features/conversation/ComposerEditor";
+import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerStackCard";
 import {
   ComposerCompactionNotice,
   ContextCompactionMarker,
@@ -277,16 +278,18 @@ export const CompactionCycle: Story = {
             compacting: startedAt() !== null && !completed(),
           }}
           notice={
-            <Show when={startedAt()}>
-              {(started) => (
-                <ComposerCompactionNotice
-                  startedAt={started()}
-                  expectedMs={5_000}
-                  status={completed() ? "completed" : "running"}
-                  onDone={() => setStartedAt(null)}
-                />
-              )}
-            </Show>
+            <div class="composer-stack">
+              <ComposerStackCard when={startedAt()}>
+                {(started) => (
+                  <ComposerCompactionNotice
+                    startedAt={started()}
+                    expectedMs={5_000}
+                    status={completed() ? "completed" : "running"}
+                    onDone={() => setStartedAt(null)}
+                  />
+                )}
+              </ComposerStackCard>
+            </div>
           }
         />
       </div>

@@ -1,4 +1,5 @@
 import type { RoutineCalendarRoutine, RoutineCalendarRunStatus } from "@openbot/contracts/ipc";
+import { WEEK_PREVIEW_SIZE } from "@openbot/contracts/team-protocol/routine-calendar-pages-v1";
 import { type CompactRoutineCalendar, scheduledRunId } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { dayFinder } from "@openbot/team-client/routine-calendar";
@@ -10,11 +11,12 @@ import {
   calendarDays,
   calendarWeekStart,
 } from "@openbot/team-client/routine-calendar-dates";
-import { useQueries } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -22,12 +24,13 @@ import { useChannels } from "@/features/channels/components/use-channels";
 import { routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { DAY_STRIP_LENGTH, DayStrip } from "@/features/servers/components/day-strip";
 import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
-import { SCHEDULE_WEEK_STARTS_ON, scheduleWeekQuery } from "@/features/servers/model/schedule-weeks";
+import { SCHEDULE_WEEK_STARTS_ON, scheduleRange, scheduleWeekQuery } from "@/features/servers/model/schedule-weeks";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
 import { MenuView } from "@/shared/components/menu-view";
@@ -38,7 +41,7 @@ import { useText } from "@/shared/lib/text";
 import { Check, ChevronDown, CirclePause, X } from "@/shared/ui/icons";
 
 const DAY = 86_400_000;
-const WEEK_DAY_LIMIT = 4;
+
 const UPCOMING_LIMIT = 6;
 const AVATAR_LIMIT = 3;
 const AVATAR_SIZE = 26;
@@ -102,11 +105,21 @@ function weekEntries(calendar: CompactRoutineCalendar, weekStart: CalendarDay, t
       add({ historyId: null, routine, status, day, at });
     }
   }
-  for (const list of byDay.values()) list.sort((left, right) => left.at - right.at);
+  for (const list of byDay.values())
+    list.sort(
+      (left, right) =>
+        left.at - right.at ||
+        compareId(left.routine.id, right.routine.id) ||
+        compareId(left.historyId ?? "", right.historyId ?? ""),
+    );
   const forCalendar = weekEntriesCache.get(calendar) ?? new Map<string, WeekEntries>();
   forCalendar.set(key, byDay);
   weekEntriesCache.set(calendar, forCalendar);
   return byDay;
+}
+
+function compareId(left: string, right: string) {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 function runStatus(status: RoutineCalendarRunStatus, routineActive: boolean): RunStatus {
@@ -162,8 +175,7 @@ export function ServerRoutinesScreen() {
   const firstWeek = calendarWeekStart(start, SCHEDULE_WEEK_STARTS_ON);
   const lastWeek = calendarWeekStart(lastDay, SCHEDULE_WEEK_STARTS_ON);
   const neededWeeks = firstWeek === lastWeek ? [firstWeek] : [firstWeek, lastWeek];
-  const sideWeeks = [addCalendarDays(firstWeek, -7), addCalendarDays(lastWeek, 7)];
-  const loadedWeeks = [sideWeeks[0] ?? firstWeek, ...neededWeeks, sideWeeks[1] ?? lastWeek];
+  const showUpcoming = view === "day" && anchor === today;
   const needed = useQueries({
     queries: neededWeeks.map((weekStart) => ({
       ...scheduleWeekQuery(queryScope, serverId, weekStart, loadCompactRoutineCalendar),
@@ -172,22 +184,12 @@ export function ServerRoutinesScreen() {
   });
   const neededData = needed.flatMap((week) => (week.data ? [week.data] : []));
   const ready = neededData.length === needed.length;
-  const sides = useQueries({
-    queries: sideWeeks.map((weekStart) => ({
-      ...scheduleWeekQuery(queryScope, serverId, weekStart, loadCompactRoutineCalendar),
-      enabled: online && ready,
-    })),
-  });
-  const weeks = [sides[0], ...needed, sides[1]];
-
-  const allLoaded = weeks.every((week) => week?.data !== undefined);
   const failed = needed.some((week) => week.isError);
   useEffect(() => {
-    if (ready) routinePerfMarks.routines("shown");
+    if (!ready) return;
+    routinePerfMarks.routines("shown");
+    routinePerfMarks.routines("complete");
   }, [ready]);
-  useEffect(() => {
-    if (allLoaded) routinePerfMarks.routines("complete");
-  }, [allLoaded]);
   useEffect(() => {
     if (failed) routinePerfMarks.routines("failed");
   }, [failed]);
@@ -198,13 +200,61 @@ export function ServerRoutinesScreen() {
   }, []);
 
   const entriesByDay = new Map<CalendarDay, Entry[]>();
-  loadedWeeks.forEach((weekStart, index) => {
-    const data = weeks[index]?.data;
+  const countByDay = new Map<CalendarDay, number>();
+  neededWeeks.forEach((weekStart, index) => {
+    const data = needed[index]?.data;
     if (!data) return;
-    for (const [day, list] of weekEntries(data, weekStart, timeZone)) entriesByDay.set(day, list);
+    for (const [day, list] of weekEntries(data, weekStart, timeZone)) {
+      entriesByDay.set(day, list);
+      countByDay.set(day, list.length);
+    }
+    for (const item of data.days ?? []) countByDay.set(item.day, item.count);
   });
-  const countByDay = new Map([...entriesByDay].map(([day, list]) => [day, list.length]));
+  const preview = entriesByDay.get(anchor) ?? [];
+  const paged = view === "day" && (countByDay.get(anchor) ?? 0) > preview.length;
+  const dayRange = scheduleRange(anchor, 1);
+  const detail = useInfiniteQuery({
+    queryKey: [
+      ...queryKeys.serverRoutines(queryScope, serverId, dayRange.from, dayRange.to),
+      "day",
+      paged ? timeZone : null,
+    ],
+    enabled: paged && online && ready,
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => loadCompactRoutineCalendar(dayRange, serverId, { cursor: pageParam }),
+    getNextPageParam: (page) => page.next ?? undefined,
+    retry: false,
+    staleTime: ({ state }) =>
+      (state.data?.pages.length ?? 0) > 1 || (state.fetchStatus === "fetching" && state.fetchMeta?.fetchMore)
+        ? "static"
+        : 60_000,
+    gcTime: 0,
+  });
+  const loadedDay = useMemo(
+    () =>
+      detail.data?.pages.flatMap(
+        (page) => weekEntries(page, calendarWeekStart(anchor, SCHEDULE_WEEK_STARTS_ON), timeZone).get(anchor) ?? [],
+      ),
+    [detail.data, anchor, timeZone],
+  );
+  const dayEntries = paged ? (loadedDay ?? preview) : preview;
+  const showDay = view === "day" && ready && !failed;
+  const more = paged && detail.hasNextPage;
+  const offlineDay = showDay && paged && !online && (!loadedDay || more);
+  const showNextRuns = showDay && showUpcoming && (!paged || (!more && detail.isSuccess));
   const upcoming = upcomingEntries(entriesByDay, today, now.getTime());
+  const nextWeek = addCalendarDays(lastWeek, 7);
+  const followingWeeks =
+    showNextRuns &&
+    upcoming.length < UPCOMING_LIMIT &&
+    neededData.some((data) => (data.total ?? data.routines.length) > 0)
+      ? [{ ...scheduleWeekQuery(queryScope, serverId, nextWeek, loadCompactRoutineCalendar), enabled: online }]
+      : [];
+  const [following] = useQueries({ queries: followingWeeks });
+  if (following?.data) {
+    const later = upcomingEntries(weekEntries(following.data, nextWeek, timeZone), today, now.getTime());
+    upcoming.push(...later.slice(0, UPCOMING_LIMIT - upcoming.length));
+  }
 
   const serverAgents = new Map(agents.filter((agent) => agent.serverId === serverId).map((agent) => [agent.id, agent]));
   const channelById = new Map(channels.map((channel) => [channel.id, channel]));
@@ -367,99 +417,166 @@ export function ServerRoutinesScreen() {
   return (
     <>
       {header}
-      <LargeTitleScrollView title={title} contentContainerClassName={PAGE_CONTENT}>
-        <View className="gap-2">
-          <Typography.Paragraph
-            weight="medium"
-            align="center"
-            accessibilityRole="adjustable"
-            accessibilityLiveRegion="polite"
-            accessibilityActions={[
-              { name: "decrement", label: t("mobile.server.routines.previousWeek") },
-              { name: "increment", label: t("mobile.server.routines.nextWeek") },
-            ]}
-            onAccessibilityAction={(event) =>
-              moveStart(addCalendarDays(start, event.nativeEvent.actionName === "increment" ? 7 : -7))
-            }
-          >
-            {rangeLabel}
-          </Typography.Paragraph>
-          <DayStrip
-            start={start}
-            today={today}
-            selected={view === "day" ? anchor : null}
-            counts={countByDay}
-            weekdayText={(day) => dayText(day, { weekday: "narrow" })}
-            dayNumberText={(day) => dayText(day, { day: "numeric" })}
-            dayLabel={(day, count) => t("mobile.server.routines.dayLabel", { day: longDay(day), count })}
-            onSelectDay={(day) => selectDay(day, "day")}
-            onStartChange={moveStart}
-          />
-        </View>
+      <LargeTitleScrollView
+        title={title}
+        renderScroll={(scrollProps, largeTitle) => (
+          <Animated.FlatList
+            {...scrollProps}
+            key={view === "day" ? anchor : "week"}
+            data={showDay ? dayEntries : []}
+            initialNumToRender={10}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            keyExtractor={(entry) => entry.historyId ?? scheduledRunId(entry.routine.id, entry.at)}
+            renderItem={({ item, index }) => (
+              <View
+                className={`mx-4 overflow-hidden bg-grouped ${index === 0 ? "rounded-t-grouped" : ""} ${index === dayEntries.length - 1 ? "rounded-b-grouped" : ""}`}
+              >
+                {index > 0 ? <View className="ml-4 h-px bg-grouped-border" /> : null}
+                {renderEntry(item, timeText(item.at))}
+              </View>
+            )}
+            onEndReachedThreshold={1}
+            onEndReached={() => {
+              if (more && !detail.isFetching && !detail.isError && online) void detail.fetchNextPage();
+            }}
+            ListHeaderComponent={
+              <>
+                {largeTitle}
+                <View className={PAGE_CONTENT}>
+                  <View className="gap-2">
+                    <Typography.Paragraph
+                      weight="medium"
+                      align="center"
+                      accessibilityRole="adjustable"
+                      accessibilityLiveRegion="polite"
+                      accessibilityActions={[
+                        { name: "decrement", label: t("mobile.server.routines.previousWeek") },
+                        { name: "increment", label: t("mobile.server.routines.nextWeek") },
+                      ]}
+                      onAccessibilityAction={(event) =>
+                        moveStart(addCalendarDays(start, event.nativeEvent.actionName === "increment" ? 7 : -7))
+                      }
+                    >
+                      {rangeLabel}
+                    </Typography.Paragraph>
+                    <DayStrip
+                      start={start}
+                      today={today}
+                      selected={view === "day" ? anchor : null}
+                      counts={countByDay}
+                      weekdayText={(day) => dayText(day, { weekday: "narrow" })}
+                      dayNumberText={(day) => dayText(day, { day: "numeric" })}
+                      dayLabel={(day, count) => t("mobile.server.routines.dayLabel", { day: longDay(day), count })}
+                      onSelectDay={(day) => selectDay(day, "day")}
+                      onStartChange={moveStart}
+                    />
+                  </View>
 
-        {!online && !ready ? (
-          <ServerUnavailableView serverId={server.id} cause="offline" message={t("mobile.server.routines.offline")} />
-        ) : needed.some((week) => week.isError) ? (
-          <View className="px-4">
-            <RetryLine
-              message={t("mobile.server.routines.loadFailed")}
-              retrying={needed.some((week) => week.isFetching)}
-              onRetry={() => {
-                for (const week of needed) if (week.isError) void week.refetch();
-              }}
-            />
-          </View>
-        ) : !ready ? (
-          <SettingsNote>{t("mobile.server.routines.loading")}</SettingsNote>
-        ) : neededData.every((data) => data.routines.length === 0) ? (
-          <SettingsNote>{t("mobile.server.routines.empty")}</SettingsNote>
-        ) : (
-          <>
-            {view === "week" ? (
-              shownDays.map((day) => {
-                const dayEntries = entriesByDay.get(day) ?? [];
-                const hidden = dayEntries.length - WEEK_DAY_LIMIT;
-                return (
-                  <SettingsSection key={day} title={dayTitle(day)}>
-                    {dayEntries.length > 0
-                      ? dayEntries.slice(0, WEEK_DAY_LIMIT).map((entry) => renderEntry(entry, timeText(entry.at)))
-                      : emptyRow("mobile.server.routines.dayEmpty")}
-                    {hidden > 0 ? (
-                      <SettingsRow
-                        accessibilityLabel={t("mobile.server.routines.showAll", {
-                          count: dayEntries.length,
-                          day: longDay(day),
-                        })}
-                        onPress={() => selectDay(day, "day")}
-                      >
-                        <Typography.Paragraph className="text-accent-text">
-                          {t("mobile.server.routines.more", { count: hidden })}
-                        </Typography.Paragraph>
-                      </SettingsRow>
+                  {!online && !ready ? (
+                    <ServerUnavailableView
+                      serverId={server.id}
+                      cause="offline"
+                      message={t("mobile.server.routines.offline")}
+                    />
+                  ) : needed.some((week) => week.isError) ? (
+                    <View className="px-4">
+                      <RetryLine
+                        message={t("mobile.server.routines.loadFailed")}
+                        retrying={needed.some((week) => week.isFetching)}
+                        onRetry={() => {
+                          for (const week of needed) if (week.isError) void week.refetch();
+                        }}
+                      />
+                    </View>
+                  ) : !ready ? (
+                    <SettingsNote>{t("mobile.server.routines.loading")}</SettingsNote>
+                  ) : neededData.every((data) => (data.total ?? data.routines.length) === 0) ? (
+                    <SettingsNote>{t("mobile.server.routines.empty")}</SettingsNote>
+                  ) : view === "week" ? (
+                    shownDays.map((day) => {
+                      const shown = entriesByDay.get(day) ?? [];
+                      const count = countByDay.get(day) ?? 0;
+                      const hidden = count - WEEK_PREVIEW_SIZE;
+                      return (
+                        <SettingsSection key={day} title={dayTitle(day)}>
+                          {shown.length > 0
+                            ? shown.slice(0, WEEK_PREVIEW_SIZE).map((entry) => renderEntry(entry, timeText(entry.at)))
+                            : emptyRow("mobile.server.routines.dayEmpty")}
+                          {hidden > 0 ? (
+                            <SettingsRow
+                              accessibilityLabel={t("mobile.server.routines.showAll", {
+                                count,
+                                day: longDay(day),
+                              })}
+                              onPress={() => selectDay(day, "day")}
+                            >
+                              <Typography.Paragraph className="text-accent-text">
+                                {t("mobile.server.routines.more", { count: hidden })}
+                              </Typography.Paragraph>
+                            </SettingsRow>
+                          ) : null}
+                        </SettingsSection>
+                      );
+                    })
+                  ) : dayEntries.length ? (
+                    <Typography type="body-xs" className="px-4 pb-2 text-grouped-secondary">
+                      {dayTitle(anchor)}
+                    </Typography>
+                  ) : paged && detail.isPending && online ? (
+                    <SettingsNote>{t("mobile.server.routines.loading")}</SettingsNote>
+                  ) : offlineDay || (paged && detail.isError) ? null : (
+                    <SettingsSection title={dayTitle(anchor)}>
+                      {emptyRow("mobile.server.routines.dayEmpty")}
+                    </SettingsSection>
+                  )}
+                </View>
+              </>
+            }
+            ListFooterComponent={
+              <View className="gap-7 px-4 pt-7">
+                {offlineDay ? (
+                  <ServerUnavailableView
+                    serverId={server.id}
+                    cause="offline"
+                    message={t("mobile.server.routines.offline")}
+                  />
+                ) : paged && detail.isError ? (
+                  <RetryLine
+                    message={t("mobile.server.routines.loadFailed")}
+                    retrying={detail.isFetching}
+                    onRetry={() => void (detail.isFetchNextPageError ? detail.fetchNextPage() : detail.refetch())}
+                  />
+                ) : null}
+                {paged && online && detail.isFetchingNextPage ? (
+                  <SettingsNote>{t("mobile.server.routines.loading")}</SettingsNote>
+                ) : null}
+                {showNextRuns ? (
+                  <SettingsSection title={t("mobile.server.routines.upcoming")}>
+                    {upcoming.length > 0
+                      ? upcoming.map((entry) => renderEntry(entry, upcomingWhen(entry)))
+                      : following?.isFetching
+                        ? emptyRow("mobile.server.routines.loading")
+                        : following?.isError
+                          ? null
+                          : emptyRow("mobile.server.routines.upcomingEmpty")}
+                    {following?.isError ? (
+                      <RetryLine
+                        message={t("mobile.server.routines.loadFailed")}
+                        retrying={following.isFetching}
+                        onRetry={() => void following.refetch()}
+                      />
                     ) : null}
                   </SettingsSection>
-                );
-              })
-            ) : (
-              <SettingsSection title={dayTitle(anchor)}>
-                {(entriesByDay.get(anchor) ?? []).length > 0
-                  ? (entriesByDay.get(anchor) ?? []).map((entry) => renderEntry(entry, timeText(entry.at)))
-                  : emptyRow("mobile.server.routines.dayEmpty")}
-              </SettingsSection>
-            )}
-            {view === "day" && anchor === today ? (
-              <SettingsSection title={t("mobile.server.routines.upcoming")}>
-                {upcoming.length > 0
-                  ? upcoming.map((entry) => renderEntry(entry, upcomingWhen(entry)))
-                  : emptyRow("mobile.server.routines.upcomingEmpty")}
-              </SettingsSection>
-            ) : null}
-          </>
+                ) : null}
+                <Typography.Paragraph type="body-xs" className="px-4 text-grouped-secondary">
+                  {t("mobile.server.routines.timeZone", { zone: timeZone.replaceAll("_", " ") })}
+                </Typography.Paragraph>
+              </View>
+            }
+          />
         )}
-        <Typography.Paragraph type="body-xs" className="px-4 text-grouped-secondary">
-          {t("mobile.server.routines.timeZone", { zone: timeZone.replaceAll("_", " ") })}
-        </Typography.Paragraph>
-      </LargeTitleScrollView>
+      />
     </>
   );
 }

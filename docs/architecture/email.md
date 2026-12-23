@@ -82,7 +82,7 @@ and thread routes already take one `accountId`, so they need no change.
   the flag false, and the next start tries again.
 - `catchAll` (an entry without it reads as false) lets the account send from each address on the
   domain of its primary address. The user changes it in the Aliases dialog.
-- `email-preferences.json`: the switch `enabled` (off when the file or the field is missing), tags (`id`, `name`, `hue`), sender rules (`accountId`, `address`,
+- `email-preferences.json`: the switch `enabled` (on when the file or the field is missing), tags (`id`, `name`, `hue`), sender rules (`accountId`, `address`,
   `folderPath`), domain rules (`domainRules`: `accountId`, `domain` in lower case, `folderPath`; a file
   without the field reads as no domain rules) and folder icons (`accountId`, `path`, `icon`: one emoji). A folder rename or delete
   moves or removes its icon and the icons of its subfolders, and the sender and domain rules that
@@ -108,17 +108,21 @@ No SQLite table and no migration.
 
 ## Settings detection
 
-`detect` tries these sources in order and stops at the first result:
+`detect` first checks the built-in presets by domain (`email-detect.ts`). If there is no preset,
+it looks up MX records and requests the three settings files in parallel. Only MX records with
+the lowest numeric priority count. The first known provider among them wins the MX lookup.
 
-1. Built-in presets by domain (`email-detect.ts`).
-2. The domain's autoconfig file: `https://autoconfig.<domain>/mail/config-v1.1.xml` and
+OpenBot selects the first available settings in this order.
+
+1. The Gmail preset if the MX lookup identifies Google Workspace. A web host can publish default
+   mail settings even when Google hosts the mailbox.
+2. The domain's autoconfig files at `https://autoconfig.<domain>/mail/config-v1.1.xml` and
    `https://<domain>/.well-known/autoconfig/mail/config-v1.1.xml`.
-3. Mozilla ISPDB: `https://autoconfig.thunderbird.net/v1.1/<domain>`, with the domain only.
-4. MX records mapped to known providers. Google Workspace on a custom domain gets the Gmail settings.
-   Only the records with the lowest priority count; among them the first known provider wins, so a
-   forwarding host at the same priority does not hide it.
+3. Mozilla ISPDB at `https://autoconfig.thunderbird.net/v1.1/<domain>`, with the domain only.
+4. The preset for another known MX provider, or Mozilla ISPDB for the base domain of the first
+   preferred MX host if it differs from the email domain.
 5. SRV records (RFC 6186 and RFC 8314).
-6. No result: the connect form opens the server fields.
+6. If no settings are available, the connect form opens the server fields.
 
 Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes only `imap` and
 `smtp` servers with SSL or STARTTLS.
@@ -392,7 +396,7 @@ their client sees.
   global server ID maps to the `local` server.
 - The web client reads the link from the address at start, removes it from the address, and opens
   it after sign-in.
-- The phone has no Email page. It shows a sheet that tells the user to open the email on a computer,
+- For an email link in a chat, the phone shows a sheet to open the email on a computer,
   with a button that opens the web link.
 
 ## Cc, Bcc and attachments
@@ -459,21 +463,43 @@ their client sees.
   peer ignores both fields.
   When a thread is larger than one WebRTC frame, the host first removes `html` and `inline` from the
   oldest messages, and then removes messages. Such a message shows its plain text.
-- The renderer cleans the HTML again (`packages/ui/src/features/email/email-html.ts`): it removes
+- Desktop, web and mobile clean the HTML again with `packages/brand/src/email-html.ts`. This removes
   scripts, frames, forms, embedded objects, SVG, `meta`, `base` and `link`, all `on*` attributes, and
-  each link that is not `http`, `https` or `mailto`. It then shows the HTML in an `iframe` with
+  each link that is not `http`, `https` or `mailto`. Each client shows the HTML in an `iframe` with
   `sandbox="allow-same-origin"` (no scripts), `srcdoc`, no referrer and its own Content Security
   Policy: `default-src 'none'`, `img-src data:`, inline styles only, no forms and no base URL. The
   parent frame policy also applies.
 - A click on an `http` or `https` link opens the system browser through `openUrl`. A `mailto` link
   opens a new email with its recipients and subject. Other links do nothing.
 - Remote pictures and remote style URLs do not load, so a sender cannot see when the mail is read.
-  "Show pictures" adds `https:` to `img-src` for that message until the thread closes, and changes
-  `http` picture URLs to `https`.
+  "Show pictures" adds `https:` to `img-src` for the open message and changes `http` picture URLs
+  to `https`. On mobile, collapsing the message resets the choice.
 - `cid:` pictures load through `email:inlinePicture` (desktop) or `EMAIL_ROUTES.attachment` (web
-  client), with the capability `email-files-v1`. The client accepts only PNG, JPEG, GIF, WebP and BMP
-  bytes up to `EMAIL_LIMITS.inlinePictureBytes` (5 MB) and shows them as `data:` URLs. It keeps the
-  newest 60 pictures. Without the capability the message shows with no inline pictures.
+  and mobile), with the capability `email-files-v1`. The client accepts only PNG, JPEG, GIF, WebP and BMP
+  bytes up to `EMAIL_LIMITS.inlinePictureBytes` (5 MB) and shows them as `data:` URLs.
+  Desktop and web keep the newest 60 pictures. Mobile keeps pictures only while the message is open.
+  Without the capability the message shows with no inline pictures.
+- On mobile, the reader fits the message to the
+  available width and reports its height to the thread. The app includes the reader script, so
+  opening a message does not require a separate script download. At the top of the unfiltered
+  Inbox, the phone can fetch the first row after 350 ms if it has only one message. This does
+  not mark it as read. A tap shares that request or starts a fetch during navigation.
+  The phone keeps up to 40 threads in memory per mailbox. It uses matching
+  message references for five minutes and checks older threads in the background. Server changes
+  can refresh an open thread sooner.
+  The phone can reuse the cleaned document and height while it has the message in memory. It
+  saves only the version with remote pictures blocked. It shows a placeholder after 400 ms and
+  uses the plain text alternative only if the formatted message is empty or the reader fails.
+  On iOS, the phone also keeps a preview of the formatted body in memory while the mailbox
+  is open. It can prepare the first Inbox preview in the background. Other messages use
+  the reader only when expanded. The preview covers the time until the live reader paints.
+  It excludes messages with inline attachments and never includes pictures loaded with
+  Show pictures. The limit is 3 million pixels per preview and 6 million pixels in total.
+  A memory warning clears the previews. Android only reuses message data and the cleaned
+  document because the Android Skia view capture skips the WebView content.
+  After changes to the shared HTML cleaner or `email-reader-page.ts`, run
+  `bun run mobile:build:email-reader` to update the script in the app.
+  CI runs `bun run mobile:build:email-reader -- --check` to verify it without writing the file.
 - In plain text messages, `http` and `https` URLs are links.
 
 ## Dictation
@@ -612,15 +638,13 @@ text has no `-- ` sign-off, the host sends no card.
 
 A host advertises `email-signature-cards-v1` with email. The routes `signature-cards` and
 `save-signature-card` (`EMAIL_SIGNATURE_CARD_ROUTES`) need it, and an older host refuses the unknown
-`signature` field, so the desktop with a joined server and the web client show the Text/Card switch
-and send the ID only with the capability. Mobile has no email feature.
+`signature` field, so clients on a joined server send the ID only with the capability.
 
 In the template HTML, `http`/`https` URLs and email addresses in the text become links. The HTML has
 `<meta name="openbot-email-design" content="<design>">`. When the host reads a message with this
 marker (`readEmailDesignMarker`) in an outgoing message, `EmailMessage.template` has the design, and
-the thread shows the message in its design with the same preview as the composer. An incoming
-message keeps the plain text view: its picture IDs are those of the sender's host. The preview is not clickable; the
-recipient's mail app opens the links. An `email-v1` client ignores the optional field.
+the thread shows the message with the same design as the composer. For incoming messages, the
+reader uses the HTML and inline pictures in the message. An `email-v1` client ignores the optional field.
 
 While a template is chosen, a preview of the HTML shows under the composer. The renderer makes it
 with the same `renderEmailDesign` call (`@openbot/brand/email-designs`) as the host, in a sandboxed
@@ -761,7 +785,6 @@ The answers go through `redactMcpForAgent`, and the subject and text of a sent m
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
-- The phone app.
 - Attachments and signature cards in mail that an agent sends. A draft keeps the text of a template,
   not its design.
 - Agent changes to the default mailbox, the Email switch and the mailbox accounts. Only owners and
@@ -814,3 +837,6 @@ The answers go through `redactMcpForAgent`, and the subject and text of a sent m
   saved password and no mail address.
 - `packages/ui/src/features/email/email-html.dom.test.ts` tests the HTML cleanup and the frame
   policy.
+- `bun run test:mobile-email-reader` checks the included reader script, the layout of a
+  newsletter, links, embedded pictures and permission to load remote pictures. It writes the report
+  and a screenshot to `.openbot-build/mobile-email-reader/`.

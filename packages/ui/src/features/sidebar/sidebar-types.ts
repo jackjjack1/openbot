@@ -40,6 +40,7 @@ export function sidebarChatOrderSortsSections(order: SidebarChatOrder | undefine
 
 export interface SidebarProps {
   deleteSupported?: boolean | undefined;
+  providerHistoryDeleted?: boolean | undefined;
   marketplaceSupported?: boolean | undefined;
   channels?: ChannelSummary[] | undefined;
   deletedChannels?: ChannelSummary[] | undefined;
@@ -54,6 +55,7 @@ export interface SidebarProps {
   onDeleteChannel?: ((channelId: string) => Promise<void>) | undefined;
   onRestoreChannel?: ((channelId: string) => void) | undefined;
   serverName: string;
+  serverId?: string | undefined;
   onOpenServerSettings?: ((trigger: HTMLElement) => void) | undefined;
   serverMenu?: Omit<ServerMenuProps, "serverName" | "compact"> | undefined;
   chatHistory?: SidebarChatHistory | undefined;

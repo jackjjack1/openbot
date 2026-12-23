@@ -71,6 +71,8 @@ export const messages = {
   "import.review.selected": "{selected} von {total} ausgewählt",
   "import.review.importItem": "{name} importieren",
   "import.review.importing": "Wird importiert…",
+  "import.review.waitForResult":
+    "Agenten können erscheinen, bevor OpenBot Dateien, Fähigkeiten, Erinnerungen und Kanäle vollständig importiert hat. Warte auf das Ergebnis. Starte den Import nicht erneut.",
   "import.review.channelNeedsMember": "Wähle mindestens einen seiner Agenten aus, um ihn zu importieren.",
   "import.review.channelWithout": "Wird ohne {names} importiert.",
   "import.review.nameExists": "Ein Agent namens {name} existiert bereits. Der Import fügt einen weiteren hinzu.",
@@ -92,6 +94,8 @@ export const messages = {
   "import.source.hermesNoteServer":
     "Lies den Hermes-Ordner auf dem Server, oder exportiere eine .zip-Datei aus Hermes.",
   "import.source.hermesNoteExport": "Exportiere eine .zip-Datei aus Hermes.",
+  "import.hermes.waitForResult":
+    "Agenten können erscheinen, bevor OpenBot Fähigkeiten und Erinnerungen vollständig importiert hat. Warte auf das Ergebnis. Starte den Import nicht erneut.",
   "import.hermes.notFoundServer": "Keine Hermes-Profile auf diesem Server",
   "import.hermes.notFoundServerNote":
     "OpenBot liest den Hermes-Ordner des Servers. Um Hermes von diesem Computer zu importieren, exportiere eine .zip-Datei aus Hermes.",

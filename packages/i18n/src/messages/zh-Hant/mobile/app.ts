@@ -3,7 +3,6 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/app";
 
 export const messages = {
-  "mobile.app.route.scanQrCode": "掃一掃QR 碼",
   "mobile.app.route.actionsNeeded": "需要處理",
   "mobile.app.route.newChannel": "新頻道",
   "mobile.app.route.createAgent": "建立智慧體",
@@ -20,6 +19,7 @@ export const messages = {
   "mobile.app.route.deletedChannels": "被刪除的頻道",
   "mobile.app.route.cropPhoto": "移動和縮放",
   "mobile.app.route.queuedMessages": "排隊中的訊息",
+  "mobile.app.route.channelWaits": "等待中",
   "mobile.app.route.pinnedMessages": "置頂訊息",
   "mobile.app.route.thinking": "思考過程",
   "mobile.app.route.subagents": "子助手",

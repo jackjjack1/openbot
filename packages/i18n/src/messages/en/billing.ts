@@ -48,7 +48,7 @@ export const messages = defineMessages("billing", {
   "billing.planChange.switchTitle": "Switch {name} to {plan}",
   "billing.planChange.keepTitle": "Keep {name} on {plan}",
   "billing.planChange.moveNote":
-    "The server moves to the bigger machine when no one uses it. It is offline for a few minutes.",
+    "The server moves to the bigger machine when no one uses it. It is offline for 5 to 30 minutes in most cases.",
   "billing.planChange.keepsUntil": "{name} keeps {plan} until {date}.",
   "billing.planChange.keepDescription": "The switch to {plan} on {date} is canceled.",
   "billing.planChange.restOfPeriod": "{plan}, rest of this period",
@@ -68,11 +68,11 @@ export const messages = defineMessages("billing", {
   "billing.planChange.previewFailed": "The price could not be loaded. Try again.",
   "billing.planChange.moveTitle": "Move {name} to the {plan} machine",
   "billing.planChange.moveChoice":
-    "Move it now, or it moves by itself when no one uses it. It is offline for a few minutes during the move.",
+    "Move it now, or it moves by itself when no one uses it. It is offline for 5 to 30 minutes in most cases.",
   "billing.planChange.moveNow": "Move now",
   "billing.planChange.moveLater": "Later",
   "billing.planChange.movingDescription":
-    "The server is offline for a few minutes. You can close this window: the move goes on.",
+    "The server is offline for 5 to 30 minutes in most cases. You can close this window: the move goes on.",
   "billing.planChange.moveWaiting": "Waiting for the move to start",
   "billing.planChange.movedTitle": "{name} runs on the {plan} machine",
   "billing.planChange.movedDescription": "Your agents, chats and files are on the new machine.",
@@ -85,14 +85,10 @@ export const messages = defineMessages("billing", {
   "billing.storage.failed": "Could not add storage.",
   "billing.lifecycle.cancelRenewal": "Cancel renewal",
   "billing.lifecycle.cancelTitle": "Cancel renewal for {name}?",
-  "billing.lifecycle.cancelDescription":
-    "This server works until the end of the paid period. Then it stops. Its agents, conversations and files stay. Other servers are not affected.",
   "billing.lifecycle.resumeDescription":
     "Automatic renewal will resume for this server. Its agents, conversations and files stay.",
   "billing.lifecycle.dataStays": "Renewal is off. Your data stays when the plan ends.",
   "billing.lifecycle.deleteServer": "Delete server…",
-  "billing.lifecycle.planEndsLabel": "Plan ends",
-  "billing.lifecycle.plansDescription": "Manage each server separately. Cancelling renewal keeps its data.",
   "billing.lifecycle.actions": "Actions for {name}",
   "billing.lifecycle.serverLabel": "Server",
   "billing.lifecycle.renewalLabel": "Next renewal",
@@ -114,8 +110,6 @@ export const messages = defineMessages("billing", {
   "billing.lifecycle.deleteTitle": "Delete {name}?",
   "billing.lifecycle.saving": "Saving…",
   "billing.lifecycle.failed": "The change could not be confirmed. Refresh Billing and try again.",
-  "billing.lifecycle.label": "Design preview · Mock actions only",
-  "billing.lifecycle.reset": "Reset preview",
   "billing.license.title": "License",
   "billing.license.description": "For work at a company. It does not include a server.",
   "billing.license.loadFailed": "Could not load the license.",
@@ -279,6 +273,13 @@ export const messages = defineMessages("billing", {
   "billing.license.invite.title": "Add a user to the license?",
   "billing.license.invite.description": "This invite adds 1 user to your license: {price} more a month.",
   "billing.license.invite.confirm": "Add user and invite",
+  "billing.license.invite.linkDescription":
+    "To let a new person join with this link, add 1 user to your license: {price} more a month.",
+  "billing.license.invite.linkOneUser":
+    "Your license is for 1 user. To let a new person join with this link, change it to Team for {users} users: {price} more a month.",
+  "billing.license.invite.linkNote":
+    "People who already use your servers can join with the link at no extra cost. While your license is full, a new person cannot join with it.",
+  "billing.license.invite.linkOnly": "Create link only",
   "billing.license.invite.oneUser":
     "Your license is for 1 user. This invite changes it to Team for {users} users: {price} more a month.",
   "billing.license.invite.confirmTeam": "Change to Team and invite",
@@ -462,4 +463,24 @@ export const messages = defineMessages("billing", {
   "billing.credits.explainer.next": "Next",
   "billing.credits.explainer.gotIt": "Got it",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "The server works until {date}. Then it stops. Its agents, conversations and files stay.",
+  "billing.cancelReason.title": "Tell the OpenBot team why",
+  "billing.cancelReason.optional": "(optional)",
+  "billing.cancelReason.price": "It costs too much",
+  "billing.cancelReason.priceQuestion": "What price is right for you?",
+  "billing.cancelReason.unused": "I do not use it enough",
+  "billing.cancelReason.unusedQuestion": "What did you want to use it for?",
+  "billing.cancelReason.missing": "A feature I need is missing",
+  "billing.cancelReason.missingQuestion": "Which feature do you need?",
+  "billing.cancelReason.quality": "It was slow or did not work well",
+  "billing.cancelReason.qualityQuestion": "What went wrong?",
+  "billing.cancelReason.complex": "It is too hard to use",
+  "billing.cancelReason.complexQuestion": "Which part was hard?",
+  "billing.cancelReason.switched": "I moved to another tool",
+  "billing.cancelReason.switchedQuestion": "Which tool do you use now?",
+  "billing.cancelReason.other": "Another reason",
+  "billing.cancelReason.otherQuestion": "What is the reason?",
+  "billing.cancelReason.thanks": "Renewal cancelled. Thank you for your answer.",
+  "billing.cancelReason.cancelled": "Renewal cancelled.",
 });

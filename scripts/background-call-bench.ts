@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import { type AgentModelOption, agentProviderDescriptor, isReasoningEffort } from "@openbot/contracts/ipc";
 import { withBackgroundEffort } from "../src/backend/agent/background-model";
+import { lightModelId } from "../src/backend/agent/model-choice";
 import { generateTextWithoutTools, startToolless, stopToolless } from "../src/backend/agent/profile-generation";
 import type { AgentClient } from "../src/backend/agent-client";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
@@ -93,7 +94,7 @@ const count = (record: unknown, key: string) => {
 };
 
 async function listedModel(client: AgentClient, provider: Provider): Promise<AgentModelOption> {
-  const id = agentProviderDescriptor(provider).defaultModel;
+  const id = lightModelId(provider) ?? agentProviderDescriptor(provider).defaultModel;
   await runCauseEffect(startToolless(client));
   try {
     const list = await runCauseEffect(

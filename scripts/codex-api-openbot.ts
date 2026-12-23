@@ -5,7 +5,6 @@ import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { automaticApiReference } from "../src/backend/agent/api-reference";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../src/backend/agent-client";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -13,29 +12,8 @@ import type { ProcessLaunch } from "../src/backend/process-launch";
 import { getRecord, getString } from "../src/backend/protocol";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import type { RequestUsage } from "./codex-agent-harness";
+import { idleAgentBrowser as browser } from "./provider-fakes/host";
 import type { LiveProvider } from "./provider-live/targets";
-
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
 
 export const apiBenchConfig = `web_search="live"
 [features]

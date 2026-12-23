@@ -54,7 +54,7 @@ export const messages = {
   "settings.iconAnimations.title": "Symbolanimationen",
   "settings.iconAnimations.description": "Symbole hüpfen, wenn du den Mauszeiger über ein Bedienelement bewegst.",
   "settings.startupAnimation.title": "Startanimation",
-  "settings.startupAnimation.description": "Zeigt die Agentenanimation, während OpenBot startet.",
+  "settings.startupAnimation.description": "Zeigt eine Animation, während OpenBot startet.",
   "settings.logoColor.title": "Logofarbe",
   "settings.logoColor.description": "Im Dock, in der Taskleiste und in Dynamic Island.",
   "settings.logoColor.buildNote":
@@ -196,6 +196,34 @@ export const messages = {
   "settings.agentDefaults.setAllLabel": "{setting} für alle Agenten festlegen",
   "settings.agentDefaults.agentLabel": "{setting} für {agent}",
   "settings.agentDefaults.loadFailed": "Die Agenten konnten nicht gelesen werden.",
+  "settings.agentModels.section": "Modelle",
+  "settings.agentModels.title": "Modell und Aufwand",
+  "settings.agentModels.inUse": { one: "{count} Modell in Verwendung", other: "{count} Modelle in Verwendung" },
+  "settings.agentModels.agentLabel": "Modell für {name}",
+  "settings.agentModels.changeAll": "Alle ändern",
+  "settings.agentModels.changeAllLabel": "Modell mehrerer Agenten ändern",
+  "settings.agentModels.shown": { one: "{count} angezeigter Agent", other: "{count} angezeigte Agenten" },
+  "settings.agentModels.onModel": "Agenten mit {model}",
+  "settings.agentModels.changeOnModel": "Agenten mit {model} ändern",
+  "settings.agentModels.change": { one: "{count} Agent ändern", other: "{count} Agenten ändern" },
+  "settings.agentModels.newModel": "Neues Modell",
+  "settings.agentModels.alreadyUse": {
+    one: "{count} Agent verwendet es bereits.",
+    other: "{count} Agenten verwenden es bereits.",
+  },
+  "settings.agentModels.cannotUse": {
+    one: "{count} Agent arbeitet nur in seinem Ordner und kann es nicht verwenden.",
+    other: "{count} Agenten arbeiten nur in ihren Ordnern und können es nicht verwenden.",
+  },
+  "settings.agentModels.changed": {
+    one: "{count} Agent auf {model} umgestellt",
+    other: "{count} Agenten auf {model} umgestellt",
+  },
+  "settings.agentModels.changeFailed": {
+    one: "{count} Agent konnte nicht geändert werden.",
+    other: "{count} Agenten konnten nicht geändert werden.",
+  },
+  "settings.agentModels.loadFailed": "Die Modelle konnten nicht gelesen werden.",
   "settings.commitCoAuthor.sectionTitle": "Git-Commits",
   "settings.commitCoAuthor.title": "OpenBot in Commits nennen",
   "settings.commitCoAuthor.description":
@@ -898,7 +926,7 @@ export const messages = {
   "settings.voice.language.automatic": "Automatisch",
   "settings.voice.pause.title": "Pause vor dem Senden",
   "settings.voice.pause.description":
-    "In einem Sprachgespräch sendet OpenBot deine Worte, wenn du so lange nicht sprichst. Wähle eine längere Pause, wenn du langsam sprichst oder zum Nachdenken innehältst. Codex-Live-Sprache erkennt das Ende selbst.",
+    "In einem Sprachgespräch sendet OpenBot deine Worte, wenn du so lange nicht sprichst. Wähle eine längere Pause, wenn du langsam sprichst oder zum Nachdenken innehältst. Codex- und Gemini-Live-Sprache erkennen das Ende selbst.",
   "settings.voice.pause.seconds": "{seconds} s",
   "settings.voice.pause.custom": "Eigene Zeit",
   "settings.voice.pause.range": "Gib einen Wert von {min} bis {max} Sekunden ein.",
@@ -1088,6 +1116,8 @@ export const messages = {
     "Die Nachrichten der Kanäle, in denen die exportierten Agenten sind, mit ihren Dateien und dem Ausführungsverlauf der Kanalroutinen.",
   "settings.transfer.part.files": "Dateien der Arbeitsbereiche",
   "settings.transfer.part.filesDescription": "Dateien, die deine Agenten erstellt haben, und der gemeinsame Ordner.",
+  "settings.transfer.part.filesSize":
+    "{size} an Dateien, die deine Agenten erstellt haben, dazu der gemeinsame Ordner.",
   "settings.transfer.part.preferences": "Serverpräferenzen",
   "settings.transfer.part.preferencesDescription":
     "Name, Logo, Zeitzone, Persönlichkeit, Standardwerte für Agenten, Modellauswahl, Einstellungen für Erinnerungen und Fähigkeiten sowie die Benachrichtigungsstufen und angehefteten Elemente jeder Person.",
@@ -1098,6 +1128,7 @@ export const messages = {
   "settings.transfer.export.agentsLabel": "Zu exportierende Agenten",
   "settings.transfer.export.save": "Exportdatei speichern…",
   "settings.transfer.export.saving": "Wird exportiert…",
+  "settings.transfer.export.preparing": "Server bereitet die Datei vor…",
   "settings.transfer.export.failed": "Der Export wurde nicht abgeschlossen",
   "settings.transfer.export.saved": "Export gespeichert",
   "settings.transfer.export.step1": "Kopiere die Datei auf den Computer des neuen Servers",
@@ -1118,6 +1149,9 @@ export const messages = {
   "settings.transfer.upload.etaSoon": "Weniger als eine Minute übrig",
   "settings.transfer.upload.etaMinutes": "Noch etwa {minutes} Min.",
   "settings.transfer.upload.etaHours": "Noch etwa {hours} Std. {minutes} Min.",
+  "settings.transfer.download.label": "Download vom Server",
+  "settings.transfer.download.receiving": "Datei wird heruntergeladen…",
+  "settings.transfer.download.received": "{sent} von {total} heruntergeladen",
   "settings.transfer.import.openFailed": "Die Datei konnte nicht geöffnet werden",
   "settings.transfer.import.contains": "Diese Datei enthält",
   "settings.transfer.import.source": "OpenBot {version} · exportiert am {date}",
@@ -1170,6 +1204,12 @@ export const messages = {
     "{server} hat bereits Agenten mit diesen Namen: {names}. Die Kopie fügt jeweils einen zweiten Agenten hinzu. Jede Kopie ist ein eigener Agent mit eigenen Chats, Dateien und Erinnerungen.",
   "settings.transfer.copy.duplicatesConfirm": "Duplikate kopieren",
   "settings.transfer.copy.copying": "Wird kopiert…",
+  "settings.transfer.copy.preparing": "Agenten werden auf {server} vorbereitet…",
+  "settings.transfer.copy.downloading": "Agenten werden von {server} empfangen…",
+  "settings.transfer.copy.uploading": "Agenten werden an {server} gesendet…",
+  "settings.transfer.copy.installing": "Agenten werden zu {server} hinzugefügt…",
+  "settings.transfer.copy.stalled":
+    "Seit 30 Sekunden kommen keine Daten. OpenBot versucht es erneut. Antwortet der Server nicht, stoppt die Kopie mit einem Fehler.",
   "settings.transfer.copy.done": {
     one: "{count} Agent auf {server} kopiert.",
     other: "{count} Agenten auf {server} kopiert.",

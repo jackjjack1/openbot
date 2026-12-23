@@ -11,7 +11,14 @@ function v1State({ autoAnswer: _autoAnswer, ...state }: UiBlockState): UiBlockSt
 function encodeV1Block(value: unknown): string {
   const normalized = normalizeConversationUiBlock(value);
   if (!normalized) throw new Error("Invalid conversation UI block.");
-  const { vault: _vault, apiKey: _apiKey, location: _location, health: _health, ...v1Block } = normalized;
+  const {
+    vault: _vault,
+    apiKey: _apiKey,
+    location: _location,
+    health: _health,
+    adminActionIds: _adminActionIds,
+    ...v1Block
+  } = normalized;
   return JSON.stringify({ ...v1Block, state: v1State(v1Block.state) });
 }
 

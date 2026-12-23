@@ -193,6 +193,7 @@ export const queryKeys = {
   serverUpdate: (scope: QueryScope, serverId: string) => ["server-update", ...scope, serverId],
   serverStorage: (scope: QueryScope, serverId: string) => ["server-storage", ...scope, serverId],
   serverLibraryFolders: (scope: QueryScope, serverId: string) => ["server-library-folders", ...scope, serverId],
+  skillLibrary: (scope: QueryScope, serverId: string) => ["skill-library", ...scope, serverId],
   serverDashboard: (scope: QueryScope, serverId: string) => ["server-dashboard", ...scope, serverId],
   customWidgets: (scope: QueryScope, serverId: string) => ["custom-widgets", ...scope, serverId],
   customWidgetPicture: (scope: QueryScope, serverId: string, widgetId: string, hash: string) => [
@@ -204,6 +205,11 @@ export const queryKeys = {
   ],
   serverDisk: (scope: QueryScope, serverId: string) => ["server-disk", ...scope, serverId],
   serverSites: (scope: QueryScope, serverId: string) => ["server-sites", ...scope, serverId],
+  emailSettings: (scope: QueryScope, serverId: string) => ["email-settings", ...scope, serverId],
+  emailComposeThread: (scope: QueryScope, serverId: string) => ["email-compose-thread", ...scope, serverId],
+  emailOverview: (scope: QueryScope, serverId: string) => ["email-overview", ...scope, serverId],
+  emailTemplates: (scope: QueryScope, serverId: string) => ["email-templates", ...scope, serverId],
+  emailSignatureCards: (scope: QueryScope, serverId: string) => ["email-signature-cards", ...scope, serverId],
   serverVault: (scope: QueryScope, serverId: string) => ["server-vault", ...scope, serverId],
   serverVaultCodes: (scope: QueryScope, serverId: string) => ["server-vault-codes", ...scope, serverId],
   instanceTransferSummary: (scope: QueryScope, serverId: string) => ["instance-transfer-summary", ...scope, serverId],
@@ -261,8 +267,19 @@ export const queryKeys = {
     serverId,
     edits ? "edit" : "list",
   ],
+  unreadableCustomProviders: (scope: QueryScope, serverId: string) => [
+    "unreadable-custom-providers",
+    ...scope,
+    serverId,
+  ],
   mcpServers: (scope: QueryScope, serverId: string) => ["mcp-servers", ...scope, serverId],
   mcpSignIns: (scope: QueryScope, serverId: string) => ["mcp-sign-ins", ...scope, serverId],
+  mcpSignInApp: (scope: QueryScope, serverId: string, mcpServerId: string) => [
+    "mcp-sign-in-app",
+    ...scope,
+    serverId,
+    mcpServerId,
+  ],
   mcpAccess: (scope: QueryScope, serverId: string) => ["mcp-access", ...scope, serverId],
   serverLogo: (scope: QueryScope, serverId: string, ...logo: [] | [logoKey: string | null]) => [
     "server-logo",
@@ -286,6 +303,7 @@ export const queryKeys = {
     serverId,
     ...range,
   ],
+  widgetRoutines: (scope: QueryScope, serverId: string) => ["widget-routines", ...scope, serverId],
   serverRoutineSearch: (scope: QueryScope, serverId: string, ownerKey: string) => [
     ...queryKeys.serverRoutines(scope, serverId),
     "search",

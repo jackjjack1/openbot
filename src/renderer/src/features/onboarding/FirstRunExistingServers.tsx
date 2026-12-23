@@ -1,9 +1,12 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { Button, ChevronRight, Spinner } from "@openbot/ui";
+import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { ServerMark } from "@openbot/ui/features/servers/ServerRail";
 import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { ConsentNotice } from "./AnalyticsConsent";
+import type { OnboardingAvatarVariant } from "./onboarding-avatars";
 
 export type FirstRunServer = Pick<ServerSummary, "id" | "name" | "state" | "logoUrl" | "appearance">;
 
@@ -11,6 +14,7 @@ export interface FirstRunExistingServersProps {
   servers: readonly FirstRunServer[];
   opening: string | null;
   disabled: boolean;
+  error: JSX.Element;
   onOpen: (server: FirstRunServer) => void;
   onStartNew: () => void;
   onOpenTerms: () => void;
@@ -57,6 +61,7 @@ export function FirstRunExistingServers(props: FirstRunExistingServersProps) {
           )}
         </For>
       </div>
+      {props.error}
       <div class="first-run-choice-rows first-run-existing-new">
         <Button
           type="button"
@@ -74,5 +79,24 @@ export function FirstRunExistingServers(props: FirstRunExistingServersProps) {
       </div>
       <ConsentNotice onOpenTerms={() => props.onOpenTerms()} onOpenPrivacy={() => props.onOpenPrivacy()} />
     </>
+  );
+}
+
+export function FirstRunTeam(props: { team: readonly OnboardingAvatarVariant[] }) {
+  return (
+    <div class="first-run-choice-team" aria-hidden="true">
+      <For each={props.team}>
+        {(member) => (
+          <AgentAvatar
+            seed={member.seed}
+            hue={member.hue}
+            motion="idle"
+            animationOffset={member.animationOffset}
+            followPointer
+            class="first-run-choice-avatar"
+          />
+        )}
+      </For>
+    </div>
   );
 }

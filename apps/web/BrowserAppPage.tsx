@@ -6,7 +6,7 @@ import { markSoftwareRendering } from "../../src/renderer/src/software-rendering
 import "../../src/renderer/src/features/web-client/web-client.css";
 
 const LoadingScreen = lazy(async () => ({
-  default: (await import("@openbot/ui/features/account/AppLoadingScreen")).AppLoadingScreen,
+  default: (await import("../../src/renderer/src/features/web-client/WebStartingScreen")).WebStartingScreen,
 }));
 
 function StartingApp() {

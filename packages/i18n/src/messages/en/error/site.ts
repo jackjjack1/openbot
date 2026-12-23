@@ -25,6 +25,14 @@ export const messages = defineMessages("error.site", {
   "error.site.fileType": "This file type is not allowed: {path}",
   "error.site.fileOutsideRoot": "Site files must stay inside the source root: {path}",
   "error.site.fileTooLarge": "A file exceeds the 1 MB limit: {path}",
+  "error.site.uploadReleased":
+    "OpenBot freed the site slot. When you publish again, the upload will start over. {reason}",
+  "error.site.uploadUnconfirmed":
+    "Check the site list. If the site is missing, keep OpenBot running and retry on the same computer or server with the same files and settings. An unfinished upload can hold a slot for up to {minutes} min without appearing in the list. {reason}",
+  "error.site.hiddenUploadLimit":
+    "An unfinished upload holds a slot for up to {minutes} min and is not in the site list. To finish it, publish the same files again. {reason}",
+  "error.site.notListedHere":
+    "This server cannot find this site. Another server or a different OpenBot account can own it, or it expired or was deleted. Ask an agent on the server that published it, or publish a new site at a new address.",
   "error.site.serverLimit": {
     one: "This server is at its limit of {count} active site. To publish another site, delete a site or use a cloud server with a plan that has more sites.",
     other:

@@ -15,17 +15,19 @@ import { speechNative } from "@/features/voice/model/speech-native";
 import { transcribeWithVoiceServer, useVoiceServer, VoiceServerError } from "@/features/voice/model/voice-server";
 import { readElevenLabsKey, useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
-import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { requestMicrophoneAccess, requestRecognitionAccess, speechRecognition } from "@/shared/lib/speech-recognition";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText } from "@/shared/lib/text";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   applyDictationResult,
+  type DictationEnd,
   type DictationNotice,
   type DictationPhase,
   type DictationTranscript,
   dictationDraft,
   dictationFailedNotice,
+  dictationLanguageCode,
   dictationNotice,
   emptyDictationTranscript,
   microphoneOffNotice,
@@ -93,6 +95,7 @@ interface CaptureSession {
   engine: ModelRecognition;
   base: string;
   transcript: DictationTranscript;
+  spoken: string;
   scribe: ScribeRealtimeSession | null;
   recording: string[] | null;
   spokeAt: number | null;
@@ -128,13 +131,10 @@ function joinRecording(chunks: readonly string[]): Uint8Array {
   return pcm;
 }
 
-const LEGACY_LANGUAGE_CODES: Readonly<Record<string, string>> = { iw: "he", nb: "no", cmn: "zh" };
-
 function voiceServerLanguage(): string | null {
   const chosen = useDictationLanguage.getState().value;
   if (chosen === AUTOMATIC_DICTATION_LANGUAGE) return null;
-  const language = chosen.split(/[-_]/)[0]?.toLowerCase();
-  return language ? (LEGACY_LANGUAGE_CODES[language] ?? language) : null;
+  return dictationLanguageCode(chosen) || null;
 }
 
 const SCRIBE_LANGUAGE_CODES: Readonly<Record<string, string>> = { jw: "jv" };
@@ -222,11 +222,11 @@ export function useModelDictation({
   const phaseRef = useRef<DictationPhase>("idle");
   const level = useSharedValue(0);
   const session = useRef<CaptureSession | null>(null);
-  const finished = useRef<((complete: boolean) => void)[]>([]);
+  const finished = useRef<((end: DictationEnd) => void)[]>([]);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onDraftRef = useRef(onDraft);
   const endsOnPauseRef = useRef(endsOnPause);
-  const finishRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
+  const finishRef = useRef<() => Promise<DictationEnd>>(() => Promise.resolve("complete"));
   useEffect(() => {
     onDraftRef.current = onDraft;
     endsOnPauseRef.current = endsOnPause;
@@ -239,15 +239,18 @@ export function useModelDictation({
 
   const settle = useCallback(
     (delivered = true) => {
-      const complete = delivered && !session.current?.ending && !session.current?.cutShort;
-      if (session.current) trackTurn(session.current, captureTranscription(session.current.engine));
+      const current = session.current;
+      const complete = delivered && !current?.ending && !current?.cutShort;
+      const empty = complete && current !== null && current.listeningAt !== null && !current.spoken.trim();
+      const end: DictationEnd = !complete ? "incomplete" : empty ? "empty" : "complete";
+      if (current) trackTurn(current, captureTranscription(current.engine));
       if (owner === id) owner = null;
       session.current = null;
       if (stopTimer.current) clearTimeout(stopTimer.current);
       stopTimer.current = null;
       level.set(0);
       update("idle");
-      for (const resolve of finished.current.splice(0)) resolve(complete);
+      for (const resolve of finished.current.splice(0)) resolve(end);
     },
     [id, level, update],
   );
@@ -266,6 +269,7 @@ export function useModelDictation({
 
   const showText = useCallback((current: CaptureSession, spoken: string) => {
     current.heard ||= spoken.length > 0;
+    current.spoken = spoken;
     onDraftRef.current(dictationDraft(current.base, spoken));
   }, []);
 
@@ -368,6 +372,7 @@ export function useModelDictation({
         engine,
         base,
         transcript: emptyDictationTranscript,
+        spoken: "",
         scribe: null,
         recording: recordsUntilEnd(engine) ? [] : null,
         spokeAt: null,
@@ -387,8 +392,8 @@ export function useModelDictation({
       void (async () => {
         try {
           const permission = await (engine === "speech"
-            ? recognizer.requestPermissionsAsync()
-            : recognizer.requestMicrophonePermissionsAsync());
+            ? requestRecognitionAccess(recognizer)
+            : requestMicrophoneAccess(recognizer));
           if (!stillCurrent()) return;
           if (!permission.granted) {
             current.ending = "permission_denied";
@@ -467,13 +472,13 @@ export function useModelDictation({
     current.scribe?.cancel();
   }, []);
 
-  const finish = useCallback((): Promise<boolean> => {
+  const finish = useCallback((): Promise<DictationEnd> => {
     const current = session.current;
-    if (owner !== id || !current) return Promise.resolve(true);
+    if (owner !== id || !current) return Promise.resolve("complete");
     if (phaseRef.current === "starting") {
       cancelNative(current);
       settle();
-      return Promise.resolve(false);
+      return Promise.resolve("incomplete");
     }
     return new Promise((resolve) => {
       finished.current.push(resolve);
@@ -513,7 +518,7 @@ export function useModelDictation({
 
   useEffect(
     () => () => {
-      for (const resolve of finished.current.splice(0)) resolve(false);
+      for (const resolve of finished.current.splice(0)) resolve("incomplete");
       if (owner !== id) return;
       if (session.current) cancelNative(session.current);
       owner = null;

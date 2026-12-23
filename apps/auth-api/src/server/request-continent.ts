@@ -1,18 +1,27 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-const requestContinents = new AsyncLocalStorage<string | null>();
+interface RequestPlace {
+  readonly continent: string | null;
+  readonly colo: string | null;
+}
 
-function continentOf(request: Request): string | null {
+const requestPlaces = new AsyncLocalStorage<RequestPlace>();
+
+function cfText(request: Request, key: "continent" | "colo"): string | null {
   const cf = "cf" in request ? request.cf : undefined;
-  return typeof cf === "object" && cf !== null && "continent" in cf && typeof cf.continent === "string"
-    ? cf.continent
-    : null;
+  if (typeof cf !== "object" || cf === null || !(key in cf)) return null;
+  const value = cf[key];
+  return typeof value === "string" ? value : null;
 }
 
 export function withRequestContinent<A>(request: Request, handle: () => Promise<A>): Promise<A> {
-  return requestContinents.run(continentOf(request), handle);
+  return requestPlaces.run({ continent: cfText(request, "continent"), colo: cfText(request, "colo") }, handle);
 }
 
 export function currentRequestContinent(): string | null {
-  return requestContinents.getStore() ?? null;
+  return requestPlaces.getStore()?.continent ?? null;
+}
+
+export function currentRequestColo(): string | null {
+  return requestPlaces.getStore()?.colo ?? null;
 }

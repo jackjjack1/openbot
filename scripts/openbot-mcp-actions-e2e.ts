@@ -15,6 +15,7 @@ import type { OpenBotMcpServer } from "../src/main/openbot-mcp-server";
 export function mcpTables(sharedRoot: string) {
   return new AgentTables({
     sharedRoot,
+    agentExists: () => true,
     supervisor: new AgentDatabaseSupervisor({
       spawnHost() {
         const child = spawn(

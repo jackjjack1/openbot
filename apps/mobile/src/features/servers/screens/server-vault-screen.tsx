@@ -20,6 +20,7 @@ import { useServerUnavailableCause } from "@/features/servers/model/server-unava
 import { useServerVault } from "@/features/servers/model/use-server-vault";
 import {
   vaultAgentsSummary,
+  vaultCardDetail,
   vaultCardTitle,
   vaultContactTitle,
   vaultLoginTitle,
@@ -56,7 +57,8 @@ async function readPickedCsv(): Promise<string | null> {
 }
 
 export function ServerVaultScreen() {
-  const { t, errorMessage } = useText();
+  const text = useText();
+  const { t, errorMessage } = text;
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const vault = useServerVault(serverId);
   const allAgents = useMobileWorkspaceSelector((workspace) => workspace.agents);
@@ -135,12 +137,12 @@ export function ServerVaultScreen() {
       showWarningAlert("settings", title, t("mobile.server.vault.importTooLarge", { host }));
       return;
     }
-    const text = csv;
+    const csvText = csv;
     let failure: unknown;
     const done = await perform(
       async () => {
         try {
-          setImportResult(await importVaultCsv(text, serverId));
+          setImportResult(await importVaultCsv(csvText, serverId));
         } catch (caught) {
           failure = caught;
           throw caught;
@@ -196,13 +198,7 @@ export function ServerVaultScreen() {
         {cards.map((card) => (
           <SettingsRow
             key={card.id}
-            supportingText={detail(
-              card,
-              t("mobile.server.vault.cardSummary", {
-                last4: card.last4,
-                date: `${String(card.expMonth).padStart(2, "0")}/${card.expYear}`,
-              }),
-            )}
+            supportingText={detail(card, vaultCardDetail(card, state.cardLimits === true, text))}
             onPress={() => open({ itemId: card.id })}
           >
             <Typography.Paragraph numberOfLines={1}>{vaultCardTitle(card, t)}</Typography.Paragraph>

@@ -150,9 +150,14 @@ export function ComposerVoiceControls(props: {
   send: JSX.Element;
 }): JSX.Element {
   const { t } = useText();
+  const downloading = () => props.phase === "preparing" && props.modelProgress !== null;
+  const buttonLabel = (): AppTextKey =>
+    downloading() ? "composer.voice.cancelStart" : voiceButtonLabel(props.phase, props.modelProgress);
+  const buttonDisabled = () => !downloading() && (props.blocked || props.phase !== "idle");
+  const pressButton = () => (downloading() ? props.onCancel() : props.onStart());
   return (
     <>
-      <Show when={props.phase === "preparing" && props.modelProgress !== null}>
+      <Show when={downloading()}>
         <span class="voice-model-progress" role="status">
           {t("composer.voice.progress", { progress: props.modelProgress ?? 0 })}
         </span>
@@ -170,12 +175,14 @@ export function ComposerVoiceControls(props: {
           variant="ghost"
           type="button"
           class="dictation-button"
-          aria-label={t(voiceButtonLabel(props.phase, props.modelProgress))}
-          disabled={props.blocked || props.phase !== "idle"}
-          onClick={() => props.onStart()}
+          aria-label={t(buttonLabel())}
+          disabled={buttonDisabled()}
+          onClick={pressButton}
         >
           <Show when={props.phase !== "idle"} fallback={<Mic aria-hidden="true" />}>
-            <LoaderCircle class="composer-spinner" aria-hidden="true" />
+            <Show when={downloading()} fallback={<LoaderCircle class="composer-spinner" aria-hidden="true" />}>
+              <X aria-hidden="true" />
+            </Show>
           </Show>
         </Button>
       </VoiceRecordingMorph>

@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "Cambiar {name} a {plan}",
   "billing.planChange.keepTitle": "Conservar {plan} en {name}",
   "billing.planChange.moveNote":
-    "El servidor pasa a la máquina más grande cuando nadie lo usa. Queda sin conexión unos minutos.",
+    "El servidor pasa a la máquina más grande cuando nadie lo usa. Queda sin conexión normalmente de 5 a 30 minutos.",
   "billing.planChange.keepsUntil": "{name} conserva {plan} hasta el {date}.",
   "billing.planChange.keepDescription": "Se cancela el cambio a {plan} del {date}.",
   "billing.planChange.restOfPeriod": "{plan}, resto de este periodo",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "No se pudo cargar el precio. Inténtalo de nuevo.",
   "billing.planChange.moveTitle": "Mover {name} a la máquina {plan}",
   "billing.planChange.moveChoice":
-    "Muévelo ahora o se moverá solo cuando nadie lo use. Estará sin conexión unos minutos durante el traslado.",
+    "Muévelo ahora o se moverá solo cuando nadie lo use. Estará sin conexión normalmente de 5 a 30 minutos durante el traslado.",
   "billing.planChange.moveNow": "Mover ahora",
   "billing.planChange.moveLater": "Más tarde",
   "billing.planChange.movingDescription":
-    "El servidor estará sin conexión unos minutos. Puedes cerrar esta ventana: el traslado continúa.",
+    "El servidor estará sin conexión normalmente de 5 a 30 minutos. Puedes cerrar esta ventana: el traslado continúa.",
   "billing.planChange.moveWaiting": "Esperando a que empiece el traslado",
   "billing.planChange.movedTitle": "{name} funciona en la máquina {plan}",
   "billing.planChange.movedDescription": "Tus agentes, chats y archivos están en la nueva máquina.",
@@ -86,15 +86,10 @@ export const messages = {
   "billing.storage.failed": "No se pudo añadir almacenamiento.",
   "billing.lifecycle.cancelRenewal": "Cancelar renovación",
   "billing.lifecycle.cancelTitle": "¿Cancelar la renovación de {name}?",
-  "billing.lifecycle.cancelDescription":
-    "Este servidor funciona hasta el final del periodo pagado. Después se detiene. Sus agentes, conversaciones y archivos se conservan. Los demás servidores no se ven afectados.",
   "billing.lifecycle.resumeDescription":
     "La renovación automática se reanudará para este servidor. Sus agentes, conversaciones y archivos se conservan.",
   "billing.lifecycle.dataStays": "La renovación está desactivada. Tus datos se conservan cuando termine el plan.",
   "billing.lifecycle.deleteServer": "Eliminar servidor…",
-  "billing.lifecycle.planEndsLabel": "El plan termina",
-  "billing.lifecycle.plansDescription":
-    "Gestiona cada servidor por separado. Si cancelas la renovación, sus datos se conservan.",
   "billing.lifecycle.actions": "Acciones para {name}",
   "billing.lifecycle.serverLabel": "Servidor",
   "billing.lifecycle.renewalLabel": "Próxima renovación",
@@ -116,8 +111,6 @@ export const messages = {
   "billing.lifecycle.deleteTitle": "¿Eliminar {name}?",
   "billing.lifecycle.saving": "Guardando…",
   "billing.lifecycle.failed": "No se pudo confirmar el cambio. Actualiza Facturación e inténtalo de nuevo.",
-  "billing.lifecycle.label": "Vista previa del diseño · Solo acciones simuladas",
-  "billing.lifecycle.reset": "Restablecer vista previa",
   "billing.license.title": "Licencia",
   "billing.license.description": "Para trabajar en una empresa. No incluye un servidor.",
   "billing.license.loadFailed": "No se pudo cargar la licencia.",
@@ -283,6 +276,13 @@ export const messages = {
   "billing.license.invite.title": "¿Añadir un usuario a la licencia?",
   "billing.license.invite.description": "Esta invitación añade 1 usuario a tu licencia: {price} más al mes.",
   "billing.license.invite.confirm": "Añadir e invitar",
+  "billing.license.invite.linkDescription":
+    "Para que una persona nueva se una con este enlace, añade 1 usuario a tu licencia: {price} más al mes.",
+  "billing.license.invite.linkOneUser":
+    "Tu licencia es para 1 usuario. Para que una persona nueva se una con este enlace, cámbiala a Team para {users} usuarios: {price} más al mes.",
+  "billing.license.invite.linkNote":
+    "Las personas que ya usan tus servidores pueden unirse con el enlace sin coste extra. Mientras tu licencia esté llena, una persona nueva no puede unirse con él.",
+  "billing.license.invite.linkOnly": "Solo crear enlace",
   "billing.license.invite.oneUser":
     "Tu licencia es para 1 usuario. Esta invitación la cambia a Team para {users} usuarios: {price} más al mes.",
   "billing.license.invite.confirmTeam": "Cambiar a Team e invitar",
@@ -342,4 +342,24 @@ export const messages = {
   "billing.credits.explainer.next": "Siguiente",
   "billing.credits.explainer.gotIt": "Entendido",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "El servidor funciona hasta el {date}. Después se detiene. Sus agentes, conversaciones y archivos se conservan.",
+  "billing.cancelReason.title": "Cuéntale el motivo al equipo de OpenBot",
+  "billing.cancelReason.optional": "(opcional)",
+  "billing.cancelReason.price": "Cuesta demasiado",
+  "billing.cancelReason.priceQuestion": "¿Qué precio te parece adecuado?",
+  "billing.cancelReason.unused": "No lo uso lo suficiente",
+  "billing.cancelReason.unusedQuestion": "¿Para qué querías usarlo?",
+  "billing.cancelReason.missing": "Falta una función que necesito",
+  "billing.cancelReason.missingQuestion": "¿Qué función necesitas?",
+  "billing.cancelReason.quality": "Era lento o no funcionaba bien",
+  "billing.cancelReason.qualityQuestion": "¿Qué falló?",
+  "billing.cancelReason.complex": "Es demasiado difícil de usar",
+  "billing.cancelReason.complexQuestion": "¿Qué parte fue difícil?",
+  "billing.cancelReason.switched": "Me pasé a otra herramienta",
+  "billing.cancelReason.switchedQuestion": "¿Qué herramienta usas ahora?",
+  "billing.cancelReason.other": "Otro motivo",
+  "billing.cancelReason.otherQuestion": "¿Cuál es el motivo?",
+  "billing.cancelReason.thanks": "Renovación cancelada. Gracias por tu respuesta.",
+  "billing.cancelReason.cancelled": "Renovación cancelada.",
 } as const satisfies PartialTranslation<typeof source>;

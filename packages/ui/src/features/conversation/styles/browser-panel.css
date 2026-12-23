@@ -52,13 +52,6 @@
   transition: transform var(--openbot-duration-fast) cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.browser-tab-control-icon {
-  width: 12px;
-  height: 12px;
-  overflow: visible;
-  fill: currentColor;
-}
-
 .browser-toolbar-button {
   display: grid;
   place-items: center;

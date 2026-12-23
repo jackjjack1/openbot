@@ -1,7 +1,16 @@
 import { type ExecFileException, execFile, execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  accessSync,
+  constants,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -59,7 +68,8 @@ const HEX_SHA_40 = /^[0-9a-f]{40}$/;
 const DIGITS_ONLY = /^[0-9]+$/;
 const MAINTAINER_ASSOCIATIONS = new Set<string>(["OWNER", "MEMBER", "COLLABORATOR"]);
 const BOT_LOGINS = new Set<string>(["github-actions[bot]", "github-actions"]);
-const READ_TOOLS = new Set(["view_file", "read_file", "list_dir", "find_by_name", "grep_search", "run_command"]);
+const REVIEW_TOOLS = ["Read", "Grep", "Glob", "Bash"];
+const READ_TOOLS = new Set(REVIEW_TOOLS);
 const STRIPPED_REVIEWER_ENV_KEYS = new Set<string>([
   "GH_TOKEN",
   "GITHUB_TOKEN",
@@ -71,28 +81,17 @@ const STRIPPED_REVIEWER_ENV_KEYS = new Set<string>([
   "ACTIONS_RUNTIME_TOKEN",
   "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
 ]);
+const CLAUDE_AUTH_ENV_KEYS = [
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_API_KEY",
+  "CLAUDE_CODE_OAUTH_TOKEN",
+];
 const IGNORED_FILE =
   /(^|\/)(bun\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$|\.(generated|gen|min)\.[^/]+$|\.(map|snap|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|otf|mp[34]|wav|mov|pdf|zip|tar|gz|wasm|sqlite3?|db)$/i;
 const RELEASE_NOTE = /^(apps\/mobile\/)?changelog\.d\/(?!README\.md$)[^/]+\.md$/;
 const TRANSLATION = /^packages\/i18n\/src\/messages\/(?!en\/)[a-z]{2}(-[A-Za-z]+)?\/.+\.ts$/;
 const MESSAGE_LINE = String.raw`^[[:space:]]*"([^"\\]|\\.)*"(:([[:space:]]*"([^"\\]|\\.)*",)?|,)[[:space:]]*$`;
-const HIGH_EFFORT_PATHS = [
-  ".github/workflows/",
-  ".github/norbiai-review-prompt.md",
-  "scripts/norbiai-review.ts",
-  "src/backend/migrations/",
-  "src/backend/openbot-database",
-  "apps/auth-api/migrations/",
-  "apps/auth-api/src/routes/v1/auth/",
-  "packages/contracts/",
-  "packages/team-client/",
-  "src/preload/",
-  "src/main/ipc/",
-  "src/main/team-api/",
-  "src/main/content-security-policy.ts",
-  "src/main/renderer-permissions.ts",
-  "src/main/secret-storage-cipher.ts",
-];
 
 const RESOLUTION_SCHEMA = {
   type: "array",
@@ -278,6 +277,26 @@ function buildReviewerEnv(gitEnv: { developerDir: string; realGitDir: string }):
   }
   if (gitEnv.developerDir) env.DEVELOPER_DIR = gitEnv.developerDir;
   if (gitEnv.realGitDir) env.PATH = env.PATH ? `${gitEnv.realGitDir}:${env.PATH}` : gitEnv.realGitDir;
+  env.GIT_CONFIG_GLOBAL = "/dev/null";
+  env.GIT_CONFIG_NOSYSTEM = "1";
+  env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = "1";
+  return { ...env, ...readClaudeAuthEnv() };
+}
+
+function readClaudeAuthEnv(): NodeJS.ProcessEnv {
+  const configDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
+  let settings: JsonValue | undefined;
+  try {
+    settings = parseJson(readFileSync(join(configDir, "settings.json"), "utf8"));
+  } catch {
+    return {};
+  }
+  if (!isJsonObject(settings) || !isJsonObject(settings.env)) return {};
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of CLAUDE_AUTH_ENV_KEYS) {
+    const value = settings.env[key];
+    if (typeof value === "string" && value) env[key] = value;
+  }
   return env;
 }
 
@@ -306,7 +325,7 @@ function readConfig(): Config {
     eventHeadSha: process.env.EVENT_HEAD_SHA?.trim() ?? "",
     triggerCommentId: DIGITS_ONLY.test(rawTrigger) ? rawTrigger : "",
     fullReview: process.env.FULL_REVIEW === "true",
-    model: process.env.MODEL?.trim() || "gemini-4-neon",
+    model: process.env.MODEL?.trim() || "claude-opus-5-6",
     statusContext: process.env.STATUS_CONTEXT?.trim() || "NorbiAI review",
     timeoutMs: parseMs("REVIEW_TIMEOUT_MS", 900_000),
   };
@@ -762,12 +781,10 @@ function prepareReview(
     const receipt = sections.length > 1 ? randomUUID() : "";
     if (receipt) {
       parts.push(
-        `Review section ${index + 1} of ${sections.length} and its direct effects. Other sections are reviewed separately. Large files can continue across sections. Copy the final section code to receipt in finish.`,
+        `Review section ${index + 1} of ${sections.length} and its direct effects. Other sections are reviewed separately. Large files can continue across sections. Copy the final section code to receipt in the review.`,
       );
     } else if (!active.length) {
-      parts.push(
-        "All changes in scope are inline. No findings are open. Use zero tools by default. If evidence is missing, combine the checks in one read-only command. Stop when you can decide.",
-      );
+      parts.push("All changes in scope are inline. No findings are open.");
     }
     if (!index && active.length)
       parts.push(
@@ -788,41 +805,42 @@ function prepareReview(
   return { sections, request };
 }
 
-function readSignature(step: JsonObject): string | null {
-  const info = step.tool_info;
-  if (!isJsonObject(info) || !isJsonObject(info.parameters)) return null;
-  const name = readString(step, "tool_name") || readString(info, "name");
-  if (!READ_TOOLS.has(name)) return null;
-  const args = Object.entries(info.parameters)
-    .filter(([key]) => key !== "toolSummary" && key !== "tool_summary")
+function readSignature(name: string, input: JsonValue | undefined): string | null {
+  if (!READ_TOOLS.has(name) || !isJsonObject(input)) return null;
+  const args = Object.entries(input)
+    .filter(([key]) => key !== "description")
     .sort(([a], [b]) => a.localeCompare(b));
   return args.length ? JSON.stringify([name, args]) : null;
 }
 
-async function runAgyReviewer(
+function readContentBlocks(event: JsonObject): JsonObject[] {
+  const content = isJsonObject(event.message) ? event.message.content : undefined;
+  return Array.isArray(content) ? content.filter(isJsonObject) : [];
+}
+
+function readTokens(usage: JsonValue | undefined): number | null {
+  if (!isJsonObject(usage)) return null;
+  const { input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens } = usage;
+  if (typeof input_tokens !== "number" || typeof output_tokens !== "number") return null;
+  const cached = (count: JsonValue | undefined) => (typeof count === "number" ? count : 0);
+  return input_tokens + output_tokens + cached(cache_creation_input_tokens) + cached(cache_read_input_tokens);
+}
+
+async function runClaudeReviewer(
   { profile, prompt, receipt }: ReviewRequest,
   repoDir: string,
   config: Config,
-  effort: "medium" | "high",
   gitEnv: { developerDir: string; realGitDir: string },
   seenReads: Set<string>,
 ) {
-  const workDir = mkdtempSync(join(tmpdir(), "norbiai-agy-"));
+  const workDir = mkdtempSync(join(tmpdir(), "norbiai-claude-"));
   const workspaceDir = join(workDir, "workspace");
+  const profilePath = join(workDir, "norbiai.md");
   const settingsPath = join(workDir, "settings.json");
-  const schemaPath = join(workDir, "schema.json");
 
   try {
-    const hookDir = join(workspaceDir, ".agents");
-    const agentsDir = join(hookDir, "agents");
-    mkdirSync(agentsDir, { recursive: true });
-    writeFileSync(join(agentsDir, "norbiai.md"), profile);
-    const deny = {
-      matcher:
-        ".*browser.*|.*subagent.*|swarm.*|search_web|search_marketplace|run_workflow|schedule|generate_image|send_message|manage_inbox|delete_knowledge|notebook_.*",
-      hooks: [{ command: `printf '%s' '{"decision":"deny","reason":"Use only local reads for code review."}'` }],
-    };
-    writeFileSync(join(hookDir, "hooks.json"), JSON.stringify({ norbiai: { PreToolUse: [deny] } }));
+    mkdirSync(workspaceDir);
+    writeFileSync(profilePath, profile);
     const schema = receipt
       ? {
           ...OUTPUT_JSON_SCHEMA,
@@ -830,49 +848,56 @@ async function runAgyReviewer(
           properties: { ...OUTPUT_JSON_SCHEMA.properties, receipt: { type: "string" } },
         }
       : OUTPUT_JSON_SCHEMA;
-    writeFileSync(schemaPath, JSON.stringify(schema), "utf8");
     writeFileSync(
       settingsPath,
       `${JSON.stringify({
-        agentMode: "",
-        toolPermission: "proceed-in-sandbox",
-        enableTerminalSandbox: true,
-        allowNonWorkspaceAccess: false,
-        trustedWorkspaces: [realpathSync(workspaceDir)],
-        disableSlashCommands: true,
+        disableAllHooks: true,
         permissions: {
-          allow: [`read_file(${repoDir})`],
-          ask: [],
-          deny: ["write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)"],
+          defaultMode: "dontAsk",
+          allow: [`Read(/${repoDir}/**)`, "Bash"],
+          deny: ["Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch"],
+        },
+        sandbox: {
+          enabled: true,
+          autoAllowBashIfSandboxed: true,
+          allowUnsandboxedCommands: false,
+          filesystem: { denyRead: ["~/"], allowRead: [repoDir] },
         },
       })}\n`,
       "utf8",
     );
 
-    const inputLine = `${JSON.stringify({ event: "user", message: { content: prompt } })}\n`;
     const args = [
-      "--input-format",
-      "stream-json",
+      "--print",
+      "--verbose",
       "--output-format",
       "stream-json",
       "--json-schema",
-      schemaPath,
-      "--agent",
-      "norbiai",
+      JSON.stringify(schema),
+      "--system-prompt-file",
+      profilePath,
       "--model",
       config.model,
       "--effort",
-      effort,
-      "--sandbox",
+      "high",
+      "--tools",
+      REVIEW_TOOLS.join(","),
+      "--permission-mode",
+      "dontAsk",
+      "--permission-prompts",
+      "none",
       "--settings",
       settingsPath,
-      "--no-server",
+      "--setting-sources",
+      "",
+      "--strict-mcp-config",
       "--disable-slash-commands",
+      "--no-session-persistence",
     ];
     const proc = await new Promise<{ error: ExecFileException | null; stdout: string; stderr: string }>(
       (resolve, reject) => {
         const child = execFile(
-          "agy",
+          "claude",
           args,
           {
             cwd: workspaceDir,
@@ -889,13 +914,13 @@ async function runAgyReviewer(
           ?.on("error", (error: NodeJS.ErrnoException) => {
             if (error.code !== "EPIPE") reject(error);
           })
-          .end(inputLine);
+          .end(prompt);
       },
     );
     if (cancellation.signal.aborted || proc.error?.signal === "SIGINT" || proc.error?.signal === "SIGTERM") return null;
     if (proc.stderr) process.stderr.write(redactSecrets(proc.stderr).slice(0, 4000));
 
-    const seenToolSteps = new Set<number>();
+    const pendingTools = new Map<string, string | null>();
     let toolCalls = 0;
     let repeatReads = 0;
     let resultPayload: JsonObject | null = null;
@@ -905,55 +930,54 @@ async function runAgyReviewer(
       const event = parseJson(line);
       if (!isJsonObject(event)) continue;
 
-      if (event.event === "step_update" && isJsonObject(event.step_update)) {
-        const step = event.step_update;
-        const hasToolError = isJsonObject(step.tool_info) && Boolean(step.tool_info.error);
-        if (step.step_type !== "tool" || step.state !== "DONE" || hasToolError) continue;
-        if (typeof step.step_index === "number") {
-          if (seenToolSteps.has(step.step_index)) continue;
-          seenToolSteps.add(step.step_index);
+      if (event.type === "assistant") {
+        for (const block of readContentBlocks(event)) {
+          const name = readString(block, "name");
+          if (block.type !== "tool_use" || name === "StructuredOutput") continue;
+          pendingTools.set(readString(block, "id"), readSignature(name, block.input));
         }
-        toolCalls += 1;
-        const read = readSignature(step);
-        if (read) {
-          if (seenReads.has(read)) repeatReads += 1;
-          seenReads.add(read);
+      } else if (event.type === "user") {
+        for (const block of readContentBlocks(event)) {
+          const id = readString(block, "tool_use_id");
+          if (block.type !== "tool_result" || !pendingTools.has(id)) continue;
+          const read = pendingTools.get(id);
+          pendingTools.delete(id);
+          if (block.is_error === true) continue;
+          toolCalls += 1;
+          if (read) {
+            if (seenReads.has(read)) repeatReads += 1;
+            seenReads.add(read);
+          }
         }
-      } else if (event.event === "result" && isJsonObject(event.result)) {
-        resultPayload = event.result;
+      } else if (event.type === "result") {
+        resultPayload = event;
       }
     }
 
-    let tokens: number | null = null;
-    if (resultPayload && isJsonObject(resultPayload.usage)) {
-      const { total_tokens, input_tokens, output_tokens } = resultPayload.usage;
-      if (typeof total_tokens === "number") tokens = total_tokens;
-      else if (typeof input_tokens === "number" && typeof output_tokens === "number")
-        tokens = input_tokens + output_tokens;
-    }
-
-    const usage = { toolCalls, repeatReads, tokens };
+    const usage = { toolCalls, repeatReads, tokens: readTokens(resultPayload?.usage) };
     if (proc.error?.killed && proc.error.signal === "SIGKILL") {
       return { ...usage, output: null, error: "Review timed out." };
     }
-    if (proc.error || !resultPayload || resultPayload.status !== "SUCCESS") {
-      const error = resultPayload && readString(resultPayload, "error");
+    if (proc.error || !resultPayload || resultPayload.subtype !== "success" || resultPayload.is_error === true) {
+      const errors = resultPayload && Array.isArray(resultPayload.errors) ? resultPayload.errors : [];
+      const error =
+        (resultPayload && readString(resultPayload, "result")) || errors.find((item) => typeof item === "string");
       const message = proc.error
         ? `Reviewer exited with code ${proc.error.code ?? proc.error.signal ?? 1}`
-        : "Missing successful result from Antigravity CLI";
+        : "Missing successful result from Claude Code";
       return { ...usage, output: null, error: `${sanitizeLine(error || message)}.` };
     }
 
-    const raw = resultPayload.structured_output ?? extractFencedJson(readString(resultPayload, "response"));
+    const raw = resultPayload.structured_output ?? extractFencedJson(readString(resultPayload, "result"));
     if (receipt) {
       if (!isJsonObject(raw) || raw.receipt !== receipt)
         return { ...usage, output: null, error: "The reviewer did not confirm the end of the section." };
       delete raw.receipt;
     }
     const output = parseReviewOutput(raw, true);
-    const denied = Array.isArray(resultPayload.denied_actions) && resultPayload.denied_actions.length > 0;
+    const denied = Array.isArray(resultPayload.permission_denials) && resultPayload.permission_denials.length > 0;
     const error = denied
-      ? "Antigravity CLI denied a required tool permission."
+      ? "Claude Code denied a required tool permission."
       : "Reviewer output did not match required JSON schema.";
     return { ...usage, output, error: output ? "" : error };
   } finally {
@@ -1139,19 +1163,14 @@ async function reviewChanges(
 
   const repoDir = realpathSync(process.cwd());
   const gitEnv = resolveGitEnvironment();
-  const high =
-    config.fullReview ||
-    active.some((item) => item.severity === "blocker") ||
-    scope.files.some((file) => HIGH_EFFORT_PATHS.some((path) => file.startsWith(path)));
   const { sections, request } = prepareReview(config, repoDir, gitEnv.gitCmd, pr, scope, history);
-  const effort = high || sections.length > 1 ? "high" : "medium";
   const usage: { tokens: number | null; toolCalls: number; repeatReads: number | null; completed: number } = {
     tokens: 0,
     toolCalls: 0,
     repeatReads: 0,
     completed: 0,
   };
-  const failed = (error: string) => ({ ...usage, effort, sections: sections.length, output: null, error });
+  const failed = (error: string) => ({ ...usage, effort: "high", sections: sections.length, output: null, error });
   const deadline = Date.now() + config.timeoutMs;
   const seenReads = new Set<string>();
   const findings = new Map<string, Finding>();
@@ -1160,14 +1179,7 @@ async function reviewChanges(
     if (index && (await readPullRequest(config)).headSha !== pr.headSha) return null;
     const timeoutMs = deadline - Date.now();
     if (timeoutMs <= 0) return failed("Review timed out.");
-    const run = await runAgyReviewer(
-      request(section, index),
-      repoDir,
-      { ...config, timeoutMs },
-      effort,
-      gitEnv,
-      seenReads,
-    );
+    const run = await runClaudeReviewer(request(section, index), repoDir, { ...config, timeoutMs }, gitEnv, seenReads);
     if (!run) return null;
     usage.tokens = usage.tokens === null || run.tokens === null ? null : usage.tokens + run.tokens;
     usage.toolCalls += run.toolCalls;
@@ -1199,7 +1211,7 @@ async function reviewChanges(
   if (output.findings[MAX_FINDINGS]?.severity === "blocker")
     return failed("Too many blockers in one review. Split the changes.");
   output.findings = output.findings.slice(0, MAX_FINDINGS);
-  return { ...usage, effort, sections: sections.length, output, error: "" };
+  return { ...usage, effort: "high", sections: sections.length, output, error: "" };
 }
 
 async function main(): Promise<number> {

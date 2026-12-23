@@ -745,10 +745,12 @@ export function createEmailController(
     return result;
   }
 
-  async function fetchLibrary(): Promise<void> {
+  const libraryAccess = () => (access.templates() ? (features().signatureCards ? "cards" : "templates") : null);
+
+  async function fetchLibrary(signatureCards: boolean): Promise<void> {
     const [library, cards] = await Promise.allSettled([
       host.templates(),
-      features().signatureCards ? host.signatureCards() : Promise.resolve({ cards: [] }),
+      signatureCards ? host.signatureCards() : Promise.resolve({ cards: [] }),
     ]);
     if (disposed) return;
     setTemplateState((draft) => {
@@ -765,13 +767,13 @@ export function createEmailController(
     failed(failure.reason);
   }
 
-  function loadLibrary(): void {
-    if (!access.templates() || disposed) return;
+  function loadLibrary(options = libraryAccess()): void {
+    if (!options || disposed) return;
     if (libraryLoad) {
       libraryStale = true;
       return;
     }
-    libraryLoad = fetchLibrary().finally(() => {
+    libraryLoad = fetchLibrary(options === "cards").finally(() => {
       libraryLoad = null;
       if (!libraryStale) return;
       libraryStale = false;
@@ -1017,12 +1019,7 @@ export function createEmailController(
     if (saved) saveMemory(host, serverId, saved);
   });
   void (memory ? refresh() : reset()).then(() => warmPlaces());
-  createEffect(
-    () => access.templates(),
-    (on) => {
-      if (on) loadLibrary();
-    },
-  );
+  createEffect(libraryAccess, loadLibrary);
 
   function track(entry: PendingEdit): void {
     pending.set(entry, null);

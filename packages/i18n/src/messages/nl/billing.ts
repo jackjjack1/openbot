@@ -49,7 +49,7 @@ export const messages = {
   "billing.planChange.switchTitle": "{name} overzetten naar {plan}",
   "billing.planChange.keepTitle": "{plan} behouden voor {name}",
   "billing.planChange.moveNote":
-    "De server verhuist naar de grotere machine wanneer niemand hem gebruikt. Hij is dan een paar minuten offline.",
+    "De server verhuist naar de grotere machine wanneer niemand hem gebruikt. Hij is dan meestal 5 tot 30 minuten offline.",
   "billing.planChange.keepsUntil": "{name} houdt {plan} tot {date}.",
   "billing.planChange.keepDescription": "De overstap naar {plan} op {date} is geannuleerd.",
   "billing.planChange.restOfPeriod": "{plan}, rest van deze periode",
@@ -69,11 +69,11 @@ export const messages = {
   "billing.planChange.previewFailed": "De prijs kan niet worden geladen. Probeer het opnieuw.",
   "billing.planChange.moveTitle": "{name} naar de {plan}-machine verhuizen",
   "billing.planChange.moveChoice":
-    "Verhuis hem nu, of hij verhuist vanzelf als niemand hem gebruikt. Tijdens de verhuizing is hij een paar minuten offline.",
+    "Verhuis hem nu, of hij verhuist vanzelf als niemand hem gebruikt. Tijdens de verhuizing is hij meestal 5 tot 30 minuten offline.",
   "billing.planChange.moveNow": "Nu verhuizen",
   "billing.planChange.moveLater": "Later",
   "billing.planChange.movingDescription":
-    "De server is een paar minuten offline. Je kunt dit venster sluiten: de verhuizing gaat door.",
+    "De server is meestal 5 tot 30 minuten offline. Je kunt dit venster sluiten: de verhuizing gaat door.",
   "billing.planChange.moveWaiting": "Wachten tot de verhuizing begint",
   "billing.planChange.movedTitle": "{name} draait op de {plan}-machine",
   "billing.planChange.movedDescription": "Je agents, chats en bestanden staan op de nieuwe machine.",
@@ -86,15 +86,10 @@ export const messages = {
   "billing.storage.failed": "Kan geen opslag toevoegen.",
   "billing.lifecycle.cancelRenewal": "Verlenging opzeggen",
   "billing.lifecycle.cancelTitle": "Verlenging voor {name} opzeggen?",
-  "billing.lifecycle.cancelDescription":
-    "Deze server werkt tot het einde van de betaalde periode. Daarna stopt hij. De agents, gesprekken en bestanden blijven bewaard. Andere servers merken hier niets van.",
   "billing.lifecycle.resumeDescription":
     "Automatische verlenging wordt hervat voor deze server. De agents, gesprekken en bestanden blijven bewaard.",
   "billing.lifecycle.dataStays": "Verlenging staat uit. Je gegevens blijven bewaard als het abonnement eindigt.",
   "billing.lifecycle.deleteServer": "Server verwijderen…",
-  "billing.lifecycle.planEndsLabel": "Abonnement eindigt",
-  "billing.lifecycle.plansDescription":
-    "Beheer elke server apart. Als je de verlenging opzegt, blijven de gegevens bewaard.",
   "billing.lifecycle.actions": "Acties voor {name}",
   "billing.lifecycle.serverLabel": "Server",
   "billing.lifecycle.renewalLabel": "Volgende verlenging",
@@ -116,8 +111,6 @@ export const messages = {
   "billing.lifecycle.deleteTitle": "{name} verwijderen?",
   "billing.lifecycle.saving": "Opslaan…",
   "billing.lifecycle.failed": "De wijziging kan niet worden bevestigd. Vernieuw Facturering en probeer het opnieuw.",
-  "billing.lifecycle.label": "Ontwerpvoorbeeld · Alleen nepacties",
-  "billing.lifecycle.reset": "Voorbeeld resetten",
   "billing.license.title": "Licentie",
   "billing.license.description": "Voor werk bij een bedrijf. Er is geen server bij inbegrepen.",
   "billing.license.loadFailed": "Kan de licentie niet laden.",
@@ -213,6 +206,13 @@ export const messages = {
   "billing.license.invite.description":
     "Deze uitnodiging voegt 1 gebruiker toe aan je licentie: {price} meer per maand.",
   "billing.license.invite.confirm": "Toevoegen en uitnodigen",
+  "billing.license.invite.linkDescription":
+    "Voeg 1 gebruiker toe aan je licentie zodat een nieuwe persoon met deze link kan deelnemen: {price} meer per maand.",
+  "billing.license.invite.linkOneUser":
+    "Je licentie is voor 1 gebruiker. Zet haar om naar Team voor {users} gebruikers zodat een nieuwe persoon met deze link kan deelnemen: {price} meer per maand.",
+  "billing.license.invite.linkNote":
+    "Mensen die je servers al gebruiken, kunnen zonder extra kosten met de link deelnemen. Zolang je licentie vol is, kan een nieuwe persoon er niet mee deelnemen.",
+  "billing.license.invite.linkOnly": "Alleen link maken",
   "billing.license.invite.max": {
     one: "Je licentie heeft {count} gebruiker, het maximum. Neem contact met ons op voor een grotere licentie. Nieuwe mensen kunnen niet meedoen op je servers.",
     other:
@@ -267,4 +267,24 @@ export const messages = {
   "billing.credits.explainer.next": "Volgende",
   "billing.credits.explainer.gotIt": "Begrepen",
   "billing.credits.explainer.place": "OpenBot",
+  "billing.lifecycle.cancelUntil":
+    "De server werkt tot {date}. Daarna stopt hij. De agents, gesprekken en bestanden blijven bewaard.",
+  "billing.cancelReason.title": "Vertel het OpenBot-team waarom",
+  "billing.cancelReason.optional": "(optioneel)",
+  "billing.cancelReason.price": "Het kost te veel",
+  "billing.cancelReason.priceQuestion": "Welke prijs past bij jou?",
+  "billing.cancelReason.unused": "Ik gebruik het te weinig",
+  "billing.cancelReason.unusedQuestion": "Waarvoor wilde je het gebruiken?",
+  "billing.cancelReason.missing": "Er ontbreekt een functie die ik nodig heb",
+  "billing.cancelReason.missingQuestion": "Welke functie heb je nodig?",
+  "billing.cancelReason.quality": "Het was traag of werkte niet goed",
+  "billing.cancelReason.qualityQuestion": "Wat ging er mis?",
+  "billing.cancelReason.complex": "Het is te moeilijk in gebruik",
+  "billing.cancelReason.complexQuestion": "Welk deel was moeilijk?",
+  "billing.cancelReason.switched": "Ik ben overgestapt op een andere tool",
+  "billing.cancelReason.switchedQuestion": "Welke tool gebruik je nu?",
+  "billing.cancelReason.other": "Een andere reden",
+  "billing.cancelReason.otherQuestion": "Wat is de reden?",
+  "billing.cancelReason.thanks": "Verlenging opgezegd. Bedankt voor je antwoord.",
+  "billing.cancelReason.cancelled": "Verlenging opgezegd.",
 } as const satisfies PartialTranslation<typeof source>;

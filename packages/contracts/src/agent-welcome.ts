@@ -1,3 +1,5 @@
+export const NEW_AGENT_PREVIEW = "No messages yet";
+
 export interface AgentWelcomeInput {
   language: string;
   firstRequestFollows?: boolean;

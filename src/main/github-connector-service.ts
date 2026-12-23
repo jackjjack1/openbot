@@ -984,6 +984,7 @@ export class GitHubConnectorService {
     const done = Deferred.makeUnsafe<GitHubConnectorRecord | null, GitHubOperationError>();
     runtime.refreshing = done;
     return yield* this.#runRefresh(userId, runtime).pipe(
+      Effect.uninterruptible,
       Effect.onExit((exit) => Deferred.done(done, exit)),
       Effect.ensuring(
         Effect.sync(() => {
@@ -1002,15 +1003,11 @@ export class GitHubConnectorService {
     const record = this.#record(userId);
     const app = this.#app;
     if (!record || !app || this.#expired.has(userId)) return null;
-    const current = () => {
+    const holdsUsedTokens = () => {
       const latest = this.#record(userId);
-      return (
-        !this.#disposed &&
-        this.#generation === generation &&
-        latest?.accessToken === record.accessToken &&
-        latest.refreshToken === record.refreshToken
-      );
+      return latest?.accessToken === record.accessToken && latest.refreshToken === record.refreshToken;
     };
+    const current = () => !this.#disposed && this.#generation === generation && holdsUsedTokens();
     return yield* Effect.gen({ self: this }, function* () {
       if (!record.refreshToken || !this.#canRefresh(record)) {
         yield* this.#serialize(() =>
@@ -1058,6 +1055,7 @@ export class GitHubConnectorService {
       };
       const committed = yield* this.#serialize(() =>
         Effect.gen({ self: this }, function* () {
+          if (this.#disposed && holdsUsedTokens()) yield* this.#replaceRecordEffect(next);
           if (!current()) return null;
           const saved = yield* this.#replaceRecordEffect(next);
           yield* this.#writeToolFilesEffect();

@@ -1,5 +1,5 @@
+import { cleanEmailHtml, EMAIL_CID_ATTRIBUTE, emailHtmlDocument, emailHtmlPolicy } from "@openbot/brand/email-html";
 import { describe, expect, it } from "vitest";
-import { cleanEmailHtml, EMAIL_CID_ATTRIBUTE, emailHtmlDocument, emailHtmlPolicy } from "./email-html";
 
 function parse(html: string): Document {
   return new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, "text/html");

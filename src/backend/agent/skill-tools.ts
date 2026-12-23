@@ -18,8 +18,8 @@ import { ToolOperationFailed, toolStep } from "./tool-operation";
 const sourcePath = z.string().min(1).max(INPUT_LIMITS.path);
 const skillId = z.string().regex(/^local-skill-[\da-f-]{36}$/u);
 const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
-export const createSkillSchema = z.object({ sourcePath }).strict();
-export const reviseSkillSchema = z.object({ skillId, expectedRevision: revision, sourcePath }).strict();
+const createSkillSchema = z.object({ sourcePath }).strict();
+const reviseSkillSchema = z.object({ skillId, expectedRevision: revision, sourcePath }).strict();
 export const readSkillSchema = z.object({ skillId, revision: revision.optional() }).strict();
 const targetAgentId = z
   .string()
@@ -45,15 +45,19 @@ export interface LocalSkillListing {
   unreadable: UnreadableLocalSkill[];
 }
 
+interface SkillToolCaller {
+  callerId?: string;
+}
+
 export interface LocalSkillTools {
-  create(input: CreateLocalSkillInput): Effect.Effect<MarketplaceSkillDetail, ToolOperationFailed>;
-  revise(input: ReviseLocalSkillInput): Effect.Effect<MarketplaceSkillDetail, ToolOperationFailed>;
+  create(input: CreateLocalSkillInput & SkillToolCaller): Effect.Effect<MarketplaceSkillDetail, ToolOperationFailed>;
+  revise(input: ReviseLocalSkillInput & SkillToolCaller): Effect.Effect<MarketplaceSkillDetail, ToolOperationFailed>;
   list(): Effect.Effect<LocalSkillListing, ToolOperationFailed>;
   get(
-    input: LocalSkillRevisionInput,
+    input: LocalSkillRevisionInput & SkillToolCaller,
   ): Effect.Effect<MarketplaceSkillDetail & { archivePath: string }, ToolOperationFailed>;
   install(
-    input: LocalSkillRevisionInput & { agentId: string; revision: number },
+    input: LocalSkillRevisionInput & SkillToolCaller & { agentId: string; revision: number },
   ): Effect.Effect<InstalledSkill, ToolOperationFailed>;
   listInstalled(agentId: string): Effect.Effect<InstalledSkill[], ToolOperationFailed>;
   setEnabled(input: SetEnabledSkillInput): Effect.Effect<InstalledSkill, ToolOperationFailed>;
@@ -134,19 +138,20 @@ export const runLocalSkillTool = Effect.fn("SkillTools.run")(function* (
   switch (tool) {
     case "create_skill": {
       const input = yield* toolStep(() => createSkillSchema.parse(args));
-      const skill = yield* api.create({ agentId, ...input });
+      const skill = yield* api.create({ agentId, callerId: agentId, ...input });
       onChanged?.({ action: "created", skillId: skill.id, revision: skill.version, skillName: skill.name });
       return skillToolDetail(skill);
     }
     case "revise_skill": {
       const input = yield* toolStep(() => reviseSkillSchema.parse(args));
-      const skill = yield* api.revise({ agentId, ...input });
+      const skill = yield* api.revise({ agentId, callerId: agentId, ...input });
       onChanged?.({ action: "revised", skillId: skill.id, revision: skill.version, skillName: skill.name });
       return skillToolDetail(skill);
     }
     case "read_local_skill": {
       const input = yield* toolStep(() => readSkillSchema.parse(args));
       const skill = yield* api.get({
+        callerId: agentId,
         skillId: input.skillId,
         ...(input.revision === undefined ? {} : { revision: input.revision }),
       });
@@ -155,7 +160,7 @@ export const runLocalSkillTool = Effect.fn("SkillTools.run")(function* (
     case "install_local_skill": {
       const input = yield* toolStep(() => installLocalSkillSchema.parse(args));
       const target = yield* toolStep(() => targetAgent(input.agentId));
-      const skill = yield* api.install({ ...input, agentId: target });
+      const skill = yield* api.install({ ...input, agentId: target, callerId: agentId });
       onChanged?.({
         action: "installed",
         skillId: skill.skillId,

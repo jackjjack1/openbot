@@ -559,13 +559,23 @@ textarea:focus-visible {
   overflow: visible;
 }
 
-.agent-avatar > svg {
+.agent-avatar > svg,
+.agent-avatar > .agent-avatar-dots {
   display: block;
+  grid-area: 1 / 1;
   width: 128%;
   height: 128%;
   overflow: visible;
   translate: 0 var(--agent-avatar-optical-offset, 0);
   pointer-events: none;
+}
+
+.agent-avatar > .agent-avatar-dots {
+  position: relative;
+}
+
+.agent-avatar > .agent-avatar-dots:empty {
+  display: none;
 }
 
 .ext-menu {

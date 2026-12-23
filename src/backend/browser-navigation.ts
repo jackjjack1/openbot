@@ -9,13 +9,26 @@ const ERR_ABORTED = -3;
 const SUCCESSOR_TIMEOUT_MS = 10_000;
 
 class NavigationTimeoutError extends Error {
-  constructor(readonly committed: boolean) {
+  constructor(
+    readonly committed: boolean,
+    readonly nextDocumentPending: boolean,
+  ) {
     super(NAVIGATION_TIMED_OUT);
   }
 }
 
+export function isTabClosedDuringNavigation(failure: BrowserOperationError): boolean {
+  return failure.cause instanceof Error && failure.cause.message === TAB_CLOSED;
+}
+
 export function isCommittedNavigationTimeout(failure: BrowserOperationError): boolean {
   return failure.cause instanceof NavigationTimeoutError && failure.cause.committed;
+}
+
+export function isSlowShownPage(failure: BrowserOperationError): boolean {
+  return (
+    failure.cause instanceof NavigationTimeoutError && failure.cause.committed && !failure.cause.nextDocumentPending
+  );
 }
 
 export type CommittedPageAtDeadline = "stop" | "keep";
@@ -116,7 +129,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         else resume(Effect.void);
       };
       const complete = () => {
-        finish(timedOut ? new NavigationTimeoutError(committed) : undefined);
+        finish(timedOut ? new NavigationTimeoutError(committed, documentPending) : undefined);
       };
       const supersededBy = (code: unknown) => {
         if (code !== ERR_ABORTED || timedOut || !successorStarted || !contents.isLoading()) return false;
@@ -152,7 +165,9 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         }
         if (supersededBy(code)) return;
         finish(
-          timedOut ? new NavigationTimeoutError(committed) : new Error(`Navigation failed (${code}): ${description}`),
+          timedOut
+            ? new NavigationTimeoutError(committed, documentPending)
+            : new Error(`Navigation failed (${code}): ${description}`),
         );
       };
       const destroyed = () => {
@@ -205,7 +220,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
                   if (!contents.isLoading()) complete();
                   return;
                 }
-                finish(timedOut ? new NavigationTimeoutError(committed) : error);
+                finish(timedOut ? new NavigationTimeoutError(committed, documentPending) : error);
               }),
           );
         }

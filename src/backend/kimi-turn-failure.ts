@@ -1,12 +1,11 @@
-import { constants } from "node:fs";
-import { lstat, open, opendir } from "node:fs/promises";
+import { lstat, opendir } from "node:fs/promises";
 import { join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { httpStatusCause } from "@openbot/telemetry";
 import { Effect, Option, Schema } from "effect";
+import { readLogTail } from "./log-tail";
 import { kimiCodeHomeDirectory, kimiHomeDirectory } from "./process-confinement";
 
-const LOG_TAIL_BYTES = 128 * 1024;
 const MAX_WORKSPACES = 128;
 const CLI_SESSION = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const CODE_SESSION = /^(?:ses|session)_[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
@@ -16,28 +15,10 @@ const API_ERROR =
 
 class KimiLogReadFailed extends Schema.TaggedError<KimiLogReadFailed>()("KimiLogReadFailed", {}) {}
 
-async function readTail(path: string) {
-  if (!(await lstat(path)).isFile()) return null;
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const info = await file.stat();
-    if (!info.isFile() || !info.size) return null;
-    const length = Math.min(LOG_TAIL_BYTES, info.size);
-    const buffer = Buffer.alloc(length);
-    const { bytesRead } = await file.read(buffer, 0, length, info.size - length);
-    if (bytesRead !== length) return null;
-    const lines = buffer.toString("utf8").split(/\r?\n/u);
-    if (length < info.size) lines.shift();
-    return lines;
-  } finally {
-    await file.close();
-  }
-}
-
 async function cliStatus(home: string, session: string, sentAt: number) {
   const folder = join(home, "logs");
   if (!(await lstat(folder)).isDirectory()) return null;
-  const lines = await readTail(join(folder, "kimi.log"));
+  const lines = await readLogTail(join(folder, "kimi.log"));
   if (!lines) return null;
   let failure: { time: number; status: number } | null = null;
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -97,7 +78,7 @@ async function codeStatus(home: string, session: string, sentAt: number, signal:
     const agents = join(directory, "agents");
     const main = join(agents, "main");
     if (!(await lstat(agents)).isDirectory() || !(await lstat(main)).isDirectory()) return null;
-    const lines = await readTail(join(main, "wire.jsonl"));
+    const lines = await readLogTail(join(main, "wire.jsonl"));
     if (!lines) return null;
     if (lines.at(-1) === "") lines.pop();
     const completed = Option.getOrNull(decodeCompleted(lines.at(-1)));

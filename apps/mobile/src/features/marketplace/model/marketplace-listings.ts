@@ -1,5 +1,6 @@
 import {
   type AvatarHue,
+  type LibrarySkill,
   type MarketplaceAgentSummary,
   type MarketplaceSkillSummary,
   type McpServerConfig,
@@ -37,7 +38,8 @@ export type MarketplaceListing =
       avatarHue: AvatarHue | null;
       agent: MarketplaceAgentSummary;
     })
-  | (ListingBase & { kind: "skill"; installs: number; skill: MarketplaceSkillSummary })
+  | (ListingBase & { kind: "skill"; source: "catalog"; installs: number; skill: MarketplaceSkillSummary })
+  | (ListingBase & { kind: "skill"; source: "library"; installs: 0 })
   | (ListingBase & { kind: "app"; source: "plugin"; plugin: MobilePlugin })
   | (ListingBase & { kind: "app"; source: "connector"; connector: MobileConnectorId; connected: boolean })
   | (ListingBase & { kind: "app"; source: "custom"; server: McpServerConfig });
@@ -60,9 +62,25 @@ export function agentListing(apiUrl: string, agent: MarketplaceAgentSummary): Ma
   };
 }
 
+export function librarySkillListing(skill: LibrarySkill): MarketplaceListing {
+  return {
+    kind: "skill",
+    source: "library",
+    id: skill.id,
+    name: skill.name,
+    description: skill.description,
+    category: null,
+    creatorName: "",
+    imageUrl: null,
+    featured: false,
+    installs: 0,
+  };
+}
+
 export function skillListing(apiUrl: string, skill: MarketplaceSkillSummary): MarketplaceListing {
   return {
     kind: "skill",
+    source: "catalog",
     id: skill.id,
     name: skill.name,
     description: skill.description,

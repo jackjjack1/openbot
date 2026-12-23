@@ -22,6 +22,12 @@ export interface SourceIpAllowances {
   contact: SourceIpAllowance;
 }
 
+export function extensionTicketAllowance(
+  bindings: Pick<WorkerBindings, "EXTENSION_TICKET_RATE_LIMITER">,
+): SourceIpAllowance {
+  return sourceIpAllowance(bindings.EXTENSION_TICKET_RATE_LIMITER);
+}
+
 export function sourceIpAllowances(
   bindings: Pick<WorkerBindings, "AUTH_IP_RATE_LIMITER" | "AUTH_TICKET_IP_RATE_LIMITER" | "CONTACT_IP_RATE_LIMITER">,
 ): SourceIpAllowances {

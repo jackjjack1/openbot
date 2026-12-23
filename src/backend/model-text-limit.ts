@@ -20,6 +20,12 @@ export interface ModelTextCut {
   note: string;
 }
 
+export function splitsSurrogatePair(text: string, index: number): boolean {
+  const before = text.charCodeAt(index - 1);
+  const after = text.charCodeAt(index);
+  return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
+}
+
 export function cutModelText(text: string, limit: number, more: (end: number) => string): ModelTextCut | null {
   if (text.length <= limit) return null;
   const code = text.charCodeAt(limit - 1);

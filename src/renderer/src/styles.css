@@ -18,8 +18,11 @@
 @import "@openbot/ui/styles/sr-only.css";
 @import "@openbot/ui/features/account/auth.css";
 @import "@openbot/ui/features/account/app-loading-screen.css";
+@import "@openbot/ui/features/account/app-loading-layers.css";
 @import "@openbot/ui/features/account/language-wheel.css";
 @import "./features/onboarding/onboarding.css";
+@import "./features/onboarding/first-run-chat.css";
+@import "./features/onboarding/first-run-scene.css";
 @import "@openbot/ui/features/agents/first-agent-setup.css";
 @import "@openbot/ui/features/agents/avatar-editor.css";
 @import "./styles/app-shell.css";
@@ -105,6 +108,7 @@
 @import "@openbot/ui/features/settings/chat-color-picker.css";
 @import "@openbot/ui/features/settings/logo-color-picker.css";
 @import "@openbot/ui/features/settings/sound-choice-select.css";
+@import "@openbot/ui/features/settings/agent-models.css";
 @import "@openbot/ui/features/settings/agent-voices.css";
 @import "@openbot/ui/features/settings/talk-key-recorder.css";
 @import "@openbot/ui/features/settings/keyboard-shortcuts.css";

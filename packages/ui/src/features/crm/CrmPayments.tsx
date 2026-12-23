@@ -222,9 +222,9 @@ export function CrmPayments(props: { crm: CrmViewModel }) {
   const text = useCrmText(crm);
   const exportCsv = useCsvExport();
   const markPaid = useMarkPaid(crm);
-  const columns = usePaymentColumns(crm);
+  const columns = createMemo(() => usePaymentColumns(crm));
   const pay = () => crm.layout.pay;
-  const ordered = createMemo(() => orderColumns(columns, crm.layout.payments.order));
+  const ordered = createMemo(() => orderColumns(columns(), crm.layout.payments.order));
   const viewColumns = createMemo(() => ordered().filter((column) => !column.views || column.views.includes(pay())));
   const shown = createMemo(() => visibleColumns(viewColumns(), crm.layout.payments.hidden));
   const layout = sheetLayout(crm, "payments", ordered, shown);
@@ -251,7 +251,9 @@ export function CrmPayments(props: { crm: CrmViewModel }) {
     });
   const pickedOpen = () => picked().filter((payment) => payment.paidAt === null && payment.source === null);
   const action: SheetAction<CrmPayment> = {
-    label: t("crm.payments.actions"),
+    get label() {
+      return t("crm.payments.actions");
+    },
     width: 48,
     cell: (payment) => <PaymentMenu crm={crm} payment={payment} />,
   };

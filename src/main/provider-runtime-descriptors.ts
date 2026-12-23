@@ -219,7 +219,8 @@ const PROVIDER_RUNTIME_DESCRIPTORS: Record<ManagedRuntimeId, ProviderRuntimeDesc
       spec: RuntimeSpec,
       lock: AgentRuntimeLock,
     ): Effect.fn.Return<void, ProviderRuntimeFailure> {
-      const manifest = JSON.parse(yield* runtimeIO(() => readFile(join(root, "codex-package.json"), "utf8")));
+      const text = yield* runtimeIO(() => readFile(join(root, "codex-package.json"), "utf8"));
+      const manifest = yield* runtimeSync(() => JSON.parse(text));
       if (!isDynamicRecord(manifest) || manifest.version !== lock.codex.version) {
         return yield* new ProviderRuntimeFailure({
           cause: new Error(sourceText("error.provider.codexVersionUnexpected")),

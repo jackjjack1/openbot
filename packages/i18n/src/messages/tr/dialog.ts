@@ -2,12 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/dialog";
 
 export const messages = {
-  "dialog.chooseSiteDirectory": "Statik sitenin bulunduğu dizini seçin",
   "dialog.chooseAgentFolder": "{agent} için bir klasör seçin",
   "dialog.chooseChannelFolder": "{channel} için bir klasör seçin",
   "dialog.chooseAgentExclusion": "{agent} adlı ajanın değiştirmemesi gereken klasörü seç",
-  "dialog.chooseSkill": "Beceri klasörü ya da ZIP seçin",
-  "dialog.filter.skillPackages": "Beceri paketleri",
   "dialog.filter.images": "Resimler",
   "dialog.filter.supportedFiles": "Desteklenen dosya türleri",
   "dialog.filter.attachment": "Ek",

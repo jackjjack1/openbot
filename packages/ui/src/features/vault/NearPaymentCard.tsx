@@ -1,29 +1,21 @@
 import { NEAR_RULE_DAILY_USD, type NearPendingPayment, type NearWalletStatus } from "@openbot/contracts/ipc";
-import { classifyFailure } from "@openbot/telemetry";
-import { Button, toast } from "@openbot/ui";
+import { Button } from "@openbot/ui";
 import { createSignal, Show } from "solid-js";
 import { useText } from "../../text";
-import { createAnswerHold, type HoldAnswer } from "../conversation/answer-hold";
-import { ResultWave } from "../conversation/ResultWave";
-import { type AnswerStep, answerTransition } from "../conversation/result-waves";
-import { UiBlockCard } from "../conversation/ui-blocks/UiBlockCard";
 import { NearDomainDialog } from "./near-wallet-dialogs";
-import { type NearWalletActions, SiteIcon } from "./near-wallet-parts";
+import type { NearWalletActions } from "./near-wallet-parts";
+import { createPaymentAnswer, PaymentAnswerCard, type PaymentVotes } from "./payment-answer";
 
-export interface NearPaymentCardProps {
+export interface NearPaymentCardProps extends PaymentVotes {
   payment: NearPendingPayment;
   status: NearWalletStatus;
   actions: NearWalletActions;
-  onApprove: () => Promise<boolean>;
-  onReject: () => Promise<boolean>;
-  onHold?: HoldAnswer;
 }
 
 export function NearPaymentCard(props: NearPaymentCardProps) {
-  const { t, errorMessage } = useText();
-  const [submitting, setSubmitting] = createSignal(false);
+  const { t } = useText();
   const [allowing, setAllowing] = createSignal(false);
-  const hold = createAnswerHold(() => props.onHold);
+  const answer = createPaymentAnswer(props);
   const waiting = () => {
     const signing = props.status.signing;
     if (!signing) return false;
@@ -46,33 +38,12 @@ export function NearPaymentCard(props: NearPaymentCardProps) {
       .filter(Boolean)
       .join(" · ");
 
-  async function answer(vote: () => Promise<boolean>, step: Exclude<AnswerStep, "pending">) {
-    if (submitting()) return;
-    setSubmitting(true);
-    hold.begin();
-    try {
-      if (await vote()) {
-        hold.answered(step);
-        return;
-      }
-      setSubmitting(false);
-      hold.release();
-    } catch (error) {
-      toast.error(errorMessage(error, t("prompt.approval.answerFailed")), {
-        report: { operation: "turn", source: "system", cause_code: classifyFailure(error) },
-      });
-      setSubmitting(false);
-      hold.release();
-    }
-  }
-
   async function allow(dailyUsd: number): Promise<NearWalletStatus> {
     const status = await props.actions.allowPayment({ requestId: props.payment.requestId, dailyUsd });
-    if (status.error === null && allowed(status, dailyUsd)) void answer(props.onApprove, "accepted");
+    if (status.error === null && allowed(status, dailyUsd)) answer.approve();
     return status;
   }
 
-  const icon = () => <SiteIcon domain={props.payment.domain} class="ui-block-icon" />;
   const signingButtons = () => (
     <>
       <Button type="button" variant="secondary" size="sm" onClick={() => void props.actions.cancelSigning()}>
@@ -83,66 +54,20 @@ export function NearPaymentCard(props: NearPaymentCardProps) {
       </Button>
     </>
   );
-  const buttons = () => (
-    <Show when={!waiting()} fallback={signingButtons()}>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        disabled={submitting()}
-        onClick={() => void answer(props.onReject, "declined")}
-      >
-        {t("vault.near.reject")}
-      </Button>
-      <Show when={canAllow()}>
-        <Button type="button" variant="secondary" size="sm" disabled={submitting()} onClick={() => setAllowing(true)}>
-          {t("prompt.approval.alwaysAllow")}
-        </Button>
-      </Show>
-      <Button type="button" size="sm" disabled={submitting()} onClick={() => void answer(props.onApprove, "accepted")}>
-        {t("vault.near.approve")}
-      </Button>
-    </Show>
-  );
-
-  const title = () => t("vault.near.payment", { amount: props.payment.amount, symbol: props.payment.symbol });
-  const pendingCard = () => (
-    <UiBlockCard
-      class="near-chat-card"
-      status="pending"
-      icon={icon()}
-      title={title()}
-      subtitle={subtitle()}
-      busy={submitting() && !waiting()}
-      waiting={waiting()}
-      waitingLabel={t("vault.near.waitingShort")}
-      inlineActions
-      actions={buttons()}
-    />
-  );
-  const answeredCard = (accepted: boolean) => (
-    <UiBlockCard
-      class="near-chat-card"
-      status={accepted ? "answered" : "closed"}
-      outcome={t(accepted ? "vault.near.approved" : "vault.near.rejected")}
-      outcomeBadge
-      icon={icon()}
-      title={title()}
-      subtitle={subtitle()}
-    />
-  );
-  const card = (step: () => AnswerStep) => {
-    const answered = () => answeredCard(step() === "accepted");
-    return (
-      <Show when={step() === "pending"} fallback={answered()}>
-        {pendingCard()}
-      </Show>
-    );
-  };
 
   return (
     <>
-      <ResultWave step={hold.step()} transition={answerTransition} render={card} onSettle={hold.settle} />
+      <PaymentAnswerCard
+        answer={answer}
+        domain={props.payment.domain}
+        title={t("vault.near.payment", { amount: props.payment.amount, symbol: props.payment.symbol })}
+        subtitle={subtitle()}
+        allowable={canAllow()}
+        onAllow={() => setAllowing(true)}
+        waiting={waiting()}
+        waitingLabel={t("vault.near.waitingShort")}
+        waitingActions={signingButtons()}
+      />
       <Show when={allowing()}>
         <NearDomainDialog
           status={props.status}

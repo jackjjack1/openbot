@@ -38,6 +38,16 @@ export const messages = {
   "error.import.zipInvalid": "所選檔案不是有效的 .zip。如果 Grok Bot 仍在儲存它，請稍候後重新選擇。",
   "error.import.entryDamaged": "匯出中的該檔案已損壞。",
   "error.import.foldersSkipped": ".git 和 node_modules 資料夾中的 {number} 個檔案不會匯入，工具可以重新生成它們。",
+  "error.import.fullPathsSkipped": {
+    one: "{count} 個檔案不會匯入，因為其名稱是完整的電腦路徑。",
+    other: "{count} 個檔案不會匯入，因為其名稱是完整的電腦路徑。",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}：{count} 個技能不會匯入，因為其資料夾名稱是完整的電腦路徑。",
+    other: "{name}：{count} 個技能不會匯入，因為其資料夾名稱是完整的電腦路徑。",
+  },
+  "error.import.onlyFullPaths":
+    "匯出中的所有檔名都是完整的電腦路徑，因此無法匯入任何內容。請使用 OpenBot 匯出助手重新匯出。",
   "error.import.empty": "該匯出檔案是空的。",
   "error.import.remoteZipTooLarge": "要匯入到已加入的伺服器，匯出檔案必須是 100 MB 以內的 .zip。",
   "error.import.hostBusy": "該伺服器正在讀取其他匯出檔案。請幾分鐘後再試。",
@@ -89,6 +99,11 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}：檔案中只包含它 {total} 項技能中的前 {limit} 項，因為一個助手最多可以有 {limit} 項技能。",
   "error.import.transferFilesGone": "匯出期間有 {number} 個檔案被刪除，因此它們不在檔案中。",
+  "error.import.transferFileBusy": "另一個程式正在使用「{item}」，因此匯出無法讀取它。關閉該程式，然後重試。",
+  "error.import.transferFileNoAccess": "OpenBot 沒有讀取「{item}」的權限。更改權限，然後重試。",
+  "error.import.transferFilePathLong":
+    "「{item}」的路徑過長，因此匯出無法讀取它。移動它或為它重新命名以縮短路徑，然後重試。",
+  "error.import.transferFileUnreadable": "匯出無法讀取「{item}」。關閉正在使用它的程式，或將它移出該資料夾，然後重試。",
   "error.import.transferProviderKey": "{name}：請在「設定」中重新輸入它的 API 金鑰。",
   "error.import.transferAgentEnv": "{name}：請在「設定」中重新輸入 {names} 的值。",
   "error.import.transferMcpValues":
@@ -97,4 +112,5 @@ export const messages = {
   "error.import.transferValuesCleared": "{name}：它的引數或地址中可能含有機密的值已被移除。請在「設定」中重新輸入。",
   "error.import.transferSharedKept": "共享資料夾中有 {number} 個檔案在這裡已經存在，因此保持原樣。",
   "error.import.transferPartSkipped": "檔案的部分內容無法匯入。其他部分已在此伺服器上，請不要再次匯入該檔案。",
+  "error.import.transferStalled": "伺服器沒有響應，上傳已停止。檢查網路連線，然後重試。",
 } as const satisfies PartialTranslation<typeof source>;

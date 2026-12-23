@@ -359,6 +359,7 @@ try {
   const newer = { agentId: terminal.agentId, thread: terminal.thread };
   const limitFrom = protocol().length;
   await nextTurn(app, older.agentId, older.thread);
+  await runCauseEffect(app.agents.skillsChanged(older.agentId, "automatic"));
   await nextTurn(app, newer.agentId, newer.thread);
   await waitFor(
     "the release of the older idle session",

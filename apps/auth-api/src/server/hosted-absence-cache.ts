@@ -1,7 +1,11 @@
 import { Effect } from "effect";
 import { type LocalAnswerCache, localAnswerCache } from "./truth-local-cache";
 
-type HostedAbsenceKey = `route-absent:${string}` | `absent:${string}` | `reservation-free:${string}`;
+type HostedAbsenceKey =
+  | `route-absent:${string}`
+  | `absent:${string}`
+  | `reservation-free:${string}`
+  | `peer-absent:${string}`;
 
 export interface HostedAbsenceBindings {
   readonly HOSTED_SERVER_D1_CUTS?: string | undefined;
@@ -48,6 +52,14 @@ export function rememberRouteAbsent(
   now: number,
 ): Effect.Effect<void> {
   return remember(cache, [`route-absent:${hostId}`], now);
+}
+
+export function knownPeerAbsent(cache: HostedAbsenceCache | null, hostId: string, now: number): Effect.Effect<boolean> {
+  return known(cache, `peer-absent:${hostId}`, now);
+}
+
+export function rememberPeerAbsent(cache: HostedAbsenceCache | null, hostId: string, now: number): Effect.Effect<void> {
+  return remember(cache, [`peer-absent:${hostId}`], now);
 }
 
 export function knownAbsent(cache: HostedAbsenceCache | null, serverId: string, now: number): Effect.Effect<boolean> {

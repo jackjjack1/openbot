@@ -65,7 +65,6 @@ export const SETTING_LINK_SCOPES = {
 } as const satisfies Record<string, "app" | "agent">;
 
 export type SettingLinkId = keyof typeof SETTING_LINK_SCOPES;
-export type SettingLinkScope = (typeof SETTING_LINK_SCOPES)[SettingLinkId];
 
 export const SETTING_LINK_IDS: readonly SettingLinkId[] = Object.keys(SETTING_LINK_SCOPES).filter(isSettingLinkId);
 

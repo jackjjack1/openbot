@@ -32,10 +32,7 @@ export const Route = createFileRoute("/v1/auth/human-check")({
             });
             return json({ ok: true });
           }),
-          (error) => {
-            if (error instanceof SyntaxError) return apiError(400, "invalid_json", "The request body is invalid.");
-            return humanCheckErrorResponse(error);
-          },
+          humanCheckErrorResponse,
         );
       },
     },

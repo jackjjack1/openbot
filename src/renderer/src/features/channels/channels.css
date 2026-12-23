@@ -321,9 +321,6 @@
 .channel-create-form .channel-picker-entry:hover {
   background: var(--openbot-bg-control-hover);
 }
-.channel-create-form .channel-picker-entry:has(.ui-checkbox-input:checked) {
-  background: var(--openbot-accent-soft);
-}
 
 .channel-create-form .channel-picker-entry .ui-item-content {
   display: flex;

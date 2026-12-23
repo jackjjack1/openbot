@@ -181,6 +181,48 @@ async function connectCase(name: string, savedHome: string | null, ticketHome: s
   };
 }
 
+async function cancelBeforeTicket(action: "background" | "disconnect" | "reject") {
+  const start = events.length;
+  const home = `pending-${action}`;
+  const ticket = settled<void>();
+  let ended = 0;
+  const actions: RemoteTeamPeerActions = {
+    async getBootstrap() {
+      await ticket.promise;
+      if (action === "reject") throw new Error("The ticket request failed.");
+      return { sessionId: home, signalUrl: homeUrl(home), ticket: "unused" };
+    },
+    async endSession() {
+      ended++;
+    },
+    async onConnectionUpdate() {},
+    async onTeamEvent() {},
+  };
+  const peer = createRemoteTeamPeer(
+    { current: actions },
+    { clientKind: "phone", signalHomes: { get: () => homeUrl(home), set() {} } },
+  );
+  try {
+    const connecting = peer.execute({ id: home, type: "connect", hostId: HOST_ID, hostPublicKey: "host-key" });
+    const opened = await within(nextEvent((event) => event.home === home && event.kind === "open", start));
+    if (action === "background") peer.setActive(false);
+    else if (action === "disconnect") await peer.execute({ id: "disconnect", type: "disconnect" });
+    else ticket.resolve();
+    const closed = await within(nextEvent((event) => event.socket === opened?.socket && event.kind === "close", start));
+    ticket.resolve();
+    const result = await within(connecting);
+    const sentHello = events.slice(start).some((event) => event.home === home && event.kind === "hello");
+    check(
+      `${action} closes the early socket without sending a ticket`,
+      !!opened && !!closed && result?.ok === false && !sentHello && ended === (action === "reject" ? 0 : 1),
+      { opened: !!opened, closed: !!closed, sentHello, ended },
+    );
+  } finally {
+    ticket.resolve();
+    await peer.dispose();
+  }
+}
+
 async function mobileFailures() {
   const sent: SafeProperties[] = [];
   const analytics = new MobileAnalytics(() => ({
@@ -306,6 +348,7 @@ async function run() {
     stale,
   );
 
+  for (const action of ["background", "disconnect", "reject"] as const) await cancelBeforeTicket(action);
   await mobileFailures();
   server.stop(true);
   const passed = checks.every((entry) => entry.passed);

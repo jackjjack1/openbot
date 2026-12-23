@@ -12,6 +12,7 @@ const OUT = join(ROOT, ".openbot-build", "mobile-chart-view-e2e");
 const PHONE_CARD_WIDTH = 334;
 const CHART_HEIGHT = 280;
 const STILL_FRAMES = 10;
+const NARROW_WIDTHS = [1, 10, 40];
 const WAIT_MS = 15_000;
 const PHONE_HEIGHT = 700;
 const TAP_CHARTS = ["line", "bar", "funnel", "pie", "waterfall", "boxplot", "composed", "band", "candlestick"] as const;
@@ -97,6 +98,16 @@ async function waitForStillChart(page: Page): Promise<void> {
     STILL_FRAMES,
     { polling: "raf", timeout: WAIT_MS },
   );
+}
+
+async function setCardWidth(page: Page, width: string): Promise<void> {
+  await page.evaluate((value) => {
+    const card = globalThis.document.getElementById("chart");
+    if (card) card.style.width = value;
+    window.openbotStillMarkup = "";
+    window.openbotStillFrames = 0;
+  }, width);
+  await waitForStillChart(page);
 }
 
 async function tooltipInside(page: Page): Promise<boolean> {
@@ -193,6 +204,16 @@ async function main(): Promise<void> {
           assert.ok((box?.width ?? 0) > 0 && (box?.height ?? 0) > 0, "the chart has no size");
           assert.ok(marks > 0, "the chart drew no marks");
         });
+        if (scheme === "dark") {
+          await check(`${card.id} draws with no error while its card is very narrow`, async () => {
+            for (const width of NARROW_WIDTHS) {
+              await setCardWidth(page, `${width}px`);
+              assert.deepEqual(errors, [], `width ${width}`);
+            }
+            await setCardWidth(page, "");
+            assert.deepEqual(errors, []);
+          });
+        }
         if (card.id === "composed") {
           await check(`The ${scheme} chart uses the same colors as HTML replies and reports`, async () => {
             const differences = await page
@@ -315,26 +336,24 @@ async function main(): Promise<void> {
       await openDocument(page, document);
       const funnel = MOCK_DASHBOARD_ALL_CHARTS.cards.find((card) => card.id === "funnel");
       assert.ok(funnel && funnel.body.kind === "chart");
-      await showChart(page, {
-        source: funnel.body.source,
-        title: funnel.title,
-        height: CHART_HEIGHT,
-        locale: "de",
-        formatLocale: "de-DE",
-        scheme: "dark",
-      });
-      await waitForMessage(page, "shown");
-      await page
-        .waitForFunction(
-          () => globalThis.document.querySelector(".chart-view")?.textContent?.includes("Von erster Phase") === true,
-          null,
-          { timeout: WAIT_MS },
-        )
-        .catch(() => undefined);
-      const text = await page.locator(".chart-view").innerText();
-      await page.screenshot({ path: join(OUT, "funnel-de.png") });
+      for (const [locale, formatLocale, label] of [
+        ["de", "de-DE", "Von erster Phase"],
+        ["id", "id-ID", "Dari tahap pertama"],
+      ] as const) {
+        await showChart(page, {
+          source: funnel.body.source,
+          title: funnel.title,
+          height: CHART_HEIGHT,
+          locale,
+          formatLocale,
+          scheme: "dark",
+        });
+        await waitForMessage(page, "shown");
+        await page.getByRole("columnheader", { name: label, exact: true }).waitFor({ timeout: WAIT_MS });
+        await page.screenshot({ path: join(OUT, `funnel-${locale}.png`) });
+        assert.ok((await page.locator(".chart-view").innerText()).includes(label));
+      }
       await page.close();
-      assert.match(text, /Von erster Phase/u);
     });
 
     for (const id of TAP_CHARTS) {

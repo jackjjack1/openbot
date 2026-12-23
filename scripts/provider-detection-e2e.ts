@@ -37,6 +37,7 @@ interface ListedModel {
   architecture?: { input_modalities: string[] };
   top_provider?: { max_completion_tokens: number };
   max_model_len?: number;
+  supports_image_input?: boolean | string;
 }
 
 async function fakeServer(models: (string | ListedModel)[], redirectTo?: string): Promise<FakeServer> {
@@ -125,6 +126,11 @@ try {
     { id: "vllm-model", object: "model", max_model_len: 32_768 },
     { id: "text-only", modalities: { input: ["text"] } },
     { id: "odd-model", context_length: 12, limit: { output: 4_096 }, modalities: { input: "image" } },
+    { id: "flag-vision", context_length: 262_144, supports_image_input: true },
+    { id: "flag-text", context_length: 131_072, supports_image_input: false },
+    { id: "flag-under-list", modalities: { input: ["text", "pdf"] }, supports_image_input: true },
+    { id: "flag-over-odd-list", modalities: { input: "text" }, supports_image_input: true },
+    { id: "odd-flag", supports_image_input: "true" },
     "bare-model",
   ]);
   servers.push(primary, other, redirecting, catalog);
@@ -318,6 +324,11 @@ try {
     { id: "vllm-model", contextWindow: 32_768 },
     { id: "text-only", inputs: [] },
     { id: "odd-model" },
+    { id: "flag-vision", inputs: ["image"], contextWindow: 262_144 },
+    { id: "flag-text", inputs: [], contextWindow: 131_072 },
+    { id: "flag-under-list", inputs: ["pdf"] },
+    { id: "flag-over-odd-list", inputs: ["image"] },
+    { id: "odd-flag" },
     { id: "bare-model" },
   ]);
 

@@ -1,4 +1,5 @@
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
+import type { McpInstallServer } from "@openbot/contracts/mcp-install-links";
 import { ConfirmDialog } from "@openbot/ui";
 import { AgentUpdateDialog } from "@openbot/ui/features/marketplace/AgentUpdateDialog";
 import { Marketplace } from "@openbot/ui/features/marketplace/Marketplace";
@@ -34,6 +35,8 @@ export interface MarketplaceModalProps extends MarketplaceControllerProps {
   onInitialPluginSlugConsumed?: (() => void) | undefined;
   initialListing?: MarketplaceListingLink | undefined;
   onInitialListingConsumed?: (() => void) | undefined;
+  initialMcpInstall?: McpInstallServer | undefined;
+  onInitialMcpInstallConsumed?: (() => void) | undefined;
   onBack?: ((back: SettingsPageBack | null) => void) | undefined;
 }
 
@@ -41,7 +44,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
   const { t } = useText();
   const nav = createMarketplaceNavigation();
   const controller = createMarketplaceController(props, (tools) => ({
-    form: (form) => <McpServerForm tools={tools} id={form.id} onClose={form.onClose} />,
+    form: (form) => <McpServerForm tools={tools} id={form.id} draft={form.draft} onClose={form.onClose} />,
     controls: (controls) => <McpServerControls tools={tools} id={controls.id} />,
   }));
   const skillConfirmTitle = (confirm: PendingSkillConfirm) =>
@@ -81,6 +84,16 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
         });
       }
       untrack(() => props.onInitialPluginSlugConsumed)?.();
+    },
+  );
+
+  createEffect(
+    () => (props.open ? props.initialMcpInstall : undefined),
+    (draft) => {
+      if (!draft) return;
+      nav.reset();
+      nav.show("apps", { kind: "server", id: null, draft });
+      untrack(() => props.onInitialMcpInstallConsumed)?.();
     },
   );
 

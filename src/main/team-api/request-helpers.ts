@@ -562,6 +562,7 @@ export function agentCreate(value: DynamicRecord): CreateAgentInput {
     ...(value.model === undefined ? {} : { model: value.model }),
     ...(value.reasoningEffort === undefined ? {} : { reasoningEffort: value.reasoningEffort }),
     ...(isString(value.operationId) ? { operationId: value.operationId } : {}),
+    ...(value.quietStart === true ? { quietStart: true } : {}),
   };
 }
 

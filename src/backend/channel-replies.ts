@@ -33,6 +33,7 @@ export interface ChannelReplyInput {
   root: ChannelTask;
   tasks: readonly ChannelTask[];
   target: ChannelMessage | null;
+  handoffSenderAgentId: (request: ChannelMessage) => string | null;
   resultPosted: boolean;
   available: (agentId: string) => boolean;
 }
@@ -41,7 +42,9 @@ const refuse = (reason: string) => ({ accepted: false as const, reason: `${reaso
 
 export function checkChannelReply(
   input: ChannelReplyInput,
-): { accepted: true; target: ChannelMessage; text: string } | { accepted: false; reason: string } {
+):
+  | { accepted: true; target: ChannelMessage; recipientAgentId: string; text: string }
+  | { accepted: false; reason: string } {
   const { args, agentId, root } = input;
   const text = isString(args.text) ? args.text.trim() : "";
   if (!isString(args.messageId) || !text || text.length > CHANNEL_REPLY_CHARACTERS)
@@ -53,15 +56,21 @@ export function checkChannelReply(
   const target = input.target;
   if (!target || target.message.status === "streaming")
     return refuse("The message is not in this channel, or it is still streaming.");
-  if (target.author.kind !== "agent" || target.author.id === agentId)
+  const recipientAgentId =
+    target.author.kind === "agent"
+      ? target.author.id
+      : target.id === root.requestMessageId
+        ? input.handoffSenderAgentId(target)
+        : null;
+  if (!recipientAgentId || recipientAgentId === agentId)
     return refuse("Reply only to a message of another channel member. Answer a person in your own reply.");
-  if (!input.available(target.author.id))
+  if (!input.available(recipientAgentId))
     return refuse(`${target.author.name} takes no work now. Do your task without it.`);
   if (requestReplyCount(input.tasks, root) >= CHANNEL_REPLY_LIMIT)
     return refuse(
       `This request has its ${CHANNEL_REPLY_LIMIT} member replies. Do not reply again: decide with what you have and finish your task.`,
     );
-  return { accepted: true, target, text };
+  return { accepted: true, target, recipientAgentId, text };
 }
 
 export function channelReplySender(sender: { id: string; name: string }): string {

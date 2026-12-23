@@ -5,6 +5,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { currentText } from "../../../text";
 import { teamMemberName } from "../../team/TeamPersonAvatar";
+import { sidebarSectionResolver } from "../sidebar-agent-order";
 import type {
   ChatDropTarget,
   PersonDropTarget,
@@ -14,6 +15,19 @@ import type {
 } from "../sidebar-drag-model";
 import { type SidebarPinnedItem, sidebarPinnedItemKey } from "../sidebar-pins";
 import { type SidebarChatItem, type SidebarProps, sidebarChatOrderSortsSections } from "../sidebar-types";
+
+export async function saveSidebarFolder(
+  props: SidebarProps,
+  action: Extract<SidebarLayoutAction, { type: "assign" | "create" | "rename" }>,
+): Promise<void> {
+  const chatId = action.type === "rename" ? undefined : action.agentId;
+  const pin = chatId ? props.pinnedItems.find((item) => item.kind !== "person" && item.id === chatId) : undefined;
+  const moved =
+    action.type !== "assign" ||
+    sidebarSectionResolver(props.layout)(action.agentId) !== (action.sectionId ?? SIDEBAR_UNASSIGNED_SECTION_ID);
+  await props.onMutateLayout(action);
+  if (pin && moved) props.onUnpin(pin);
+}
 
 export function createSidebarLayoutActions(deps: {
   chatPinnedItems: () => SidebarPinnedItem[];
@@ -112,7 +126,7 @@ export function createSidebarLayoutActions(deps: {
   }
 
   function assignChatSection(chatId: string, sectionId: string | null): void {
-    void props.onMutateLayout({ type: "assign", agentId: chatId, sectionId }).catch(announceError);
+    void saveSidebarFolder(props, { type: "assign", agentId: chatId, sectionId }).catch(announceError);
   }
 
   function sectionChatIdsWithout(sectionId: string, chatId: string): string[] {

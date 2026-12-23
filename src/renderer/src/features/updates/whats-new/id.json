@@ -1,0 +1,2751 @@
+[
+  {
+    "version": "0.95.0",
+    "date": "2026-12-22",
+    "notices": [
+      "Perbarui server yang Anda ikuti ke versi 0.95.0 untuk menggunakan fitur dan perbaikan server baru.",
+      "Agen Claude Anda dapat berhenti setelah pembaruan ini jika masa berlaku login Claude Anda habis dan agen tersebut menggunakan kunci API Anda yang tersimpan. Untuk melanjutkan, buka Pengaturan server > Penyedia > Claude lalu pilih “Masuk lagi”."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Atur model dan upaya semua agen dalam satu halaman. Buka Pengaturan server > Pengaturan bawaan agen > Model dan upaya. “Urungkan” mengembalikan model lama.",
+          "Siapkan OpenBot di komputer baru dalam obrolan singkat. Gunakan paket AI Anda atau model gratis, pilih tugas Anda, dan dapatkan tiga agen yang sesuai dengannya.",
+          "Biarkan agen menyelesaikan CAPTCHA situs secara mandiri. OpenBot akan bertanya kepada Anda terlebih dahulu, dan Anda dapat mematikannya di pengaturan agen.",
+          "Lihat seberapa penuh disk server Anda di bilah halaman. Klik disk untuk membuka Pengaturan server > Penyimpanan.",
+          "Hubungkan Paper Cloud di Marketplace. Anda masuk dengan browser dan tidak perlu Paper Desktop."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen Claude baru menggunakan Claude Sonnet 5.6. Agen yang sudah Anda miliki tetap menggunakan modelnya.",
+          "Claude Opus 5.6 dan Claude Sonnet 5.6 mulai dengan upaya “Sedang”. Agen yang sudah memiliki upaya tetap menggunakannya.",
+          "OpenBot menggunakan CPU lebih sedikit saat Anda tidak menggunakannya, dan memori sekitar 70 MB lebih sedikit."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot tidak lagi tertutup tak lama setiap kali dimulai ketika obrolan Codex atau Claude memiliki giliran yang sangat besar.",
+          "Saluran dapat dibuka lagi meskipun aplikasi tidak dapat membaca salah satu pesannya. Sebelumnya, satu pesan seperti itu juga dapat menghentikan semua agen setelah dimulai ulang.",
+          "Agen tidak lagi menggunakan kunci API Anthropic Anda tanpa peringatan saat masa berlaku login Claude Anda habis.",
+          "File video atau audio dalam obrolan tetap diputar saat agen bekerja.",
+          "Rutinitas yang dijeda tidak lagi memulai proses yang menunggu dalam antrean.",
+          "/compact dan perintah keahlian Anda kembali berfungsi di obrolan Claude Code.",
+          "Dikte tidak lagi kehilangan rekaman saat transkripsi gagal. Klik “Coba lagi” untuk menggunakan rekaman yang sama.",
+          "Ekstensi Chrome menampilkan kartu saat agen meminta persetujuan Anda. Anda dapat mengizinkan atau menolak permintaan itu di panel samping."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.1",
+    "date": "2026-12-22",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Hentikan pekerjaan latar belakang agen Claude. Klik “Hentikan pekerjaan latar belakang” pada baris yang menyatakan agen menunggunya. Agen tetap menyimpan obrolannya.",
+          "Lihat kemajuan dan sisa waktu saat Anda mengekspor server yang Anda ikuti di Pengaturan server > Transfer.",
+          "Tulis dan kirim pesan saat model suara sedang diunduh. Anda juga dapat membatalkan input suara."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen menampilkan biaya dan menunggu persetujuan Anda sebelum menggunakan kredit Anda di aplikasi yang terhubung, seperti Higgsfield. Ini bukan batas pengeluaran.",
+          "Excalidraw tidak lagi ada di katalog Aplikasi. Agen sekarang menggambar diagram yang dapat Anda lihat di obrolan. Aplikasi Excalidraw yang sudah terpasang tetap ada di aplikasi Anda.",
+          "Alur kerja Telegram dengan teks di “Teks berisi” kini juga dimulai dari obrolan langsung dengan bot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Halaman “Jadwal” tidak lagi membuat aplikasi berhenti saat server memiliki banyak proses rutinitas.",
+          "File dalam draf tidak lagi hilang saat jendela dimuat ulang atau aplikasi dimulai lagi.",
+          "Server terkelola tidak lagi dimulai ulang berulang kali saat agen meninggalkan file sementara berukuran besar.",
+          "Transfer dan lampiran besar ke server yang Anda ikuti dilanjutkan dari titik terhenti saat koneksi kembali.",
+          "Aplikasi terhubung seperti Gmail, Google Drive, dan Linear kini berfungsi di jaringan yang lambat.",
+          "Formulir login, kartu, atau kontak dari agen tetap terbuka saat Anda menulis pesan baru.",
+          "Pesan dalam obrolan tidak lagi melompat saat pesan yang lebih lama dimuat.",
+          "OpenBot jauh lebih sedikit menggunakan CPU dan GPU saat sedang tidak aktif."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.94.0",
+    "date": "2026-12-21",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.94.0 untuk menggunakan fitur dan perbaikan server baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gunakan OpenBot dalam Bahasa Indonesia. Pilih di Pengaturan > Bahasa.",
+          "Agen dapat memulai obrolan baru untuk agen lain. Aktifkan “Agen memulai obrolan baru” di pengaturan agen lain tersebut."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Proses rutinitas dalam obrolan kini lebih ringkas. Setiap proses menampilkan satu baris, dan hanya proses yang gagal menampilkan alasannya di bawahnya.",
+          "Halaman dalam obrolan tidak lagi menjadi latar jendela hanya dengan satu klik. Klik “Tindakan lainnya” pada halaman, lalu klik “Gunakan sebagai latar jendela”."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot kini bisa dijalankan lagi meskipun riwayat pesannya sangat besar. Pemeriksaan basis data saat dimulai juga jauh lebih cepat pada disk yang lambat.",
+          "Jadwal besar tidak lagi memperlambat server.",
+          "Obrolan tidak lagi tertahan di “Sedang dipikirkan…” setelah agen selesai bekerja.",
+          "Claude memadatkan obrolan pada ukuran yang Anda atur di “Padatkan obrolan saat mencapai”. Variabel lingkungan tidak lagi menggantikan ukuran tersebut.",
+          "Penggunaan menghitung pekerjaan subagen Codex dan Claude.",
+          "Transfer berhenti dan menampilkan galat saat server tidak merespons. Sebelumnya, bilah kemajuan bisa tetap pada persen yang sama hingga 40 menit."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.93.0",
+    "date": "2026-12-21",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.93.0 untuk menggunakan fitur server baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bacakan teks yang dipilih. Aktifkan di Pengaturan > Papan ketik, pilih teks di aplikasi, lalu klik ikon pengeras suara.",
+          "Agen dapat bergabung ke panggilan Google Meet. Agen menjawab pertanyaan lisan, lalu menyimpan transkrip dan ringkasan di utas rapat.",
+          "Edit sel buku kerja Excel di panel samping obrolan.",
+          "Tetapkan waktu berakhir untuk rutinitas. Rutinitas berhenti pada waktu itu, atau saat agen menerima balasan yang ditunggunya.",
+          "Memori agen kini memiliki arsip. Jika agen memiliki terlalu banyak memori, agen mengarsipkan memori yang paling jarang digunakan. Anda dapat memulihkannya di Pengaturan > Memori.",
+          "Tambahkan Outlook Mail dan Outlook Calendar dari Marketplace, dan lebih dari satu akun OpenCode di Pengaturan > Penyedia."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Anda dapat mengobrol saat agen menjalankan rutinitas. Setiap pelaksanaan rutinitas memiliki utasnya sendiri.",
+          "Utas tanpa aktivitas selama 14 hari dipindahkan ke Diarsipkan. Anda dapat memulihkannya kapan saja.",
+          "Agen dengan Kendali Komputer dapat menggunakan profil Chrome Anda yang sudah masuk. Untuk menghentikannya, nonaktifkan “Gunakan profil browser yang sudah masuk” di Pengaturan > Kendali Komputer.",
+          "OpenBot meningkatkan Kimi CLI 1.x yang dipasangnya ke Kimi Code 2.x. Obrolan Anda tetap ada. Anda mungkin perlu masuk lagi."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Balasan panjang tersimpan lebih cepat, dan aplikasi lebih jarang terhenti sesaat jika riwayat Anda panjang.",
+          "Pustaka terbuka jauh lebih cepat.",
+          "Tombol Hentikan juga mengakhiri perintah yang dimulai oleh giliran Codex yang dihentikan.",
+          "Aplikasi tersambung kembali dengan lebih andal saat layanan akun lambat atau token akses kedaluwarsa."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Perbarui server yang Anda ikuti ke versi 0.92.0 untuk menggunakan fitur server baru.",
+      "Agar agen dapat mengelola postingan forum di server Discord yang sudah Anda hubungkan, berikan izin Manage Threads kepada peran OpenBot."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot dapat menindaklanjuti sebelum tenggat yang Anda sebutkan di obrolan utama. Pilih server dan topik di Pengaturan > Mode proaktif.",
+          "Hubungkan lebih dari satu akun GitHub di Konektor > GitHub. Agen menggunakan akun yang dapat mengakses setiap repositori.",
+          "Email kini memiliki Semua kotak masuk. Daftar ini menampilkan email baru dari semua kotak surat.",
+          "Kartu persetujuan alat aplikasi kini memiliki opsi “Izinkan untuk permintaan ini”. Agen tidak akan bertanya lagi hingga selesai membalas.",
+          "Pengaturan > Tampilan memiliki pengaturan teks baru, yaitu Ketebalan teks, Jarak huruf, Ukuran teks obrolan, dan Jarak baris obrolan.",
+          "Di macOS, nonaktifkan “Tampilkan OpenBot di Dock” di Pengaturan > Perilaku aplikasi agar OpenBot hanya muncul di bilah menu."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Email menampilkan setiap penerima sebagai label tersendiri. Baris Cc dan Bcc selalu terlihat.",
+          "Obrolan panjang, saluran besar, dan alur kerja dengan riwayat pelaksanaan yang panjang kini lebih cepat dibuka dan diperbarui.",
+          "Putuskan koneksi di Pengaturan > Penyedia hanya mengeluarkan akun Anda sendiri. Akun lain dari penyedia itu tetap berjalan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Masuk ke server MCP pada server yang Anda ikuti dari openbot.run/app tanpa menyalin alamat.",
+          "Tombol Hentikan mengakhiri giliran agen yang masih berstatus “bekerja” setelah penyedianya berhenti.",
+          "Proses masuk Gemini kembali berfungsi di macOS, Linux, dan Windows.",
+          "Percakapan email hanya menampilkan balasan yang benar-benar terkait."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Perbarui server yang Anda ikuti ke versi 0.91.0 untuk menggunakan fitur server baru.",
+      "Jika sebelumnya Anda menyimpan kunci pribadi SSH di Brankas, tempelkan lagi."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Hubungkan aplikasi tepercaya dan server OpenBot lain di Pengaturan server > Akses MCP. Anda memilih agen dan tindakan untuk setiap kunci.",
+          "Pelaksanaan alur kerja dari satu pemicu dapat berjalan bersamaan atau menunggu dalam antrean. Panel Pelaksanaan di kanvas menampilkan pelaksanaan aktif dan peristiwa dalam antrean.",
+          "Agen dapat merancang widget Layar Utama untuk aplikasi ponsel dengan teks, ikon, bagan, dan gambar latar.",
+          "Anda dapat mengizinkan agen mengirim email tanpa selalu meminta izin. Setiap email menampilkan hitung mundur singkat. Pilih “Jangan kirim” untuk membatalkan.",
+          "Aktifkan percobaan ulang otomatis di pengaturan saluran. Jika agen tidak membalas, server akan mencoba lagi hingga tiga kali.",
+          "Email kini mendukung penerima Bcc. Anda dapat menambahkan penerima Cc saat membalas tanpa memilih “Balas semua”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Agen memulai obrolan baru” aktif secara bawaan. Saat obrolan memanjang, agen menyimpan catatan dan memulai obrolan baru.",
+          "Pengaturan dan Pengaturan server kini sesuai dengan lebar jendela sempit.",
+          "Pengaturan server > Izin menampilkan peran di kiri dan agen dengan peran yang dipilih di kanan.",
+          "⌘1 hingga ⌘9 (Ctrl+1 hingga Ctrl+9 di Windows dan Linux) kini membuka sembilan agen pertama Anda. Pengaturan > Papan ketik menampilkan pintasan server baru."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot dapat dibuka di Windows saat Smart App Control aktif.",
+          "Aplikasi tidak lagi macet selama beberapa detik setelah agen berkali-kali menjalankan rutinitas.",
+          "Cursor kembali terhubung dengan Cursor CLI 2026.12.14 dan versi yang lebih baru."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.90.0",
+    "date": "2026-12-15",
+    "notices": [
+      "Perbarui server yang Anda ikuti ke versi 0.90.0 untuk menggunakan fitur server baru.",
+      "Jika Anda pernah menghubungkan Meta Ads, hubungkan kembali."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen dapat mengelola email di halaman Email. Agen mencari, membaca, menyortir, dan membalas email. Anda menekan Kirim sebelum email dikirim.",
+          "Alur kerja dapat dimulai saat email baru masuk dan membalasnya. Templat “Balas email baru” menyimpan setiap balasan sebagai draf untuk Anda periksa.",
+          "Agen di server yang Anda ikuti dapat menggunakan komputer Anda sendiri. Aktifkan “Bagikan komputer ini dengan agen” di Pengaturan server > Umum.",
+          "Agen di server yang Anda ikuti juga dapat menggunakan Kendali Komputer di komputer yang Anda bagikan. Agen meminta persetujuan terlebih dahulu. Pilih Hentikan di bilah menu untuk menghentikannya.",
+          "Aktifkan “Periksa secara mandiri” di pengaturan agen. Empat kali sehari, agen mencari hal yang memerlukan perhatian Anda dan hanya mengirim pesan jika menemukannya.",
+          "Dalam percakapan suara, OpenBot dapat mengirim rekaman Anda ke model yang dapat mendengarkan audio. Aktifkan “Kirim suara sebagai audio” untuk penyedia di Pengaturan server > Penyedia."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen memisahkan pekerjaan latar belakang dalam utas masing-masing. Jawaban dari utas langsung muncul di obrolan utama.",
+          "Obrolan dan setiap tab utas menyimpan posisi baca saat Anda beralih ke obrolan lain dan kembali.",
+          "Agen Codex yang masuk dengan OpenAI menyiapkan ringkasan obrolan panjang sambil bekerja sehingga Anda tidak perlu lagi menunggu “Memadatkan konteks”.",
+          "Agen dapat menggunakan Kendali Komputer di utas tugas dan cabang seperti di obrolannya sendiri.",
+          "Anda dapat mempersempit jendela utama hingga 380 px. Di bawah 721 px, jendela menampilkan daftar agen atau obrolan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Kendali Komputer mempertahankan posisi jendela Anda. Kursor agen juga bergerak lebih alami.",
+          "Balasan muncul secara lancar di obrolan panjang pada klien web.",
+          "Di Windows, aplikasi tidak lagi macet selama beberapa detik setiap beberapa menit jika Anda memiliki banyak akun Gemini."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.89.0",
+    "date": "2026-12-13",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.89.0 untuk menggunakan fitur server baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tanyakan kepada agen tentang bagian layar Anda. Tekan Option+Space di Mac atau Alt+Q di Windows atau Linux, pilih area, lalu ketik atau diktekan pertanyaan Anda.",
+          "Halaman Dasbor. Minta agen membuat halaman dengan angka, bagan, tabel, dan tombol. Anda juga dapat memublikasikannya ke web.",
+          "Setelah agen Claude atau Codex membalas, kolom pesan dapat menampilkan saran pesan berikutnya. Tekan Tab untuk menggunakannya.",
+          "Agen Codex dengan GPT-6.3 Astra dapat menggunakan mode Persisten untuk terus mengerjakan tugas panjang tanpa menunggu pesan baru dari Anda.",
+          "Anda dapat menghapus server lokal bawaan dan memulihkannya dalam 30 hari."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Server yang Anda ikuti lebih cepat terhubung dan tersambung kembali, serta mengirim lebih sedikit data.",
+          "Bilah sisi menampilkan satu cincin penggunaan untuk setiap penyedia. Pilih cincin untuk membandingkan batas akun dan waktu reset."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Tombol Hentikan kini menghentikan agen Claude yang sedang menjalankan langkah panjang beserta pesan dalam antreannya.",
+          "Gemini tidak lagi meminta Anda masuk lagi setelah koneksi jaringan terputus sebentar."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.88.0",
+    "date": "2026-12-10",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.88.0 untuk menggunakan fitur server baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Mengobrollah dengan pembuat alur kerja di samping kanvas alur kerja. Pembuat alur kerja mengetahui langkah yang Anda pilih dan menampilkan setiap langkah yang diubahnya.",
+          "Bicara dengan agen mana pun menggunakan suara Gemini Live. Aktifkan di Pengaturan > Suara dan tambahkan kunci API Gemini Anda.",
+          "Halaman Penggunaan menampilkan penghematan dari paket ChatGPT, Claude, Gemini, dan Grok Anda dibandingkan dengan harga API.",
+          "Hapus akun Anda di Pengaturan > Profil. Anda dapat membatalkan penghapusan dalam 30 hari."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Jika ada salah ketik pada domain alamat email Anda, formulir masuk akan menampilkan alamat yang sudah diperbaiki."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Obrolan panjang tidak lagi melambat setelah Anda menggulir jauh ke atas lalu kembali ke bawah.",
+          "Jika OpenBot dimulai ulang atau tiba-tiba tertutup saat agen mengerjakan pesan Anda, agen kini melanjutkan pekerjaan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.87.0",
+    "date": "2026-12-08",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.87.0 untuk menggunakan fitur server baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tambahkan Gmail, Google Drive, Docs, Sheets, Slides, dan Kalender dari Marketplace. Masuk dengan akun Google Anda tanpa perlu menyiapkan Google Cloud.",
+          "Buka Setahun Bersama OpenBot dari kartu di bilah sisi untuk melihat kilas balik singkat tahun Anda di server dan membagikannya sebagai gambar atau video.",
+          "Utas baru kini mendapat judul singkat dari model agen."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen kini mencoba menyelesaikan CAPTCHA sendiri sebelum meminta Anda mengambil alih browser.",
+          "Nama file panjang kini dipotong di tengah agar jenis file tetap terlihat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pesan yang Anda kirim ke agen Claude yang sedang sibuk tidak lagi menghentikan tugasnya.",
+          "Kartu pertanyaan agen tidak lagi menutup sendiri setelah 10 menit."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.86.1",
+    "date": "2026-12-08",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.86.1 untuk menghubungkan agen WhatsApp di sana."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Hubungkan hingga 5 agen WhatsApp dengan kunci API masing-masing di Marketplace › Aplikasi › WhatsApp, lalu pilih agen OpenBot yang menjawab setiap agen WhatsApp."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Menautkan nomor WhatsApp sebagai perangkat kini merupakan metode lama. Nomor yang sudah tertaut tetap berfungsi."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["Agen dapat kembali memeriksa status rekan tim saat ada pesan rusak dalam antrean."]
+      }
+    ]
+  },
+  {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Perbarui server yang Anda ikuti ke versi 0.86.0 untuk menggunakan fitur server baru."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tambahkan akun Codex, Claude, atau Gemini dengan kunci API di Pengaturan.",
+          "Sematkan agen atau saluran di bagian atas foldernya di bilah sisi.",
+          "Rutinitas terjadwal dapat menjalankan skrip pemeriksaan dan melewati panggilan model jika tidak ada pekerjaan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Rutinitas yang seharusnya berjalan saat OpenBot dimulai ulang untuk pembaruan kini berjalan setelah mulai ulang selesai.",
+          "Transfer server kini mempertahankan folder bertingkat dan saluran di dalamnya."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Kartu permintaan, kartu percobaan ulang saat penyedia Claude sibuk, pemutaran video yang lebih cepat di obrolan, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Saat penyedia Claude sibuk, obrolan menampilkan kapan OpenBot akan mencoba lagi. Saat OpenBot berhenti mencoba, kartu memungkinkan Anda mengulangi giliran yang sama atau mencobanya dengan model lain milik agen.",
+          "Menu di baki sistem atau bilah menu menampilkan setiap agen yang menggunakan Kendali Komputer beserta opsi untuk menghentikannya. Hanya Kendali Komputer yang berhenti. Agen, giliran, dan obrolannya tetap ada.",
+          "Penampil gambar memiliki desain baru. Geser ke samping di trackpad untuk berganti foto, tarik ke bawah untuk menutup penampil, dan klik dua kali pada foto untuk memperbesarnya.",
+          "Laporan penggunaan menampilkan tingkat keberhasilan cache prompt untuk seluruh penggunaan serta untuk setiap model dan agen.",
+          "Di Windows, Pengaturan › Perilaku aplikasi memiliki sakelar “Gunakan kartu grafis”. Nonaktifkan jika muncul bercak hitam di Dynamic Island atau dok agen, lalu mulai ulang OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Saat agen bertanya, meminta persetujuan, atau memerlukan Anda di browsernya, permintaan kini muncul dalam satu kartu di atas kotak pesan. Tekan 1–9 untuk memilih jawaban dan Enter untuk mengirim.",
+          "Agen kini lebih cepat mengeklik, mengetik, dan membuka halaman di browser OpenBot dan Chrome Anda. Saat membaca ulang halaman yang sama, agen hanya menerima bagian yang berubah sehingga menggunakan lebih sedikit token.",
+          "Di server yang Anda ikuti, video dalam obrolan mulai diputar sebelum seluruh file selesai diunduh.",
+          "Setiap agen yang menggunakan Kendali Komputer secara bersamaan memiliki bingkai jendela dan kursor sendiri."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Jika giliran agen gagal sebelum agen menulis balasan, obrolan kini menyimpan baris yang menjelaskan penyebabnya.",
+          "Server dengan banyak agen tidak lagi berhenti merespons selama beberapa detik saat membuka obrolan, mengirim pembaruan obrolan, atau memilih giliran berikutnya. Pencarian pesan yang lama juga tidak lagi menghentikan aplikasi.",
+          "Pesan yang Anda kirim saat agen mengerjakan permintaan agen lain kini menunggu dalam antrean dan mendapat balasan tersendiri.",
+          "Agen OpenCode atau agen lain yang berjalan melalui ACP tidak lagi mengulangi langkah yang sama ratusan kali. OpenBot menghentikan giliran setelah 8 langkah yang identik.",
+          "Di server yang Anda ikuti, file yang dilampirkan ke pesan tetap terlampir saat server dimulai ulang.",
+          "Di Windows, gerakan mouse tidak lagi tersendat saat agen menggunakan aplikasi di komputer Anda.",
+          "Balasan Claude yang panjang kini muncul sebagai satu balasan utuh. Sebelumnya, balasan dapat terbelah menjadi dua di tengah kata.",
+          "Perintah agen ChatGPT (Codex) kembali memercayai sertifikat akar komputer Anda, misalnya saat terhubung melalui jaringan perusahaan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Dasbor, pengaturan notifikasi baru, Akses awal, aturan domain email, tanda tangan berbentuk kartu, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Halaman Dasbor baru menampilkan bagan, angka, dan catatan yang ditambahkan agen atas permintaan Anda. Pindahkan kartu, ubah ukurannya, atau minta agen memperbaruinya. Kartu juga dapat diperbarui otomatis secara berkala tanpa giliran model dan tanpa biaya.",
+          "Pengaturan › Notifikasi memiliki desain baru. Pilih jenis notifikasi yang Anda terima di semua server. Tambahkan pengecualian untuk server, agen, atau saluran dengan pilihan perangkat dan waktu pembisuan tersendiri.",
+          "“Antarperangkat” mengatur berapa lama komputer harus tidak aktif sebelum ponsel menerima notifikasi, mulai dari 30 detik hingga 10 menit, atau tidak pernah.",
+          "Aktifkan Akses awal di Pengaturan › Pembaruan untuk menerima setiap rilis saat distribusi dimulai, sebelum sebagian besar komputer menerimanya. Server yang Anda ikuti memiliki sakelar yang sama di Pengaturan server › Pembaruan.",
+          "Di kotak pesan, Tab menambah inden item daftar berpoin atau bernomor. Shift+Tab menguranginya.",
+          "Email memiliki dialog Aturan. Aturan dapat memindahkan semua email dari satu domain, misalnya @example.com, ke folder tertentu. Tanda tangan email kini dapat berupa kartu berisi logo, nama, jabatan, detail, dan tautan Anda."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen kini lebih konsisten dalam membuat bagan. Agen menggambar bagan sebagai pengganti ilustrasi teks dan tidak mengulangi nilai bagan di tabel.",
+          "Lencana belum dibaca pada agen di bilah sisi kini juga menghitung balasan baru di utasnya.",
+          "Utas email panjang dibuka pada pesan terbaru. Pesan lama diringkas menjadi satu baris yang dapat dibuka."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Obrolan dengan banyak blok kode, tabel, atau rumus kini jauh lebih cepat dibuka. Sebelumnya, jendela dapat macet selama 20 hingga 50 detik.",
+          "Aplikasi tidak lagi macet saat Anda mengirim pesan di obrolan grup yang panjang atau saat agen memulai atau menyelesaikan pekerjaan di sana.",
+          "Mengetik di editor email kembali lancar pada kotak surat dengan banyak folder.",
+          "Agen Hermes, Grok, Gemini (Antigravity), OpenCode, dan OMP tidak lagi menerima ulang seluruh instruksi OpenBot setelah jeda 10 menit atau lebih sehingga menggunakan lebih sedikit token.",
+          "Kursor tetap berada di kotak pesan saat agen membuka atau memuat halaman di browser.",
+          "Obrolan agen dapat berlanjut meskipun disk penuh saat giliran berakhir. Kosongkan ruang disk dan kirim pesan baru untuk memulai pemrosesan pesan dalam antrean.",
+          "Agen kini dapat mengirim file kepada seseorang melalui pesan langsung Slack.",
+          "Saat Anda membaca utas di satu perangkat, utas kini juga ditandai sudah dibaca di perangkat lain."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Draf, templat, dan lampiran email, suara tiap agen, model ucapan baru di server, tingkat upaya penalaran model cadangan, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Email menyimpan draf saat Anda mengetik. Anda dapat melampirkan file, menambahkan Cc, memilih “Balas semua”, serta menulis dengan templat dan tanda tangan yang Anda buat di “Kelola templat…” dan “Kelola tanda tangan…”. Email HTML ditampilkan sesuai tata letaknya. Gambar eksternal hanya dimuat saat Anda memilih “Tampilkan gambar”.",
+          "Tombol tongkat ajaib di balasan Email menampilkan 3 saran balasan berdasarkan utas. Jika balasan sudah berisi teks, tombol ini dapat membuatnya lebih singkat, lebih ramah, atau lebih formal.",
+          "Beri tiap agen suara sendiri. Pilih suara perempuan atau laki-laki di pengaturan agen, atau gunakan “Beri tiap agen suara sendiri” di Pengaturan server › Agen.",
+          "Gunakan empat model pengenalan ucapan baru untuk dikte, yaitu Parakeet Ultra, Qwen3-ASR, SenseVoice Small, dan Zipformer Thai. Pilih bahasa Anda di Pengaturan › Suara. Model yang paling sesuai dengan bahasa itu akan muncul lebih dahulu.",
+          "Beri komentar pada elemen di tampilan browser penuh. Klik elemen di halaman, tulis catatan tentangnya, lalu kirim catatan ke agen dari kotak pesan.",
+          "Ekstensi Chrome dapat masuk dengan aplikasi OpenBot. Ketik email Anda di ekstensi, lalu pilih angka yang sama di aplikasi desktop, web, atau ponsel."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pengaturan › Suara memiliki desain baru. Dua kartu menampilkan model pengenalan ucapan dan suara balasan yang digunakan. Pilih “Ubah” untuk membuka daftar semua model dengan pencarian dan filter.",
+          "Tombol “Mulai percakapan suara” kini tetap berada di samping mikrofon. Anda dapat memulai panggilan saat kotak pesan berisi teks atau saat agen bekerja.",
+          "Setiap model cadangan agen kini memiliki tingkat upaya penalaran sendiri. Jika tidak diatur, model cadangan mengikuti tingkat upaya model utama.",
+          "Di server, anggota tim kini dapat meminta agen membuat, mengubah, menjalankan, atau menghapus alur kerja. Agen menggunakan hak akses yang sama dengan anggota tersebut di halaman Alur kerja."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Di Windows, pembaruan kini menutup proses OpenBot terakhir sebelum mengganti file. Jika versi lama masih tidak dapat diganti, OpenBot membuka kembali versi lama dan menampilkan “Instalasi gagal” dengan tombol Mulai ulang. Sebelumnya, OpenBot tertutup dan tidak terbuka kembali.",
+          "Di Windows, OpenBot kini terbuka dengan kecepatan normal setelah Anda memulai ulang atau mematikan komputer saat aplikasi berjalan. Sebelumnya, saat dibuka lagi, aplikasi memeriksa seluruh database sebelum menampilkan jendela.",
+          "Agen kini mempertahankan bahasa balasan yang ditetapkan dalam instruksi, termasuk setelah permintaan rekan tim dan setelah obrolan panjang dirangkum. Sebelumnya, laporan kemajuan, pertanyaan, dan beberapa jawaban sering berubah ke bahasa Inggris.",
+          "Pembaruan agen Marketplace kini mempertahankan pengaturan rutinitas Anda. Sebelumnya, rutinitas yang diaktifkan bisa terjeda dan kehilangan jadwalnya.",
+          "Saat koneksi ke server yang Anda ikuti lambat, membuka banyak obrolan sekaligus tidak lagi menyebabkan koneksi terputus dan tersambung kembali sekitar sekali setiap menit.",
+          "Agen dengan proses penyedia tersendiri, misalnya agen di akun Gemini kedua, kini hanya memulai satu proses saat banyak pesan atau rutinitas dimulai bersamaan. Sebelumnya, proses tambahan tetap berada di memori.",
+          "Mengetik saat menu pesan terbuka tidak lagi membuka “Hapus pesan ini?”. Sebelumnya, kata yang diawali “d” memilih Hapus dan teks yang diketik hilang."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Pengaturan batas agen, dompet kripto NEAR, agen yang melanjutkan pekerjaan secara mandiri, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini.",
+      "Masuk kembali satu kali ke situs web yang Anda gunakan di browser bawaan. Mulai sekarang, sesi masuk tetap tersimpan setelah OpenBot dimulai ulang atau menginstal pembaruan."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gunakan panel Terminal di panel samping agen lokal. Terminal lengkap ini dimulai di folder agen. Shell tetap berjalan saat panel ditutup dan berakhir saat Anda menghapus agen atau keluar dari OpenBot.",
+          "Seret tab panel samping untuk mengubah urutan, memindahkannya ke grup lain, atau membagi grup. Area bergaris putus-putus menunjukkan posisi tujuan tab. Panel samping dapat memuat maksimal 3 grup.",
+          "Atur jumlah agen yang dapat dimiliki server. Pemilik dan admin dapat memilih 1 hingga 500 di Pengaturan server › Pengaturan bawaan agen › Agen di server ini. Nilai bawaan tetap 100. Jika server memiliki lebih dari 100 agen, aplikasi OpenBot versi lama harus diperbarui agar dapat terhubung.",
+          "Gunakan dikte di kotak pesan aplikasi web. Server menulis teks menggunakan model pengenalan ucapannya sendiri yang mendeteksi bahasa Anda. Server harus menggunakan versi 0.78.0 atau yang lebih baru.",
+          "Siapkan dompet kripto NEAR di server yang Anda ikuti. Pemilik dan admin dapat melakukannya di Pengaturan server › Brankas › Kripto di aplikasi desktop atau klien web. Permintaan tanda tangan kunci sandi terbuka di browser komputer Anda sendiri. Kartu pembayaran dalam obrolan juga berfungsi untuk server itu.",
+          "Ganti paket server terkelola di Tagihan. Pilih “Ganti paket” di menu server. Peningkatan paket langsung berlaku dan Anda hanya membayar sisa hari dalam periode tersebut. Paket yang lebih kecil mulai berlaku saat perpanjangan. Setelah peningkatan, server dipindahkan ke mesin paket baru saat tidak digunakan atau saat Anda memilih “Pindahkan sekarang”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Muat konten eksternal di obrolan” kembali aktif secara bawaan. Halaman agen langsung berjalan. Gambar, ikon situs, dan diagram di obrolan dimuat tanpa perlu diklik, seperti sebelum versi 0.81.0. Jika Anda sudah menonaktifkannya, pengaturan ini tetap nonaktif. Pemilik dan admin dapat menonaktifkannya di Pengaturan server › Umum › Privasi.",
+          "Agen yang dibisukan tidak menampilkan jumlah pesan belum dibaca. Balasan yang belum dibaca tidak dihitung di folder, tab Belum dibaca, filter Belum dibaca, atau dok agen. Pertanyaan dan permintaan persetujuan tetap muncul. Bunyikan kembali agen untuk melihat jumlahnya.",
+          "Saat Anda beralih ke server yang pernah dibuka, agen dan obrolannya langsung muncul. OpenBot memuat data baru di latar belakang tanpa menampilkan layar pemuatan.",
+          "Kumpulan akun tidak lagi memindahkan agen antar akun Gemini. Google dapat menangguhkan akun yang diganti secara otomatis oleh alat. Setiap agen Gemini tetap menggunakan akun yang Anda pilih."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen yang mengakhiri giliran tanpa jawaban kini melanjutkan sendiri jika pekerjaan belum selesai. Sebelumnya, permintaan berhenti dengan pemberitahuan dan Anda harus meminta lagi.",
+          "Agen dengan langkah yang belum selesai dalam rencananya terus bekerja selama masih mengerjakannya. Sebelumnya, agen berhenti setelah satu giliran tanpa menandai langkah sebagai selesai. Anda harus mengirim pesan atau mengeklik “Lanjutkan pekerjaan”.",
+          "Agen yang utasnya menunggu jawaban atau persetujuan Anda kini muncul di “Perlu perhatian Anda” di bilah sisi. Klik agen untuk membuka utas tersebut. Sebelumnya, hanya pertanyaan di obrolan utama yang muncul di sana dan Anda harus mencari pertanyaan lain di halaman Utas.",
+          "Obrolan tidak lagi melompat kembali ke pesan lama saat pesan baru masuk. Sebelumnya, ini terjadi jika Anda membuka pesan lama dari sematan, hasil pencarian, tautan balasan, atau notifikasi dan obrolan tidak dapat menampilkannya. Kini obrolan menuju lokasi itu sekali saja, lalu tetap di posisi baca Anda.",
+          "Di Windows, OpenBot tidak lagi tertutup setelah beberapa kali reset driver GPU. Agen dan rutinitas tetap berjalan. Jika GPU terus bermasalah, OpenBot dimulai ulang sekali saat agen tidak aktif dan menggunakan CPU untuk menggambar hingga aplikasi dimulai lagi.",
+          "Di macOS, OpenBot tidak lagi menarik Anda kembali ke Space miliknya saat Anda menggeser atau beralih ke Space lain. Sebelumnya, Dynamic Island atau dok agen membuat macOS kembali ke jendela OpenBot sesaat kemudian, termasuk dari layar penuh.",
+          "OpenBot tidak lagi macet selama beberapa detik setelah dimulai jika Anda memiliki obrolan panjang. Pembersihan peristiwa obrolan lama di latar belakang kini berjalan dalam langkah singkat dan dimulai 1 menit setelah aplikasi dibuka. Server harus menggunakan versi ini untuk mendapatkan perbaikan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Tombol “Lanjutkan pekerjaan”, durasi kerja agen yang lebih panjang, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tombol “Lanjutkan pekerjaan” muncul pada baris yang menyatakan bahwa agen berhenti sebelum menyelesaikan permintaan. Tombol itu meminta agen melanjutkan dari tempat terakhirnya berhenti."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen terus mengerjakan permintaan panjang selama setiap giliran menghasilkan kemajuan. Agen berhenti setelah 3 giliran berturut-turut tanpa kemajuan atau setelah 30 kali melanjutkan secara otomatis.",
+          "Agen menentukan sendiri detail kecil seperti nama atau format file, lalu memberi tahu Anda pilihannya. Agen hanya bertanya jika jawaban Anda mengubah hasilnya.",
+          "Daftar server, profil, dan kredit Anda diperbarui di perangkat lain dalam sekitar 1 detik."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen Claude Code dapat melanjutkan pekerjaan saat Claude Code tidak menemukan sesi tersimpan suatu obrolan. Sebelumnya, setiap pesan gagal dengan kesalahan “No conversation found with session ID”.",
+          "Di server yang Anda ikuti, obrolan agen tidak lagi berhenti diperbarui setelah beberapa prompt.",
+          "Di Windows, OpenBot lebih jarang macet saat program agen dimulai, dihentikan, atau diperiksa serta pada menit-menit pertama setelah pembaruan.",
+          "Saat Google mengunci model Gemini dalam paket Anda hingga waktu reset, agen Antigravity menunggu hingga waktu itu atau beralih ke model cadangan.",
+          "Server terkelola otomatis dimulai ulang satu kali jika agennya belum berjalan 15 menit setelah server dimulai.",
+          "Pencarian obrolan lebih cepat dan balasan muncul lebih cepat."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Batas akun yang lebih tinggi, perubahan akses MCP, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pengaturan ekstensi Chrome memiliki sakelar “Bagikan tab browser”. Berbagi tab tetap aktif hingga Anda menonaktifkan sakelar."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Satu penyedia kini dapat menyimpan hingga 100 akun. Sebelumnya, batasnya 20.",
+          "Koneksi Anda ke server tetap terbuka saat server Signal OpenBot dimulai ulang atau dihentikan untuk pemeliharaan.",
+          "Di server yang Anda ikuti, server MCP yang ditambahkan anggota hanya berjalan untuk agen yang dapat dikelola oleh anggota tersebut. Anggota tidak lagi melihat nilai rahasia server MCP yang tidak dapat mereka kelola."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen Codex kini menjawab pesan yang Anda kirim saat agen bekerja. Sebelumnya, pesan bisa tidak mendapat jawaban.",
+          "Agen dapat mengeklik, mengetik, dan menggulir di tab Chrome bersama yang tidak berada di depan. Sebelumnya, setiap tindakan berhenti setelah 20 detik.",
+          "Saat Anda beralih server, ruang kerja server lain muncul segera setelah siap.",
+          "Menu, panel pop-up, dan petunjuk kembali tampil tanpa transparansi di komputer yang menggunakan CPU untuk menggambar, seperti mesin virtual.",
+          "Dalam obrolan panjang, setiap balasan muncul di bawah pesan yang dijawab."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Pengaturan konten eksternal, obrolan dan saluran yang lebih cepat, video di kanvas, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Letakkan video dan file audio di kanvas. Seret dan lepaskan, tempelkan, atau unggah seperti gambar. Langkah aset memutar klip dan dapat mengirimkannya ke agen atau langkah video.",
+          "Pengaturan server baru “Muat konten eksternal di obrolan” ada di Pengaturan server › Umum › Privasi. Secara bawaan pengaturan ini nonaktif. Saat nonaktif, obrolan tidak memuat apa pun dari situs web lain hingga Anda mengekliknya.",
+          "Tempelkan gambar di obrolan ekstensi Chrome, baik di obrolan agen, utas, maupun saluran."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Di server yang Anda ikuti, aplikasi desktop dan klien web otomatis memperbarui agen, saluran, rutinitas, alur kerja, dan pesan terbaru. Server hanya mengirim data yang berubah.",
+          "Di server yang Anda ikuti, reaksi, tanda dibaca, sakelar rutinitas, perintah saluran, dan perubahan pesan dalam antrean langsung terlihat. Obrolan dan saluran lebih cepat dibuka.",
+          "Server dengan banyak agen atau riwayat pesan panjang menggunakan jauh lebih sedikit CPU. Dengan 70.000 pesan, pengiriman pesan dan pembukaan percakapan menjadi 5 hingga 30 kali lebih cepat.",
+          "Sebagian besar harga gambar dan video dalam kredit OpenBot turun hingga 80%.",
+          "Menu, pemilih, petunjuk, serta kartu penggunaan dan kredit kini memiliki tampilan kaca buram. Jika efek buram dinonaktifkan, tampilannya tidak transparan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Server MCP yang Anda tambahkan di alamat server MCP lain kini masuk ke akunnya sendiri. Sebelumnya, kedua server menggunakan satu sesi masuk.",
+          "Saat pemimpin saluran tidak dapat meneruskan pesan, saluran kini menjelaskan alasannya dan langkah yang perlu diambil.",
+          "Gambar di obrolan pada server yang Anda ikuti sudah memiliki ukuran yang benar sebelum dimuat sehingga posisi obrolan tidak berubah.",
+          "Di Windows, aplikasi tidak lagi berhenti selama beberapa detik kira-kira setiap 5 menit saat membaca penggunaan paket Claude.",
+          "Saat pemeriksaan keamanan model menolak gambar atau video yang dibuat dengan kredit OpenBot, alur kerja dan agen kini menjelaskan alasannya. Tidak ada kredit yang digunakan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.80.0",
+    "date": "2026-11-26",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Server dengan riwayat obrolan besar kembali cepat setelah versi 0.79.0. Aplikasi Apple Watch, penunjuk langsung di alur kerja, opsi Sebar, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Server Anda menjawab aplikasi OpenBot di Apple Watch secara langsung. Jam tetap berfungsi saat OpenBot di iPhone berjalan di latar belakang atau ditutup. Permintaan dan jawaban dienkripsi dari ujung ke ujung antara jam dan server.",
+          "Lihat penunjuk dan langkah yang dipilih setiap orang lain yang membuka alur kerja yang sama.",
+          "Pengaturan › Penyedia › Gabungkan akun memiliki pilihan baru, Sebar. Agen ditempatkan di akun dengan sisa kuota terbanyak agar semua akun digunakan. Gunakan satu per satu tetap menjadi pilihan bawaan.",
+          "Setiap pembayaran dompet NEAR menampilkan kartu di obrolan dengan status dan tautan ke transaksi. Saat menyiapkan dompet atau mengubah pengeluarannya, Anda dapat memasukkan batas harian sendiri.",
+          "MAGI-2 membuat klip video 1080p dengan suara menggunakan kredit OpenBot. Agen yang tidak menentukan model video kini menggunakan MAGI-2."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Halaman Penggunaan menampilkan biaya dan token sebagai batang bertumpuk dengan warna berbeda untuk setiap penyedia. Laporan terakhir tetap terlihat saat laporan baru dimuat.",
+          "Halaman Beli kredit menampilkan setiap paket kredit sebagai kartu dengan warna tersendiri, harga paket, dan harga per kredit.",
+          "Lisensi Team kini dapat mencakup hingga 25 pengguna. Sebelumnya, batasnya 10."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Server dengan riwayat obrolan besar kembali cepat setelah peningkatan ke versi 0.79.0. Sebelumnya, pembersihan peristiwa obrolan lama menghentikan server selama beberapa detik setiap menit.",
+          "Mengetik di kotak pesan tidak lagi tersendat saat agen menulis balasan.",
+          "Di Windows, agen Kendali Komputer dapat melihat desktop lagi. Sejak versi 0.77.0, mereka hanya menerima gambar hitam.",
+          "Obrolan panjang dengan banyak gambar menggunakan jauh lebih sedikit memori.",
+          "Rutinitas terjadwal kembali berjalan otomatis setelah gangguan database singkat. Sebelumnya, satu kegagalan baca menghentikan semua rutinitas terjadwal."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.79.0",
+    "date": "2026-11-25",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Alat gambar dan video dengan kredit, permintaan lokasi, serta banyak perbaikan di bawah ini memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen dapat membuat gambar dan video dengan kredit OpenBot serta mengedit gambar Anda. Kartu persetujuan menampilkan model, harga, dan prompt. Anda dapat memilih model lain sebelum menyetujui. Menu Kredit di bilah kiri menampilkan saldo Anda. Pemilik atau admin dapat mengaktifkan atau menonaktifkan “Agen dapat menggunakan kredit”.",
+          "Agen dapat membayar situs dengan kripto dari dompet NEAR Intents. Hubungkan dompet di Pengaturan server › Brankas › Kripto dengan kunci sandi, lalu tambahkan dana. Pembayaran menunggu persetujuan Anda di obrolan kecuali jika Anda memilih “Selalu izinkan” untuk situs tersebut. Anggaran harian membatasi pengeluaran agen. Dompet hanya untuk komputer ini dan pembayaran menggunakan dana sungguhan.",
+          "Setiap akun mendapat 10 kredit sambutan gratis. Anda juga dapat menukarkan kode kredit di halaman Kredit dengan memilih Tukarkan kode.",
+          "Tab browser agen dapat meminta lokasi Anda. Obrolan meminta izin terlebih dahulu dan Anda dapat memilih Blokir, Selalu izinkan, atau Izinkan. Sebelumnya, browser selalu memblokir permintaan.",
+          "Bilah sisi memiliki tab di atas daftar obrolan, yaitu Semua, Belum dibaca, dan folder pilihan Anda. Setiap tab menampilkan obrolan yang belum dibaca."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Langkah alur kerja baru kini dimulai dengan model yang dapat dijalankan. Langkah teks menggunakan model pilihan Anda atau model yang biasa digunakan oleh penyedia yang terhubung.",
+          "Jika Anda hanya memiliki kredit gratis, daftar model pada kartu persetujuan memberi label “Kredit gratis” pada model yang dapat dibayar dengan kredit tersebut.",
+          "Panel samping dapat dibagi menjadi tiga grup bertumpuk. Seret garis di antara dua grup untuk mengubah tingginya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Aplikasi lebih jarang macet, terutama di Windows. Aplikasi menyimpan hasil pemeriksaan yang lambat untuk sementara dan menjalankan pekerjaan yang lambat di latar belakang.",
+          "Saat agen Claude menyelesaikan rencana dalam mode rencana, obrolan kini menampilkan rencana dengan opsi Setujui dan Hentikan perencanaan. Sebelumnya, permintaan persetujuan tidak muncul dan agen langsung menjalankan rencana.",
+          "Pesan dari agen lain atau rutinitas tidak lagi menghentikan pekerjaan agen Claude yang sedang sibuk.",
+          "Peringatan situs web di tab browser agen tidak lagi menutupi jendela OpenBot hingga Anda mengeklik OK. Peringatan menutup sendiri dan agen menerima teksnya.",
+          "Di desktop Linux X11, Anda tetap dapat mengetik di OpenBot setelah agen menggunakan Kendali Komputer di aplikasi lain. Jika Anda sudah tidak dapat mengetik, keluar dari sesi dan masuk lagi satu kali."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.78.0",
+    "date": "2026-11-24",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Banyak perbaikan di bawah ini hanya berfungsi pada server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gunakan suara di saluran. Saat Anda mendiktekan pesan ke saluran, aplikasi membacakan jawaban agen. Anda juga dapat memulai percakapan suara dari kotak pesan saluran.",
+          "Sembunyikan server dari bilah server. Server juga disembunyikan di komputer Anda yang lain. Pilih server di folder “Server tersembunyi” untuk menampilkannya kembali."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Halaman Tugas kini bernama Utas, sama seperti di aplikasi ponsel dan panel samping obrolan.",
+          "Balasan yang tampil bertahap dan alur kerja yang berjalan bersamaan menggunakan lebih sedikit CPU. Klien web juga membuka server lebih cepat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Di Mac, tombol Hubungkan dan Tambah akun untuk Claude kini membuka halaman masuk Claude dari OpenBot.",
+          "Saat koneksi ke server yang Anda ikuti berhenti mengirim data, aplikasi kini terhubung kembali secara otomatis.",
+          "Saluran panjang di server yang Anda ikuti lebih cepat dibuka dan diperbarui.",
+          "Keluaran “Notifikasi” alur kerja atau langkah yang menunggu persetujuan kini mengirim notifikasi ke ponsel.",
+          "Obrolan Gemini dapat berlanjut setelah Google menolak hasil alat. Sebelumnya, setiap pesan berikutnya gagal."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.77.0",
+    "date": "2026-11-23",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Model dengan kredit OpenBot, penjedaan dan ekspor alur kerja, obrolan WhatsApp hanya baca, permintaan lokasi, serta pilihan server Signal memerlukan server dengan versi ini.",
+      "Setelah pembaruan ini, versi OpenBot yang lebih lama tidak dapat membuka data Anda."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Beli kredit OpenBot untuk diri sendiri atau server melalui tombol Kredit di bilah halaman atau di Pengaturan → Tagihan. Lisensi berbayar juga memberikan kredit gratis setiap bulan.",
+          "Langkah gambar dan video dalam alur kerja dapat menggunakan model OpenBot yang dibayar dengan kredit Anda tanpa perlu masuk ke layanan lain. Atur Kelompok pada langkah untuk membuat hingga 4 hasil sekaligus.",
+          "Jeda alur kerja dari menu alur kerja. Anda juga dapat mengekspor alur kerja ke file dan mengimpornya di komputer atau server lain.",
+          "Ketik {{ di langkah alur kerja untuk menambahkan kolom dari langkah sebelumnya. Pemicu jadwal, GitHub, Discord, Telegram, dan Slack kini juga menyediakan kolom.",
+          "Agen dapat meminta lokasi Anda saat diperlukan, misalnya untuk permintaan “restoran di dekat saya”. Tidak ada yang dikirim hingga Anda menjawab.",
+          "Atur kontak atau grup WhatsApp yang diizinkan menjadi hanya baca. Agen dapat membaca obrolan dan OpenBot tidak pernah menulis di sana."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Obrolan Claude atau Pi yang tidak aktif dengan konteks minimal 200 ribu token otomatis dipadatkan sebelum cache prompt 1 jam kedaluwarsa. Biayanya lebih rendah daripada membaca ulang seluruh konteks. Nonaktifkan di Pengaturan server → Penyedia.",
+          "Pilih server Signal untuk server Anda di Pengaturan server → Umum. “Otomatis” mempertahankan server terdekat.",
+          "Agen Gemini dengan Akses penuh dapat menggunakan alat OpenBot seperti memori, browser, dan saluran tanpa kartu persetujuan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pesan yang Anda kirim saat agen Claude bekerja kini langsung diterima agen, termasuk saat agen menjalankan subagen atau alat yang memerlukan waktu lama.",
+          "Agen ChatGPT (Codex) dengan izin Tanya dulu kini meminta izin sebelum menjalankan perintah atau mengubah file.",
+          "Server terkelola atau server yang Anda kelola sendiri kini otomatis dimulai ulang setelah 10 menit tidak merespons.",
+          "Di macOS, dok agen tidak lagi memperlambat OpenBot dan seluruh komputer.",
+          "Pengguliran obrolan panjang kini lancar. Sebelumnya, obrolan dengan lebih dari 100 pesan tersendat saat digulir."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.76.0",
+    "date": "2026-11-21",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Tugas yang berjalan bersamaan, akun suara langsung, sakelar memori OpenBot, folder alur kerja, jawaban alur kerja dengan jenis data tertentu, dan penggunaan lebih dari 10 akun dari satu penyedia memerlukan server dengan versi ini.",
+      "Setelah pembaruan ini, versi OpenBot yang lebih lama tidak dapat membuka data Anda."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen dapat membagi pekerjaan yang tidak saling terkait menjadi tugas yang berjalan bersamaan. Setiap hasil kembali ke obrolan utama dan agen menggabungkan hasilnya untuk Anda.",
+          "Lihat semua utas terbuka agen di tab Utas baru pada panel samping. Tab ini menampilkan jumlah utas yang menunggu Anda.",
+          "Ubah pintasan papan ketik di tab Papan ketik baru di Pengaturan. Pintasan baru dapat memulai utas serta berpindah ke utas berikutnya dan sebelumnya.",
+          "Alur kerja terbuka di tab dan langkahnya dapat memberikan jawaban dengan jenis data tertentu. Tulis {{name}} untuk menyisipkan jawaban di langkah berikutnya.",
+          "Unggah video MP4 atau WebM sebagai latar jendela di Pengaturan > Tampilan.",
+          "Pilih akun ChatGPT yang digunakan suara langsung GPT di Pengaturan > Suara."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Satu penyedia dapat menyimpan hingga 20 akun. Sebelumnya, batasnya 10.",
+          "Dikte dapat merekam hingga 10 menit. Sebelumnya, rekaman berhenti setelah 2 menit.",
+          "Utas memuat pesan lama saat Anda menggulir mendekati bagian atas. Anda tidak perlu mengeklik tombol."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Rutinitas terjadwal tidak lagi nonaktif sendiri tanpa pemberitahuan saat tidak ada hasil yang perlu dilaporkan.",
+          "Obrolan panjang mempertahankan semua pesan dalam urutan yang benar saat balasan muncul bertahap.",
+          "Nomor WhatsApp tertaut tidak lagi berhenti menerima pesan saat masih berstatus “Terhubung”.",
+          "Di Windows, agen OpenCode dapat menjalankan perintah lagi. Sebelumnya, perintah sering gagal dengan kesalahan “opencode-pty request timed out”.",
+          "Agen yang Anda bisukan tidak lagi mengirim notifikasi saat membalas di saluran."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.75.0",
+    "date": "2026-11-20",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Pengaturan langkah alur kerja, Jalankan dari langkah ini, pengalihan kepemilikan, tombol Perbarui semua, dan banyak perbaikan agen memerlukan server dengan versi ini.",
+      "Setelah pembaruan ini, versi OpenBot yang lebih lama tidak dapat membuka data Anda."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bicara dengan agen melalui fitur tekan untuk bicara. Tahan tombol bicara di layar atau papan ketik saat berbicara. OpenBot mengirim ucapan Anda saat tombol dilepas. Ubah tombol di Pengaturan > Suara.",
+          "Jalankan kembali alur kerja mulai dari satu langkah. Di menu langkah, pilih Jalankan dari langkah ini. Langkah sebelumnya mempertahankan jawabannya dan tidak dijalankan ulang.",
+          "Lihat pengaturan dan masukan yang menghasilkan keluaran suatu langkah alur kerja. Pilih Pengaturan pada langkah, lalu Gunakan pengaturan ini untuk menjalankannya lagi dengan cara yang sama.",
+          "Alihkan server Anda ke akun OpenBot lain. Di Pengaturan server > Anggota, masukkan email pemilik baru. Kepemilikan beralih setelah pemilik baru menerima.",
+          "Perbarui semua penyedia sekaligus. Pengaturan > Penyedia menampilkan Perbarui semua saat pembaruan tersedia untuk satu atau beberapa penyedia."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Setiap jam, OpenBot memperbarui CLI penyedia yang diunduhnya jika tersedia versi baru. Pembaruan menunggu hingga agen tidak aktif.",
+          "Setiap utas agen dapat menggunakan tab browser yang dibuka oleh obrolan utama atau utas lain milik agen tersebut.",
+          "Tab Rutinitas telah dihapus dari bilah sisi. Rutinitas tetap berjalan. Kelola di pengaturan agen, halaman Jadwal, dan Pengaturan server > Rutinitas."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Mulai ulang untuk pembaruan yang sudah diunduh kini menunggu hingga agen tidak aktif dan menyediakan opsi Batalkan mulai ulang. Sebelumnya, OpenBot langsung tertutup dan menghentikan tugas agen.",
+          "Setelah mulai ulang atau saat batas penggunaan tercapai, agen tidak lagi tetap berstatus “bekerja” dengan pesan yang menunggu. Giliran yang terhenti ditandai sebagai terputus dan pesan yang menunggu mulai diproses.",
+          "Server yang sibuk dengan banyak agen dan perangkat terhubung tidak lagi kehabisan memori atau macet saat memilih giliran berikutnya.",
+          "Saat Claude sudah masuk, pesan yang Anda kirim setelah jeda tidak lagi tertahan dengan status “Tidak terkirim” dan pesan “Hubungkan Claude untuk melanjutkan.”",
+          "Tab browser agen yang tidak digunakan siapa pun berhenti menggunakan prosesor setelah 2 menit."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.74.0",
+    "date": "2026-11-19",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Salinan kecil gambar di kanvas Alur kerja, durasi video Khusus, serta agen yang menyelesaikan permintaan tanpa pesan “lanjutkan” memerlukan server dengan versi ini.",
+      "Di Linux, jika OpenBot masih lambat setelah peningkatan versi, hapus file `~/.config/OpenBot/gpu-crash.json` dan mulai ulang OpenBot.",
+      "Jika Anda mengatur Berpikir di Pengaturan penyedia untuk agen Mistral, pilih kembali tingkatnya di menu Upaya dan reset baris Berpikir yang lama."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bagikan tautan undangan Anda di Pengaturan > Undang teman. Tab ini menampilkan kredit Anda dan teman yang bergabung. Teman mendapat diskon 10% untuk setiap pembayaran dan Anda mendapat kredit sebesar 10% dari setiap faktur yang dibayar teman.",
+          "Gabungkan simpul kanvas alur kerja dalam satu grup. Pilih simpul dan tekan Grup (⌘G). Ciutkan grup menjadi satu kartu bertumpuk dan tekan Pisahkan grup (⇧⌘G) untuk memisahkannya.",
+          "Atur durasi langkah video di kanvas alur kerja sesuai pilihan yang didukung model Sunra atau Higgsfield. Pilih Khusus di menu Durasi dan gunakan penggeser.",
+          "Buka Marketplace dari baris Aplikasi di pengaturan agen. Hubungkan aplikasi atau tambahkan server MCP Anda sendiri dengan Tambah khusus.",
+          "Saat Anda masuk di komputer baru dan akun sudah memiliki server, langkah pertama menampilkan daftar server. Buka salah satunya untuk melanjutkan dengan agen dan obrolannya."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen menyelesaikan permintaan tanpa menunggu pesan “lanjutkan” dari Anda. Jika ada bagian yang belum selesai, agen melanjutkan bagian tersebut hingga 3 kali. Pertanyaan yang memerlukan pilihan atau persetujuan Anda tetap menghentikan agen.",
+          "Tab panel samping mempertahankan judul dan lebar tetap. Jika tab tidak muat, baris dapat digulir dan menu di ujungnya menampilkan daftar tab lain. Klik tengah untuk menutup tab.",
+          "Di server yang Anda ikuti, gambar di kanvas Alur kerja muncul jauh lebih cepat. Kanvas menerima salinan kecil setiap gambar dan gambar penuh terbuka di penampil.",
+          "Utas kini terlihat seperti obrolan agen. Pesan dari satu pengirim ditampilkan sebagai satu blok dan langkah jawaban muncul di sampingnya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen Claude atau ChatGPT tidak lagi berstatus “bekerja” selama berjam-jam saat penyedia berhenti merespons. Setelah 15 menit tanpa keluaran (60 menit saat alat berjalan), OpenBot mengakhiri giliran dan melanjutkan pesan dalam antrean.",
+          "Saat “Gunakan konfigurasi Claude Code saya” nonaktif, agen Claude tidak lagi memuat instruksi dan aturan global Claude Code Anda. Setiap giliran lebih cepat dan lebih murah. Untuk mempertahankannya, aktifkan “Gunakan konfigurasi Claude Code saya”.",
+          "Agen tetap bekerja saat OpenBot mengunduh pembaruan penyedia. Unduhan yang tidak menerima data selama satu menit akan berhenti dan dilanjutkan dari posisi terakhir saat Anda mencoba lagi.",
+          "Agen dapat kembali mengirim pesan langsung ke agen rekan tim. Sebelumnya, kartu meminta Anda menyetujui setiap penyerahan tugas dan pekerjaan berhenti hingga Anda menyetujui.",
+          "Agen dengan model cadangan otomatis beralih ke model cadangan berikutnya dalam lebih banyak situasi, misalnya saat batas laju permintaan tercapai atau saat koneksi Gemini ke Google terputus."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.73.0",
+    "date": "2026-11-18",
+    "notices": [
+      "Setelah menginstal versi ini, Anda tidak dapat kembali ke versi OpenBot yang lebih lama di komputer atau server ini. Versi ini memperkecil database sehingga versi lama tidak dapat membukanya.",
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Ukuran gambar khusus, model dan harga Sunra serta Higgsfield, dan pemuatan banyak agen yang lebih cepat memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lihat utas samping setiap agen di bilah sisi. Pilih panah di ujung baris agen atau arahkan penunjuk ke baris itu untuk melihat semua utasnya.",
+          "Filter bilah sisi dengan tombol filter di ujung kolom pencarian. Tampilkan hanya agen atau saluran, obrolan yang belum dibaca, agen yang sedang bekerja, atau obrolan di folder yang Anda pilih.",
+          "Atur ukuran langkah gambar di kanvas alur kerja dalam piksel atau gunakan rasio aspek 4:5 atau 5:4.",
+          "Kanvas alur kerja menampilkan semua model gambar dan video Sunra serta Higgsfield. Tombol Jalankan menampilkan harga dalam kredit.",
+          "Nonaktifkan Latar buram dan Wajah agen bergerak di Pengaturan > Tampilan > Gerakan agar OpenBot lebih cepat di komputer lambat."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Beberapa orang dapat mengedit satu alur kerja secara bersamaan. Kanvas menambahkan perubahan orang lain saat mereka menyimpannya.",
+          "OpenBot menggunakan jauh lebih sedikit CPU saat banyak agen bekerja dan Anda dapat mengetik tanpa jeda.",
+          "Agen menyelesaikan pembayaran saat bank meminta kode 3-D Secure. Jika kode ada dalam email atau SMS yang dapat dibaca agen, agen akan mengetikkannya.",
+          "Pengaturan server > Transfer > Salin ke server lain kini juga menyalin alur kerja dan alur rutinitas agen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Database OpenBot menggunakan jauh lebih sedikit ruang. Setelah pembaruan, OpenBot menghapus salinan lama pesan obrolan secara bertahap.",
+          "Di Windows, pembaruan kembali menampilkan progresnya.",
+          "Server yang Anda ikuti dengan banyak agen serta saluran besar kini lebih cepat dibuka.",
+          "Obrolan Gemini dengan banyak gambar atau riwayat panjang tidak lagi berhenti berfungsi. Gemini juga tidak lagi meminta Anda masuk lagi saat obrolan baru dimulai.",
+          "Aplikasi desktop dapat kembali terhubung ke server dengan OpenBot v0.34.1 atau yang lebih lama."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.72.0",
+    "date": "2026-11-16",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. CRM, Tambahkan akun dengan kode, latar jendela yang diatur agen, folder Pustaka yang ditata agen, dan pesan ke giliran Devin yang sedang berjalan memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tampilkan latar animasi di seluruh jendela. Pilih suasana seperti Kolam koi atau Kunang-kunang di Pengaturan > Latar jendela, atau minta agen membuatkannya untuk Anda.",
+          "Kelola calon pelanggan, pelanggan, dan pembayaran di halaman CRM baru. Fitur ini eksperimental. Pemilik atau admin mengaktifkannya di Pengaturan server > Eksperimental. CRM dapat mengimpor dari Stripe. Agen dapat mengusulkan perubahan yang disetujui pemilik atau admin.",
+          "Jawab agen di obrolan dok agen. Izinkan atau tolak perintah, jawab pertanyaan, atau selesaikan langkah browser tanpa membuka jendela utama.",
+          "Tata Pustaka dengan ubin folder, Favorit, Terbaru, dan Urungkan. Seret file ke Folder baru untuk membuat folder atau minta agen menata foldernya.",
+          "Tambahkan akun ChatGPT (Codex), Grok, atau Claude dengan kode. Buka menu di samping Tambah akun dan pilih Tambahkan akun dengan kode.",
+          "Pesan yang Anda kirim saat agen Devin atau OpenCode bekerja masuk ke giliran yang sedang berjalan. Fitur ini memerlukan Devin CLI 3000.12.57 atau OpenCode 2.3.0, atau versi yang lebih baru."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pengaturan memiliki tata letak baru. Bagian pengaturan dikelompokkan dan diberi label. Pengaturan server memiliki bagian baru Memori dan Pengaturan bawaan agen. Di macOS, OpenBot menggunakan font sistem.",
+          "Tambahkan dan edit server MCP khusus di Marketplace > Aplikasi. Bagian MCP tidak lagi ada di Pengaturan server.",
+          "Di obrolan dengan agen, gelembung pesan Anda kini mengikuti warna avatar agen. Ubah di Pengaturan > Tampilan > Gelembung pesan Anda.",
+          "Percakapan suara tidak lagi membuka panel samping. Bilah kecil di bagian atas obrolan menampilkan kontrol suara."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Obrolan dapat kembali berfungsi jika sesi tersimpannya hilang atau ukurannya terlalu besar. Agen memulai sesi baru dengan riwayat obrolan dan menjawab pesan Anda.",
+          "Lebih banyak agen beralih ke model cadangan saat batas penggunaan atau kesalahan penyedia menghentikan giliran, termasuk agen Grok, Hermes, dan Claude.",
+          "Agen dapat menggunakan data masuk tersimpan di lebih banyak tempat, seperti formulir masuk dalam bingkai.",
+          "Rutinitas tetap aktif setelah pelaksanaan gagal. Jika jadwal tiba saat penyedia tidak dapat dimulai, rutinitas akan berjalan nanti.",
+          "OpenBot menghemat CPU dan baterai. Video di obrolan dan tab browser tersembunyi dijeda saat tidak terlihat."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.71.0",
+    "date": "2026-11-14",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Opsi Hentikan untuk pelaksanaan rutinitas, pengiriman file tanpa teks oleh agen, dan kunci API di jalur lama memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Cubit bidang sentuh atau layar sentuh untuk memperbesar area di bawah penunjuk. Diagram, kanvas, dan penampil gambar tetap memiliki pengaturan zoom sendiri.",
+          "Hentikan pelaksanaan rutinitas dari kanvas Rutinitas. Pilih Hentikan di bilah atas atau di detail rutinitas. Pelaksanaan berakhir dengan status Dibatalkan.",
+          "Agen dapat mengirim file atau gambar tanpa teks ke obrolan WhatsApp, Telegram, Slack, atau Discord.",
+          "Server terkelola Starter kembali tersedia untuk dibeli. Kapasitas penyimpanannya 25 GB.",
+          "Gunakan langganan ClinePass dengan agen Cline. Menu model menampilkan model ClinePass."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Di Kanvas, seret catatan, teks bebas, bentuk, atau langkah dengan menarik teksnya. Klik pada teks untuk meletakkan kursor di titik yang Anda klik.",
+          "Pesan yang Anda kirim saat agen Antigravity bekerja masuk ke giliran yang sedang berjalan. Fitur ini memerlukan Antigravity CLI 1.5.0 atau yang lebih baru.",
+          "Rutinitas dengan instruksi untuk berhenti saat pekerjaan selesai kini menjeda dirinya sendiri. Aktifkan kembali dari daftar rutinitas Anda.",
+          "Brankas kini menjelaskan bahwa setiap agen dapat membaca file kunci API agen lain karena semua agen berjalan sebagai pengguna sistem yang sama."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Skrip, server MCP, dan pengaturan penyedia yang membaca kunci API Brankas dari file kembali berfungsi setelah pembaruan ke versi 0.70.0.",
+          "Agen Claude tetap menggunakan model dalam profilnya saat Claude Code mengganti model bawaan.",
+          "Saat Claude menghentikan giliran karena batas pengeluaran bulanan, agen dengan model cadangan melanjutkan pekerjaan dengan model berikutnya.",
+          "Agen mendapatkan transkrip lengkap video yang memiliki teks terjemahan atau takarir, seperti video YouTube.",
+          "OpenBot menggunakan lebih sedikit CPU. Aktivitas tab browser yang tidak terlihat diperlambat dan animasi cahaya pada baris aktivitas agen menjadi lebih ringan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.70.0",
+    "date": "2026-11-13",
+    "notices": [
+      "Perbarui juga setiap server yang Anda ikuti ke versi ini. Mulai ulang server, pengaturan bawaan agen, batas utas, dan langkah baru Alur kerja memerlukan server dengan versi ini."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Mulai ulang server yang Anda kelola sendiri dari aplikasi. Sebagai pemilik atau admin, pilih Mulai ulang server di menu server.",
+          "Pilih agen yang dapat menggunakan setiap data masuk, kartu, kontak, dan kunci API di Pengaturan server > Brankas. Agen hanya melihat dan mengisi item yang dapat digunakannya.",
+          "Alur kerja memiliki langkah Gambar dan Video. Buat gambar dan video pendek dengan GPT Image, Grok Imagine, atau model Sunra, lalu hubungkan gambar sebagai referensi.",
+          "Hubungkan Sunra dan TryPost dari Marketplace Aplikasi. Agen dapat membuat media dengan kredit Sunra Anda serta menyusun dan memublikasikan postingan media sosial.",
+          "Pemilik dan admin dapat mengatur jumlah utas yang berjalan bersamaan di server dan untuk setiap agen di Pengaturan server > Umum.",
+          "Tampilkan agen dengan pesan baru di dok. Aktifkan fitur ini di Pengaturan > Dok agen. Klik kanan agen tersebut dan pilih Tambahkan ke dok untuk mempertahankannya di sana.",
+          "Tambahkan lebih dari satu akun Cursor. Setiap agen dapat menggunakan akun yang berbeda."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Kunci API yang Anda simpan hanya untuk satu agen kini disimpan di Brankas terenkripsi. Kunci yang dibaca agen memiliki jalur baru. Skrip yang masih menggunakan jalur lama harus menggunakan jalur baru.",
+          "Pengaturan agen seperti Arahkan agen saat bekerja kini ada di Pengaturan server > Agen untuk setiap server, termasuk komputer ini.",
+          "Di tampilan browser penuh, kotak pesan kembali berada di tengah bawah halaman.",
+          "Bagian atas obrolan menampilkan jabatan agen setelah namanya, misalnya “Brock · Manajer toko”."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot terbuka lebih cepat jika obrolan Anda panjang.",
+          "Di Windows dan Linux, OpenBot meminta konfirmasi sebelum keluar saat agen bekerja. Pilih Tetap Jalankan untuk menyembunyikan jendela dan membiarkan agen menyelesaikan pekerjaan.",
+          "Perangkat dapat kembali terhubung ke server jika koneksi salah satu perangkat terputus saat penyiapan. Tampilan langsung browser agen di server yang Anda ikuti juga tetap terbuka saat koneksi lambat.",
+          "Saat Anda meminta tangkapan layar halaman web, agen kini melampirkan gambarnya ke balasan.",
+          "Model gratis OpenCode dapat menjawab lagi saat kunci OpenCode Go tersimpan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.69.0",
+    "date": "2026-11-12",
+    "notices": [
+      "Agen tersembunyi kini tetap bekerja. OpenBot menonaktifkan rutinitas agen yang Anda sembunyikan sebelum versi ini. Aktifkan kembali rutinitas yang Anda inginkan."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sematkan pesan di obrolan agen. Klik kanan pesan dan pilih Sematkan. Tombol sematan di bagian atas obrolan menampilkan sematan dari semua obrolan agen.",
+          "Pustaka memiliki folder dan tiga tampilan. Agen juga dapat menyimpan file yang dilampirkannya di folder yang Anda beri nama.",
+          "Ajarkan tugas. Pilih Ajarkan tugas di menu +, lalu lakukan tugas di browser agen. Agen menyimpan langkah-langkahnya sebagai keahlian.",
+          "Gabungkan akun dari satu penyedia di Pengaturan. Agen menggunakan satu akun hingga hampir mencapai batas penggunaan, lalu beralih ke akun berikutnya.",
+          "Tambahkan keahlian dari GitHub. Tempelkan tautan repositori publik di kolom pencarian Keahlian di Marketplace.",
+          "Pengaturan server > Transfer dapat mengekspor salinan lengkap server dan menyalin agen ke server lain dalam satu langkah.",
+          "Bisukan agen dari menunya di bilah sisi. Agen yang dibisukan tidak mengirim notifikasi atau memutar suara."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pesan yang Anda kirim saat agen bekerja kini mengarahkan giliran yang sedang berjalan. Untuk memasukkannya ke antrean seperti sebelumnya, nonaktifkan Arahkan agen saat bekerja di Pengaturan > Agen.",
+          "Agen tersembunyi tetap bekerja. Agen menjalankan rutinitasnya dan muncul di Perlu perhatian Anda saat menunggu jawaban.",
+          "Server yang terbuka ditampilkan sebagai logo di bagian bawah bilah halaman. Tombol Baru ada di ujung kolom pencarian bilah sisi.",
+          "OpenBot menggunakan Electron 45.3.0 dengan Chromium 156. Lebih banyak situs dengan pemeriksaan bot dapat dimuat di browser agen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot dimulai lebih cepat, terutama di Windows. Komputer yang lambat tetap dapat digunakan setelah aplikasi dimulai.",
+          "OpenBot tetap responsif setelah dimulai ulang meskipun Anda memiliki banyak tugas atau utas.",
+          "Di Linux dan Windows, OpenBot selesai dimatikan saat Anda menutup jendela utama.",
+          "Rutinitas berjalan tepat waktu setelah jam komputer dikoreksi.",
+          "Teks yang disalin dari obrolan tidak lagi memiliki baris kosong di awal atau akhir."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.68.0",
+    "date": "2026-11-11",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pengaturan saluran memiliki opsi Browser. Pilih apakah semua anggota, satu anggota, atau tidak ada anggota yang dapat menggunakan browser di saluran.",
+          "Panel samping saluran memiliki panel Browser dan File. Keduanya menampilkan tab anggota saluran dan file yang dikirim di saluran.",
+          "Klik kanan Dynamic Island atau dok agen untuk menyembunyikannya. Anda juga dapat menyeret agen ke posisi baru di dok dan mengubah ukuran dok di Pengaturan.",
+          "Anda dapat menonaktifkan grup Belum dibaca di bilah sisi. Klik kanan judul Belum dibaca atau atur Urutkan obrolan ke Manual.",
+          "Jika versi baru gagal dimulai 3 kali berturut-turut, jendela pemulihan terbuka. Anda dapat mencoba lagi, mengunduh versi sebelumnya, atau mengekspor data diagnostik."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Versi baru kini didistribusikan lebih dahulu ke sekitar 1 dari 10 komputer, lalu ke semua komputer sekitar satu hari kemudian. Untuk langsung mendapatkannya, pilih Periksa pembaruan.",
+          "Agen mengajukan pertanyaan dengan pilihan di panel pertanyaan. Kartu dengan tombol hanya digunakan untuk persetujuan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Obrolan yang sudah Anda baca tidak lagi tertahan di grup Belum dibaca. Utas samping yang belum dibaca, seperti utas rutinitas, tidak lagi membuat agen tetap berada di sana.",
+          "Di Windows, dok agen dan Dynamic Island tidak lagi memperlambat penunjuk di semua aplikasi saat banyak agen bekerja.",
+          "Tim tidak lagi berhenti saat pemimpin mengakhiri giliran tanpa jawaban setelah rekan tim melaporkan hasil.",
+          "Obrolan Claude yang terlalu panjang kini memulai sesi baru dengan riwayat obrolan. Sebelumnya, setiap pesan gagal dengan kesalahan “Prompt is too long”.",
+          "Saat akun Claude mencapai batas 5 jam, agen beralih ke model cadangan atau menunggu hingga batas direset.",
+          "Agen dapat menyimpan tangkapan layar browser sebagai file dan melampirkannya ke balasan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.67.1",
+    "date": "2026-11-10",
+    "notices": [],
+    "groups": [
+      {
+        "type": "fixed",
+        "items": [
+          "Gemini kembali dapat diinstal dan diperbarui di Windows. Di versi 0.67.0, proses berhenti dengan kesalahan tentang tautan atau file khusus.",
+          "Agen yang mengirim pesan ke rekan tim yang sibuk kini mengetahui apakah pesan masuk ke tugas rekan tim yang sedang berjalan. Jika pesan menunggu, agen dapat memberi tahu Anda alasannya.",
+          "Saat menggunakan Kendali Komputer, agen tidak lagi menyatakan kursornya tidak tersedia. OpenBot menggambar kursor di titik tempat agen mengeklik, menggulir, atau menggerakkan penunjuk."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.67.0",
+    "date": "2026-11-10",
+    "notices": [
+      "Mode cepat nonaktif untuk setiap agen Claude setelah pembaruan ini. Jika sebelumnya Anda menggunakannya, aktifkan kembali di pemilih model."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tambahkan server di komputer Linux atau VPS Anda dengan satu perintah, atau minta agen menginstalnya melalui SSH.",
+          "Pengaturan server → Transfer kini dapat memindahkan riwayat obrolan, saluran, dan alur kerja ke server baru.",
+          "Di Linux, Dynamic Island dan dok agen tetap berada di atas jendela lain seperti di Mac.",
+          "Aktifkan Mode cepat untuk agen Claude atau pilih Sangat cepat untuk agen Codex di pemilih model.",
+          "Agen menyimpan hal yang dipelajari tentang situs sebagai memori situs tersebut dan tidak mengulangi langkah yang gagal.",
+          "Katalog Aplikasi memiliki 207 aplikasi baru, seperti monday.com, Miro, Dropbox, dan Zapier. Hubungkan aplikasi dengan masuk di browser."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Obrolan dengan balasan yang belum dibaca muncul lebih dahulu di grup Belum dibaca. Untuk mengubah urutan, pilih Urutkan obrolan di menu daftar obrolan.",
+          "Di server yang Anda ikuti, seperti VPS, aplikasi desktop dan aplikasi browser kini memiliki sebagian besar fitur yang tersedia di komputer ini.",
+          "Agen menambahkan OpenBot sebagai rekan penulis pada commit git mereka. Anda tetap menjadi penulis. Nonaktifkan di Pengaturan Anda → Agen.",
+          "Agen menyelesaikan tugas browser dengan lebih sedikit langkah dan sekitar 18% lebih sedikit token.",
+          "Gemini kini berjalan dengan CLI Antigravity. Sesi masuk Google Anda tetap aktif."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen Claude yang Anda hentikan kini berhenti dalam sekitar 10 detik dan pesan dalam antreannya mulai diproses.",
+          "Di Windows, agen dapat menggunakan browser saat jendela OpenBot diminimalkan atau berada di baki sistem.",
+          "Di macOS, Mulai ulang untuk memperbarui tidak lagi menutup OpenBot saat dijalankan dari citra disknya. Anda akan diminta memindahkan OpenBot ke folder Aplikasi.",
+          "Dalam percakapan suara, batuk atau suara tombol ditekan tidak lagi menghentikan balasan agen."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.66.0",
+    "date": "2026-11-09",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen mempelajari keahlian baru secara mandiri setelah menerima koreksi atau menemukan metode yang berhasil. Pilih Otomatis, Tanya dulu, atau Nonaktif di Pengaturan server → Umum.",
+          "Data masuk di Brankas dapat menyimpan kode verifikasi dua langkah dan agen dapat menggunakannya untuk masuk.",
+          "Di Windows, Dynamic Island dan dok agen menampilkan agen Anda seperti di Mac. Dok agen juga dapat memuat saluran.",
+          "Agen dapat menonton video publik di internet, misalnya dari tautan YouTube atau TikTok.",
+          "Pilih beberapa file di Pustaka untuk mengunduh atau menghapusnya sekaligus.",
+          "Agen dapat mengirim laporan masalah atau ide fitur kepada tim OpenBot untuk Anda."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Anggota saluran dapat menjawab sambil bekerja di obrolan masing-masing. Salam atau pesan yang kurang jelas diteruskan ke pemimpin.",
+          "Agen baru dibuka dengan sambutan singkat dan tiga pilihan tugas awal.",
+          "Hubungkan Composio dengan masuk di browser. Anda tidak perlu lagi mengetik URL dan kunci API.",
+          "Pengaturan kini bernama Pengaturan Anda dan Pengaturan server memiliki kolom pencarian.",
+          "Ikon aplikasi macOS memiliki tampilan kaca baru."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Antrean agen tidak lagi memulai pesan yang sama berulang kali saat agen menunggu jawaban atas pertanyaannya sendiri.",
+          "Agen ChatGPT tidak lagi memadatkan konteks berulang kali atau tertahan pada “Memadatkan konteks” tanpa henti.",
+          "Agen Cursor dan beberapa penyedia lain tetap memiliki alat OpenBot setelah OpenBot dimulai ulang.",
+          "Agen dapat menggunakan server MCP jarak jauh yang sudah Anda masuki, seperti n8n, dengan versi MCP terbaru."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.65.0",
+    "date": "2026-11-08",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Halaman Pustaka di bilah jendela menampilkan semua gambar dan file dari obrolan di server.",
+          "Hapus riwayat obrolan atau saluran di pengaturannya. Konfigurasi, memori, dan rutinitas tetap tersimpan.",
+          "Dengarkan balasan yang dibacakan ElevenLabs atau xAI dan gunakan dikte dengan Groq. Masukkan kunci API Anda sendiri di Pengaturan → Suara.",
+          "Tambahkan Mistral sebagai penyedia.",
+          "Buka halaman buatan agen sebagai tab panel samping di sebelah obrolan.",
+          "Pilih warna latar obrolan untuk tema Terang dan warna lain untuk tema Gelap di Pengaturan → Umum."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen menggunakan lebih sedikit token dalam setiap permintaan di Claude, Codex, Pi, OpenCode, Grok, dan Hermes.",
+          "OpenBot menggunakan lebih sedikit memori untuk tab browser, agen yang tidak aktif, dan jendela aplikasi.",
+          "Tab browser agen menunggu pemeriksaan bot yang selesai otomatis dan menyelesaikan tugas singkat dengan lebih sedikit langkah.",
+          "Notifikasi memiliki tampilan baru."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen kini dapat menggunakan data masuk yang Anda simpan di pengelola kata sandi atau Brankas setelah obrolan dimulai.",
+          "Server terhubung kembali ke Signal saat Signal tidak merespons. Perangkat tidak lagi terus menampilkan “Host sedang offline.” hingga server dimulai ulang.",
+          "Dynamic Island dan dok agen tidak lagi membuat aplikasi lain tersendat saat agen bekerja.",
+          "Agen Claude yang menggunakan kunci API Anthropic kini menggunakan kredit API promosi kunci tersebut."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.64.0",
+    "date": "2026-11-07",
+    "notices": [
+      "Jika agen Claude Anda menggunakan CLAUDE.md, keahlian, atau hook milik Anda sendiri, aktifkan Pengaturan → Penyedia → Claude → Gunakan konfigurasi Claude Code saya."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tempatkan agen di dok agen baru di tepi layar macOS. Nonaktifkan di Pengaturan → Dok agen.",
+          "Agen kini menulis pembaruan singkat saat bekerja. Untuk menggunakan gaya lama, pilih Klasik di Pengaturan server → Kepribadian.",
+          "Mulai percakapan baru atau padatkan konteks saluran dari pengaturannya.",
+          "Anggota server yang Anda ikuti dapat menambahkan server MCP sendiri dan menghubungkan aplikasi seperti Trello.",
+          "Pilih siapa yang dapat mengendalikan komputer ini melalui desktop jarak jauh di Pengaturan server → Desktop jarak jauh.",
+          "Gunakan OpenBot dalam bahasa Ibrani dan hubungkan GitLab, Omnisend, dan ElevenLabs di Marketplace."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Lampirkan file jenis apa pun ke obrolan, seperti sertifikat atau profil VPN.",
+          "Aplikasi web dapat membuka dan mengirim file hingga 100 MB.",
+          "Arahkan penunjuk ke pesan untuk melihat Beri reaksi, Balas, dan Lainnya. Nonaktifkan Pengaturan → Umum → Tindakan pesan ringkas untuk menampilkan baris lengkap.",
+          "Di Mac, Anda hanya diminta menahan ⌘Q saat agen sedang bekerja."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sebutan dalam postingan Slack, Discord, Telegram, dan WhatsApp kini mengirim notifikasi kepada orang yang disebut.",
+          "Saat kuota penyedia habis, agen melanjutkan pekerjaan dengan model cadangan pertama yang siap.",
+          "Obrolan yang berulang kali dipadatkan setelah setiap giliran kini menghentikan pemadatan otomatis setelah 2 kali berturut-turut.",
+          "OpenBot tidak lagi tertutup saat tindakan browser agen menunggu halaman yang sedang berpindah alamat.",
+          "Data masuk Proton Pass berfungsi setelah OpenBot dimulai ulang."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.63.0",
+    "date": "2026-11-06",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pilih kapan kartu rencana memulai tugas panjang secara otomatis di Pengaturan → Agen atau atur agar tugas hanya dimulai saat Anda menekan Mulai.",
+          "Pilih akun penyedia saat membuat agen jika penyedia memiliki lebih dari satu akun yang terhubung.",
+          "Ubah jumlah permintaan yang dapat dikirim skrip lokal ke setiap agen dalam satu jam di Pengaturan → Agen → Skrip lokal.",
+          "Halaman Penggunaan memiliki tab Keahlian yang menampilkan seberapa sering agen memuat setiap keahlian serta biayanya.",
+          "Hubungkan Higgsfield di Marketplace untuk membuat gambar, video, dan audio."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pemilih warna obrolan memiliki 11 pilihan warna baru. Kode, tabel, dan kartu dalam gelembung berwarna mengikuti warna gelembung.",
+          "Kartu permintaan jawaban dari agen, seperti formulir kunci API, terlihat seperti pertanyaan agen.",
+          "Minta agen di saluran membuat saluran baru atau mengubah saluran lain. Agen melakukannya langsung di sana."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sesi masuk Claude tetap aktif setelah OpenBot dimulai ulang atau diperbarui. Agen Claude juga menggunakan lebih sedikit kuota dalam rentang 5 jam.",
+          "Pesan lama yang Anda muat di obrolan panjang tetap tersedia. Obrolan tidak lagi melompat kembali ke pesan terbaru.",
+          "Pemadatan otomatis obrolan ChatGPT (Codex), Muse, Pi, atau Antigravity berhenti setelah 2 kegagalan berturut-turut sehingga tidak menghabiskan batas paket.",
+          "Suara GPT berfungsi dengan setiap agen, termasuk agen yang menggunakan model Codex.",
+          "Browser mengisi data masuk yang tersimpan di Proton Pass."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.62.0",
+    "date": "2026-11-05",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Berikan proksi tersendiri pada profil browser di Pengaturan server → Profil browser, atau gunakan komputer Anda sendiri sebagai proksinya di server yang Anda ikuti.",
+          "Hubungkan Proton Pass di Marketplace. Browser mengisi data masuk dari brankas yang Anda bagikan dengan OpenBot.",
+          "Ketik @ di obrolan agen untuk menandai salah satu tab browser atau utas sampingnya.",
+          "Pengaturan → Suara memiliki dua model dikte lokal tambahan, yaitu Parakeet Unified EN dan Cohere Transcribe.",
+          "Utas menampilkan titik biru saat agen menulis di sana dan Anda belum membacanya.",
+          "Agen dapat mengirim file ke obrolan WhatsApp, Slack, Discord, dan Telegram serta membuat repositori GitHub.",
+          "Unduh Hermes Agent dari Pengaturan → Penyedia dan hapus penyedia beserta CLI-nya dengan satu tombol."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Rutinitas kembali berjalan di obrolan agen. Aktifkan “Jalankan di utas terpisah” agar rutinitas tetap berada di utasnya sendiri.",
+          "Pertanyaan agen muncul dalam satu gelembung, satu per satu.",
+          "Saat agen meminta kunci API, secara bawaan kunci masuk ke Brankas untuk semua agen.",
+          "Ikon memiliki ketebalan garis yang sama dan berubah menjadi putih saat Anda mengarahkan penunjuk ke atasnya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot menggunakan lebih sedikit energi saat terbuka tanpa tugas.",
+          "Obrolan panjang dapat digulir dengan lancar dan lebih cepat dibuka.",
+          "OpenBot tidak lagi tertahan di “Menghubungkan ke OpenBot” atau di layar pemuatan server saat dimulai.",
+          "Rutinitas dapat kembali menggunakan Kendali Komputer saat fitur ini aktif untuk agen."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.61.0",
+    "date": "2026-11-04",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Hapus pesan di obrolan. Klik kanan pesan dan pilih Hapus. Fitur ini tersedia di obrolan agen, tugas sampingan, dan saluran.",
+          "Agen dapat membuat, mengubah, dan menjalankan alur kerja. Anda dapat melihat agen menyusun setiap langkah di halaman Alur kerja.",
+          "Bicara dengan agen Codex menggunakan suara langsung Codex. Aktifkan di Pengaturan → Suara.",
+          "Devin dan GitHub Copilot adalah penyedia baru di bagian Penyedia lainnya.",
+          "Pilih warna obrolan untuk setiap agen dan diri Anda. Agen juga memiliki lebih banyak warna avatar.",
+          "Agen dapat menyimpan kunci API atau kata sandi yang Anda tempel di obrolan ke Brankas.",
+          "Rutinitas webhook menerima permintaan Standard Webhooks, misalnya dari Composio, Svix, Clerk, dan Resend.",
+          "Hubungkan Coinbase, Robinhood, atau RevenueCat dari Marketplace Aplikasi."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Setiap rutinitas agen berjalan di utasnya sendiri sehingga rutinitas dan obrolan tidak lagi saling menunggu.",
+          "Agen menyelesaikan lebih banyak bagian tugas sebelum berhenti dan meminta konfirmasi melalui kartu sebelum mengirim, memposting, menghapus, atau membayar.",
+          "Lencana bilah sisi bertekstur kain felt dan saluran yang disematkan menampilkan jumlah pesan belum dibaca."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Saluran dengan riwayat panjang kembali dapat dibuka dengan cepat.",
+          "Di Linux, OpenBot tidak lagi meminta Anda masuk lagi setiap kali dimulai ulang saat penyimpanan kunci sistem tidak menyimpan kuncinya.",
+          "Di Windows, pemimpin saluran kembali meneruskan pesan dan Anda dapat membuat server di komputer ini.",
+          "Saat OpenBot versi lama membuka data yang disimpan versi lebih baru, OpenBot menginstal versi terbaru."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.60.0",
+    "date": "2026-11-03",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bicara dengan agen dari WhatsApp. Tautkan nomor di Marketplace → Aplikasi → WhatsApp. Nomor terpisah lebih aman karena WhatsApp dapat memblokir nomor yang dianggap otomatis.",
+          "Mulai alur kerja saat seseorang menyebut OpenBot di Slack atau grup Telegram, lalu kirim hasilnya kembali ke sana.",
+          "Gunakan OpenBot dalam bahasa Arab. Tata letak dibalik dari kanan ke kiri.",
+          "Nonaktifkan model di Pengaturan server → Penyedia. Pemilih model menampilkan model terbaru lebih dahulu dan mengelompokkan model lama di bagian yang dapat dibuka.",
+          "Pengaturan server memiliki Log audit untuk perubahan anggota, peran, dan akses agen.",
+          "Masuk dengan akun perusahaan. Pemilik server dapat menghubungkan Microsoft Entra ID, Okta, Google Workspace, atau penyedia OpenID Connect lain di Anggota → Masuk dengan akun perusahaan. Pengguna dengan email perusahaan kemudian dapat bergabung tanpa undangan.",
+          "Beri saluran gambar atau ikon di pengaturan saluran.",
+          "Saluran dapat menyimpan memorinya sendiri. Agen dapat mengirim tugas ke saluran dari obrolan langsung Anda.",
+          "Utas samping memiliki opsi Balas di setiap pesan.",
+          "Unduhan dan unggahan di server yang Anda ikuti menampilkan progres. Unggahan yang gagal memiliki tombol Coba lagi."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pesan obrolan memanfaatkan lebih banyak ruang di jendela lebar.",
+          "Setiap file yang Anda buka dari obrolan memiliki tab sendiri di panel samping.",
+          "Teks yang ditempel dengan panjang lebih dari 4.000 karakter menjadi lampiran pasted-text.txt sehingga seluruh teks tetap tersimpan dalam pesan.",
+          "OpenBot gratis untuk penggunaan pribadi. Informasi ini muncul saat aplikasi pertama kali dijalankan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Kode masuk diterima pengguna di semua wilayah.",
+          "Jendela putih yang muncul setelah aplikasi tiba-tiba tertutup akan dimuat ulang secara otomatis.",
+          "Saat Claude tidak dapat menghubungi servernya, obrolan menampilkan percobaan ulang.",
+          "Agen dengan model cadangan beralih ke model berikutnya jika saldo kredit atau kuota habis sebelum agen mulai menulis."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.59.0",
+    "date": "2026-11-02",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Kimi kini tersedia sebagai penyedia. OpenBot mengunduh CLI Kimi Code dan Anda masuk dengan akun Kimi Code.",
+          "Gunakan Hermes Agent dari Nous Research sebagai penyedia dengan memori, keahlian, dan data masuk Anda sendiri.",
+          "Di Mac, OpenBot memiliki ikon di bilah menu. Setelah jendela ditutup, ikon Dock disembunyikan dan tugas tetap berjalan.",
+          "Mulai alur kerja saat seseorang menyebut OpenBot di Discord, lalu kirim hasilnya sebagai balasan, postingan, atau reaksi.",
+          "Folder di bilah sisi dapat memuat folder lain hingga tiga tingkat. Seret obrolan atau folder ke dalam folder.",
+          "Pilih tingkat penalaran Tidak ada, Minimal, dan Ultra jika tersedia pada model.",
+          "Agen dan saluran yang disematkan tetap sama di setiap perangkat yang terhubung ke server.",
+          "Lampirkan gambar SVG ke obrolan. Agen membaca teks SVG.",
+          "Hubungkan lebih dari satu akun Notion dan hubungkan ClickUp dari Aplikasi.",
+          "Agen dapat meminta Anda menambahkan data masuk, kartu, atau alamat ke Brankas. Anda mengetik rahasia dan agen hanya menerima namanya."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Di Mac, tahan ⌘Q atau tekan dua kali untuk keluar. Satu kali tekan tanpa sengaja tidak lagi menghentikan agen.",
+          "Agen lebih sering melanjutkan sendiri jika masih ada langkah yang belum selesai dalam rencananya.",
+          "Gambar yang ditempel muncul sebagai gambar mini di atas kotak pesan. Gambar yang dikirim ditampilkan dalam ukuran penuh.",
+          "Agen tanpa foto kini menampilkan boneka robot lembut yang memperlihatkan aktivitas agen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sebutan dan pesan langsung Slack kembali sampai ke OpenBot saat komputer dengan ruang kerja Slack dimatikan.",
+          "Ponsel dan perangkat lain dapat langsung terhubung ke server setelah komputer bangun dari mode tidur.",
+          "Unggahan di satu obrolan tidak lagi memblokir Kirim di obrolan lain.",
+          "Teks yang Anda salin dari OpenBot dapat ditempel di aplikasi lain tanpa membawa warna aplikasi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.58.0",
+    "date": "2026-11-01",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Mulai alur kerja dari GitHub. Pemicu GitHub berjalan saat ada isu, komentar, pull request, atau ulasan baru, pemeriksaan yang gagal, atau sebutan @openbotgit.",
+          "Buat perubahan di GitHub dari alur kerja. Beri komentar, tambahkan label, tetapkan penanggung jawab, tinjau, tutup, atau buat isu melalui GitHub App OpenBot.",
+          "Marketplace memiliki 17 agen OpenBot baru seperti QA Tester, PR Shepherd, dan Chief of Staff serta 15 keahlian baru untuk mereka.",
+          "Halaman Penggunaan menampilkan batas bulanan OpenCode Go sebagai batang ketiga."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Server yang Anda ikuti terbuka jauh lebih cepat. Agen dan bilah sisi dari kunjungan terakhir langsung muncul saat aplikasi menghubungkan ke server.",
+          "Di web, beralih ke server lain kini memerlukan sekitar 1 detik, sebelumnya 2 hingga 3 detik.",
+          "Jendela terbuka sekitar 3 detik lebih cepat saat Dynamic Island aktif."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Anda dapat memindahkan pesan saat lebih dari 32 pesan menunggu dalam antrean.",
+          "Giliran Pi yang tidak mengirim apa pun selama 10 menit kini berhenti dengan pemberitahuan.",
+          "Penyedia khusus muncul di pemilih model saat OpenCode atau Pi tidak terinstal.",
+          "Nama model yang panjang di pemilih model berlanjut ke baris kedua."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.57.0",
+    "date": "2026-10-31",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Buat cabang percakapan. Klik kanan pesan terakhir agen dalam satu giliran dan pilih Buat cabang dari sini. Utas baru terbuka dengan percakapan hingga pesan tersebut.",
+          "Pengaturan agen memiliki halaman Instruksi yang menampilkan file AGENTS.md milik agen. Saat agen mengubah instruksinya, obrolan menampilkan perubahan dengan opsi Urungkan.",
+          "Marketplace tersedia di openbot.run. Setiap agen dan keahlian memiliki halaman sendiri. Gunakan Salin tautan untuk membagikannya.",
+          "Agen dapat menjawab peringatan atau permintaan konfirmasi situs web yang muncul akibat tindakannya sendiri di browser.",
+          "Tugas saluran yang berhenti atau gagal memiliki tombol Batalkan tugas."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Memori terbuka di panel pengaturan agen dengan judul singkat untuk setiap memori dan kolom pencarian.",
+          "Agen mengirim lebih sedikit token dalam setiap permintaan di semua penyedia.",
+          "Setiap rutinitas muncul sebagai kartu tersendiri dengan sakelar untuk menjeda atau melanjutkannya.",
+          "Pengaturan › Notifikasi menampilkan satu kartu untuk setiap server dengan satu kontrol untuk memilih Semua, Perlu saya, atau Tidak ada."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pembaruan dari dalam aplikasi dapat diinstal di Mac yang lambat, misalnya Mac Intel.",
+          "Tab browser agen yang tidak aktif menggunakan jauh lebih sedikit memori.",
+          "Agen dengan model OpenCode Go beralih ke model cadangan saat batas penggunaan Go tercapai.",
+          "Panel pratinjau file diperbarui saat agen mengubah file yang terbuka."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.56.0",
+    "date": "2026-10-30",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen dapat melakukan banyak tindakan browser dalam satu langkah, seperti mengetik kata pencarian, menekan Enter, dan menunggu hasil. Tugas browser selesai lebih cepat dan menggunakan lebih sedikit token.",
+          "Klik kanan pesan agen dan pilih Tandai belum dibaca untuk membacanya lagi nanti.",
+          "Jika Anda memiliki server lain, Anda dapat menyembunyikan server Lokal dari menunya. Agen, obrolan, dan file tetap ada di komputer Anda.",
+          "Pilih suara yang diputar saat tugas selesai di Pengaturan › Notifikasi."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Penyedia menggunakan CLI yang Anda instal jika versinya sama dengan salinan OpenBot atau lebih baru.",
+          "Pilihan analitik Anda mengikuti akun Anda di perangkat lain. Jika Anda menonaktifkan analitik sebelum versi ini, analitik tetap nonaktif di komputer ini hingga Anda mengubahnya di sini.",
+          "Seret gagang kolom Instruksi untuk menambah tingginya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pemeriksaan Cloudflare berhasil di browser bawaan.",
+          "Setiap CLI penyedia menggunakan sekitar separuh ruang disk sebelumnya karena OpenBot hanya menyimpan satu versi.",
+          "Saat Anda mengirim pesan ke agen yang mencapai batas penggunaan, OpenBot langsung mencoba menghubungi penyedia lagi.",
+          "Di bilah sisi, obrolan yang Anda seret masuk ke bagian di bawah penunjuk."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.55.0",
+    "date": "2026-10-30",
+    "notices": [
+      "Untuk grup Telegram yang Anda hubungkan sebelum versi ini, keluarkan OpenBot dari grup lalu hubungkan kembali grup, atau jadikan OpenBot admin grup."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Semua pengaturan notifikasi ada di Pengaturan › Notifikasi. Pilih Semua aktivitas, Hanya saat perlu bantuan saya, atau Tidak ada untuk setiap server dan agen. Pilihan ini berlaku di komputer, klien web, dan ponsel Anda.",
+          "Buat server tambahan di komputer ini. Setiap server memiliki ruang kerja tersendiri. Klik tombol plus di bilah server, lalu pilih Opsi lain › Server baru di komputer ini.",
+          "Kecualikan folder di halaman Folder agen agar agen tidak dapat mengubah file di dalamnya.",
+          "Hubungkan server suara Anda sendiri yang kompatibel dengan OpenAI di Pengaturan › Suara untuk dikte dan balasan lisan.",
+          "Pengaturan › Agen menampilkan proses latar belakang yang dibiarkan berjalan oleh agen. Pilih Hentikan untuk mengakhirinya.",
+          "Tekan Tab di kotak pesan untuk mengirim pesan ke giliran agen yang sedang berjalan.",
+          "Masuk ke ChatGPT dengan kunci API OpenAI dan putuskan sesi masuk Claude serta Codex dari menu ⋯."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Di saluran, lebih dari satu agen dapat menjawab permintaan yang sama.",
+          "Halaman Tugas kembali tersedia di desktop dan web. Halaman ini menampilkan utas samping semua agen.",
+          "Tab Keahlian di Marketplace menampilkan keahlian Anda lebih dahulu beserta agen yang memilikinya dan tombol Perbarui.",
+          "Agen yang mengakhiri giliran saat masih ada langkah rencana yang belum selesai akan melanjutkan sendiri hingga 3 kali."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Gemini tidak lagi memenuhi memori komputer atau server setelah digunakan selama berjam-jam.",
+          "Server yang Anda kelola sendiri dapat menerima anggota sebanyak jumlah pengguna dalam lisensi Anda.",
+          "Aplikasi web langsung terhubung kembali ke server saat Anda kembali ke aplikasi.",
+          "Mode Gambar dalam Gambar menampilkan halaman browser dari server yang Anda ikuti."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.54.0",
+    "date": "2026-10-29",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen dengan izin Hanya ruang kerja dapat mengubah file di folder yang Anda tambahkan. Buka pengaturan agen lalu pilih Folder, atau seret dan lepaskan folder di obrolan.",
+          "Atur jendela konteks setiap model penyedia khusus agar OpenCode memadatkan percakapan pada ukuran yang tepat.",
+          "Ctrl+F (⌘F di macOS) mencari di utas samping yang terbuka.",
+          "Beli lisensi komersial untuk bekerja dari Tagihan atau Tambah server. Pilih Starter untuk 1 pengguna atau Team untuk 2 hingga 10 pengguna. Lisensi baru gratis hingga 1 Desember 2026."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Server baru mengizinkan lebih sedikit anggota, yaitu 1 untuk Starter, 5 untuk Standard, dan 10 untuk Pro. Batas server yang sudah ada tetap sama.",
+          "Setelah mengirim postingan ke Slack, Discord, atau Telegram, agen menerima ID postingan agar dapat menautkannya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pemasangan desktop jarak jauh di macOS 27 kembali berfungsi.",
+          "OpenBot tetap berfungsi saat halaman di browser meminta alamat yang tidak dapat dibaca.",
+          "Gemini tetap berjalan saat salah satu server MCP gagal dimulai. OpenBot memberi tahu Anda server mana yang dilewati.",
+          "Akun Gemini baru tetap ditambahkan meskipun pembacaan penggunaan pertama gagal.",
+          "Posisi obrolan tetap stabil saat Anda beralih antaragen yang memiliki pesan dalam antrean.",
+          "Utas samping menampilkan langkah agen seperti di obrolan agen itu sendiri.",
+          "Agen yang beralih ke model cadangan karena batas penggunaan Codex akan kembali ke modelnya saat Codex mengakhiri pembatasan lebih awal."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.53.2",
+    "date": "2026-10-28",
+    "notices": [
+      "Di Windows, jika OpenBot diinstal di folder tempat agen Anda disimpan, OpenBot kini berjalan dari folder baru. Jika sematan di bilah tugas tidak lagi membuka OpenBot, sematkan lagi dari menu Start."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen kini menyimpan preferensi jangka panjang dan fakta dari obrolan dan utas samping di latar belakang. Setiap perubahan muncul dalam percakapan.",
+          "Pengaturan server → Umum → Tinjauan memori mengatur seberapa sering agen meninjau memorinya. Pilih setiap 10, 20, atau 40 giliran, atau Nonaktif.",
+          "Pencarian memori juga menemukan bentuk lain suatu kata. Misalnya, “closing” menemukan “closes”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": ["Secara bawaan, agen dapat menyimpan 256 memori, sebelumnya 64. Batas yang Anda tetapkan tetap sama."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Di Windows, pembaruan kembali berfungsi saat OpenBot diinstal di folder tempat agen Anda disimpan. Agen, folder Bersama, dan Unduhan tetap di tempatnya.",
+          "Penginstal Windows tidak lagi mengizinkan Anda memilih folder tempat agen atau data pengguna Anda disimpan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.53.1",
+    "date": "2026-10-28",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": ["Halaman Penggunaan menampilkan perkiraan biaya giliran Gemini (Antigravity)."]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pengaturan server → Penyimpanan tidak lagi menampilkan penggunaan mesin dan peringatan. Bilah sisi juga tidak lagi menampilkan kartu mesin.",
+          "Pesan dalam antrean hanya menampilkan Arahkan untuk penyedia yang dapat menerima pesan dalam giliran yang sedang berjalan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Baris aktivitas menunjukkan saat agen menunggu jawaban atau persetujuan Anda, atau saat agen menunggu Anda di browser.",
+          "Pemilih model juga menampilkan model Gemini saat Gemini lambat dimulai.",
+          "Obrolan agen di bilah sisi menampilkan balasan belum dibaca saat aplikasi dimulai sebelum akun Anda masuk.",
+          "Obrolan grup tidak lagi menampilkan pemimpin yang dijeda sebagai sedang bekerja.",
+          "Di macOS, bingkai Kendali Komputer tidak lagi muncul di atas jendela OpenBot.",
+          "Pesan dengan tabel Markdown memiliki lebar yang sama dengan tabel agen."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.53.0",
+    "date": "2026-10-28",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pengaturan server → Penyimpanan menampilkan penggunaan disk, memori, dan CPU komputer server. Atur ambang peringatan dan pilih penerimanya.",
+          "Utas samping menampilkan tingkat kepenuhan konteks di samping tombol kirim. Pilih Padatkan untuk langsung memadatkan konteks utas.",
+          "Kirim gambar dan file di utas samping, termasuk di utas server yang Anda ikuti dan di aplikasi web.",
+          "Utas yang Anda baca di komputer ini juga ditandai sudah dibaca di ponsel."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pengaturan → Koneksi ponsel menampilkan ponsel Anda sebagai kartu. “Tambah ponsel” hanya menampilkan satu kode QR yang Anda perlukan.",
+          "Saat agen menyebutkan jalur file keluaran, OpenBot melampirkan file tersebut ke jawaban.",
+          "Daftar Zona waktu dan daftar “Tambah model cadangan” memiliki kolom pencarian."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot dapat dimulai setelah peningkatan versi meskipun database memiliki tautan antarbaris yang rusak dari versi sebelumnya.",
+          "Saat agen bertanya di utas samping, utas menampilkan kartu pertanyaan dan menunggu jawaban Anda.",
+          "Di Windows, Desktop jarak jauh dapat dimulai lagi.",
+          "Di macOS, alat aplikasi Apple dan Pesan dapat meminta akses Otomatisasi.",
+          "Proses masuk Gemini dan proses awal Gemini yang lambat berfungsi di Windows dan Mac Intel.",
+          "Di Discord, agen menerima teks dan file dari pesan yang diteruskan.",
+          "Saluran tidak lagi menghentikan semua pekerjaan saat anggota mengulangi hasilnya sebagai balasan terakhir."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.52.1",
+    "date": "2026-10-27",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Simpan kunci API di Brankas. Tambahkan kunci dengan nama variabelnya, seperti OPENAI_API_KEY, di Brankas → Item baru → Kunci API. Semua agen dapat menggunakannya dan kunci tidak masuk ke obrolan.",
+          "Hapus CLI yang diunduh untuk penyedia nonaktif. Buka penyedia di Pengaturan → Penyedia dan pilih Hapus unduhan.",
+          "Saat Anda menginstal aplikasi Apple dari Marketplace, OpenBot dapat meminta akses macOS ke Kalender, Kontak, Mail, Catatan, Pengingat, Pesan, dan Safari."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Kartu kata sandi aman dapat menyimpan kata sandi di Brankas komputer ini atau server yang Anda ikuti.",
+          "Saat agen meminta kata sandi, kode, atau kendali browser di utas, kartu permintaan kini ditampilkan di utas itu.",
+          "Teks yang Anda ketik tetapi belum dikirim di utas samping kini tetap tersimpan di utas tersebut.",
+          "OpenBot kini dapat keluar saat operasi file tidak kunjung selesai sehingga aplikasi dapat dibuka kembali tanpa perlu ditutup paksa.",
+          "Pemadatan konteks yang lama dengan Codex atau Pi kini berjalan hingga selesai.",
+          "Koneksi Railway kembali berfungsi.",
+          "OpenBot mencoba memublikasikan kembali server komputer ini jika percobaan pertama saat aplikasi dimulai gagal."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.52.0",
+    "date": "2026-10-27",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Berikan lebih dari satu percakapan kepada agen. Klik + di bagian atas obrolan untuk memulai utas baru. Setiap utas memiliki tab sendiri dan berjalan bersamaan dengan utas lainnya.",
+          "Klik kanan agen di bilah sisi dan pilih “Utas baru” untuk membuka obrolannya dengan utas baru.",
+          "Lampirkan video MP4 di obrolan. Obrolan memutar video dan agen menerima file asli.",
+          "File gambar yang disebutkan agen dalam jawabannya kini muncul sebagai pratinjau di bawah jawaban.",
+          "Pilih Nederlands (bahasa Belanda) di Pengaturan → Umum → Bahasa.",
+          "Hubungkan Obsidian, Trello, Render, Neon, Prisma, Netlify, Railway, Atlassian, Todoist, dan Hugging Face dari katalog Aplikasi.",
+          "Pemilik atau admin server yang Anda ikuti dapat membuka Brankas server tersebut di Pengaturan server."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Tugas kini menjadi utas. Tugas yang sudah ada ditampilkan sebagai utas dan tugas yang ditutup sebagai utas yang diarsipkan.",
+          "Konektor kini hanya ada di Marketplace. Untuk menghubungkan Slack, Discord, Telegram, GitHub, 1Password, atau Bitwarden, buka Marketplace → Aplikasi.",
+          "Pesan yang Anda kirim saat agen bekerja kini diproses bersama dalam satu giliran berikutnya sesuai urutannya.",
+          "Pesan dari agen lain kini dapat mengarahkan giliran yang sedang berjalan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot kembali dapat dimulai saat pembaruan CLI penyedia tersedia.",
+          "Obrolan dengan pesan dalam antrean tidak lagi memperlambat OpenBot.",
+          "Agen Pi, DeepSeek, Inception, OpenRouter, dan Cursor dengan izin Hanya ruang kerja di macOS kembali berfungsi.",
+          "Agen Pi tetap memiliki alat OpenBot setelah OpenBot dimulai ulang.",
+          "Agen Muse di Windows dapat memulai giliran lagi.",
+          "Agen dengan Akses penuh tidak lagi meminta izin sebelum setiap tindakan Kendali Komputer.",
+          "Slack, Discord, dan Telegram dapat terhubung di komputer ini tanpa perlu memublikasikan server secara manual terlebih dahulu."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.51.1",
+    "date": "2026-10-26",
+    "notices": [],
+    "groups": [
+      {
+        "type": "fixed",
+        "items": [
+          "DeepSeek, Inception, dan OpenRouter kini mengunduh CLI Pi saat Anda menyimpan kunci API mereka.",
+          "Di Linux, menutup AppImage OpenBot tidak lagi menampilkan laporan kerusakan.",
+          "Di server Docker dengan LXCFS, Gemini dapat dimulai lagi.",
+          "Di server, program yang dimulai agen Claude kini mengikuti batas CPU server.",
+          "Agen di server bersama tidak lagi meminta Anda membuka obrolan di perangkat lain."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.51.0",
+    "date": "2026-10-26",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tambahkan OpenRouter sebagai penyedia dengan kunci API OpenRouter, lalu pilih salah satu model yang disediakannya untuk agen.",
+          "Tambahkan DeepSeek sebagai penyedia dengan kunci API DeepSeek, lalu pilih DeepSeek V4 Pro atau DeepSeek V4.1 Flash untuk agen.",
+          "Di Mac, hubungkan aplikasi Apple dari katalog Aplikasi. Agen kemudian dapat menggunakan Mail, Kalender, Kontak, Pengingat, Catatan, Pesan, dan Safari.",
+          "Hubungkan Supabase dari katalog Aplikasi. Agen dapat menjalankan SQL, membaca skema dan log, serta mengelola proyek Anda.",
+          "Agen menggunakan keahlian di folder ~/.agents/skills dengan semua penyedia. Ketik $ di kotak pesan untuk menandai keahlian.",
+          "Tempelkan gambar di posisi kursor dalam kotak pesan. Gambar muncul sebagai pratinjau kecil beserta nama dan ukurannya.",
+          "Perbesar gambar di penampil gambar obrolan dengan gerakan mencubit, menggulir sambil menahan Ctrl atau Command, atau tombol zoom.",
+          "Sematkan halaman ke bilah halaman dari tombol Lainnya yang baru di bawah daftar halaman pada bilah.",
+          "Pilih browser untuk membuka tautan eksternal di Pengaturan → Umum → “Buka tautan eksternal di”.",
+          "Pilih tingkat penalaran agen baru di formulir pembuatan agen.",
+          "Ganti penyedia atau akun agen saat agen bekerja. Perubahan berlaku setelah giliran yang sedang berjalan selesai."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen Claude kembali menggunakan durasi cache prompt bawaan Claude Code. Untuk mempertahankan cache selama 1 jam, pilih “1 jam” di halaman Claude di Pengaturan server → Penyedia.",
+          "Saat diperbarui, OpenBot juga memperbarui CLI penyedia yang diinstalnya. Pemberitahuan hanya muncul jika pembaruan gagal."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot memulai ulang server aplikasi Codex saat server berhenti merespons. Sebelumnya, semua giliran agen dan pelaksanaan rutinitas gagal.",
+          "Di Windows, Claude dapat dimulai saat CLI Claude Code berasal dari npm.",
+          "AppImage Linux dapat dimulai di Arch Linux, Omarchy, dan sistem lain tanpa libfuse2.",
+          "Di macOS 26 dengan gaya ikon Gelap, mata pada ikon aplikasi kembali terlihat.",
+          "Halaman Penggunaan menampilkan biaya giliran OpenCode, termasuk OpenCode Go.",
+          "Saluran yang menunggu jawaban atau persetujuan Anda berpindah ke “Perlu perhatian Anda” di bilah sisi.",
+          "Proses build oleh agen di server tidak lagi menghabiskan seluruh CPU dan memori server hingga koneksi Anda terputus.",
+          "Plugin yang dimulai dengan npx, seperti Firecrawl, dapat terhubung saat pertama kali dimulai.",
+          "Agen menggunakan lebih sedikit token di saluran. Agen Claude dan Codex mempertahankan percakapannya setelah server MCP atau keahlian berubah."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.50.0",
+    "date": "2026-10-25",
+    "notices": ["Masuk lagi ke server MCP Google seperti Gmail, Kalender, atau Drive setelah peningkatan versi."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gambar alur kerja di halaman Alur kerja pada bilah halaman. Hubungkan langkah agen, model, kondisi, persetujuan, dan keluaran, lalu jalankan sesuai jadwal atau dari webhook.",
+          "Simpan data masuk, kartu pembayaran, dan informasi kontak di Pengaturan server → Brankas. Agen menggunakannya tanpa pernah melihat kata sandi atau nomor kartu.",
+          "Buka jejak giliran agen dari baris langkahnya. Setiap pemikiran, panggilan alat, dan subagen ditampilkan sebagai batang pada satu linimasa beserta biaya giliran.",
+          "Atur pengaturan bawaan agen di komputer ini melalui Pengaturan → Agen.",
+          "Buka obrolan agen di jendela tersendiri dengan memilih “Buka di jendela baru” di menu agen pada bilah sisi.",
+          "Tambahkan kunci API Anthropic di halaman Claude di Pengaturan server → Penyedia dan bebankan biaya agen tertentu ke kunci itu.",
+          "Tambahkan lebih dari satu akun Google ke Gemini dengan Tambah akun di baris Gemini.",
+          "Arahkan agen Grok saat bekerja. Pesan dalam mode Arahkan masuk ke giliran yang sedang berjalan.",
+          "Hubungkan Cloudflare dari katalog Aplikasi.",
+          "Pilih bahasa Mandarin Sederhana atau Korea di Pengaturan → Umum → Bahasa.",
+          "Kartu penyimpanan di bilah sisi muncul saat disk server hampir penuh.",
+          "Klik pesan antaragen di obrolan untuk membaca teksnya."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Secara bawaan, agen Claude menyimpan cache prompt selama 1 jam. Ubah di halaman Claude di Pengaturan server → Penyedia.",
+          "Agen mengikuti persona, gaya balasan, dan aturan delegasi dalam CLAUDE.md atau AGENTS.md Anda sendiri.",
+          "Saat penyedia tidak mengirim apa pun selama satu menit, baris aktivitas menunjukkan bahwa agen sedang menunggu. Pemberitahuan muncul saat komputer tidak terhubung ke internet.",
+          "“Arahkan agen saat bekerja” dipindahkan ke Pengaturan → Agen.",
+          "Di jendela yang sangat lebar, obrolan tetap berada dalam kolom di tengah."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sesi masuk ke server MCP Google tetap berfungsi setelah satu jam pertama.",
+          "Agen Claude, ChatGPT, dan Muse menggunakan lebih sedikit kuota paket di saluran dan setelah perubahan bilah sisi.",
+          "Agen yang diatur untuk beralih ke model cadangan kini beralih saat penyedianya kelebihan beban atau tidak berfungsi.",
+          "Penggunaan Gemini mengikuti batas model yang digunakan agen dan menghitung semua token.",
+          "Saluran panjang tetap berfungsi saat ringkasan riwayatnya terlalu panjang.",
+          "Agen OpenCode dengan lebih dari satu obrolan tetap memiliki alat OpenBot.",
+          "Saat dua notifikasi atau lebih terbuka, Anda dapat mengakses masing-masing notifikasi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.49.0",
+    "date": "2026-10-24",
+    "notices": ["Di macOS, masuk lagi ke Gemini setelah peningkatan versi."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pilih Sistem, Terang, atau Gelap di Pengaturan → Umum → Tema. Gelap tetap menjadi pilihan bawaan.",
+          "Di macOS, aktifkan “Jendela transparan” di Pengaturan → Umum untuk melihat desktop di balik jendela.",
+          "Berikan profil browser bernama kepada agen di pengaturannya → Lanjutan. Agen dalam satu profil berbagi data masuk sehingga agen dengan profil berbeda dapat menggunakan akun berbeda di situs yang sama.",
+          "Buka langkah giliran agen dari baris aktivitasnya atau dari baris “langkah” di atas jawabannya.",
+          "Saat tugas memerlukan kunci API atau token, agen menampilkan formulir aman. Kunci tidak masuk ke obrolan.",
+          "Gunakan panah di bagian atas bilah sisi untuk berpindah maju dan mundur di antara obrolan yang sudah Anda buka.",
+          "Tampilkan balasan visual dalam layar penuh. Tombol di halaman dapat memasukkan jawaban ke kotak pesan.",
+          "Ubah kunci server di Pengaturan server → Umum → Kunci server jika file kunci disalin atau terekspos.",
+          "Pilih “Jaringan pribadi” di pengaturan Koneksi ponsel agar perangkat jarak jauh hanya terhubung melalui Tailscale atau Wi-Fi yang sama.",
+          "Di server yang Anda ikuti, pemilik atau admin dapat menghubungkan Bitwarden, mengelola profil browser, dan mengatur “Tugas bersamaan” untuk setiap agen.",
+          "Di macOS dan Windows, aktifkan “Cegah komputer ini tidur” di Pengaturan → Umum agar rutinitas berjalan tepat waktu saat komputer terhubung ke sumber daya listrik."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Profil browser menggantikan sakelar “Sesi browser sendiri”. Agen yang menggunakan sesi tersendiri mempertahankannya sebagai “Hanya agen ini”.",
+          "Pesan yang Anda kirim hanya menampilkan status jika pengiriman gagal.",
+          "Halaman kosong seperti Tugas, rutinitas, memori, dan undangan menjelaskan cara kerjanya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Saat pesan baru masuk di obrolan panjang, pesan lama yang Anda buka dengan menggulir ke atas tetap terlihat.",
+          "Rutinitas per jam dapat dijalankan dalam rentang waktu yang melewati tengah malam.",
+          "Panggilan alat Codex yang gagal tidak lagi menampilkan pemberitahuan kesalahan ChatGPT di setiap obrolan.",
+          "Setelah pembaruan terinstal, OpenBot menghapus file pembaruan yang diunduh.",
+          "Pratinjau panjang di kartu konfirmasi memiliki tombol “Tampilkan semua”.",
+          "Di saluran, opsi Buka pada kartu langkah browser membuka halaman di obrolan agen yang meminta."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.48.2",
+    "date": "2026-10-23",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Masuk ke situs untuk browser server dari komputer ini. Pilih “Masuk di komputer ini” di menu halaman browser.",
+          "Aktifkan “Sesi browser sendiri” di pengaturan agen untuk memisahkan data masuknya dari agen lain.",
+          "Klik kanan pesan untuk membalas, menyalin, memberi reaksi, atau mendengarkan pesan dibacakan.",
+          "Duplikasikan seluruh bagian bilah sisi dari menunya.",
+          "Reset batas penggunaan akun Codex dari Pengaturan → Penyedia jika Codex memberikan kredit reset untuk akun itu.",
+          "Prompt suara dan pembacaan balasan berfungsi di Linux."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Saat kesalahan penyedia menghentikan agen dan model cadangan diatur ke Otomatis, agen beralih ke model cadangan berikutnya.",
+          "Rutinitas webhook menampilkan penyiapannya dalam tiga langkah. Gunakan “Kirim peristiwa uji” untuk memeriksanya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot tidak lagi tertutup di macOS saat agen membuka halaman yang mengalihkan alamat saat dimuat.",
+          "Giliran OpenCode yang berhenti mengirim data berakhir dengan kesalahan setelah 5 menit.",
+          "Server MCP dengan spasi dalam namanya berfungsi dengan Gemini dan agen ACP lainnya."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.48.1",
+    "date": "2026-10-22",
+    "notices": [],
+    "groups": [
+      {
+        "type": "fixed",
+        "items": [
+          "Saluran kembali meneruskan pesan saat agen pemimpin menggunakan model gratis OpenCode. Profil agen yang ditulis model gratis OpenCode juga kembali berfungsi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.48.0",
+    "date": "2026-10-22",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Saluran kembali tersedia. Buat saluran dari menu + di bilah sisi. Pulihkan saluran yang dihapus atau diarsipkan dari menu barisnya di Saluran yang dihapus.",
+          "Pengaturan → Umum → Tampilan memiliki kontrol Ukuran antarmuka. Perbesar, Perkecil, dan Ukuran Sebenarnya di menu Lihat juga dapat mengubahnya.",
+          "Dalam percakapan suara, bicara saat agen menalar atau membacakan balasan untuk menyelanya.",
+          "Pemilik dan admin server yang Anda ikuti dapat mengatur model cadangan agen.",
+          "Pengaturan → Suara memiliki tombol Hapus untuk setiap model suara yang diunduh.",
+          "Edit endpoint khusus yang tersimpan di Pengaturan server → Penyedia → Khusus."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Tugas terbuka di panel utama seperti Rutinitas.",
+          "Tab Penggunaan menampilkan total token tanpa menghitung pembacaan cache.",
+          "Rutinitas yang berjalan di obrolan agen sendiri memulai sesi penyedia tersendiri sehingga menggunakan lebih sedikit token."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pertanyaan agen yang memungkinkan Anda memilih lebih dari satu opsi menampilkan kotak centang dan tombol Kirim jawaban.",
+          "Obrolan agen tetap menampilkan pesan terbaru selama giliran berjalan.",
+          "Penggunaan Claude menghitung setiap giliran satu kali setelah OpenBot melanjutkan sesi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.47.1",
+    "date": "2026-10-21",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Minta agen menambahkan server MCP. Agen terhubung ke server dan menampilkan alatnya. Anda menyetujui setiap perubahan.",
+          "Peran di Pengaturan server memungkinkan pemilik atau admin memilih agen yang dapat digunakan anggota.",
+          "Impor profil Hermes Agent Anda di Pengaturan server → Impor.",
+          "Pilih teks dalam file di panel samping, lalu kutip atau minta agen mengubahnya.",
+          "Pengaturan → Suara memiliki model dikte bahasa Inggris baru, Underdog Bark 3.0 Plus."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Pengaturan → Penyedia berupa daftar singkat dengan pencarian. Setiap penyedia memiliki halaman sendiri."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen mempertahankan sesi penyedia saat OpenBot berhenti karena sinyal, misalnya dari systemd atau Docker.",
+          "Di Discord, agen menerima gambar dan file dari pesan sebelumnya.",
+          "Halaman Tugas mempertahankan agen yang terakhir Anda pilih."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.47.0",
+    "date": "2026-10-21",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lampirkan arsip ZIP di obrolan. Agen juga dapat mengirim kembali arsip ZIP untuk Anda unduh.",
+          "Tambahkan Inception sebagai penyedia dengan model Mercury. Hubungkan dengan kunci API Inception.",
+          "Aktifkan Cepat di pemilih model untuk menggunakan tingkat layanan cepat model Codex.",
+          "Baca SKILL.md suatu keahlian di server yang Anda ikuti."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Anda dapat mengganti model agen saat agen bekerja. Model baru digunakan mulai giliran berikutnya.",
+          "OpenBot kini menginstal OpenCode 2 sebagai CLI OpenCode bawaannya. Utas Anda mempertahankan sesinya.",
+          "Publikasikan server ini kini ada di Pengaturan server → Anggota."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Di desktop Linux seperti Hyprland, Sway, i3, dan LXQt, OpenBot menyimpan data masuk dan kunci API Anda saat Secret Service berjalan.",
+          "Kutipan dalam balasan menampilkan Markdown pesan asli.",
+          "Sesi jarak jauh tetap terhubung saat Signal dimulai ulang."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.46.0",
+    "date": "2026-10-20",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot dapat membacakan balasan. Aktifkan Bacakan balasan di Pengaturan → Suara → Balasan lisan, lalu pilih salah satu dari sepuluh suara.",
+          "Setiap pesan agen memiliki tombol Bacakan.",
+          "Bicara dengan agen di bagian Suara pada panel samping. Setelah Anda berbicara, agen membacakan balasannya. Fitur ini juga berfungsi dengan agen di server jarak jauh.",
+          "Pesan yang Anda ucapkan di panel Suara memiliki pemutar suara. Rekaman tetap berada di komputer ini.",
+          "Bergabunglah dengan komunitas OpenBot dari kartu di bagian bawah bilah sisi."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Atur “Memori per agen” di Pengaturan server → Umum → Agen. Pengaturan aplikasi tidak lagi menampilkannya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Di Windows dan Linux, “Biarkan OpenBot berjalan di latar belakang” berfungsi dengan ikon di baki sistem.",
+          "“Jalankan OpenBot saat masuk” membuka OpenBot saat Anda masuk ke komputer.",
+          "OpenBot mempertahankan sesi masuk akun jika gagal membacanya saat aplikasi dimulai satu kali.",
+          "Pertanyaan dari agen ChatGPT tetap terbuka hingga Anda menjawabnya.",
+          "Agen OpenCode melanjutkan pekerjaan dalam sesi baru saat OpenCode tidak dapat membaca sesi lama."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.45.0",
+    "date": "2026-10-20",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pengaturan → Tagihan memiliki Lisensi untuk bekerja di perusahaan bagi 5 hingga 25 pengguna dalam EUR, USD, atau PLN. Lihat siapa yang menggunakannya dan ubah jumlah pengguna.",
+          "Obrolan menampilkan subagen yang dimulai oleh agen Claude atau Codex. Klik subagen untuk melihat tugas dan langkahnya.",
+          "Agen dapat menampilkan rencana sebelum tugas panjang. Aktifkan “Tampilkan rencana sebelum tugas panjang” di pengaturan agen.",
+          "Indikator konteks di kotak pesan memiliki tombol Obrolan baru.",
+          "Ajukan pertanyaan sampingan di klien web dan server yang Anda ikuti.",
+          "Satu server OpenBot dapat menghubungkan lebih dari satu ruang kerja Slack atau server Discord. Anda dapat memilih peran Discord yang dapat menggunakan OpenBot."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Obrolan dengan pesan belum dibaca terbuka di pemisah “BARU”.",
+          "Saat diminta membuat rutinitas, agen Claude membuatnya di OpenBot, bukan di cloud claude.ai.",
+          "Pemilih model Cline menampilkan model gratis Cline dan agen Cline berjalan dengan model yang Anda pilih.",
+          "Agen OpenCode menggunakan kunci yang Anda tempelkan di OpenBot. Jika kunci kedaluwarsa, tombol Perbarui kunci muncul.",
+          "Di Windows, OpenBot menemukan OpenCode yang Anda instal sendiri. Jika unduhan penyedia gagal, penyebabnya ditampilkan.",
+          "Opsi Perpanjang di Pengaturan → Tagihan kembali berfungsi untuk paket server yang dibatalkan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.44.3",
+    "date": "2026-10-19",
+    "notices": [],
+    "groups": [
+      {
+        "type": "changed",
+        "items": [
+          "Bilah di sisi kanan obrolan panjang menampilkan pesan Anda, bukan daftar hari. Pilih pesan untuk membukanya beserta balasan di bawahnya.",
+          "Bilah obrolan panjang tetap terlihat. Saat penunjuk diarahkan ke bilah, obrolan di belakang judul menjadi buram agar judul lebih mudah dibaca."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bilah obrolan panjang tetap bergerak lancar saat Anda menggulir.",
+          "Opsi Pertanyaan sampingan di menu + kotak pesan membuka panel pertanyaan sampingan.",
+          "Templat agen yang memuat keahlian bawaan OpenBot dapat diinstal lagi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.44.2",
+    "date": "2026-10-19",
+    "notices": [],
+    "groups": [
+      {
+        "type": "fixed",
+        "items": [
+          "Anda dapat menggulir ke atas di obrolan saat agen menulis balasan. Sebelumnya, obrolan kembali ke teks terbaru setiap kali panjang balasan bertambah.",
+          "Klik kanan pada tab browser menampilkan menu tab lengkap.",
+          "Halaman agen yang dibagikan dan dialog untuk menambahkan atau memublikasikan agen menampilkan judul, daftar, dan tautan dalam instruksi.",
+          "Agen dapat membuka pull request dan mengirim komentar dengan gh saat GitHub tidak terhubung."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.44.1",
+    "date": "2026-10-19",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pemilik dan admin dapat mengatur Memori per agen untuk server yang Anda ikuti di Pengaturan server > Umum > Agen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pengaturan dapat dibuka lagi. Di versi 0.44.0, Pengaturan menampilkan halaman kosong dan aplikasi berhenti merespons.",
+          "Pembaruan CLI penyedia menunggu hingga giliran saat ini berakhir, lalu dimulai secara otomatis.",
+          "Agen Claude kembali menjawab setelah Anda mengalihkannya ke OpenCode lalu kembali ke Claude.",
+          "Akun penyedia yang sedang dalam proses masuk memiliki opsi Batalkan proses masuk di menunya.",
+          "Perubahan peran anggota tidak lagi memutuskan koneksi server dan semua anggota yang terhubung.",
+          "Pesan yang dijalankan ulang setelah giliran ditolak kini diproses hingga selesai. Agen Claude juga menerima pesan baru.",
+          "Agen Claude dapat menjalankan alat dari PATH shell Anda, seperti Homebrew, saat Anda membuka OpenBot dari Finder atau Dock.",
+          "OpenBot dapat dimulai jika listrik padam dan menyebabkan file pengaturan kosong. Tautan file lokal yang berukuran lebih dari 100 MB membuka panel file."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.44.0",
+    "date": "2026-10-18",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen dapat bertanya dengan blok interaktif berupa tombol, pilihan balasan, daftar pilihan, atau formulir singkat. Jawab di obrolan atau lewati seperti saat melewati pertanyaan.",
+          "Halaman Tugas di bilah halaman menampilkan tugas semua agen sesuai kebutuhannya. Tulis tugas, pilih agen, lalu kirim.",
+          "Pengaturan > Profil menampilkan aktivitas komputer ini selama setahun terakhir. Pilih Bagikan untuk membuat gambar aktivitas enam bulan terakhir.",
+          "Ambil alih tab browser dari agen kapan saja dan kembalikan dengan memilih “Saya sudah selesai”.",
+          "Klik kanan tab browser untuk melihat tindakan lain dan membuka kembali tab yang ditutup di posisi semula."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Tampilan browser penuh menampilkan semua tab di baris atas. Kotak pesan mengambang di atas halaman agar Anda dapat berbicara dengan agen pemilik tab.",
+          "Agen tidak lagi menerima token OAuth server MCP. OpenBot menambahkan token ke setiap panggilan.",
+          "Saat Anda memilih Simpan untuk server MCP HTTP baru, OpenBot mengujinya terlebih dahulu dan memulai proses masuk jika diminta server.",
+          "Agen dengan riwayat pesan panjang lebih cepat memulai pekerjaan dalam antrean."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pesan tidak lagi tertahan dengan status “berjalan” setelah gilirannya berakhir karena kesalahan sehingga pesan berikutnya dapat mulai diproses.",
+          "Membuka kembali tautan undangan server tidak lagi memutuskan koneksi semua anggota server.",
+          "Pengaturan, konektor, dan rutinitas kini memberi tahu Anda jika ada yang gagal dimuat atau disimpan serta menyediakan tombol Coba lagi."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.43.0",
+    "date": "2026-10-17",
+    "notices": [
+      "Masuk lagi ke Vercel dan server MCP OAuth lainnya. Setelah itu, sesi masuk tetap aktif saat token akses kedaluwarsa."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sembunyikan agen yang sedang tidak digunakan dan pulihkan nanti. Utas, file, dan pengaturannya tetap tersimpan.",
+          "Ajukan pertanyaan sampingan kepada agen dari menu “+” kotak pesan. Jawaban muncul di panel samping dan tidak masuk ke obrolan.",
+          "Kutip teks yang dipilih dari pesan obrolan dalam pesan baru. Klik kutipan di balasan untuk membuka pesan asli.",
+          "Halaman Jadwal memiliki tampilan Bulan.",
+          "Panel konteks agen Claude menampilkan apa saja yang mengisi konteksnya."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Tentukan tindakan yang boleh dilakukan agen dengan satu pengaturan Izin di pengaturan agen. Pilih Hanya ruang kerja, Tanya dulu, atau Akses penuh. Pengaturan ini menggantikan mode Turbo dan persetujuan otomatis. Agen tetap memiliki izin sebelumnya.",
+          "OpenBot lebih cepat dibuka. Penayangan balasan, pengguliran, dan pencarian di obrolan panjang lebih ringan.",
+          "OpenBot hanya menyimpan versi CLI penyedia yang digunakan dan satu versi sebelumnya. Opsi Bersihkan di halaman Penyimpanan langsung menghapus versi lama."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Gemini dapat terhubung di Windows saat servernya memerlukan lebih dari 30 detik untuk memulai.",
+          "Pesan yang Anda kirim saat Codex memadatkan konteks menunggu dalam antrean.",
+          "Pesan agen OpenCode dan Muse tidak lagi selalu gagal setelah pergantian model atau kegagalan memulai MCP."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.42.0",
+    "date": "2026-10-16",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Tombol Bantuan di bilah halaman membuka catatan rilis terbaru, riwayat perubahan lengkap, panduan, dan Kirim masukan."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bilah halaman baru di kiri jendela membuka Agen, Rutinitas, Jadwal, Penggunaan, Marketplace, dan Pengaturan. Batas paket setiap penyedia ditampilkan sebagai cincin.",
+          "Pengaturan kini berupa halaman dengan pencarian. Buka Pengaturan server dari menu server.",
+          "Menu server kini menjadi cara bawaan untuk beralih server. Jika sebelumnya Anda memilih bilah server, pilihan itu dipertahankan.",
+          "Satu tombol panel di bagian atas obrolan membuka panel samping dengan tab Browser, File, Tugas, dan Pengaturan agen.",
+          "Opsi Keluar kini ada di Pengaturan > Profil. Pemberitahuan pembaruan muncul di bagian bawah bilah sisi.",
+          "Kalender rutinitas kini bernama Jadwal."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["Pengiriman pesan dan perubahan antrean tetap cepat saat riwayat obrolan panjang."]
+      }
+    ]
+  },
+  {
+    "version": "0.41.0",
+    "date": "2026-10-16",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Agen dapat mengerjakan tugas sambil mengobrol. Mulai tugas dengan “Tugas baru” di menu obrolan atau pilih “Jalankan sebagai tugas” pada pesan dalam antrean.",
+          "Setiap tugas memiliki percakapan, progres, tombol berhenti, dan hasil sendiri. Tugas yang ditutup tetap ada di “Tugas sebelumnya”.",
+          "Atur jumlah tugas agen yang dapat berjalan bersamaan di Pengaturan agen > Lanjutan > “Tugas bersamaan”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bagian atas obrolan memiliki satu menu untuk komputer, kendali jarak jauh, file, pengaturan agen, dan tugas."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Jika database besar, OpenBot dimulai lebih cepat setelah ditutup dengan benar.",
+          "Ukuran database tidak lagi bertambah setiap kali Anda membaca percakapan. Saat pertama kali dimulai setelah pembaruan ini, OpenBot mungkin memerlukan waktu lebih lama untuk memperkecil file.",
+          "Obrolan besar lebih cepat dibuka dan tidak lagi membuat OpenBot macet.",
+          "Agen dengan pesan sangat panjang dapat dibuka dari perangkat jarak jauh tanpa perlu terhubung ulang.",
+          "Server terkelola tetap menyala saat Anda membacanya di jendela aktif. Aplikasi menunggu selama server dimulai.",
+          "Muse menampilkan “Terhubung” setelah Anda masuk.",
+          "Daftar bernomor di kotak pesan mempertahankan urutan nomornya."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.40.0",
+    "date": "2026-10-15",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Model cadangan. Saat model agen mencapai batas penggunaan, kirim pesan ke model lain yang terhubung atau biarkan agen beralih sendiri. Atur urutan di Pengaturan agen > Model cadangan.",
+          "Rutinitas dapat berjalan satu kali pada tanggal dan waktu yang Anda pilih.",
+          "Rutinitas dapat mengirim setiap jawaban ke tujuan di Slack, Discord, atau Telegram. Pilih tujuan di “Kirim jawaban ke” dalam editor rutinitas.",
+          "Atur zona waktu server di Pengaturan server > Umum. Agen menggunakannya untuk rutinitas baru.",
+          "Hubungkan 1Password di server yang Anda ikuti melalui Pengaturan > Konektor.",
+          "Pengaturan > Dynamic Island dapat menyembunyikan aktivitas setiap server.",
+          "Agen mengisi formulir di browser dengan lebih cepat."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Setelah Anda menghapus agen, opsi Urungkan muncul selama 8 detik.",
+          "Pemilih model hanya menampilkan penyedia yang siap. Pilih + untuk menghubungkan penyedia lain.",
+          "Admin server terkelola dapat memulai ulang server."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen di Slack, Discord, dan Telegram tidak lagi berhenti menjawab setelah kesalahan penyedia atau mulai ulang.",
+          "Rutinitas yang dijeda, dihapus, atau diubah tidak lagi memulai pelaksanaan lama.",
+          "Agen khusus yang memerlukan Node dapat dimulai saat Anda membuka OpenBot dari Finder atau Dock.",
+          "Gemini tidak lagi memenuhi disk di Windows.",
+          "Jika pembaruan CLI penyedia gagal, sesi masuk Anda tetap tersimpan dan alasan singkat ditampilkan.",
+          "Obrolan besar tidak lagi menghentikan aplikasi selama satu detik saat riwayat lama dihapus."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.39.1",
+    "date": "2026-10-14",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Codex, Claude, dan Grok dapat memiliki lebih dari satu akun. Tambahkan akun di Pengaturan > Penyedia dan pilih akun setiap agen di pemilih model.",
+          "Menu Penggunaan menampilkan batas setiap akun.",
+          "Agen dapat mengambil tangkapan satu layar, satu jendela, atau satu area. Anda menyetujui setiap pengambilan terlebih dahulu kecuali jika Turbo menyetujuinya untuk agen.",
+          "Vercel tersedia di Marketplace > Aplikasi."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Salin, Beri reaksi, dan Balas kini ada dalam satu baris di bawah setiap pesan.",
+          "Agen di Slack, Discord, dan Telegram menjawab sendiri pertanyaan sederhana."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.39.0",
+    "date": "2026-10-14",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pengaturan server > Transfer memindahkan agen beserta keahlian, rutinitas, dan memorinya serta pengaturan server ke server lain, termasuk antarkomputer.",
+          "Slack, Discord, dan Telegram kini muncul di Marketplace › Aplikasi.",
+          "Pemberitahuan koneksi server memiliki tombol Detail yang menampilkan alasan server tidak tersedia dan setiap langkah hingga server kembali terhubung."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Saat versi baru tersedia untuk server yang Anda ikuti, dialog menampilkan langkah pembaruan. Satu klik memulai pembaruan.",
+          "Saat Anda memulai ulang server terkelola, dialog menampilkan setiap langkah hingga server kembali online.",
+          "Opsi Hubungkan di baris penyedia menggunakan metode masuk termudah untuk lokasi Anda saat ini.",
+          "Di kanvas rutinitas, setiap koneksi berakhir dengan panah yang mengarah ke kartu berikutnya."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Aplikasi terhubung kembali setelah server di komputer lain dimulai ulang.",
+          "Memilih server di komputer lain langsung memulai koneksi.",
+          "Ponsel atau komputer lain tetap terhubung saat lambat membaca pembaruan.",
+          "Saat sesi masuk ChatGPT kedaluwarsa, Anda kini diminta masuk lagi.",
+          "Saat model OpenCode mengakhiri giliran tanpa jawaban, obrolan memberi tahu Anda.",
+          "Lebih banyak teks antarmuka ditampilkan dalam bahasa pilihan Anda."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.38.2",
+    "date": "2026-10-13",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Antarmuka bahasa Italia. Pilih Italiano di Pengaturan > Umum > Bahasa.",
+          "Server mengirim notifikasi iPhone kepada anggotanya saat agen selesai, berhenti karena kesalahan, atau memerlukan masukan.",
+          "Agen dapat mengirim postingan atas inisiatif sendiri ke tujuan Slack, Discord, atau Telegram yang terhubung dari obrolan atau rutinitas mana pun.",
+          "Anda dapat membatalkan proses masuk Gemini yang menunggu browser."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agen menampilkan draf sebelum mengirim pesan atas nama Anda dan hanya mengirimnya setelah Anda menyetujui.",
+          "Saat Anda meminta berhenti, agen juga menghentikan setiap rekan tim yang diberinya pekerjaan."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Pesan masuk, kuota, dan kesalahan Gemini lebih jelas. Obrolan Gemini yang kehilangan sesinya memulai sesi baru.",
+          "Tombol Buka OpenBot di halaman undangan kini membuka OpenBot di Windows.",
+          "Agen muncul di bagiannya masing-masing di bilah sisi saat server dimulai atau terhubung kembali.",
+          "Membuka atau menulis di obrolan tidak lagi menampilkan “Read state failed” untuk pesan dalam antrean."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.38.1",
+    "date": "2026-10-13",
+    "notices": [
+      "Tempatkan agen yang bekerja sama dalam satu bagian bilah sisi. Saluran tidak lagi didukung. OpenBot mengarsipkan dan menyembunyikannya. Untuk sementara, riwayat saluran tetap ada di komputer Anda. Rilis berikutnya akan menghapus saluran beserta datanya."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pesan di Slack, Discord, atau Telegram membangunkan server terkelola yang sedang tidur. Server menjawab setelah dimulai.",
+          "Kanvas Rutinitas tersedia di aplikasi web dan di server yang Anda ikuti.",
+          "Dikte dapat menggunakan ElevenLabs Scribe v2 Realtime dengan kunci API Anda sendiri. Pilih di Pengaturan > Suara.",
+          "Tautan permanen Koneksi ponsel membuat ponsel masuk setiap kali tautan digunakan hingga Anda mencabutnya.",
+          "Agen di Slack, Discord, atau Telegram dapat menyimpan fakta singkat tentang ruang kerja dan membaca pesan sebelumnya di saluran atau utas.",
+          "Pemilik server terkelola dapat memulai ulang server dari menu server."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Notifikasi desktop menampilkan awal balasan agen, pertanyaan, atau perintah yang perlu disetujui. Nonaktifkan “Tampilkan pratinjau pesan” di Pengaturan > Notifikasi untuk hanya menampilkan teks tetap.",
+          "Satu akun dapat memiliki 50 server terkelola."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Subagen latar belakang Claude tetap berjalan setelah giliran agen berakhir. Jawaban agen setelah subagen selesai muncul di obrolan.",
+          "OpenBot menggunakan Electron 44.7.0 yang dapat mencegah kasus langka ketika aplikasi tiba-tiba tertutup saat tidak aktif di macOS.",
+          "Sesi akun menampilkan nama server terkelola, bukan “Desktop”."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.38.0",
+    "date": "2026-10-12",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Di server yang Anda ikuti, halaman masuk penyedia, server MCP, dan aplikasi Marketplace terbuka di browser komputer Anda sendiri. Host menyimpan setiap izin yang diberikan.",
+          "Di server yang Anda ikuti, Pengaturan server > Konektor menampilkan koneksi GitHub, Slack, Discord, dan Telegram milik host. Anda dapat menghubungkan dan memutuskan koneksinya dari komputer Anda.",
+          "Server MCP berbasis URL dapat menggunakan aplikasi masuk, yaitu aplikasi OAuth yang Anda daftarkan pada penyedianya."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": ["Kata-kata yang didiktekan muncul di akhir draf, di tempat teks akan dimasukkan."]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Browser bawaan tetap menampilkan situs web pilihan Anda saat agen membuka situs web lainnya.",
+          "Teks yang ditempel di tampilan langsung browser jarak jauh masuk ke halaman.",
+          "Koneksi jarak jauh yang terbuka lama tidak lagi membanjiri layanan pensinyalan.",
+          "Saat server menyiapkan pembaruan, bilah bergerak ditampilkan sebagai pengganti “Mengunduh · 0%”."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.37.0",
+    "date": "2026-10-11",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pengaturan > Suara menampilkan model dikte. Anda dapat mengunduh Whisper large-v3 turbo dan menetapkan bahasa dikte tetap, misalnya bahasa Hungaria.",
+          "Rutinitas terjadwal dapat melewati jadwal yang terlewat saat OpenBot ditutup atau berjalan satu kali saat OpenBot dibuka.",
+          "Jika proses masuk di browser tidak selesai, Anda dapat masuk dengan kode. Grok, Cursor, Cline, dan Muse juga menerima kode.",
+          "Jalankan openbot mobile-connect di server yang Anda kelola sendiri atau server Docker untuk menghubungkan aplikasi ponsel."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Seluruh teks antarmuka kini tersedia dalam bahasa Jerman, Spanyol, Prancis, Jepang, Portugis Brasil, Rusia, dan Turki."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Balasan agen yang sudah selesai tidak lagi terpotong setelah sekitar 220 karakter.",
+          "Agen yang kehabisan kuota dapat beralih ke model penyedia lain.",
+          "Fokus tetap di kolom pesan saat agen bekerja di latar belakang.",
+          "Anda dapat menutup pemberitahuan batas penggunaan di atas kotak pesan."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.36.0",
+    "date": "2026-10-10",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot kini tersedia dalam bahasa Polandia. Pilih Polski di Pengaturan > Umum > Bahasa.",
+          "Saat analitik aktif, OpenBot mengirim satu ringkasan harian penggunaan memori dan CPU. OpenBot tidak mengirim nama proses, baris perintah, atau jalur."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": ["Seluruh antarmuka bahasa Portugis Brasil sudah diterjemahkan."]
+      }
+    ]
+  },
+  {
+    "version": "0.35.2",
+    "date": "2026-10-10",
+    "notices": [],
+    "groups": [
+      {
+        "type": "fixed",
+        "items": [
+          "Agen dengan model Muse seperti Muse Spark 1.3 dapat membalas lagi.",
+          "Avatar agen tetap berada di dalam Dynamic Island saat jendela utama diperbesar."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.35.1",
+    "date": "2026-10-10",
+    "notices": [],
+    "groups": [
+      {
+        "type": "changed",
+        "items": [
+          "Panel penggunaan menampilkan setiap batas penyedia, seperti batas 5 jam dan mingguan, beserta waktu reset masing-masing.",
+          "Koneksi yang gagal menampilkan alasan dan kode kesalahan singkat. Salin kode saat melaporkan masalah."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Aplikasi web terhubung kembali secara otomatis saat server tersedia lagi setelah pembaruan atau mulai ulang. Anda tidak perlu memuat ulang halaman.",
+          "Server terkelola tidak lagi tertahan pada “Memulai” dengan pesan “Terlalu banyak koneksi jarak jauh aktif.”",
+          "Server yang kehilangan koneksi jarak jauh secara permanen melaporkan kesalahan. Server cloud terhubung kembali secara otomatis."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.35.0",
+    "date": "2026-10-10",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Di macOS, balas pesan agen, jawab pertanyaannya, atau hentikan pekerjaannya dari Dynamic Island.",
+          "Panel pratinjau file menyorot kode, dapat membungkus baris panjang, dan memiliki tombol Salin.",
+          "Pilih memori agen yang selalu dimasukkan ke prompt. Agen dapat mencari memori tersimpan lainnya.",
+          "Tambahkan Cobrain dari katalog Aplikasi. Agen dapat memuat, mencari, dan menyimpan catatan di memori Cobrain Anda.",
+          "Lihat catatan rilis setelah pembaruan. Buka kembali di Pengaturan > Pembaruan."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Masukan suara menggunakan model ucapan baru dan menampilkan kata-kata saat Anda berbicara. Rekaman pertama mengunduh sekitar 670 MB. Dikte bahasa Jepang, Mandarin, dan Korea tidak lagi tersedia.",
+          "Agen menggunakan lebih sedikit konteks. Cincin di dekat kotak pesan menunjukkan seberapa banyak konteks yang digunakan agen.",
+          "Pengaturan agen menampilkan wajah, nama, jabatan, dan instruksi di bagian atas. Klik wajah untuk mengubah gambar atau warna.",
+          "Skrip lokal kini dapat mengirim pesan serta menjawab pertanyaan dan permintaan persetujuan. Perubahan ini berlaku untuk agen yang sudah mengizinkan Skrip lokal."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Agen Grok kembali menjawab setelah CLI Grok dimulai ulang.",
+          "Agen Codex dengan paket Plus atau Pro menunggu hingga batas penggunaan direset. Sebelumnya, setiap pesan dalam antrean gagal.",
+          "Pemilik server dapat menghapusnya dari akun, termasuk saat komputernya offline atau sudah tidak ada.",
+          "Saat menempel di desktop jarak jauh, isi papan klip Anda sendiri kini digunakan.",
+          "Dua lampiran dengan nama yang hanya berbeda dalam penggunaan huruf besar dan kecil kini sama-sama diterima."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.34.1",
+    "date": "2026-10-09",
+    "notices": [],
+    "groups": [
+      {
+        "type": "changed",
+        "items": [
+          "Bilah sisi kini menampilkan “OpenBot untuk ponsel”. Buka “Cara menginstal” untuk melihat langkah penyiapan iPhone dan Android."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Kotak pesan kembali berada di bagian bawah obrolan. Sebelumnya, kotak pesan bergeser ke atas dalam percakapan singkat."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.34.0",
+    "date": "2026-10-09",
+    "notices": [],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Lihat rutinitas Anda di kanvas. Buka agen di Rutinitas untuk melihat pelaksanaan berikutnya, pelaksanaan sebelumnya, dan hasilnya.",
+          "Hubungkan agen dalam rutinitas. Setiap agen dapat meneruskan jawabannya ke agen berikutnya dalam alur.",
+          "Minta agen mengedit kanvas rutinitas. Gunakan panel obrolan untuk menambahkan atau mengubah rutinitas dan koneksinya.",
+          "Gunakan OpenBot dalam bahasa Rusia, Spanyol, atau Jerman. Pilih bahasa antarmuka di Pengaturan."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Buka server yang Anda ikuti dengan lebih cepat setelah mulai ulang. Koneksi cepat ke server aktif secara bawaan di Pengaturan > Umum.",
+          "Kelola notifikasi di tab tersendiri di Pengaturan. Notifikasi desktop, suara, dan notifikasi uji tersedia di satu tempat."
+        ]
+      }
+    ]
+  }
+]

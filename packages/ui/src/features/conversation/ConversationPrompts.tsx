@@ -21,6 +21,7 @@ import { BrowserTakeoverPreview } from "@openbot/ui/features/conversation/Browse
 import {
   MediaApprovalCard,
   type MediaApprovalControls,
+  type MediaApprovalProgress,
   mediaApprovalCandidate,
 } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import { type TextValue, useText } from "@openbot/ui/text";
@@ -41,6 +42,7 @@ export function ApprovalCard(props: {
   agentName?: string | undefined;
   sending?: boolean | undefined;
   media?: MediaApprovalControls | undefined;
+  mediaProgress?: MediaApprovalProgress | undefined;
   onHold?: HoldAnswer;
 }) {
   const { t, errorMessage, sourceText } = useText();
@@ -173,6 +175,7 @@ export function ApprovalCard(props: {
                       onDeny={() => void submit("decline")}
                       onAllow={(choice) => void submit("accept", choice)}
                       onSetDefault={setMediaDefault()}
+                      progress={props.mediaProgress}
                     />
                   </Show>
                 );

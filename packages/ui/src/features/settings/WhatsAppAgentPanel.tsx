@@ -157,7 +157,6 @@ export function WhatsAppAgentPanel(
         </Show>
       }
       tagline={props.tagline}
-      intro={props.intro}
       details={props.details}
     >
       <Show when={props.setup.connections.length > 0}>
@@ -436,7 +435,6 @@ export function WhatsAppConnectorPanel(props: WhatsAppConnectorPanelProps) {
             legacySwitch={legacySwitch()}
             onLinkNumber={() => setLegacyChoice(true)}
             tagline={props.tagline}
-            intro={props.intro}
             details={props.details}
           />
         )}
