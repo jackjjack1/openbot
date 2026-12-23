@@ -1530,6 +1530,7 @@ export class MessagingService {
     if (this.#live.get(connectionId)?.identity) return null;
     if (this.#credentials.status(connectionId) !== "saved" || state === "secret_storage_unavailable")
       return { kind: "keys" };
+    if (STARTING_STATES.has(state)) return { kind: "starting" };
     if (state !== "removed") return null;
     const migratedTo = this.#credentials.get(connectionId)?.migratedTo;
     if (!migratedTo) return { kind: "removed" };

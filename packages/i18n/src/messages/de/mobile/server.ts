@@ -866,6 +866,8 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "Abgelaufen",
   "mobile.server.connectors.statusPaused": "Pausiert",
   "mobile.server.connectors.readFailed": "Der Status dieser Verbindung konnte nicht gelesen werden.",
+  "mobile.server.connectors.helpReconnecting":
+    "OpenBot verbindet sich selbst neu mit {app}. Bis dahin beantwortet es dort keine Nachrichten.",
   "mobile.server.connectors.loadFailedTitle": "Dieser Connector konnte nicht geladen werden",
   "mobile.server.connectors.actionFailed": "Die {name}-Verbindung konnte nicht geändert werden. Versuche es erneut.",
   "mobile.server.connectors.openFailed": "Die Seite, die der Server angegeben hat, konnte nicht geöffnet werden.",

@@ -834,6 +834,8 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "期限切れ",
   "mobile.server.connectors.statusPaused": "一時停止中",
   "mobile.server.connectors.readFailed": "この接続の状態を読み取れませんでした。",
+  "mobile.server.connectors.helpReconnecting":
+    "OpenBot は {app} に自動で再接続しています。接続するまで、そこのメッセージには返信しません。",
   "mobile.server.connectors.loadFailedTitle": "このコネクタを読み込めませんでした",
   "mobile.server.connectors.actionFailed": "{name} の接続を変更できませんでした。もう一度お試しください。",
   "mobile.server.connectors.openFailed": "サーバーから受け取ったページを開けませんでした。",

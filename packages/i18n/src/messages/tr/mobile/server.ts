@@ -836,6 +836,8 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "Süresi doldu",
   "mobile.server.connectors.statusPaused": "Duraklatıldı",
   "mobile.server.connectors.readFailed": "Bu bağlantının durumu okunamadı.",
+  "mobile.server.connectors.helpReconnecting":
+    "OpenBot {app} bağlantısını kendiliğinden yeniden kuruyor. O zamana kadar oradaki mesajları yanıtlamaz.",
   "mobile.server.connectors.loadFailedTitle": "Bu bağlayıcı yüklenemedi",
   "mobile.server.connectors.actionFailed": "{name} bağlantısı değiştirilemedi. Tekrar deneyin.",
   "mobile.server.connectors.openFailed": "Sunucunun verdiği sayfa açılamadı.",

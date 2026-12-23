@@ -1099,6 +1099,8 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "Kedaluwarsa",
   "mobile.server.connectors.statusPaused": "Dijeda",
   "mobile.server.connectors.readFailed": "Gagal membaca status koneksi ini.",
+  "mobile.server.connectors.helpReconnecting":
+    "OpenBot menghubungkan kembali ke {app} secara otomatis. Sampai tersambung, OpenBot tidak membalas pesan di sana.",
   "mobile.server.connectors.loadFailedTitle": "Gagal memuat konektor ini",
   "mobile.server.connectors.actionFailed": "Gagal mengubah koneksi {name}. Coba lagi.",
   "mobile.server.connectors.openFailed": "Gagal membuka halaman dari server.",

@@ -3572,8 +3572,9 @@ export class OpenBotToolRouter {
       const connected = enabled.filter((record) => !this.#messaging.keysUnreadable(record.connectionId));
       const running = connected.filter(
         (record) =>
-          record.platform !== "whatsapp" ||
-          !LINKED_NUMBER_DOWN_STATES.has(this.#messaging.liveState(record.connectionId) ?? ""),
+          !this.#messaging.starting(record.connectionId) &&
+          (record.platform !== "whatsapp" ||
+            !LINKED_NUMBER_DOWN_STATES.has(this.#messaging.liveState(record.connectionId) ?? "")),
       );
       const connection = running[0];
       if (connection) {

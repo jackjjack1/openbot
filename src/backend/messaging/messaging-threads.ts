@@ -135,6 +135,7 @@ export type MessagingStopReason =
   | { kind: "keys" }
   | { kind: "access" }
   | { kind: "removed" }
+  | { kind: "starting" }
   | { kind: "moved"; relinkedAs: string | null };
 
 export interface MessagingOutbound {
@@ -311,6 +312,8 @@ function stoppedConnectionText(platform: MessagingPlatform, reason: MessagingSto
     return `This connection does not run: OpenBot cannot read its saved keys. Tell the user to connect ${name} again in ${apps}.`;
   if (reason.kind === "access")
     return `This connection does not run: ${name} no longer accepts OpenBot here, because the app or bot was removed or its access ended. Tell the user to connect it again in ${apps}.`;
+  if (reason.kind === "starting")
+    return `This connection does not run now: OpenBot is still connecting to ${name}, or cannot reach it, and tries again by itself. Tell the user that ${name} does not work now, and that they can wait a few minutes or use Reconnect in ${apps}.`;
   if (reason.kind === "moved" && reason.relinkedAs)
     return `This Telegram group became a supergroup and got a new id, so this link does not run. The group is linked again as connection ${reason.relinkedAs}: use that connection.`;
   if (reason.kind === "moved")
@@ -421,6 +424,10 @@ export class MessagingThreads {
 
   liveState(connectionId: string): MessagingConnectionState | null {
     return this.#outbound?.liveState(connectionId) ?? null;
+  }
+
+  starting(connectionId: string): boolean {
+    return this.#outbound?.stopped(connectionId)?.kind === "starting";
   }
 
   setMentionHandler(

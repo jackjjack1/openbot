@@ -75,6 +75,10 @@ export const messages = {
   "connector.dangerZone": "Zona bahaya",
   "connector.statusUnknown": "Tidak diketahui",
   "connector.readFailed": "OpenBot tidak dapat membaca status koneksi ini.",
+  "connector.statusReconnecting": "Menghubungkan kembali",
+  "connector.summaryReconnecting": "OpenBot menghubungkan kembali ke {app}",
+  "connector.helpReconnecting":
+    "OpenBot menghubungkan kembali ke {app} secara otomatis. Sampai tersambung, OpenBot tidak membalas pesan di sana.",
   "connector.slack.title": "Slack",
   "connector.slack.description":
     "Pengguna menyebut @OpenBot di Slack atau mengiriminya pesan langsung. Slack Orchestrator bertanya kepada agen yang sesuai lalu membalas.",
@@ -310,10 +314,8 @@ export const messages = {
     "Tautkan nomor WhatsApp ke server ini. WhatsApp Orchestrator bertanya kepada agen yang sesuai lalu membalas.",
   "connector.whatsapp.statusConnected": "Terhubung",
   "connector.whatsapp.statusAttention": "Perlu perhatian",
-  "connector.whatsapp.statusReconnecting": "Menghubungkan kembali",
   "connector.whatsapp.summaryConnected": { other: "{count} nomor · WhatsApp Orchestrator membalas" },
   "connector.whatsapp.summaryNoAgent": { other: "{count} nomor · Belum ada agen yang membalas" },
-  "connector.whatsapp.summaryReconnecting": "OpenBot menghubungkan kembali ke WhatsApp",
   "connector.whatsapp.attentionTitle": { other: "{count} nomor perlu perhatian" },
   "connector.whatsapp.attentionDescription": "Status di bawah menunjukkan tindakan yang perlu dilakukan.",
   "connector.whatsapp.connect": "Tautkan WhatsApp",

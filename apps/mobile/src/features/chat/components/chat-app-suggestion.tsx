@@ -12,7 +12,12 @@ import { appListings, CONNECTOR_TAGLINES, customListing } from "@/features/marke
 import { pluginConnectMethod, pluginInstalled } from "@/features/marketplace/model/plugin-connect";
 import { useMobilePlugins } from "@/features/marketplace/model/use-mobile-plugins";
 import { ConnectorLogo } from "@/features/servers/components/connector-logo";
-import { CONNECTOR_TITLE_KEYS, isMobileConnectorId, type MobileConnectorId } from "@/features/servers/model/connectors";
+import {
+  CONNECTOR_TITLE_KEYS,
+  isChatConnector,
+  isMobileConnectorId,
+  type MobileConnectorId,
+} from "@/features/servers/model/connectors";
 import { useConnectorRowState } from "@/features/servers/model/use-connector-rows";
 import { useMcpServerList, useMcpSignIns } from "@/features/servers/model/use-server-mcp";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
@@ -154,7 +159,7 @@ function ConnectorSuggestion({
   const { t } = useText();
   const canManage = useMobileWorkspaceSelector((workspace) => workspace.canManageConnectors(serverId));
   const access = useServerAccess(serverId);
-  const rows = useConnectorRowState(serverId, connector === "whatsapp" ? "whatsapp" : null);
+  const rows = useConnectorRowState(serverId, isChatConnector(connector) ? connector : null);
   const row = rows.rows.find((item) => item.id === connector);
   const loading = rows.loading.includes(connector);
   const name = t(CONNECTOR_TITLE_KEYS[connector]);

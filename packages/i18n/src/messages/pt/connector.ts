@@ -86,6 +86,9 @@ export const messages = {
   "connector.dangerZone": "Área de risco",
   "connector.statusUnknown": "Desconhecido",
   "connector.readFailed": "O OpenBot não conseguiu ler o estado desta conexão.",
+  "connector.statusReconnecting": "Reconectando",
+  "connector.summaryReconnecting": "O OpenBot está se reconectando ao {app}",
+  "connector.helpReconnecting": "O OpenBot se reconecta sozinho ao {app}. Até lá, ele não responde às mensagens de lá.",
   "connector.slack.title": "Slack",
   "connector.slack.description":
     "As pessoas mencionam @OpenBot no Slack ou enviam uma mensagem direta a ele. O Orquestrador do Slack consulta o agente certo e responde.",
@@ -349,7 +352,6 @@ export const messages = {
     "Vincule um número do WhatsApp a este servidor. O Orquestrador do WhatsApp consulta o agente certo e responde.",
   "connector.whatsapp.statusConnected": "Conectado",
   "connector.whatsapp.statusAttention": "Precisa de atenção",
-  "connector.whatsapp.statusReconnecting": "Reconectando",
   "connector.whatsapp.summaryConnected": {
     one: "{count} número · O Orquestrador do WhatsApp responde",
     other: "{count} números · O Orquestrador do WhatsApp responde",
@@ -358,7 +360,6 @@ export const messages = {
     one: "{count} número · Nenhum agente responde ainda",
     other: "{count} números · Nenhum agente responde ainda",
   },
-  "connector.whatsapp.summaryReconnecting": "O OpenBot está se reconectando ao WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} número precisa de atenção",
     other: "{count} números precisam de atenção",

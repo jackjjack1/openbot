@@ -922,6 +922,7 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "หมดอายุแล้ว",
   "mobile.server.connectors.statusPaused": "หยุดชั่วคราว",
   "mobile.server.connectors.readFailed": "ไม่สามารถอ่านสถานะของการเชื่อมต่อนี้ได้",
+  "mobile.server.connectors.helpReconnecting": "OpenBot กำลังเชื่อมต่อ {app} อีกครั้งเอง ระหว่างนี้จะยังไม่ตอบข้อความที่นั่น",
   "mobile.server.connectors.loadFailedTitle": "โหลดตัวเชื่อมต่อนี้ไม่ได้",
   "mobile.server.connectors.actionFailed": "ไม่สามารถเปลี่ยนการเชื่อมต่อ {name} ได้ ลองอีกครั้ง",
   "mobile.server.connectors.openFailed": "ไม่สามารถเปิดหน้าที่เซิร์ฟเวอร์ให้มาได้",

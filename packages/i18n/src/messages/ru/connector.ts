@@ -95,6 +95,9 @@ export const messages = {
   "connector.dangerZone": "Опасные действия",
   "connector.statusUnknown": "Неизвестно",
   "connector.readFailed": "OpenBot не удалось прочитать состояние этого подключения.",
+  "connector.statusReconnecting": "Переподключение",
+  "connector.summaryReconnecting": "OpenBot снова подключается к {app}",
+  "connector.helpReconnecting": "OpenBot сам снова подключается к {app}. До этого он не отвечает там на сообщения.",
   "connector.slack.title": "Slack",
   "connector.slack.description":
     "Люди упоминают @OpenBot в Slack или пишут ему личные сообщения. Slack Orchestrator спрашивает нужного агента и отвечает.",
@@ -375,7 +378,6 @@ export const messages = {
     "Привяжите номер WhatsApp к этому серверу. Оркестратор WhatsApp спрашивает нужного агента и отвечает.",
   "connector.whatsapp.statusConnected": "Подключено",
   "connector.whatsapp.statusAttention": "Требует внимания",
-  "connector.whatsapp.statusReconnecting": "Переподключение",
   "connector.whatsapp.summaryConnected": {
     one: "{count} номер · отвечает Оркестратор WhatsApp",
     few: "{count} номера · отвечает Оркестратор WhatsApp",
@@ -388,7 +390,6 @@ export const messages = {
     many: "{count} номеров · пока никто не отвечает",
     other: "{count} номера · пока никто не отвечает",
   },
-  "connector.whatsapp.summaryReconnecting": "OpenBot снова подключается к WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} номер требует внимания",
     few: "{count} номера требуют внимания",

@@ -1122,6 +1122,8 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "منتهي الصلاحية",
   "mobile.server.connectors.statusPaused": "متوقف مؤقتًا",
   "mobile.server.connectors.readFailed": "تعذّرت قراءة حالة هذا الاتصال.",
+  "mobile.server.connectors.helpReconnecting":
+    "يعيد OpenBot الاتصال بـ {app} تلقائيًا. وحتى ذلك الحين، لا يرد على الرسائل هناك.",
   "mobile.server.connectors.loadFailedTitle": "تعذّر تحميل هذا الموصل",
   "mobile.server.connectors.actionFailed": "تعذّر تغيير اتصال {name}. أعد المحاولة.",
   "mobile.server.connectors.openFailed": "تعذّر فتح الصفحة التي قدّمها الخادم.",

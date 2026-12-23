@@ -212,6 +212,7 @@ export function ChannelConnectionRow(props: {
   note: string;
   busy: boolean;
   canReconnect?: boolean | undefined;
+  offersReconnect?: boolean | undefined;
   action?: JSX.Element;
   onReconnect: () => void;
   onSetEnabled: (enabled: boolean) => void;
@@ -236,7 +237,7 @@ export function ChannelConnectionRow(props: {
       </ItemContent>
       <ItemActions>
         <Switch>
-          <Match when={kind() === "attention" && props.canReconnect !== false}>
+          <Match when={props.offersReconnect || (kind() === "attention" && props.canReconnect !== false)}>
             {action(t(props.text.reconnect), props.onReconnect)}
           </Match>
           <Match when={kind() === "paused"}>{action(t(props.text.resume), () => props.onSetEnabled(true))}</Match>

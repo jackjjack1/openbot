@@ -36,7 +36,7 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
   };
   const watched = createMemo(() => {
     const entry = connector();
-    return entry?.id === "whatsapp" && "controller" in entry ? entry.controller : null;
+    return entry && "controller" in entry ? entry.controller : null;
   });
   createEffect(watched, (controller) => controller?.watch());
   const listing = () => {

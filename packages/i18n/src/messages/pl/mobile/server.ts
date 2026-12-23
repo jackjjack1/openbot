@@ -935,6 +935,8 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "Wygasło",
   "mobile.server.connectors.statusPaused": "Wstrzymana",
   "mobile.server.connectors.readFailed": "Nie udało się odczytać stanu tego połączenia.",
+  "mobile.server.connectors.helpReconnecting":
+    "OpenBot sam ponownie łączy się z {app}. Do tego czasu nie odpowiada tam na wiadomości.",
   "mobile.server.connectors.loadFailedTitle": "Nie udało się wczytać tego połączenia",
   "mobile.server.connectors.actionFailed": "Nie udało się zmienić połączenia z {name}. Spróbuj ponownie.",
   "mobile.server.connectors.openFailed": "Nie udało się otworzyć strony podanej przez serwer.",

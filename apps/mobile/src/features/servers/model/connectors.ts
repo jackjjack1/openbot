@@ -18,6 +18,12 @@ export function isMobileConnectorId(value: string | undefined): value is MobileC
   return MOBILE_CONNECTOR_IDS.some((id) => id === value);
 }
 
+const CHAT_CONNECTORS: ReadonlySet<MobileConnectorId> = new Set(["slack", "discord", "telegram", "whatsapp"]);
+
+export function isChatConnector(id: MobileConnectorId): boolean {
+  return CHAT_CONNECTORS.has(id);
+}
+
 export type WorkspacePlatform = Exclude<ConnectorMessagingPlatform, "telegram">;
 
 export const CONNECTOR_TITLE_KEYS = {
@@ -98,7 +104,12 @@ export function attentionCount(
   ).length;
 }
 
-function pausedOrConnected(connections: readonly MessagingConnection[]): ConnectorStatus {
+export function connectsAgain(connection: MessagingConnection): boolean {
+  return connection.state === "reconnecting" || connection.state === "connecting";
+}
+
+function linkedStatus(connections: readonly MessagingConnection[]): ConnectorStatus {
+  if (connections.some(connectsAgain)) return "attention";
   return connections.every((connection) => connectionKind(connection) === "paused") ? "paused" : "connected";
 }
 
@@ -108,7 +119,7 @@ export function messagingStatus(
   agents: readonly { id: string }[],
 ): ConnectorStatus {
   if (attentionCount(platform, connections, agents) > 0) return "attention";
-  return connections.length === 0 ? "idle" : pausedOrConnected(connections);
+  return connections.length === 0 ? "idle" : linkedStatus(connections);
 }
 
 export function whatsappAttentionCount(
@@ -125,19 +136,7 @@ export function whatsappStatus(
 ): ConnectorStatus {
   if (whatsappAttentionCount(connections, agents) > 0) return "attention";
   if (connections.length === 0) return "idle";
-  const opening = connections.some(
-    (connection) => connection.state === "reconnecting" || connection.state === "connecting",
-  );
-  return opening ? "attention" : pausedOrConnected(connections);
-}
-
-export const WHATSAPP_RECONNECT_OFFER_MS = 30_000;
-
-export function whatsappReconnectingIds(connections: readonly MessagingConnection[]): string {
-  return connections
-    .filter((connection) => connection.state === "reconnecting")
-    .map((connection) => connection.workspaceId)
-    .join(" ");
+  return linkedStatus(connections);
 }
 
 export function whatsappPhoneNumber(digits: string): string {

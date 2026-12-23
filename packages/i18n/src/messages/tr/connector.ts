@@ -89,6 +89,10 @@ export const messages = {
   "connector.dangerZone": "Riskli bölge",
   "connector.statusUnknown": "Bilinmiyor",
   "connector.readFailed": "OpenBot, bu bağlantının durumunu okuyamadı.",
+  "connector.statusReconnecting": "Yeniden bağlanıyor",
+  "connector.summaryReconnecting": "OpenBot {app} bağlantısını yeniden kuruyor",
+  "connector.helpReconnecting":
+    "OpenBot {app} bağlantısını kendiliğinden yeniden kuruyor. O zamana kadar oradaki mesajları yanıtlamaz.",
   "connector.slack.title": "Slack",
   "connector.slack.description":
     "Kişiler Slack'te @OpenBot'tan söz eder veya ona doğrudan mesaj gönderir. Slack Orchestrator doğru ajana sorar ve yanıtlar.",
@@ -354,7 +358,6 @@ export const messages = {
     "Bir WhatsApp numarasını bu sunucuya bağlayın. WhatsApp Düzenleyicisi doğru ajana sorar ve yanıtlar.",
   "connector.whatsapp.statusConnected": "Bağlandı",
   "connector.whatsapp.statusAttention": "Dikkat gerekiyor",
-  "connector.whatsapp.statusReconnecting": "Yeniden bağlanıyor",
   "connector.whatsapp.summaryConnected": {
     one: "{count} numara · WhatsApp Düzenleyicisi yanıtlıyor",
     other: "{count} numara · WhatsApp Düzenleyicisi yanıtlıyor",
@@ -363,7 +366,6 @@ export const messages = {
     one: "{count} numara · Henüz yanıt veren bir ajan yok",
     other: "{count} numara · Henüz yanıt veren bir ajan yok",
   },
-  "connector.whatsapp.summaryReconnecting": "OpenBot WhatsApp'a yeniden bağlanıyor",
   "connector.whatsapp.attentionTitle": {
     one: "{count} numara için işlem gerekiyor",
     other: "{count} numara için işlem gerekiyor",

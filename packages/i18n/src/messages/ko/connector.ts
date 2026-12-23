@@ -77,6 +77,10 @@ export const messages = {
   "connector.dangerZone": "위험 구역",
   "connector.statusUnknown": "알 수 없음",
   "connector.readFailed": "OpenBot이 이 연결의 상태를 읽지 못했어요.",
+  "connector.statusReconnecting": "다시 연결 중",
+  "connector.summaryReconnecting": "OpenBot이 {app}에 다시 연결하고 있어요",
+  "connector.helpReconnecting":
+    "OpenBot이 {app}에 자동으로 다시 연결하고 있어요. 연결될 때까지 그곳의 메시지에 답변하지 않아요.",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":
@@ -311,10 +315,8 @@ export const messages = {
     "WhatsApp 번호를 이 서버에 연결하세요. WhatsApp 오케스트레이터가 알맞은 에이전트에게 물어보고 답해요.",
   "connector.whatsapp.statusConnected": "연결됨",
   "connector.whatsapp.statusAttention": "확인 필요",
-  "connector.whatsapp.statusReconnecting": "다시 연결 중",
   "connector.whatsapp.summaryConnected": { other: "번호 {count}개 · WhatsApp 오케스트레이터가 답변" },
   "connector.whatsapp.summaryNoAgent": { other: "번호 {count}개 · 아직 답변하는 에이전트 없음" },
-  "connector.whatsapp.summaryReconnecting": "OpenBot이 WhatsApp에 다시 연결하고 있어요",
   "connector.whatsapp.attentionTitle": { other: "번호 {count}개 확인 필요" },
   "connector.whatsapp.attentionDescription": "아래 상태에서 해야 할 일을 확인하세요.",
   "connector.whatsapp.connect": "WhatsApp 연결",

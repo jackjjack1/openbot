@@ -1074,6 +1074,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.statusExpired": "Expired",
   "mobile.server.connectors.statusPaused": "Paused",
   "mobile.server.connectors.readFailed": "Could not read the state of this connection.",
+  "mobile.server.connectors.helpReconnecting":
+    "OpenBot connects to {app} again by itself. Until then, it does not answer messages there.",
   "mobile.server.connectors.loadFailedTitle": "Could not load this connector",
   "mobile.server.connectors.actionFailed": "Could not change the {name} connection. Try again.",
   "mobile.server.connectors.openFailed": "Could not open the page that the server gave.",

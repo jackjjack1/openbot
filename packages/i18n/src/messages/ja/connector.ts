@@ -84,6 +84,10 @@ export const messages = {
   "connector.dangerZone": "危険な操作",
   "connector.statusUnknown": "不明",
   "connector.readFailed": "OpenBot はこの接続の状態を読み取れませんでした。",
+  "connector.statusReconnecting": "再接続中",
+  "connector.summaryReconnecting": "OpenBot が {app} に再接続しています",
+  "connector.helpReconnecting":
+    "OpenBot は {app} に自動で再接続しています。接続するまで、そこのメッセージには返信しません。",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":
@@ -345,14 +349,12 @@ export const messages = {
     "WhatsApp の番号をこのサーバーにリンクします。WhatsApp Orchestrator が適切なエージェントに依頼して回答します。",
   "connector.whatsapp.statusConnected": "接続済み",
   "connector.whatsapp.statusAttention": "対応が必要",
-  "connector.whatsapp.statusReconnecting": "再接続中",
   "connector.whatsapp.summaryConnected": {
     other: "番号 {count} 件 · WhatsApp Orchestrator が回答します",
   },
   "connector.whatsapp.summaryNoAgent": {
     other: "番号 {count} 件 · 回答するエージェントはまだいません",
   },
-  "connector.whatsapp.summaryReconnecting": "OpenBot が WhatsApp に再接続しています",
   "connector.whatsapp.attentionTitle": {
     other: "{count} 件の番号に対応が必要です",
   },

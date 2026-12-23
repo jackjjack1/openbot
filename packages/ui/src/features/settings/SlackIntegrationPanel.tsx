@@ -47,6 +47,7 @@ import {
   type WizardLink,
 } from "./IntegrationLayout";
 import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
+import { channelReconnecting, createReconnectOffers } from "./messaging-reconnect";
 
 export type SlackIntegrationAgent = ChannelAgent;
 
@@ -263,6 +264,8 @@ export function slackIntegrationState(
   ).length;
   if (attention > 0) return { status: "attention", label: text.statusAttention, attention };
   if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
+  if (channelReconnecting(connections))
+    return { status: "attention", label: "connector.statusReconnecting", attention };
   return pausedChannelState(connections) ?? { status: "connected", label: text.statusConnected, attention };
 }
 
@@ -299,6 +302,10 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
         : props.connections.find((connection) => !current.before.has(connection.workspaceId));
     return found ?? null;
   };
+  const reconnects = createReconnectOffers(
+    () => props.connections,
+    (workspaceId) => props.onReconnect(workspaceId),
+  );
   const orchestrators = () => [
     ...new Map(
       props.connections.flatMap((connection) => {
@@ -326,6 +333,7 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
       return t(text().retryAt, {
         time: format.date(new Date(connection.retryAt), { hour: "numeric", minute: "2-digit" }),
       });
+    if (channelReconnecting([connection])) return t("connector.helpReconnecting", { app: t(text().title) });
     const help = STATE_HELP[props.platform ?? "slack"][connection.state];
     return help ? t(help) : t(text().workspaceDescription);
   };
@@ -377,7 +385,8 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
                       connection={connection()}
                       note={note(connection())}
                       busy={props.busy}
-                      onReconnect={() => props.onReconnect(connection().workspaceId)}
+                      offersReconnect={reconnects.offers(connection())}
+                      onReconnect={() => reconnects.reconnect(connection())}
                       onSetEnabled={(enabled) => props.onSetEnabled(connection().workspaceId, enabled)}
                       onDisconnect={() => setDisconnecting(connection())}
                     />

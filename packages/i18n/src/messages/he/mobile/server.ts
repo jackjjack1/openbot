@@ -996,6 +996,7 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "פג תוקף",
   "mobile.server.connectors.statusPaused": "מושהה",
   "mobile.server.connectors.readFailed": "לא ניתן לקרוא את מצב החיבור הזה.",
+  "mobile.server.connectors.helpReconnecting": "OpenBot מתחבר מחדש ל-{app} לבד. עד אז הוא לא עונה שם להודעות.",
   "mobile.server.connectors.loadFailedTitle": "לא ניתן לטעון את המחבר הזה",
   "mobile.server.connectors.actionFailed": "לא ניתן לשנות את החיבור ל-{name}. אפשר לנסות שוב.",
   "mobile.server.connectors.openFailed": "לא ניתן לפתוח את הדף שהשרת סיפק.",

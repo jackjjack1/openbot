@@ -792,6 +792,7 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "已失效",
   "mobile.server.connectors.statusPaused": "暂停中",
   "mobile.server.connectors.readFailed": "无法读取此连接的状态。",
+  "mobile.server.connectors.helpReconnecting": "OpenBot 正在自动重新连接 {app}。在此之前，它不会回复那里的消息。",
   "mobile.server.connectors.loadFailedTitle": "无法加载该连接器",
   "mobile.server.connectors.actionFailed": "无法更改 {name} 连接。请重试。",
   "mobile.server.connectors.openFailed": "无法打开服务器提供的页面。",

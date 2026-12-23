@@ -3,7 +3,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import type { ConnectorDetail } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
 import type { ConnectorId } from "@openbot/ui/features/connectors/connectors";
 import { currentText } from "@openbot/ui/text";
-import { createSignal, onCleanup, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
 
@@ -25,7 +25,24 @@ interface ConnectorStatusPort<Status> {
   onChanged(listener: (status: Status) => void): () => void;
 }
 
+const CONNECTION_POLL_MS = 3_000;
+
 export const NO_WATCH = () => () => undefined;
+
+export function createConnectionWatch(reload: () => void, reconnecting: () => boolean): ConnectorController["watch"] {
+  const [watchers, setWatchers] = createSignal(0);
+  const polling = createMemo(() => watchers() > 0 || reconnecting());
+  createEffect(polling, (active) => {
+    if (!active) return;
+    const timer = setInterval(reload, CONNECTION_POLL_MS);
+    return () => clearInterval(timer);
+  });
+  return () => {
+    setWatchers((count) => count + 1);
+    reload();
+    return () => setWatchers((count) => count - 1);
+  };
+}
 
 export function createConnectorActions(failed: AppTextKey, connector: ConnectorId) {
   const [busy, setBusy] = createSignal(false);

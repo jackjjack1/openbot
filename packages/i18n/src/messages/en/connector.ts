@@ -79,6 +79,10 @@ export const messages = defineMessages("connector", {
   "connector.dangerZone": "Danger zone",
   "connector.statusUnknown": "Unknown",
   "connector.readFailed": "OpenBot could not read the state of this connection.",
+  "connector.statusReconnecting": "Reconnecting",
+  "connector.summaryReconnecting": "OpenBot connects to {app} again",
+  "connector.helpReconnecting":
+    "OpenBot connects to {app} again by itself. Until then, it does not answer messages there.",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":
@@ -338,7 +342,6 @@ export const messages = defineMessages("connector", {
     "Link a WhatsApp number to this server. The WhatsApp Orchestrator asks the right agent and answers.",
   "connector.whatsapp.statusConnected": "Connected",
   "connector.whatsapp.statusAttention": "Needs attention",
-  "connector.whatsapp.statusReconnecting": "Reconnecting",
   "connector.whatsapp.summaryConnected": {
     one: "{count} number · WhatsApp Orchestrator answers",
     other: "{count} numbers · WhatsApp Orchestrator answers",
@@ -347,7 +350,6 @@ export const messages = defineMessages("connector", {
     one: "{count} number · No agent answers yet",
     other: "{count} numbers · No agent answers yet",
   },
-  "connector.whatsapp.summaryReconnecting": "OpenBot connects to WhatsApp again",
   "connector.whatsapp.attentionTitle": {
     one: "{count} number needs attention",
     other: "{count} numbers need attention",

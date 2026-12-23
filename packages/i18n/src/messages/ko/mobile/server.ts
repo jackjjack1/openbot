@@ -806,6 +806,8 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "만료됨",
   "mobile.server.connectors.statusPaused": "일시 정지됨",
   "mobile.server.connectors.readFailed": "이 연결의 상태를 읽지 못했어요.",
+  "mobile.server.connectors.helpReconnecting":
+    "OpenBot이 {app}에 자동으로 다시 연결하고 있어요. 연결될 때까지 그곳의 메시지에 답변하지 않아요.",
   "mobile.server.connectors.loadFailedTitle": "이 커넥터를 불러올 수 없어요",
   "mobile.server.connectors.actionFailed": "{name} 연결을 변경하지 못했어요. 다시 시도해 주세요.",
   "mobile.server.connectors.openFailed": "서버가 알려준 페이지를 열지 못했어요.",

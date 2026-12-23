@@ -87,6 +87,8 @@ export const NoOrchestrator: Story = { args: args([workspace({ orchestratorAgent
 
 export const Paused: Story = { args: args([workspace({ enabled: false, state: "paused" })]) };
 
+export const Reconnecting: Story = { args: args([workspace({ state: "reconnecting" })]) };
+
 export const Uninstalled: Story = { args: args([workspace({ state: "invalid_token" })]) };
 
 export const NotLinked: Story = { args: args([workspace({ state: "not_linked" })]) };

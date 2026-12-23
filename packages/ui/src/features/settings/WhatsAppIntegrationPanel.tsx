@@ -44,18 +44,7 @@ import {
   UsersRound,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  createStore,
-  For,
-  Match,
-  onCleanup,
-  Show,
-  Switch,
-  untrack,
-} from "solid-js";
+import { createEffect, createSignal, createStore, For, Match, onCleanup, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
 import { WhatsAppTile } from "./brand-marks";
 import {
@@ -83,6 +72,7 @@ import {
 } from "./IntegrationLayout";
 import { LanguageSelect } from "./LanguageSelect";
 import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
+import { channelReconnecting, createReconnectOffers } from "./messaging-reconnect";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
 import { telegramOrchestrator } from "./TelegramIntegrationPanel";
 
@@ -174,8 +164,6 @@ const STATE_HELP: Partial<Record<MessagingConnection["state"], AppTextKey>> = {
   reconnecting: "connector.whatsapp.helpReconnecting",
 };
 
-const RECONNECT_OFFER_MS = 30_000;
-
 const needsNewLink = (connection: MessagingConnection) =>
   connection.state === "invalid_token" || connection.state === "secret_storage_unavailable";
 
@@ -220,15 +208,11 @@ export function whatsappIntegrationState(
   ).length;
   if (attention > 0) return { status: "attention", label: "connector.whatsapp.statusAttention", attention };
   if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
-  if (whatsappReconnecting(connections))
-    return { status: "attention", label: "connector.whatsapp.statusReconnecting", attention };
+  if (channelReconnecting(connections))
+    return { status: "attention", label: "connector.statusReconnecting", attention };
   return (
     pausedChannelState(connections) ?? { status: "connected", label: "connector.whatsapp.statusConnected", attention }
   );
-}
-
-export function whatsappReconnecting(connections: readonly MessagingConnection[]): boolean {
-  return connections.some((connection) => connection.state === "reconnecting" || connection.state === "connecting");
 }
 
 type DialogStart = "number" | "agent";
@@ -242,42 +226,10 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
   const [addingGroup, setAddingGroup] = createSignal<string | null>(null);
   const orchestrator = () => whatsappOrchestrator(props.connections, props.agents);
   const account = (workspaceId: string) => props.accounts.find((entry) => entry.workspaceId === workspaceId);
-  const reconnecting = createMemo(() =>
-    props.connections
-      .filter((connection) => connection.state === "reconnecting")
-      .map((connection) => connection.workspaceId)
-      .join(" "),
+  const reconnects = createReconnectOffers(
+    () => props.connections,
+    (workspaceId) => props.onReconnect(workspaceId),
   );
-  const loaded = createMemo(() => props.connections.length > 0);
-  const [reconnectSince, setReconnectSince] = createSignal<ReadonlyMap<string, number>>(new Map());
-  const [now, setNow] = createSignal(Date.now());
-  let watching = false;
-  createEffect(
-    () => ({ workspaceIds: reconnecting(), ready: loaded() }),
-    ({ workspaceIds, ready }) => {
-      const at = watching ? Date.now() : 0;
-      if (ready) watching = true;
-      const earlier = untrack(reconnectSince);
-      setReconnectSince(new Map(workspaceIds ? workspaceIds.split(" ").map((id) => [id, earlier.get(id) ?? at]) : []));
-    },
-  );
-  createEffect(
-    () => ({ since: reconnectSince(), checked: now() }),
-    ({ since }) => {
-      const waits = [...since.values()].map((at) => at + RECONNECT_OFFER_MS - Date.now()).filter((wait) => wait > 0);
-      if (waits.length === 0) return;
-      const timer = setTimeout(() => setNow(Date.now()), Math.min(...waits));
-      return () => clearTimeout(timer);
-    },
-  );
-  const offersReconnect = (connection: MessagingConnection) => {
-    const since = reconnectSince().get(connection.workspaceId);
-    return connection.state === "reconnecting" && since !== undefined && now() - since >= RECONNECT_OFFER_MS;
-  };
-  const reconnectLater = (workspaceId: string) => {
-    setReconnectSince((since) => new Map(since).set(workspaceId, Date.now()));
-    props.onReconnect(workspaceId);
-  };
   const linked = () =>
     props.connections.flatMap((connection) => {
       const settings = account(connection.workspaceId);
@@ -365,14 +317,14 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                       canReconnect={!needsNewLink(connection())}
                       action={
                         <>
-                          <Show when={offersReconnect(connection())}>
+                          <Show when={reconnects.offers(connection())}>
                             <Button
                               type="button"
                               size="sm"
                               variant="outline"
                               disabled={props.busy}
                               aria-label={rowLabel(t("connector.whatsapp.reconnect"), numberName(connection()))}
-                              onClick={() => reconnectLater(connection().workspaceId)}
+                              onClick={() => reconnects.reconnect(connection())}
                             >
                               {t("connector.whatsapp.reconnect")}
                             </Button>

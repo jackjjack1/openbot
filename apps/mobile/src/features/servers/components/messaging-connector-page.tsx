@@ -18,6 +18,7 @@ import {
   CONNECTION_KIND_KEYS,
   CONNECTOR_STATUS_KEYS,
   connectionKind,
+  connectsAgain,
   isTelegramGroup,
   MESSAGING_INSTALL_RETURN,
   MESSAGING_TEXT,
@@ -28,6 +29,7 @@ import {
   type WorkspacePlatform,
   workspaceOrchestrator,
 } from "@/features/servers/model/connectors";
+import { useReconnectOffers } from "@/features/servers/model/use-reconnect-offers";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
 import {
   SettingsContent,
@@ -158,6 +160,7 @@ export function MessagingConnectorPage({
     };
   }, []);
   const connections = query.data?.connections;
+  const reconnectOffers = useReconnectOffers(connections ?? []);
   const host = server.name;
   const title = t(TITLE_KEYS[platform]);
   if (!connections) return <ConnectorLoading query={query} />;
@@ -262,6 +265,7 @@ export function MessagingConnectorPage({
       return t(workspace ? workspace.retryAt : "mobile.server.connectors.telegram.retryAt", {
         time: format.date(new Date(connection.retryAt), { hour: "numeric", minute: "2-digit" }),
       });
+    if (connectsAgain(connection)) return t("mobile.server.connectors.helpReconnecting", { app: title });
     const help = connectionHelp(text, platform, connection.state, host);
     if (help) return help;
     if (workspace) return t(workspace.connectionDescription);
@@ -347,7 +351,7 @@ export function MessagingConnectorPage({
               </SettingsGroupRow>
             ) : null}
             <MessagingStatusRows serverId={server.id} connection={connection} disabled={action.busy} />
-            {kind === "attention" && connection.state !== "removed" ? (
+            {(kind === "attention" && connection.state !== "removed") || reconnectOffers.offers(connection) ? (
               <SettingsGroupRow>
                 <SettingsRow
                   disclosure={false}
@@ -356,7 +360,10 @@ export function MessagingConnectorPage({
                     action: t("mobile.server.connectors.reconnect"),
                     name,
                   })}
-                  onPress={() => reconnect(connection)}
+                  onPress={() => {
+                    reconnectOffers.restart(connection);
+                    reconnect(connection);
+                  }}
                 >
                   <Typography.Paragraph className="text-accent">
                     {t("mobile.server.connectors.reconnect")}

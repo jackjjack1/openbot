@@ -78,6 +78,9 @@ export const messages = {
   "connector.dangerZone": "危险区域",
   "connector.statusUnknown": "未知状态",
   "connector.readFailed": "OpenBot 无法读取此连接的状态。",
+  "connector.statusReconnecting": "正在重新连接",
+  "connector.summaryReconnecting": "OpenBot 正在重新连接 {app}",
+  "connector.helpReconnecting": "OpenBot 正在自动重新连接 {app}。在此之前，它不会回复那里的消息。",
   "connector.slack.title": "Slack",
   "connector.slack.description": "人们在 Slack 中提及 @OpenBot 或给它发私信。Slack 调度助手会询问合适的助手并回答。",
   "connector.slack.statusConnected": "已接入",
@@ -311,7 +314,6 @@ export const messages = {
     "把一个 WhatsApp 号码关联到这台服务器。WhatsApp 调度助手会找到合适的助手来回答。",
   "connector.whatsapp.statusConnected": "已连接",
   "connector.whatsapp.statusAttention": "需要关注",
-  "connector.whatsapp.statusReconnecting": "正在重新连接",
   "connector.whatsapp.summaryConnected": {
     one: "{count} 个号码 · 由 WhatsApp 调度助手回答",
     other: "{count} 个号码 · 由 WhatsApp 调度助手回答",
@@ -320,7 +322,6 @@ export const messages = {
     one: "{count} 个号码 · 还没有助手回答",
     other: "{count} 个号码 · 还没有助手回答",
   },
-  "connector.whatsapp.summaryReconnecting": "OpenBot 正在重新连接 WhatsApp",
   "connector.whatsapp.attentionTitle": {
     one: "{count} 个号码需要关注",
     other: "{count} 个号码需要关注",
