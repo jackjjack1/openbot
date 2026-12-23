@@ -50,6 +50,8 @@ import {
 } from "./workflow-access";
 import { hasTypedAnswerSource, WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
 import { nodeTimezone, runtimeFields } from "./workflow-graph";
+import type { WorkflowRunStarter } from "./workflow-run-starter";
+import { isOpenRun } from "./workflow-run-store";
 import { WorkflowStoreError } from "./workflow-store";
 import type { WorkflowsHandle } from "./workflows";
 
@@ -63,6 +65,7 @@ export type WorkflowTools = Pick<
   | "remove"
   | "saveGraph"
   | "startRun"
+  | "agentRunWorks"
   | "runStep"
   | "runs"
   | "run"
@@ -797,6 +800,9 @@ function compactRun(detail: WorkflowRunDetail, nodes: ReadonlyMap<string, Workfl
   };
 }
 
+const RUN_REPORT_FOLLOWS =
+  "OpenBot starts a new turn for you when this run ends. Do not poll it. Do the rest of the request, tell the user that the workflow runs, and end your turn.";
+
 export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   tool: string,
   args: unknown,
@@ -807,6 +813,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
   scheduleTimezone: string | undefined,
   confirmDelete: (title: string) => Effect.Effect<boolean, ToolOperationFailed>,
   member: WorkflowMemberAccess | null = null,
+  starter?: WorkflowRunStarter,
 ) {
   if (!WORKFLOW_TOOL_NAMES.has(tool)) return null;
   if (!workflows) return yield* new ToolOperationFailed({ cause: new Error("Workflows are unavailable.") });
@@ -960,8 +967,14 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
           ...(input.fromNodeId === undefined ? {} : { fromNodeId: input.fromNodeId }),
         },
         input.input,
+        starter,
       );
-      return openBotToolResult({ runId: detail.run.id, number: detail.run.number, status: detail.run.status });
+      return openBotToolResult({
+        runId: detail.run.id,
+        number: detail.run.number,
+        status: detail.run.status,
+        ...(starter && isOpenRun(detail.run) ? { next: RUN_REPORT_FOLLOWS } : {}),
+      });
     }
     const input = yield* toolStep(() => runsSchema.parse(args));
     const nodes = new Map((yield* seen(input.workflowId)).graph.nodes.map((node) => [node.id, node]));

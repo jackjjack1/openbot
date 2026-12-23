@@ -1,5 +1,5 @@
 import { type McpAuthValues, mcpFlowComplete } from "@openbot/contracts/mcp-connect-flows";
-import { mcpSignInReturnsToLoopback } from "@openbot/contracts/mcp-sign-in-return";
+import { META_ADS_MCP_URL, mcpSignInReturnsToLoopback } from "@openbot/contracts/mcp-sign-in-return";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { Button, Spinner, Typography } from "heroui-native";
@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { takesLoopbackSignInReturns } from "@/features/servers/model/loopback-sign-in-return";
 import { RELAY_PASTE_PLACEHOLDER } from "@/features/servers/model/use-mcp-sign-in-relay";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
@@ -62,8 +63,9 @@ export function MarketplaceAppConnectScreen() {
 
   const ready = method.kind === "link" || mcpFlowComplete(method.flow, values);
   const signingIn = connect.state.phase === "signIn" ? connect.state : null;
-  const expectsPaste =
-    !canReturnToApp || (app?.server.transport === "http" && mcpSignInReturnsToLoopback(app.server.url));
+  const appUrl = app?.server.transport === "http" ? app.server.url : null;
+  const returnsToLoopback = !canReturnToApp || (appUrl !== null && mcpSignInReturnsToLoopback(appUrl));
+  const expectsPaste = returnsToLoopback && (!takesLoopbackSignInReturns || appUrl === META_ADS_MCP_URL);
   const pasteSteps = signingIn ? signingIn.paste && !signingIn.returnsToApp : expectsPaste;
   const step = signingIn ? 1 : 0;
 
@@ -173,7 +175,7 @@ export function MarketplaceAppConnectScreen() {
               <Button.Label className="text-action-foreground">{t("mobile.marketplace.app.finishSignIn")}</Button.Label>
             </Button>
           ) : null}
-          {signingIn?.paste && !signingIn.returnsToApp ? null : signingIn ? (
+          {signingIn?.paste && !signingIn.openedInApp ? null : signingIn ? (
             <Button variant="secondary" feedbackVariant="scale" onPress={connect.reopen}>
               <Button.Label>{t("mobile.marketplace.app.openAgain")}</Button.Label>
             </Button>

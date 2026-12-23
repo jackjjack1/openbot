@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "Browsertabbladen delen",
   "extension.browser.shareTabsDescription":
     "Laat agents titels en pagina-adressen van geopende tabbladen zonder queryparameters zien, en vraag eerst voordat een tabblad wordt gebruikt.",
+  "extension.browser.action.select": "Optie kiezen in {detail}",
   "extension.signIn.withApp": "Naar mijn OpenBot-apps sturen",
   "extension.signIn.appDescription": "We sturen een inlogverzoek naar OpenBot op je computer en je telefoon.",
   "extension.signIn.email": "E-mail",

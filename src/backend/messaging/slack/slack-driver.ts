@@ -259,6 +259,10 @@ class SlackAdapter implements MessagingAdapter {
     return firstId;
   });
 
+  fileBytesLimit(): number {
+    return UPLOAD_BYTES;
+  }
+
   readonly upload = Effect.fnUntraced(function* (
     this: SlackAdapter,
     target: MessageTarget,

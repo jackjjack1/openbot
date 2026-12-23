@@ -10,6 +10,14 @@ export const messages = {
   "error.mcp.linkCheckFailed": "OpenBot tidak dapat memeriksa akun server. Coba lagi nanti.",
   "error.mcp.linkUnavailable":
     "Server ini tidak dapat ditautkan dengan server lain. Publikasikan ke akun Anda terlebih dahulu.",
+  "error.mcp.linkCallNotSent":
+    "Panggilan tidak dijalankan karena server ini tidak dapat terhubung ke server yang tertaut. Aman untuk mencoba lagi. Jika terus terjadi, pastikan server lain sedang online dan masih tertaut di “Tautan server”.",
+  "error.mcp.linkCallUnconfirmed":
+    "Jawaban dari server yang tertaut tidak sampai. Tindakan mungkin sudah selesai. Periksa hasilnya terlebih dahulu. Jika belum dijalankan, ulangi panggilan dengan requestId yang sama.",
+  "error.mcp.linkCallUnlinked":
+    "Panggilan tidak dijalankan karena server lain tidak lagi tertaut dengan server ini. Seseorang dapat mengaktifkan kembali tautan di “Tautan server”.",
+  "error.mcp.linkDataTooLarge":
+    "Permintaan atau jawabannya terlalu besar untuk tautan server. Kirim atau baca lebih sedikit data dalam satu panggilan. Jika panggilan membuat perubahan, periksa hasilnya terlebih dahulu.",
   "error.mcp.redirectByName": "Alamat ini tidak dapat dijangkau melalui namanya.",
   "error.mcp.redirectNotSignIn": "Alamat ini bukan bagian dari proses masuk.",
   "error.mcp.redirectRefused": "Proses masuk ditolak. Kembali ke OpenBot dan coba lagi.",

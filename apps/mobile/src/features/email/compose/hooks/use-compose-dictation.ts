@@ -100,6 +100,7 @@ export function useComposeDictation({
   const previousPhase = useRef(phase);
   useEffect(() => {
     const ended = previousPhase.current !== "idle" && phase === "idle";
+    if (previousPhase.current === "idle" && phase !== "idle") baseRef.current ??= bodyRef.current;
     previousPhase.current = phase;
     if (!ended) return;
     const base = baseRef.current;

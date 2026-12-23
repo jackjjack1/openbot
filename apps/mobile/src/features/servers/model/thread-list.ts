@@ -1,6 +1,7 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
 import { isAgentTaskOpen, TASKS_CLOSED_SHOWN } from "@openbot/team-client/agent-tasks";
 import type { MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
+import { inHeldOrder } from "@/features/workspace/model/held-order";
 
 const THREADS_PER_AGENT = 3;
 
@@ -17,6 +18,11 @@ export interface ThreadAgentGroup {
   working: boolean;
   unread: number;
   wait: MobileAgentWaitReason | null;
+}
+
+export interface ThreadOrder {
+  agentIds: readonly string[];
+  taskIds: readonly string[];
 }
 
 type ThreadPlacement = "grouped" | "plain" | "archived";
@@ -79,7 +85,13 @@ function taskItem(task: AgentTask, signals: ThreadSignals, placement: ThreadPlac
   return { kind: "task", key: task.id, task, unread: of.unread(task), wait: of.wait(task), placement };
 }
 
-function threadAgentGroups(tasks: readonly AgentTask[], signals: ThreadSignals): ThreadAgentGroup[] {
+const taskId = (task: AgentTask) => task.id;
+
+function threadAgentGroups(
+  tasks: readonly AgentTask[],
+  signals: ThreadSignals,
+  held: ThreadOrder | null,
+): ThreadAgentGroup[] {
   const of = signalsOf(signals);
   const order = byAttention(signals);
   const byAgent = new Map<string, AgentTask[]>();
@@ -90,7 +102,7 @@ function threadAgentGroups(tasks: readonly AgentTask[], signals: ThreadSignals):
     else byAgent.set(task.agentId, [task]);
   }
   const groups = [...byAgent.entries()].map(([agentId, list]) => {
-    const sorted = list.sort(order);
+    const sorted = inHeldOrder(list.sort(order), held?.taskIds ?? [], taskId);
     return {
       group: {
         agentId,
@@ -103,7 +115,28 @@ function threadAgentGroups(tasks: readonly AgentTask[], signals: ThreadSignals):
       latest: Math.max(...sorted.map(updated)),
     };
   });
-  return groups.sort((a, b) => a.rank - b.rank || b.latest - a.latest).map(({ group }) => group);
+  const ranked = groups.sort((a, b) => a.rank - b.rank || b.latest - a.latest).map(({ group }) => group);
+  return inHeldOrder(ranked, held?.agentIds ?? [], (group) => group.agentId);
+}
+
+export function extendThreadOrder(
+  held: ThreadOrder | null,
+  tasks: readonly AgentTask[],
+  signals: ThreadSignals,
+): ThreadOrder {
+  const groups = threadAgentGroups(tasks, signals, held);
+  return {
+    agentIds: groups.map((group) => group.agentId),
+    taskIds: groups.flatMap((group) => group.tasks.map(taskId)),
+  };
+}
+
+export function withHeldThreads(shown: readonly AgentTask[], next: readonly AgentTask[]): AgentTask[] {
+  const nextById = new Map(next.map((task) => [task.id, task]));
+  return shown.map((task) => {
+    const live = nextById.get(task.id);
+    return live && isAgentTaskOpen(live) === isAgentTaskOpen(task) ? live : task;
+  });
 }
 
 function archivedItems(
@@ -128,9 +161,10 @@ export function serverThreadItems(
   tasks: readonly AgentTask[],
   signals: ThreadSignals,
   showAllArchived: boolean,
+  held: ThreadOrder | null,
 ): ThreadListItem[] {
   const items: ThreadListItem[] = [];
-  for (const group of threadAgentGroups(tasks, signals)) {
+  for (const group of threadAgentGroups(tasks, signals, held)) {
     items.push({ kind: "agent", key: `agent:${group.agentId}`, group });
     for (const task of group.tasks.slice(0, THREADS_PER_AGENT)) items.push(taskItem(task, signals, "grouped"));
     const rest = group.tasks.length - THREADS_PER_AGENT;
@@ -143,8 +177,10 @@ export function agentThreadItems(
   tasks: readonly AgentTask[],
   signals: ThreadSignals,
   showAllArchived: boolean,
+  held: ThreadOrder | null,
 ): ThreadListItem[] {
-  const open = tasks.filter(isAgentTaskOpen).sort(byAttention(signals));
+  const sorted = tasks.filter(isAgentTaskOpen).sort(byAttention(signals));
+  const open = inHeldOrder(sorted, held?.taskIds ?? [], taskId);
   return [
     ...open.map((task) => taskItem(task, signals, "plain")),
     ...archivedItems(tasks, signals, showAllArchived, "plain"),

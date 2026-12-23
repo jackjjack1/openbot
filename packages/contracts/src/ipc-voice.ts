@@ -224,11 +224,8 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
   },
 ];
 
-export function whisperModelBytes(): number {
-  return (
-    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
-    0
-  );
+export function localVoiceModelBytes(modelId: LocalVoiceModelId): number {
+  return VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === modelId ? [model.bytes] : []))[0] ?? 0;
 }
 
 export const AUTOMATIC_VOICE_LANGUAGE = "automatic";
@@ -359,12 +356,23 @@ const PARAKEET_TDT_LANGUAGES = [
 ] as const satisfies readonly WhisperLanguage[];
 
 const WHISPER_LANGUAGE_ALIASES: Readonly<Record<string, WhisperLanguage>> = { nb: "no", nn: "no", iw: "he", jv: "jw" };
+const QWEN3_ASR_FIRST_LANGUAGES = ["zh", "yue"] as const satisfies readonly WhisperLanguage[];
+
+export function multilingualVoiceModelId(languages: readonly string[]): LocalVoiceModelId {
+  return languages.some((language) => isOneOf(QWEN3_ASR_FIRST_LANGUAGES, language))
+    ? "qwen3-asr-0.6b"
+    : "whisper-turbo";
+}
 
 export function defaultVoiceSettings(locale: string): VoiceSettings {
   const code = locale.toLowerCase().split(/[-_]/u)[0] ?? "";
   const language = WHISPER_LANGUAGE_ALIASES[code] ?? code;
   if (!isOneOf(WHISPER_LANGUAGES, language) || isOneOf(PARAKEET_TDT_LANGUAGES, language)) return DEFAULT_VOICE_SETTINGS;
-  return { modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages: null };
+  return {
+    modelId: multilingualVoiceModelId([language]),
+    language: AUTOMATIC_VOICE_LANGUAGE,
+    preferredLanguages: null,
+  };
 }
 
 export type VoiceModelPhase = "missing" | "downloading" | "ready" | "error";
@@ -676,6 +684,7 @@ export interface SpeechSettings {
   speed: SpeechSpeed;
   codexLive: boolean;
   codexLiveVoice: CodexLiveVoice | null;
+  codexLiveModel: CodexLiveModel | null;
   geminiLive: boolean;
   turnPauseMs: VoiceTurnPause;
 }
@@ -689,6 +698,7 @@ export const DEFAULT_SPEECH_SETTINGS: SpeechSettings = {
   speed: 1,
   codexLive: false,
   codexLiveVoice: null,
+  codexLiveModel: null,
   geminiLive: false,
   turnPauseMs: 1_500,
 };
@@ -721,6 +731,13 @@ export const CODEX_LIVE_VOICES = [
   "viola",
 ] as const;
 export type CodexLiveVoice = (typeof CODEX_LIVE_VOICES)[number];
+
+export const CODEX_LIVE_MODELS = ["gpt-live-1.2"] as const;
+export type CodexLiveModel = (typeof CODEX_LIVE_MODELS)[number];
+
+export const CODEX_LIVE_MODEL_NAMES = {
+  "gpt-live-1.2": "GPT-Live-1.2",
+} as const satisfies Record<CodexLiveModel, string>;
 
 export interface VoiceLiveStart {
   agentId: string;
@@ -832,6 +849,10 @@ export function isXaiSpeechVoice(value: unknown): value is XaiSpeechVoice {
 
 export function isCodexLiveVoice(value: unknown): value is CodexLiveVoice {
   return isOneOf(CODEX_LIVE_VOICES, value);
+}
+
+export function isCodexLiveModel(value: unknown): value is CodexLiveModel {
+  return isOneOf(CODEX_LIVE_MODELS, value);
 }
 
 export function isSpeechSpeed(value: unknown): value is SpeechSpeed {

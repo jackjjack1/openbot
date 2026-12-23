@@ -78,6 +78,9 @@ import type {
   CreateRoutineInput,
   CreateWorkflowInput,
   DashboardAction,
+  DashboardPageAction,
+  DashboardPageList,
+  DashboardPageView,
   DashboardRefreshResult,
   DashboardSnapshot,
   DecideWorkflowStepInput,
@@ -808,6 +811,7 @@ export interface MobileWorkspaceContextValue {
   canOrganizeLibrary: (serverId: string) => boolean;
   canUseDashboard: (serverId: string) => boolean;
   canRefreshDashboardCard: (serverId: string) => boolean;
+  canUseDashboardPages: (serverId: string) => boolean;
   canUseCustomWidgets: (serverId: string) => boolean;
   canLoadRoutineCalendar: (serverId: string) => boolean;
   canUseEmail: (serverId: string) => boolean;
@@ -830,6 +834,9 @@ export interface MobileWorkspaceContextValue {
   loadDashboard: (serverId: string) => Promise<DashboardSnapshot>;
   changeDashboard: (action: DashboardAction, serverId: string) => Promise<DashboardSnapshot>;
   refreshDashboardCard: (cardId: string, serverId: string) => Promise<DashboardRefreshResult>;
+  loadDashboardPages: (serverId: string) => Promise<DashboardPageList>;
+  loadDashboardPage: (pageId: string, serverId: string) => Promise<DashboardPageView | null>;
+  changeDashboardPages: (action: DashboardPageAction, serverId: string) => Promise<DashboardPageList>;
   loadCustomWidgets: (serverId: string) => Promise<CustomWidgetSnapshot>;
   changeCustomWidget: (action: CustomWidgetAction, serverId: string) => Promise<CustomWidgetSnapshot>;
   loadCustomWidgetPicture: (serverId: string, widgetId: string, key: string) => Promise<CustomWidgetPicture>;
@@ -1151,6 +1158,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canOrganizeLibrary"
   | "canUseDashboard"
   | "canRefreshDashboardCard"
+  | "canUseDashboardPages"
   | "canUseCustomWidgets"
   | "canLoadRoutineCalendar"
   | "canControlComputer"

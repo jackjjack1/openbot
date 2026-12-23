@@ -54,6 +54,8 @@ const PROVIDER_ERROR =
 const CONNECTION_ERROR = "API Error: Connection error.";
 const REFUSED_MODEL_SWITCH =
   "API error: 429 This request would exceed your account's rate limit. Please try again later \u00b7 model not changed";
+const RATE_LIMITED =
+  'API Error: 429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."}}';
 const CREDITS_REFUSED_MODEL_SWITCH =
   "API error: 429 Your credit balance is too low to use this model \u00b7 model not changed";
 const REFUSED_REQUEST =
@@ -325,6 +327,15 @@ const turn = (message) => {
     result({ is_error: true, result: ${JSON.stringify(SPENDING_LIMIT_ERROR)} });
     return;
   }
+  if ((input.includes("rate-limit-hold") && model === ${JSON.stringify(PRIMARY)}) || (input.includes("rate-limit-backup") && model === ${JSON.stringify(BACKUP)})) {
+    const refuse = () => {
+      const started = fs.readFileSync(${JSON.stringify(turnLog)}, "utf8").split("\\n").filter((line) => line.includes("rate-limit-pair")).length;
+      if (input.includes("rate-limit-pair") && started < 2) return setTimeout(refuse, 25);
+      result({ is_error: true, result: ${JSON.stringify(RATE_LIMITED)} });
+    };
+    refuse();
+    return;
+  }
   if (input.includes("refused-request") && model === ${JSON.stringify(PRIMARY)}) {
     if (input.includes("refused-request-after-work")) assistant("Partial answer.");
     result({ is_error: true, result: ${JSON.stringify(REFUSED_REQUEST)} });
@@ -462,6 +473,12 @@ function execute(thread, params, reply) {
       const error = { message: "Reconnecting... 2/5", codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } }, additionalDetails: "Selected model is at capacity. Please try a different model." };
       write({ method: "error", params: { threadId: thread.id, turnId: turn.id, error, willRetry: true } });
       if (current.includes("capacity-wait")) return;
+    }
+    if (current.includes("codex-rate-limit")) {
+      const error = { message: "exceeded retry limit, last status: 429 Too Many Requests" };
+      turn.error = error;
+      notify("error", { turnId, willRetry: false, error });
+      return finish("failed");
     }
     if (limited) {
       const error = current.includes("usage-spent")
@@ -1627,6 +1644,73 @@ try {
     });
   }
 
+  await check("a rate limit that waits for a held backup names a provider error and its reason", async () => {
+    const holder = await create("Holder");
+    await waitFor("the first turn of Holder to end", () =>
+      service.listQueue(holder.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    await runCauseEffect(
+      service.updateAgent({
+        agentId: holder.id,
+        provider: "claude",
+        model: BACKUP,
+        backupModels: { automatic: true, order: [{ provider: "claude", model: PRIMARY }] },
+      }),
+    );
+    const held = await send(holder.id, "rate-limit-backup");
+    assert.equal(held.status, "completed", `The message completes: ${held.error}`);
+    assert.equal(agentOf(holder.id).model, PRIMARY, "The rate limit put the backup model on hold for all agents.");
+    const waiter = await withBackup("Waiter");
+    const neighbor = await withBackup("Neighbor");
+    const pairedAt = events.length;
+    const hold = "rate-limit-hold rate-limit-pair";
+    const [receipt, neighborReceipt] = await Promise.all([
+      runCauseEffect(service.sendMessage({ agentId: waiter.id, text: hold })),
+      runCauseEffect(service.sendMessage({ agentId: neighbor.id, text: hold })),
+    ]);
+    const neighborDeliveryId = neighborReceipt.deliveries[0]?.id;
+    assert.ok(neighborDeliveryId, "The message of the other agent has a delivery.");
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, "The message has a delivery.");
+    await waitFor(
+      "the rate limit to hold the message for the backup",
+      () =>
+        [deliveryId, neighborDeliveryId].every((id) => mailbox.getDelivery(id)?.delivery.status === "queued") &&
+        service.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === waiter.id),
+    );
+    const since = events.length;
+    await runCauseEffect(
+      service.updateAgent({ agentId: waiter.id, provider: "claude", model: BACKUP, leaveUsageLimit: true }),
+    );
+    const agent = agentOf(waiter.id);
+    assert.equal(agent.model, BACKUP, "The agent is on its backup model.");
+    assert.equal(agent.usageLimitReturn?.model, PRIMARY, "The agent keeps its own model to go back to.");
+    assert.equal(agent.usageLimitReturn?.cause, "backup-wait", "The return names the wait for the backup.");
+    const notes = await markers(waiter.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    assert.deepEqual(notes, [switchedForError()], "The note names a provider error, not a usage limit.");
+    assert.deepEqual(await markers(waiter.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]), []);
+    const switchErrors = switchErrorsFor(waiter.id, since);
+    assert.equal(switchErrors.length, 1, "The switch sends the rate limit for the toast.");
+    const switchError = switchErrors[0];
+    assert.ok(
+      switchError?.type === "model-switch-error" && switchError.reason.includes("rate limit"),
+      `The toast event has the provider text: ${JSON.stringify(switchError)}`,
+    );
+    await waitFor("the other agent to move to the backup", () => agentOf(neighbor.id).model === BACKUP);
+    const neighborErrors = await waitFor("the rate limit of the other agent", () => {
+      const sent = switchErrorsFor(neighbor.id, pairedAt);
+      return sent.length > 0 && sent;
+    });
+    assert.equal(neighborErrors.length, 1, "Each agent on the shared hold sends its own error for the toast.");
+    const statuses = await waitFor("both held messages to end", () => {
+      const ended = [deliveryId, neighborDeliveryId].map((id) => mailbox.getDelivery(id)?.delivery.status);
+      return ended.every((value) => value === "completed" || value === "failed") && ended;
+    });
+    assert.deepEqual(statuses, ["completed", "completed"], "The backup answers both messages.");
+    await restart();
+    return { notes, switchErrors, neighborErrors, statuses };
+  });
+
   await check("a thread turn moves to the backup model", async () => {
     const threader = await withBackup("Threader");
     failing([PRIMARY]);
@@ -1729,6 +1813,7 @@ try {
   }
 
   await check("a usage limit after partial work continues on the backup", async () => {
+    const eventsBefore = events.length;
     const trace = observeAttempts();
     const file = join(root, "requirements.txt");
     await writeFile(file, "Check the saved work and complete the last step.\n");
@@ -1749,7 +1834,11 @@ try {
     assert.ok(delivery?.delivery.turnId);
     const foreign = mailbox.deliveryForProviderMessage(stayer.id, delivery.delivery.turnId);
     assert.equal(foreign, null, "Another agent cannot use this turn to look up the delivery.");
-    return { outcome, models };
+    const note = (await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"])).at(-1);
+    assert.equal(note, sourceText("status.agent.modelSwitchedForLimit", { model: modelName(BACKUP) }));
+    const switchErrors = switchErrorsFor(mover.id, eventsBefore);
+    assert.deepEqual(switchErrors, [], "A usage limit sends no provider error for the toast.");
+    return { outcome, models, note };
   });
 
   for (const [mode, expected] of [
@@ -2842,6 +2931,56 @@ try {
       }
     },
   );
+
+  await check("a rate limit that waited for a held backup goes back only when the usage window has room", async () => {
+    await restart();
+    writeFileSync(usageWindowFile, String(Math.floor(Date.now() / 1000) + 5 * 60 * 60));
+    const agent = await createCodex("Rate window", {
+      automatic: true,
+      order: [{ provider: "claude", model: PRIMARY }],
+    });
+    const holder = await withBackup("Windowholder");
+    startClockControl();
+    try {
+      const held = await send(holder.id, "rate-limit-hold");
+      assert.equal(held.status, "completed", `The message completes: ${held.error}`);
+      const since = events.length;
+      await runCauseEffect(service.sendMessage({ agentId: agent.id, text: "codex-rate-limit case:rate-window" }));
+      await waitFor("the rate limit to hold the message", () =>
+        service.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === agent.id),
+      );
+      await advanceClockUntil(
+        "the agent to move when the backup hold ends",
+        () => agentOf(agent.id).provider === "claude",
+        20 * 60_000,
+      );
+      const moved = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+      assert.equal(moved.length, 1, "The switch note names a provider error.");
+      const switchErrors = switchErrorsFor(agent.id, since);
+      assert.ok(
+        switchErrors.length === 1 &&
+          switchErrors[0]?.type === "model-switch-error" &&
+          switchErrors[0].reason.includes("429 Too Many Requests"),
+        `The toast has the text of the rate limit: ${JSON.stringify(switchErrors)}`,
+      );
+      const fullUntil = Date.now() + 60 * 60_000;
+      await advanceClockUntil("one hour with a full window", () => Date.now() >= fullUntil, 61 * 60_000);
+      assert.equal(agentOf(agent.id).provider, "claude", "The agent stays on its backup while the window is full.");
+      writeFileSync(usageWindowFile, "1");
+      await advanceClockUntil(
+        "the agent to go back when the window has room",
+        () => agentOf(agent.id).provider === "codex",
+        6 * 60 * 60_000,
+      );
+      const back = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]);
+      assert.deepEqual(back, [sourceText("status.agent.modelReturnedAfterError", { model: ownCodex() })]);
+      return { moved, back, switchErrors };
+    } finally {
+      stopClockControl();
+      failing([]);
+      writeFileSync(usageWindowFile, "");
+    }
+  });
 
   await check("a free usage reading brings the agent back and says that the limit ended", async () => {
     await restart();

@@ -88,6 +88,7 @@ const UNGROUPED_KINDS: ReadonlySet<ChatMessage["kind"]> = new Set([
   "mcp-sign-in",
   "skill-suggestion",
   "custom-widget",
+  "dashboard-page",
   "skill",
   "site",
   "notice",

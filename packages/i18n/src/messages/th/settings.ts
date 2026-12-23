@@ -953,6 +953,10 @@ export const messages = {
   "settings.voice.live.account": "บัญชี",
   "settings.voice.live.accountAutomatic": "อัตโนมัติ",
   "settings.voice.live.accountDescription": "บัญชี ChatGPT ที่เสียงสดใช้ เลือกบัญชีที่แพ็กเกจรวมเสียงไว้",
+  "settings.voice.live.model": "โมเดล",
+  "settings.voice.live.modelAutomatic": "อัตโนมัติ",
+  "settings.voice.live.modelDescription":
+    "มีผลกับบทสนทนาด้วยเสียงครั้งถัดไป อัตโนมัติ จะใช้โมเดลมาตรฐานเหมือนเดิม เซิร์ฟเวอร์ที่ใช้ OpenBot เวอร์ชันเก่ากว่าก็ใช้โมเดลมาตรฐานเช่นกัน",
   "settings.voice.server.section": "เซิร์ฟเวอร์เสียง",
   "settings.voice.server.title": "เซิร์ฟเวอร์ที่เข้ากันได้กับ OpenAI",
   "settings.voice.server.notSetUp": "ยังไม่ได้ตั้งค่า",

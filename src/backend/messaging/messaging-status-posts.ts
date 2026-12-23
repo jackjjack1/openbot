@@ -15,6 +15,9 @@ const PendingFinal = Schema.Struct({
   status: Schema.optional(Schema.Literals(["failed", "noAnswer", "stopped", "delegated"])),
   replacesAnswer: Schema.optional(Schema.Boolean),
   clearsReceived: Schema.optional(Schema.Boolean),
+  files: Schema.optional(
+    Schema.Array(Schema.Struct({ name: Schema.String, path: Schema.String, mimeType: Schema.String })),
+  ),
   whatsappFailure: Schema.optional(
     Schema.Struct({
       at: Schema.Finite,

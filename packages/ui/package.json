@@ -639,7 +639,6 @@
     "./features/crm/crm.css": "./src/features/crm/crm.css",
     "./features/dashboard/DashboardPageChatCard": "./src/features/dashboard/DashboardPageChatCard.tsx",
     "./features/dashboard/DashboardView": "./src/features/dashboard/DashboardView.tsx",
-    "./features/dashboard/dashboard-pages": "./src/features/dashboard/dashboard-pages.ts",
     "./features/dashboard/dashboard.css": "./src/features/dashboard/dashboard.css",
     "./features/email/EmailDictation": "./src/features/email/EmailDictation.tsx",
     "./features/email/EmailRules": "./src/features/email/EmailRules.tsx",

@@ -3,6 +3,7 @@ import {
   expandAttachmentReferences,
   removeAttachmentReferences,
 } from "@openbot/contracts/attachment-references";
+import { withChatPageTitles } from "@openbot/contracts/chat-page-links";
 import {
   chatTagReferences,
   expandChatTagReferences,
@@ -181,7 +182,7 @@ export function createMessageActions(deps: MessageActionsDeps) {
         .map((skill) => [skill.skillId, skill.name]),
     );
     return expandAttachmentReferences(
-      expandChatTagReferences(message.body, (reference) =>
+      expandChatTagReferences(withChatPageTitles(message.body), (reference) =>
         reference.kind === "agent" ? agentNames.get(reference.id) : skillNames.get(reference.id),
       ),
       (reference) => attachmentNames.get(reference.attachmentId),

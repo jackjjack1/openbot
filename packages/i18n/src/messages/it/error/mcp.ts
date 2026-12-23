@@ -6,6 +6,14 @@ export const messages = {
   "error.mcp.linkOwner":
     "Impossibile collegare questi server. Verifica che entrambi siano pubblicati nello stesso account proprietario.",
   "error.mcp.linkCheckFailed": "OpenBot non ha potuto verificare gli account dei server. Riprova più tardi.",
+  "error.mcp.linkCallNotSent":
+    "La chiamata non è stata eseguita perché questo server non è riuscito a connettersi al server collegato. Puoi riprovare senza rischi. Se il problema continua, verifica che l’altro server sia online e ancora collegato in “Server links”.",
+  "error.mcp.linkCallUnconfirmed":
+    "La risposta del server collegato non è arrivata. L’azione potrebbe essere stata completata. Controlla prima il risultato. Se non è stata eseguita, ripeti la chiamata con lo stesso requestId.",
+  "error.mcp.linkCallUnlinked":
+    "La chiamata non è stata eseguita perché l’altro server non è più collegato a questo server. Una persona può riattivare il collegamento in “Server links”.",
+  "error.mcp.linkDataTooLarge":
+    "La richiesta o la sua risposta è troppo grande per un collegamento tra server. Invia o leggi meno dati per ogni chiamata. Se la chiamata apporta una modifica, controlla prima il risultato.",
   "error.mcp.redirectByName": "Questo indirizzo non è raggiungibile tramite nome.",
   "error.mcp.redirectNotSignIn": "Questo indirizzo non rientra in un accesso.",
   "error.mcp.redirectRefused": "L’accesso è stato rifiutato. Torna a OpenBot e riprova.",

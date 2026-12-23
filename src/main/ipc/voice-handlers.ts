@@ -26,6 +26,7 @@ import {
   decodeLiveVoiceSessionResponse,
   isLiveVoiceName,
   LIVE_VOICE_CAPABILITY,
+  LIVE_VOICE_MODEL_CAPABILITY,
   LIVE_VOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/live-voice-v1";
 import {
@@ -270,8 +271,9 @@ export function voiceIpcHandlers({
           const settings = speech.getSettings();
           if (!settings.codexLive) throw new Error(sourceText("error.voice.live.off"));
           const codexLiveVoice = liveVoiceOf(settings);
+          const model = settings.codexLiveModel ? { model: settings.codexLiveModel } : {};
           const session = await routeToServer(serverId, {
-            local: () => runCauseEffect(service.startLiveVoice(input, codexLiveVoice)),
+            local: () => runCauseEffect(service.startLiveVoice({ ...input, ...model }, codexLiveVoice)),
             remote: async (target) => {
               if (!remoteServers.supportsCapability(target, LIVE_VOICE_CAPABILITY))
                 throw new Error(sourceText("error.team.liveVoiceUnsupported"));
@@ -282,6 +284,7 @@ export function voiceIpcHandlers({
                     agentId: input.agentId,
                     sdp: input.sdp,
                     ...(isLiveVoiceName(codexLiveVoice) ? { voice: codexLiveVoice } : {}),
+                    ...(remoteServers.supportsCapability(target, LIVE_VOICE_MODEL_CAPABILITY) ? model : {}),
                   },
                   timeoutMs: REMOTE_LIVE_START_TIMEOUT_MS,
                 }),

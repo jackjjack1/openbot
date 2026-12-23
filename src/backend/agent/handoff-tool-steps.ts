@@ -20,6 +20,10 @@ function clip(text: string, limit: number): string {
   return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 }
 
+export function capturedNote(text: string): string {
+  return `note: ${clip(redactText(text).trim(), STEP_LIMIT)}`;
+}
+
 function renderStep(item: DynamicRecord): string | null {
   const status = field(item, "status") ?? "unknown";
   switch (getString(item, "type")) {
@@ -58,8 +62,8 @@ function renderStep(item: DynamicRecord): string | null {
     case "agentMessage": {
       const id = getString(item, "id") ?? "";
       if (getString(item, "phase") !== "commentary" || REASONING_ID.test(id)) return null;
-      const text = field(item, "text")?.trim();
-      return text ? `note: ${clip(text, STEP_LIMIT)}` : null;
+      const text = getString(item, "text");
+      return text?.trim() ? capturedNote(text) : null;
     }
     default:
       return null;

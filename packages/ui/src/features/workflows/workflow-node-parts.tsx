@@ -391,6 +391,7 @@ export interface ShellProps {
   style?: JSX.CSSProperties;
   children: JSX.Element;
   action?: JSX.Element;
+  retryReason?: AppTextKey | undefined;
 }
 
 export function ResizeGrip(props: { id: string }) {
@@ -488,10 +489,17 @@ export function NodeShell(props: ShellProps) {
                 }
               >
                 {(retry) => (
-                  <Button class="wfn-run" fullWidth onClick={() => retry()(props.id)}>
-                    {t("workflow.node.retry")}
-                    <RotateCcw aria-hidden="true" />
-                  </Button>
+                  <RunReason reason={props.retryReason}>
+                    <Button
+                      class="wfn-run"
+                      fullWidth
+                      disabled={props.retryReason !== undefined}
+                      onClick={() => retry()(props.id)}
+                    >
+                      {t("workflow.node.retry")}
+                      <RotateCcw aria-hidden="true" />
+                    </Button>
+                  </RunReason>
                 )}
               </Show>
             </Show>
@@ -681,6 +689,12 @@ export function ResultField(props: { id: string; running: boolean; marksEmpty?: 
           </Show>
           <Show when={live()}>{(progress) => <LiveProgress id={props.id} progress={progress()} />}</Show>
         </div>
+        <Show when={!props.running && board.shown(props.id)?.inputShortened}>
+          <p class="wfn-alert" data-tone="warning">
+            <TriangleAlert aria-hidden="true" />
+            <span class="wfn-alert-text">{t("workflow.node.result.inputShortened")}</span>
+          </p>
+        </Show>
       </Field>
     </Show>
   );

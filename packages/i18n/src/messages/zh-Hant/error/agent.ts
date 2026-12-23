@@ -110,6 +110,8 @@ export const messages = {
     "{provider} 多次重複了一個失敗的步驟，因此 OpenBot 停止了該輪次。請重新發送訊息，或選擇其他模型。",
   "error.agent.repeatedStepStopped":
     "{provider} 多次重複了同一個步驟，因此 OpenBot 停止了該輪次。請重新發送訊息，或選擇其他模型。",
+  "error.agent.repetitionStopped":
+    "{provider} 反覆寫出相同的文字，因此 OpenBot 停止了該輪次。請重新發送訊息，或選擇其他模型。",
   "error.agent.answerCutOff": "智慧體在完成回答之前停止了，因此回答不完整。請重新發送訊息。",
   "error.agent.compactionConnectionLost":
     "助手壓縮上下文時連線中斷，因此任務已停止。請檢查網路連線，然後傳送訊息以繼續。",

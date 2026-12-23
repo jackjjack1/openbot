@@ -441,6 +441,12 @@
   color: var(--openbot-text-muted);
 }
 
+.question-prompt-answer-unsent {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--openbot-space-0-5) var(--openbot-space-2) var(--openbot-space-2);
+  white-space: pre-wrap;
+}
+
 .question-prompt-closed {
   display: flex;
   align-items: center;

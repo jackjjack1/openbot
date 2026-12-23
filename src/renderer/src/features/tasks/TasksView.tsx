@@ -824,6 +824,7 @@ export function TasksView(props: TasksViewProps) {
           >
             <AgentThreadView
               task={hosted()}
+              readOnly={state.snapshots[task()?.agentId ?? ""]?.readOnly}
               limit={state.snapshots[task()?.agentId ?? ""]?.limit ?? 1}
               agent={agent()}
               bubbleStyle={bubbleStyle()}

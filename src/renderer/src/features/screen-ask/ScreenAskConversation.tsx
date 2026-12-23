@@ -95,6 +95,7 @@ export function ScreenAskConversation(props: {
                     <div class="agent-dock-markdown message-markdown">
                       <MarkdownMessageText
                         body={message().body}
+                        agentText={message().author === "agent"}
                         agents={props.agents}
                         attachments={message().attachments}
                         streaming={streaming()}

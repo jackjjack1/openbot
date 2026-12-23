@@ -4,7 +4,7 @@ import {
   serializeAttachmentReference,
 } from "@openbot/contracts/attachment-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AttachmentImportFile, DraftAttachment } from "@openbot/contracts/ipc";
+import type { DraftAttachment } from "@openbot/contracts/ipc";
 import {
   type ComposerPasteResult,
   type ComposerSelection,
@@ -17,7 +17,7 @@ import { actionToast } from "../../../action-toast";
 import { EMPTY_DRAFT } from "../composer-draft";
 import { threadDraftKey } from "../conversation-keys";
 import { conversationRuntime, discardDraft } from "../conversation-runtime";
-import type { ComposerDraft, ConversationProps, ConversationThreads } from "../conversation-types";
+import type { ComposerDraft, ConversationProps, ConversationTarget, ConversationThreads } from "../conversation-types";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "./composer-actions";
 import { currentConversationTarget } from "./composer-store";
 
@@ -25,18 +25,27 @@ const { t, errorMessage } = currentText();
 
 type Drafts = Record<string, ComposerDraft>;
 
+export interface ThreadImport {
+  key: string;
+  ended: Promise<void>;
+  end: () => void;
+}
+
 export interface ThreadComposerActionsDeps {
   props: ConversationProps;
+  imports: Map<string, ThreadImport>;
+  sendingDrafts: Set<string>;
   threadDrafts: () => Drafts;
   setThreadDrafts: (update: (current: Drafts) => Drafts) => void;
   pastePreviews: () => readonly PastePreview[];
   setPastePreviews: (update: (current: readonly PastePreview[]) => readonly PastePreview[]) => void;
   draftLocked?: ((key: string) => boolean) | undefined;
   keepsAttachment?: ((id: string) => boolean) | undefined;
+  uploadFailed?: ((key: string) => boolean) | undefined;
 }
 
 export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
-  const imports = new Map<string, { key: string; ended: Promise<void>; end: () => void }>();
+  const { imports, sendingDrafts } = deps;
 
   function trackImport(requestId: string, key: string): void {
     let end = () => {};
@@ -50,7 +59,6 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     const entry = imports.get(requestId);
     imports.delete(requestId);
     entry?.end();
-    if (entry) deps.setPastePreviews((list) => list.filter((preview) => preview.id !== requestId));
     return entry?.key;
   }
 
@@ -59,6 +67,18 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
       const pending = [...imports.values()].filter((entry) => entry.key === key).map((entry) => entry.ended);
       if (!pending.length) return;
       await Promise.all(pending);
+    }
+  }
+
+  async function afterUploads(key: string | undefined, run: () => Promise<boolean>): Promise<boolean> {
+    if (!key) return run();
+    if (sendingDrafts.has(key)) return false;
+    sendingDrafts.add(key);
+    try {
+      await importsEnded(key);
+      return !deps.uploadFailed?.(key) && (await run());
+    } finally {
+      sendingDrafts.delete(key);
     }
   }
 
@@ -139,20 +159,15 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     discard(unreferenced, serverId);
   }
 
-  function claimImport(requestId: string, serverId: string, files: AttachmentImportFile[]): boolean {
-    const key = openDraftKey();
-    if (!key) return false;
+  function claimImport(requestId: string, serverId: string, key = openDraftKey()): string | undefined {
+    if (!key) return;
     if (!deps.props.threads?.acceptsFiles) {
       refuseFiles();
-      return false;
+      return;
     }
-    if (currentConversationTarget(deps.props)?.serverId !== serverId) return false;
+    if (currentConversationTarget(deps.props)?.serverId !== serverId) return;
     trackImport(requestId, key);
-    const previews = files.flatMap(({ name, preview }) =>
-      preview ? [{ id: requestId, draftKey: key, name, preview }] : [],
-    );
-    if (previews.length) deps.setPastePreviews((list) => [...list, ...previews]);
-    return true;
+    return key;
   }
 
   function addFiles(
@@ -246,7 +261,15 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     key = openDraftKey(),
   ): Promise<boolean> {
     const target = currentConversationTarget(deps.props);
-    await importsEnded(key);
+    return afterUploads(key, () => sendDraft(threads, typed, key, target));
+  }
+
+  async function sendDraft(
+    threads: Pick<ConversationThreads, "onSend">,
+    typed: string,
+    key: string | undefined,
+    target: ConversationTarget | undefined,
+  ): Promise<boolean> {
     const images = key ? rowImages(key) : [];
     const typedText = key ? draft(key).text.trim() : typed;
     const text = typedText || images.map((image) => serializeAttachmentReference(image.name, image.id)).join(" ");
@@ -311,7 +334,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     pasteFiles,
     claimImport,
     releaseImport,
-    importsEnded,
+    afterUploads,
     setText,
     setReply,
     send,

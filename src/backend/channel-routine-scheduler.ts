@@ -185,6 +185,10 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     this.#routines.skipMissed(now, held);
   }
 
+  clockMovedBack(now: Date): void {
+    for (const channelId of this.#routines.recheckAfterClockMovedBack(now)) this.#changed(channelId);
+  }
+
   nextDueAt(): string | null {
     const excluded = this.#excluded();
     for (const run of this.#waitingRuns.values()) if (!excluded.has(run.channelId)) return new Date().toISOString();

@@ -45,6 +45,8 @@ import {
   channelRoutineRequest,
   channelRoutingConversationEvent,
   DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
+  type DashboardPageEventAction,
+  dashboardPageEvent,
   hostedSiteConversationEvent,
   isAgentAnswer,
   isChannelChangeMarker,
@@ -83,6 +85,7 @@ import {
 } from "@openbot/team-client/meet-transcript";
 import { MOBILE_PLUGINS } from "../../marketplace/model/plugin-catalog.generated";
 import { isMobileConnectorId } from "../../servers/model/connectors";
+import type { MobileConversationMessage } from "../../workspace/model/conversation-store";
 import { thinkingRowId } from "./turn-thinking";
 
 export type RoutineMarkerEvent = RoutineConversationEventAction | RoutineRunStatus;
@@ -141,6 +144,7 @@ export type ChatMessage =
   | { id: string; kind: "proactivity-setting" }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
   | { id: string; kind: "skill-suggestion"; suggestion: SkillSuggestionEvent; saved: boolean }
+  | { id: string; kind: "dashboard-page"; action: DashboardPageEventAction; pageId: string; title: string }
   | { id: string; kind: "custom-widget"; action: CustomWidgetEventAction; widgetId: string; name: string }
   | {
       id: string;
@@ -197,6 +201,7 @@ export type ChatMessage =
       superseded?: boolean;
       body: string;
       streaming: boolean;
+      shortened?: true;
       status?: ConversationMessage["status"];
       replyToMessageId?: string | null | undefined;
       attachments?: AttachmentSummary[] | undefined;
@@ -436,6 +441,7 @@ const projectedSuggestions = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedProactivity = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedSignIns = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedDashboardPages = new WeakMap<ConversationMessage, ChatMessage>();
 
 function suggestedApp(message: ConversationMessage): string | null {
   const appId = marketplaceSuggestionEvent(message)?.appId;
@@ -937,6 +943,18 @@ export function projectChatMessages(
       );
       continue;
     }
+    const dashboardPage = dashboardPageEvent(message);
+    if (dashboardPage) {
+      result.push(
+        projectedMarker(projectedDashboardPages, message, () => ({
+          id: message.id,
+          kind: "dashboard-page",
+          ...dashboardPage,
+          title: message.text.trim(),
+        })),
+      );
+      continue;
+    }
     const skill = projectSkillEvent(message);
     if (skill?.kind === "skill") {
       const previous = result.at(-1);
@@ -1065,7 +1083,7 @@ function messageBody(message: ConversationMessage): string {
   return message.author === "user" ? message.text : cleanAgentMessageText(message.text);
 }
 
-function projectBubble(message: ConversationMessage, reader: Reader, replaced: boolean): ChatMessage {
+function projectBubble(message: MobileConversationMessage, reader: Reader, replaced: boolean): ChatMessage {
   const cached = projectedBubbles.get(message);
   if (cached?.readerKey === reader.key && cached.replaced === replaced) return cached.bubble;
   const sender = message.author === "user" ? message.senderMember : undefined;
@@ -1081,6 +1099,7 @@ function projectBubble(message: ConversationMessage, reader: Reader, replaced: b
       ...(ownSender ? { mine: true } : {}),
       body: message.exchange ? "" : messageBody(message),
       streaming: message.status === "streaming",
+      ...(message.shortened ? { shortened: true } : {}),
       status: message.status,
       attachments: message.attachments,
       ...visualReply(message),
@@ -1388,7 +1407,8 @@ export function groupRoutineRunMarkers<T extends ChatRow>(
       result.push(row);
       return;
     }
-    if (starts.has(index)) closeRun();
+    const joinsRun = Boolean(run[0]?.card) === Boolean(row.card);
+    if (starts.has(index) || !joinsRun) closeRun();
     run.push(row);
   });
   closeRun();
@@ -1398,7 +1418,7 @@ export function groupRoutineRunMarkers<T extends ChatRow>(
 const LIVE_ROUTINE_EVENTS: ReadonlySet<RoutineMarkerEvent> = new Set(["queued", "running", "needs-attention"]);
 
 function groupableRoutine<T extends ChatRow>(row: T): row is T & RoutineMarker {
-  return row.kind === "routine" && !row.card && !LIVE_ROUTINE_EVENTS.has(row.event);
+  return row.kind === "routine" && !LIVE_ROUTINE_EVENTS.has(row.event);
 }
 
 function routineRowId(
@@ -1477,7 +1497,7 @@ export function groupActivityRows<T extends ChatRow>(
 }
 
 function activityItem<T extends ChatRow>(row: T): row is T & ActivityItem {
-  if (row.kind === "routine") return !row.card && ROUTINE_RUN_EVENTS.has(row.event);
+  if (row.kind === "routine") return ROUTINE_RUN_EVENTS.has(row.event);
   if (row.kind === "routine-run-group") return row.runs.every((run) => ROUTINE_RUN_EVENTS.has(run.event));
   return row.kind === "exchange-group" || groupableExchange(row);
 }
@@ -1751,6 +1771,9 @@ function projectChannelMessage(
   }
   if (settingLinkEvent(entry.message)?.settingId === "proactivity.enabled")
     return { id: entry.id, kind: "proactivity-setting" };
+  const dashboardPage = dashboardPageEvent(entry.message);
+  if (dashboardPage)
+    return { id: entry.id, kind: "dashboard-page", ...dashboardPage, title: entry.message.text.trim() };
   if (desktopOnlyCard(entry.message)) return null;
   const routing = channelRoutingConversationEvent(entry.message);
   if (routing) return { id: entry.id, kind: "channel-routing", event: routing };

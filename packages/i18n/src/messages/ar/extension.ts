@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "مشاركة علامات تبويب المتصفح",
   "extension.browser.shareTabsDescription":
     "اسمح للوكلاء برؤية عناوين علامات التبويب المفتوحة وعناوين الصفحات دون معاملات الاستعلام، والاستئذان قبل استخدام أي علامة تبويب.",
+  "extension.browser.action.select": "اختيار خيار في {detail}",
   "extension.signIn.withApp": "إرسال إلى تطبيقات OpenBot الخاصة بي",
   "extension.signIn.appDescription": "نرسل طلب تسجيل دخول إلى OpenBot على حاسوبك وهاتفك.",
   "extension.signIn.email": "البريد الإلكتروني",

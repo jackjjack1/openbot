@@ -57,7 +57,7 @@ export function useComposerDictation({
     phase,
     available,
     level,
-  } = useVoiceDictation({ enabled, onDraft: publishDraft });
+  } = useVoiceDictation({ enabled, onDraft: publishDraft, readRetryDraft: readDraft });
 
   const moveTo = useCallback(
     (next: boolean) => {

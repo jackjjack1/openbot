@@ -174,6 +174,7 @@ export async function routeChannels(
         const draft = restoreOmittedMembers(queued, channels.store, { hiddenAgentIds, channelHiddenAgentIds });
         return keepLongInstructions(draft, channels);
       },
+      context.fromChrome,
     ),
   );
   if (input.type === "send") context.sentMessage(input.operationId);

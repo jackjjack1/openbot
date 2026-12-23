@@ -502,6 +502,17 @@ export function ChatView({
     },
     [thinkingAgentId, thinkingChannelId, target.serverId],
   );
+  const openNextTurn = useCallback(
+    (memberAgentId: string | undefined) => {
+      if (thinkingAgentId) router.push({ pathname: "/turn-thinking", params: { agentId: thinkingAgentId } });
+      else if (thinkingChannelId && memberAgentId)
+        router.push({
+          pathname: "/turn-thinking",
+          params: { channelId: thinkingChannelId, serverId: target.serverId, agentId: memberAgentId },
+        });
+    },
+    [thinkingAgentId, thinkingChannelId, target.serverId],
+  );
   const openMemoryChanges = useCallback(
     (messageId: string) => {
       if (thinkingAgentId)
@@ -1297,6 +1308,7 @@ export function ChatView({
                 foreground={foreground}
                 liquidGlassAvailable={liquidGlassAvailable}
                 topInset={insets.top}
+                chatBackground={chatBackground}
                 onBack={leaveConversation}
                 threadMenu={threadMenu}
               />
@@ -1316,6 +1328,7 @@ export function ChatView({
                 swipeGesture={target.kind === "agent" ? swipeForwardGesture : undefined}
                 pullGesture={endPull.gesture}
                 pullShift={endPull.shift}
+                setTouchedPress={endPull.setTouchedPress}
                 agents={serverAgents}
                 target={target}
                 motion={motion}
@@ -1342,6 +1355,7 @@ export function ChatView({
                 activeTurnId={activeTurnId}
                 turnSummaries={turnSummaries}
                 onOpenTurn={opensTurns ? openTurn : undefined}
+                onOpenNextTurn={opensTurns ? openNextTurn : undefined}
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
                 onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}

@@ -1054,6 +1054,14 @@ The file is the universal APK that Google Play makes from the store bundle. Goog
 with the app signing key, so it has the signature of the app on Google Play: a user can change
 between the two without removing the app, and no second key or second build is necessary.
 
+The file has v2 and v3 signatures and no v1 signature. Google's `bundletool` adds v1 only when the
+minimum Android version is below 7 (API 24), and React Native sets it to API 24. Some Huawei phones
+refuse the file and say that the package does not contain any certificates (#36591). A Huawei phone
+with HarmonyOS 4.2 did this with the APK of another project, until that project added v1. We did not
+test our APK on a Huawei phone. `/download/android` sends these users to `openbot.run/app` in the
+phone browser. `apksigner verify` does not show the missing v1 signature; add
+`--min-sdk-version 23` to see it.
+
 The APK is not public after the build. It becomes public when the version is marked as available.
 
 **Stage, after the build.** After each upload, `Release Android to Google Play` calls the
@@ -1204,6 +1212,8 @@ store build:
 - `modules/`, `plugins/`, `certs/`, `assets/sounds`, and the assets that `app.json` names.
 - A native dependency, and a file in the root `patches/` folder.
 - The share extension code (`src/features/share/extension/share-sender.ts`).
+- The names that iOS shows for the widgets and shortcuts, and their translations
+  (`plugins/native-names.json`). See [docs/i18n.md](../../docs/i18n.md#names-that-ios-shows).
 
 `mobile:release:patch` changes `version`, so it starts a new runtime version. An update goes only to
 the store version that `app.json` has now.

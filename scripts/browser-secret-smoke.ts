@@ -1,4 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { nativeImage, type WebContents, webContents } from "electron";
 import { z } from "zod";
 import type { BrowserHost } from "../src/backend/browser-host";
@@ -634,11 +636,14 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       modalPageLoads += 1;
       return new Response(
         `<!doctype html><body>
+        <label for="behind">Upload Behind</label><input id="behind" type="file" style="display:none">
         <dialog id="verify"><form method="dialog">
         <label>Password<input id="password" type="password" oninput="const copy = document.querySelector('#strength'); copy.dataset.value = this.value; copy.textContent = this.value; document.title = this.value"></label>
         <label>Code<input id="code" inputmode="numeric"></label>
         <span id="strength"></span>
-        <button id="validate" type="button">Validate</button></form></dialog></body>`,
+        <button id="validate" type="button">Validate</button>
+        <label for="resume">Upload Resume</label><input id="resume" type="file" style="display:none">
+        <label for="cover">Upload Cover Letter</label><input id="cover" type="file" style="opacity:0"></form></dialog></body>`,
         { headers: { "Content-Type": "text/html" } },
       );
     }
@@ -682,8 +687,8 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       <label>Password<input id="password" type="password"></label>
       <label>Code<input id="code" inputmode="numeric"></label>
       ${
-        url.pathname === "/combined"
-          ? `<label>Authenticator code<input id="combined-code" autocomplete="one-time-code" inputmode="numeric"></label>
+        url.pathname.startsWith("/combined")
+          ? `<label>Authenticator code<input id="combined-code" ${url.pathname === "/combined-masked" ? 'type="password"' : 'autocomplete="one-time-code"'} inputmode="numeric"></label>
       <button id="combined-submit" onclick="if (document.querySelector('#password').value && /^[0-9]{6}$/.test(document.querySelector('#combined-code').value)) location.href = '/complete'">Sign in with code</button>`
           : ""
       }
@@ -712,6 +717,12 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       <section><p>Use an authenticator app</p><div role="dialog"><p>Enter the code</p><input id="plain-dialog-code" aria-label="Code" type="text"></div></section>
       <section><p>Use an authenticator app</p><div><p>We emailed you a code.</p><input id="emailed-page-code" aria-label="Code" type="text"></div></section>
       <div><section><h2>Two-step verification</h2><p>Enter the code.</p><input id="headed-code" aria-label="Code" type="text"></section><p>Use an authenticator app instead</p></div>
+      <form><p>Use your authenticator app</p><label for="sign_in_totp_code">Authenticator code</label><input id="sign_in_totp_code" name="user[totp_code]" type="password" maxlength="6" autocomplete="off"></form>
+      <form><label>One-time password<input id="masked-otp" type="password"></label></form>
+      <form><label>Backup code<input id="masked-backup" name="otp_backup" type="password"></label></form>
+      <form><p>Open your authenticator app</p><label>Code<input id="masked-plain-code" type="password"></label></form>
+      <form><label>Password for two-factor account<input id="two-factor-password" type="password"></label></form>
+      <form><label>Secret<input id="mfa-login" type="password" autocomplete="current-password"></label></form>
       <form method="post" action="/session"><label>Post password<input id="post-password" type="password"></label></form>
       <form method="post" action="/session"><label>Masked password<input id="masked-password" type="text" style="-webkit-text-security: disc"></label></form>
       <form action="/search" onsubmit="event.preventDefault(); location.href = '/complete'"><label>Script password<input id="script-password" name="password" type="password"></label></form>
@@ -884,9 +895,9 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
     }
     const combinedPassword = "fixture-combined-password-418";
     const combinedCode = "604213";
-    {
+    for (const path of ["combined", "combined-masked"]) {
       const tab = await runCauseEffect(
-        browser.open("https://authentication.openbot.test/combined", "secret-thread", "secret-agent"),
+        browser.open(`https://authentication.openbot.test/${path}`, "secret-thread", "secret-agent"),
       );
       try {
         const contents = webContents.getAllWebContents().find((candidate) => candidate.getURL() === tab.url);
@@ -1038,6 +1049,13 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         ["#plain-dialog-code", false],
         ["#emailed-page-code", false],
         ["#headed-code", false],
+        ["#sign_in_totp_code", true],
+        ["#masked-otp", true],
+        ["#masked-backup", false],
+        ["#masked-plain-code", false],
+        ["#two-factor-password", false],
+        ["#mfa-login", false],
+        ["#post-password", false],
       ] as const) {
         const handoff = await runCauseEffect(
           browser.prepareSecret({
@@ -1298,7 +1316,8 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       const read = await runCauseEffect(browser.snapshot(modalTab.id));
       const snapshot = JSON.stringify(read);
       const listed = JSON.stringify(browser.listTabs().find((tab) => tab.id === modalTab.id));
-      const tool = (name: string, args: DynamicToolCallParams["arguments"]) =>
+      let dialogCall = 0;
+      const run = (name: string, args: DynamicToolCallParams["arguments"]) =>
         runCauseEffect(
           browser.handleDynamicTool({
             namespace: "openbot_browser",
@@ -1306,13 +1325,18 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
             threadId: "secret-thread",
             ownerAgentId: "secret-agent",
             turnId: "secret-turn",
-            callId: `dialog-${name}`,
+            callId: `dialog-${name}-${++dialogCall}`,
             arguments: args,
           }),
         ).then(
-          (result) => result.success,
-          () => false,
+          (result) => ({
+            success: result.success,
+            text: result.contentItems.map((item) => (item.type === "inputText" ? item.text : "")).join(" "),
+          }),
+          (error: unknown) => ({ success: false, text: String(error) }),
         );
+      const tool = (name: string, args: DynamicToolCallParams["arguments"]) =>
+        run(name, args).then((result) => result.success);
       const partialWaitRefused = !(await tool("wait_for", {
         tabId: modalTab.id,
         text: secret.slice(0, 4),
@@ -1329,10 +1353,84 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
           tabId: modalTab.id,
           target: { kind: "ref", ref: validate.ref, revision: read.revision },
         }));
+      const freshRef = async (name: string) => {
+        const fresh = await runCauseEffect(browser.snapshot(modalTab.id));
+        const element = fresh.elements.find((item) => item.name === name);
+        return element && { kind: "ref", ref: element.ref, revision: fresh.revision };
+      };
+      const uploadRoot = await mkdtemp(join(tmpdir(), "openbot-secret-upload-"));
+      const inputBehindModalHidden = (await freshRef("Upload Behind")) === undefined;
+      const { hiddenUploadWorks, transparentUploadWorks, hiddenRefClickRefused, uploadedNames } = await (async () => {
+        try {
+          const resumePath = join(uploadRoot, "resume.txt");
+          await writeFile(resumePath, "resume fixture");
+          const uploadByRef = async (name: string) => {
+            const target = await freshRef(name);
+            return (
+              target !== undefined && (await tool("upload_files", { tabId: modalTab.id, target, paths: [resumePath] }))
+            );
+          };
+          const hiddenTarget = await freshRef("Upload Resume");
+          const hiddenClick = hiddenTarget && (await run("click", { tabId: modalTab.id, target: hiddenTarget }));
+          return {
+            hiddenUploadWorks: await uploadByRef("Upload Resume"),
+            transparentUploadWorks: await uploadByRef("Upload Cover Letter"),
+            hiddenRefClickRefused:
+              hiddenClick !== undefined && !hiddenClick.success && hiddenClick.text.includes("Use upload_files"),
+            uploadedNames: z
+              .array(z.string())
+              .parse(
+                await modalContents.executeJavaScript(
+                  "['#resume', '#cover'].map((selector) => document.querySelector(selector).files[0]?.name ?? '')",
+                  true,
+                ),
+              ),
+          };
+        } finally {
+          await rm(uploadRoot, { recursive: true, force: true });
+        }
+      })();
+      const hiddenUploadsReachPage = uploadedNames.every((name) => name === "resume.txt");
       const screenshotRefused = await runCauseEffect(browser.screenshot(modalTab.id)).then(
         () => false,
         () => true,
       );
+      const snapshotNames = async (body: string, script = "") => {
+        await modalContents.executeJavaScript(
+          `document.body.innerHTML = ${JSON.stringify(body)}; ${script}; true`,
+          true,
+        );
+        const { elements } = await runCauseEffect(browser.snapshot(modalTab.id));
+        return elements.map((element) => element.name);
+      };
+      const upload = (name: string) => `<label for="file">${name}</label><input id="file" type="file" hidden>`;
+      const strayInputKeepsHiddenPage = (
+        await snapshotNames(
+          '<input type="file" hidden aria-label="Stray"><main aria-hidden="true"><button>Main</button></main>',
+        )
+      ).includes("Main");
+      const ariaHiddenInputKeepsHiddenPage = (
+        await snapshotNames(
+          '<input type="file" aria-hidden="true" aria-label="Stray"><main aria-hidden="true"><button>Main</button></main>',
+        )
+      ).includes("Main");
+      const modalNames = await snapshotNames(
+        `<input type="file" aria-label="Behind"><dialog><button>First</button></dialog><dialog><button>Second</button>${upload("Top file")}</dialog>`,
+        "document.querySelectorAll('dialog').forEach((dialog) => dialog.showModal())",
+      );
+      const shownInputBehindModalHidden = modalNames.includes("Second") && !modalNames.includes("Behind");
+      const topModalUploadListed = modalNames.includes("Top file");
+      const formFieldNamesKeepUpload = (
+        await snapshotNames(
+          `<dialog><form><input name="matches"><input name="getRootNode"><input name="parentElement">${upload("Form file")}</form></dialog>`,
+          "document.querySelector('dialog').showModal()",
+        )
+      ).includes("Form file");
+      const hiddenDialogUploadListed = (
+        await snapshotNames(
+          `<p>Page</p><div role="dialog" aria-hidden="true" style="position:fixed;inset:0">${upload("Dialog file")}</div>`,
+        )
+      ).includes("Dialog file");
       const report = {
         status:
           submission === "submitted" &&
@@ -1345,7 +1443,18 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
           screenshotRefused &&
           partialWaitRefused &&
           cssTargetRefused &&
-          refClickWorks
+          refClickWorks &&
+          hiddenUploadWorks &&
+          transparentUploadWorks &&
+          hiddenRefClickRefused &&
+          inputBehindModalHidden &&
+          strayInputKeepsHiddenPage &&
+          ariaHiddenInputKeepsHiddenPage &&
+          shownInputBehindModalHidden &&
+          topModalUploadListed &&
+          formFieldNamesKeepUpload &&
+          hiddenDialogUploadListed &&
+          hiddenUploadsReachPage
             ? "passed"
             : "issues_found",
         submission,
@@ -1359,6 +1468,17 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         partialWaitRefused,
         cssTargetRefused,
         refClickWorks,
+        hiddenUploadWorks,
+        transparentUploadWorks,
+        hiddenRefClickRefused,
+        inputBehindModalHidden,
+        strayInputKeepsHiddenPage,
+        ariaHiddenInputKeepsHiddenPage,
+        shownInputBehindModalHidden,
+        topModalUploadListed,
+        formFieldNamesKeepUpload,
+        hiddenDialogUploadListed,
+        uploadedNames,
       };
       await mkdir(".openbot-build", { recursive: true });
       await writeFile(".openbot-build/browser-secret-dialog.json", JSON.stringify(report, null, 2));

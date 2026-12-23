@@ -273,7 +273,7 @@ function isOpenCodeSafetyRefusal(error: unknown): boolean {
 function isReasoningEffortRefusal(error: unknown): boolean {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
   return (
-    /\breasoning[_ .]?effort\b/iu.test(error.message) &&
+    /\b(?:reasoning|thinking)[_ .]?effort\b/iu.test(error.message) &&
     /\b(?:does not support|doesn't support|not supported|unsupported|unrecognized|unknown|unexpected|invalid|not allowed|not permitted|must be|should be|expected)\b/iu.test(
       error.message,
     )
@@ -522,6 +522,8 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   },
   failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
   planLimit: isOpenCodePlanLimit,
+  continuesAfterWork: (error) =>
+    error instanceof RequestError && isRecord(error.data) && error.data.errorName === "output-limit",
   serverLost: isOpenCodeServerLost,
   startUnreachable: (error) =>
     isOpenCodeServerLost(error) ? sourceText("error.provider.opencodeLocalServiceBlocked") : null,

@@ -33,6 +33,17 @@ export const messages = {
   "mobile.widget.actions.photos": "Dodaj zdjęcia",
   "mobile.widget.actions.dictate": "Dyktuj",
   "mobile.widget.actions.voice": "Rozpocznij rozmowę głosową",
+  "mobile.widget.gallery.needsYou": "Zobacz agentów, którzy czekają na Twoją zgodę lub odpowiedź.",
+  "mobile.widget.gallery.agents": "Otwórz czat przypiętego agenta i zobacz jego stan.",
+  "mobile.widget.gallery.agentChoice": "Wybierz agenta, którego pokazuje mały widżet.",
+  "mobile.widget.gallery.chats": "Czytaj najnowsze odpowiedzi swoich agentów.",
+  "mobile.widget.gallery.routines": "Zobacz następne uruchomienia rutyn i ostatnie nieudane uruchomienie.",
+  "mobile.widget.gallery.custom": "Własny widżet",
+  "mobile.widget.gallery.customDetail": "Pokaż widżet, który zrobił dla Ciebie agent. Poproś o niego agenta na czacie.",
+  "mobile.widget.gallery.customChoice": "Wybierz widżet do pokazania.",
+  "mobile.widget.gallery.ask": "Zapytaj agenta",
+  "mobile.widget.gallery.askDetail":
+    "Zapytaj agenta wybranego w Ustawienia > Skróty, dodaj zdjęcie, dyktuj lub rozpocznij rozmowę głosową.",
   "mobile.widget.custom.unsupported":
     "Ten serwer nie ma widżetów ekranu początkowego. Zaktualizuj serwer, aby z nich korzystać.",
   "mobile.widget.custom.trend": "Trend: {values}",
@@ -45,6 +56,7 @@ export const messages = {
   "mobile.widget.custom.goneTitle": "Widżet usunięty",
   "mobile.widget.custom.goneDetail": "Edytuj ten widżet, aby wybrać inny, albo poproś agenta o nowy.",
   "mobile.widget.custom.newest": "Najnowszy widżet",
+  "mobile.widget.custom.choose": "Wybierz widżet",
   "mobile.widget.custom.settings.title": "Widżety",
   "mobile.widget.custom.settings.detailTitle": "Widżet",
   "mobile.widget.custom.settings.emptyTitle": "Brak widżetów",
@@ -75,12 +87,12 @@ export const messages = {
   "mobile.widget.custom.settings.openChat": "Otwórz czat",
   "mobile.widget.custom.settings.androidUse": "Pokaż w widżecie Androida",
   "mobile.widget.custom.settings.androidFooter":
-    "Własny widżet na ekranie początkowym pokazuje ten widżet. Jeśli nie wybierzesz żadnego, pokaże najnowszy.",
+    "Ten wybór dotyczy własnych widżetów na ekranie głównym, które nie mają osobnego wyboru. Jeśli nie wybierzesz żadnego, pokażą najnowszy.",
   "mobile.widget.custom.settings.howTitle": "Jak dodać",
   "mobile.widget.custom.settings.howIos":
-    "Przytrzymaj ekran początkowy, stuknij Edytuj, a potem Dodaj widżet. Znajdź OpenBot i dodaj Custom widget. Następnie przytrzymaj widżet, stuknij Edytuj widżet i wybierz ten widżet.",
+    "Przytrzymaj ekran początkowy, stuknij Edytuj, a potem Dodaj widżet. Znajdź OpenBot i dodaj „{widget}”. Następnie przytrzymaj widżet, stuknij Edytuj widżet i wybierz ten widżet.",
   "mobile.widget.custom.settings.howAndroid":
-    "Przytrzymaj ekran główny i stuknij Widżety. Znajdź OpenBot i przeciągnij Custom widget na ekran główny. Aby pokazać ten widżet, wybierz powyżej Pokaż w widżecie Androida.",
+    "Przytrzymaj ekran główny i stuknij Widżety. Znajdź OpenBot, przeciągnij Custom widget na ekran główny i wybierz ten widżet. Aby zmienić go później na Androidzie 12 lub nowszym, przytrzymaj widżet i otwórz jego ustawienia.",
   "mobile.widget.custom.refresh.title": "Aktualizacje",
   "mobile.widget.custom.refresh.auto": "Aktualizuj automatycznie",
   "mobile.widget.custom.refresh.interval": "Aktualizuj",

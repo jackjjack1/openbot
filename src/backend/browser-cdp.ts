@@ -59,7 +59,11 @@ import {
   controlIdentity,
   cssObjectMatch,
   describeTargetCandidates,
+  ELEMENT_TEXT_EXPRESSION,
+  elementRules,
   fallbackRole,
+  type HiddenInputUse,
+  hiddenInputUse,
   MAX_SNAPSHOT_SCANNED_NODES,
   MAX_TARGET_CANDIDATES,
   pageContainsText,
@@ -607,7 +611,12 @@ export class BrowserCdpEngine {
         const nodes = [];
         for (const [index, target] of [...targets, ...(submitTarget ? [submitTarget] : [])].entries())
           nodes.push(
-            yield* this.#resolveElementEffect(send, target, Date.now() + 10_000).pipe(
+            yield* this.#resolveElementEffect(
+              send,
+              target,
+              Date.now() + 10_000,
+              index < targets.length ? "secret" : undefined,
+            ).pipe(
               Effect.mapError((error) =>
                 browserFailure(
                   new Error(
@@ -684,7 +693,10 @@ export class BrowserCdpEngine {
               const codeWord = /totp|\\b(?:otp|2fa|twofa|mfa)+(?:code|token|pin)?\\b|\\bauthenticator\\b|\\bauthentication ?(?:app|code)\\b|\\bone ?time ?(?:code|password|passcode|pin)\\b|\\bverification ?code\\b|\\btwo ?(?:factor|step)\\b|\\bmulti ?factor\\b/;
               const otherInput = (node) => [...node.querySelectorAll('input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="image"], [type="reset"])')].some((element) => element !== this && element.checkVisibility({ visibilityProperty: true }));
               const authenticatorText = () => { for (let node = this.form ?? this.parentElement; node && node !== this.ownerDocument.body && node !== this.ownerDocument.documentElement; node = node.parentElement) { if (node !== this.form && otherInput(node)) return false; const text = words(node.innerText ?? ''); if (/\\be ?mail(?:ed)?\\b|\\bsms\\b|\\btext (?:message|messaged)\\b|\\btexted\\b/.test(text)) return false; if (/\\bauthenticator\\b|\\bauthentication ?app\\b|\\btotp\\b/.test(text)) return true; if (node.matches('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]') || node.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]')) return false; } return false; };
-              const oneTimeCode = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/).includes('one-time-code') || (['text', 'tel', 'number'].includes(this.type) && (codeWord.test(named) || (/\\b(?:pass)?code\\b/.test(named) && authenticatorText())) && !/backup|recovery|mail|phone|sms|name|label|promo|coupon|voucher|discount|gift|invite|referral|zip|postal|country|card|cvc|cvv|csc/.test(named));
+              const autocomplete = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/);
+              const passwordNamed = /pass(?!code)|pwd/.test(named.replace(/\\bone ?time ?password\\b/g, ' ')) || autocomplete.some((token) => token === 'current-password' || token === 'new-password');
+              const codeNamed = this.type === 'password' ? codeWord.test(named) && !passwordNamed : ['text', 'tel', 'number'].includes(this.type) && (codeWord.test(named) || (/\\b(?:pass)?code\\b/.test(named) && authenticatorText()));
+              const oneTimeCode = autocomplete.includes('one-time-code') || (codeNamed && !/backup|recovery|mail|phone|sms|name|label|promo|coupon|voucher|discount|gift|invite|referral|zip|postal|country|card|cvc|cvv|csc/.test(named));
               const shown = (element) => element.checkVisibility({ visibilityProperty: true });
               const formInputs = [...(this.form?.elements ?? [])].filter((element) => element.localName === 'input' && element !== this);
               const hiddenPassword = this.type === 'password' && !shown(this) && formInputs.some((element) => ['text', 'email', 'tel'].includes(element.type) && !element.disabled && !element.readOnly && shown(element)) && !formInputs.some((element) => element.type === 'password' && shown(element));
@@ -1247,7 +1259,15 @@ export class BrowserCdpEngine {
         const collect = () =>
           Effect.all(
             [
-              collectBoundedSnapshot(send, this.#snapshotTargets(), context.revision, true, undefined, controlDeadline),
+              collectBoundedSnapshot(
+                send,
+                this.#snapshotTargets(),
+                context.revision,
+                true,
+                undefined,
+                controlDeadline,
+                this.#cardScrub.documentSecretShown,
+              ),
               collectFocus(send).pipe(Effect.catch(() => Effect.succeed(null))),
             ],
             { concurrency: "unbounded" },
@@ -1265,7 +1285,7 @@ export class BrowserCdpEngine {
         const emptyWait =
           settle !== null &&
           !settle.busy &&
-          (parsed.elements.length === 0 || parsed.fallback) &&
+          (parsed.pageElementCount === 0 || parsed.fallback) &&
           settle.emptyWaitMs > 0 &&
           settle.document !== this.#emptyWaitedDocument;
         const settleBudget = Math.min(
@@ -1325,13 +1345,13 @@ export class BrowserCdpEngine {
         if (!this.#lastSnapshot) this.#referenceFloor = context.revision;
         this.#lastSnapshot = snapshot;
         const emptyPage =
-          parsed.elements.length === 0 &&
+          parsed.pageElementCount === 0 &&
           !parsed.text &&
           parsed.hasRoot &&
           !snapshot.loading &&
           /^https?:/u.test(snapshot.url);
         const lowCoverage =
-          !parsed.controlsIncomplete && ((parsed.elements.length < 3 && parsed.text.length > 200) || emptyPage);
+          !parsed.controlsIncomplete && ((parsed.pageElementCount < 3 && parsed.text.length > 200) || emptyPage);
         const recommendImage = parsed.hasVisualSurface || parsed.hasFrame || lowCoverage;
         const imageReason = parsed.hasVisualSurface
           ? "canvas-or-video"
@@ -2325,7 +2345,7 @@ export class BrowserCdpEngine {
     }
     return yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        const resolved = yield* this.#resolveElementEffect(send, target, deadline);
+        const resolved = yield* this.#resolveElementEffect(send, target, deadline, "upload");
         const assignment = yield* this.#identifyUploadTargetEffect(send, resolved);
         onTargetResolved?.(assignment);
         const isFileInput = yield* this.#callOnNode(
@@ -3706,6 +3726,14 @@ export class BrowserCdpEngine {
     );
   });
 
+  get documentArrived(): boolean {
+    return this.#committedDocument === this.#documentGeneration;
+  }
+
+  get documentLoading(): boolean {
+    return !this.#contents.isDestroyed() && !this.#documentReady();
+  }
+
   #documentReady(): boolean {
     return this.#readyDocument === this.#documentGeneration || !this.#contents.isLoading();
   }
@@ -3793,8 +3821,9 @@ export class BrowserCdpEngine {
     send: SendCommand,
     target: BrowserTarget,
     deadline?: number,
+    allowedHiddenInput?: HiddenInputUse,
   ): Effect.fn.Return<{ backendNodeId: number; sessionId?: string | undefined }, BrowserOperationError> {
-    const resolved = yield* this.#resolveTargetEffect(send, target, deadline);
+    const resolved = yield* this.#resolveTargetEffect(send, target, deadline, false, true, false, allowedHiddenInput);
     if (!resolved.backendNodeId)
       return yield* browserFailure(new Error("This operation requires an element target, not coordinates."));
     return {
@@ -3811,6 +3840,7 @@ export class BrowserCdpEngine {
     allowNonActionableRole = false,
     describeAmbiguity = true,
     plainTextFallback = false,
+    allowedHiddenInput?: HiddenInputUse,
   ): Effect.fn.Return<
     { backendNodeId?: number; sessionId?: string | undefined; x: number; y: number },
     BrowserOperationError
@@ -3864,7 +3894,17 @@ export class BrowserCdpEngine {
                 Effect.catch(() => Effect.succeed(null)),
               );
         yield* browserSync(() => assertBeforeDeadline(deadline));
-        if (!current?.visible) return yield* browserFailure(new Error("Element reference is no longer visible."));
+        const concealedLater = current?.hiddenInput === "secret" && !record.hiddenSecretField;
+        if (concealedLater || (!current?.visible && !current?.hiddenInput))
+          return yield* browserFailure(new Error("Element reference is no longer visible."));
+        if (current.hiddenInput && current.hiddenInput !== allowedHiddenInput)
+          return yield* browserFailure(
+            new Error(
+              current.hiddenInput === "upload"
+                ? "This ref is a hidden file input. Use upload_files with it."
+                : "This ref is a hidden input. Use it only as a target of submit_secret.",
+            ),
+          );
         if (
           current.role !== record.element.role ||
           current.name !== record.element.name ||
@@ -4122,7 +4162,14 @@ export class BrowserCdpEngine {
     drawnOnly = false,
     contextId?: number,
   ): Effect.fn.Return<
-    { role: string; name: string; tag: string; visibleText: string; visible: boolean },
+    {
+      role: string;
+      name: string;
+      tag: string;
+      visibleText: string;
+      visible: boolean;
+      hiddenInput: HiddenInputUse | null;
+    },
     BrowserOperationError
   > {
     const [description, partialAxTree, pageState] = yield* Effect.all(
@@ -4132,23 +4179,16 @@ export class BrowserCdpEngine {
         this.#callOnNode(
           send,
           backendNodeId,
-          String.raw`function(drawnOnly) {
-          if (this.nodeType !== 1 || !this.isConnected || this.getClientRects().length === 0) return null;
-          let element = this;
-          while (element) {
-            if (Element.prototype.hasAttribute.call(element, 'hidden') || Element.prototype.hasAttribute.call(element, 'inert') || (!drawnOnly && String(element.getAttribute('aria-hidden')).toLowerCase() === 'true')) return null;
-            const style = getComputedStyle(element);
-            if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.contentVisibility === 'hidden' || (!drawnOnly && style.opacity === '0')) return null;
-            const parent = element.parentElement;
-            if (parent) element = parent;
-            else {
-              const root = element.getRootNode();
-              element = root?.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? root.host : null;
-            }
-          }
-          return { visibleText: String(this.innerText ?? this.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 500) };
+          `function() {
+          if (this.nodeType !== 1 || !this.isConnected) return null;
+          ${elementRules(!drawnOnly)}
+          if (hiddenInputUse(this) === 'secret') return { visibleText: ${ELEMENT_TEXT_EXPRESSION}, hiddenInput: 'secret' };
+          if (!ancestorsShown(this)) return null;
+          const visible = this.getClientRects().length > 0 && !hides(this);
+          if (!visible && (outsideModal(this) || this.localName !== 'input' || this.type !== 'file' || this.disabled)) return null;
+          return { visibleText: ${ELEMENT_TEXT_EXPRESSION}, hiddenInput: visible ? null : 'upload' };
         }`,
-          [drawnOnly],
+          [],
           sessionId,
           contextId,
         ),
@@ -4160,17 +4200,20 @@ export class BrowserCdpEngine {
     const ax = axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId) ?? axNodes[0];
     const state = recordValue(pageState);
     const visibleText = stringValue(state?.visibleText);
-    const identity = drawnOnly
-      ? controlIdentity(node ?? {}, ax, visibleText)
-      : {
-          role: ax ? axValue(ax.role).toLowerCase() || fallbackRole(node ?? {}) : fallbackRole(node ?? {}),
-          name: ax ? axValue(ax.name).slice(0, 500) : "",
-        };
+    const hiddenInput = hiddenInputUse(state?.hiddenInput);
+    const identity =
+      drawnOnly || hiddenInput
+        ? controlIdentity(node ?? {}, ax, visibleText)
+        : {
+            role: ax ? axValue(ax.role).toLowerCase() || fallbackRole(node ?? {}) : fallbackRole(node ?? {}),
+            name: ax ? axValue(ax.name).slice(0, 500) : "",
+          };
     return {
       ...identity,
       tag: (stringValue(node?.localName) || stringValue(node?.nodeName)).toLowerCase(),
       visibleText,
-      visible: state !== undefined,
+      visible: state !== undefined && !hiddenInput,
+      hiddenInput,
     };
   });
 

@@ -247,6 +247,18 @@ export const PersistedClosedByMessage: Story = {
   args: { questions: multipleQuestions, resolution: { status: "cancelled", closedBy: "message" } },
 };
 
+export const PersistedUnsentAnswers: Story = {
+  args: {
+    questions: multipleQuestions,
+    resolution: { status: "cancelled" },
+    drafts: Object.fromEntries(
+      multipleQuestions
+        .slice(0, 2)
+        .map((question) => [question.id, "Use the staging server first, then tell the team."]),
+    ),
+  },
+};
+
 export const PersistedExpired: Story = {
   args: { questions: multipleQuestions, resolution: { status: "expired" } },
 };

@@ -43,7 +43,7 @@ export interface CommandWaitResult {
 
 export type CommandWaitTarget = { readonly newCommands: number } | { readonly sessionIds: readonly string[] };
 
-export type ThreadMcpTools = readonly string[] | "pending" | "unreadable";
+export type ThreadMcpTools = readonly string[] | "loaded" | "pending" | "unreadable";
 
 export interface UnsentPrompt {
   readonly handoff: string | undefined;
@@ -76,6 +76,7 @@ export interface AgentClient {
   readonly imageInput?: (externalThreadId: string) => boolean;
   readonly structuredOutput?: boolean;
   readonly canReleaseProcess?: () => boolean;
+  readonly handOverCutAnswers?: () => void;
   readonly runsBackgroundWork?: () => boolean;
   readonly backgroundWorkThreads?: () => readonly string[];
   runsTurn?(externalThreadId: string, turnId: string): boolean;

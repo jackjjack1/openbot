@@ -14,7 +14,7 @@ export interface ListOrderHold {
   onMomentumScrollEnd: () => void;
 }
 
-function createListOrderHold(release: () => void): ListOrderHold {
+export function createListOrderHold(release: () => void): ListOrderHold {
   let touching = false;
   let scrolling = false;
   let gliding = false;

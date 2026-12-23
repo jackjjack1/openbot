@@ -603,6 +603,7 @@ export function MarketplaceStory(props: StoryProps) {
     });
   const serverTools: McpServerTools = {
     servers: customServers,
+    isCatalogServer: () => false,
     signIns,
     save: async (config) => {
       const saved = { ...config, id: config.id || `story-${config.name.toLocaleLowerCase().replace(/\W+/g, "-")}` };

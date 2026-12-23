@@ -78,6 +78,7 @@ export const messages = {
   "workflow.node.result.title": "Resultaat",
   "workflow.node.result.copy": "Resultaat kopiëren",
   "workflow.node.result.empty": "Geen uitvoer",
+  "workflow.node.result.inputShortened": "De invoer was te lang. Deze stap kreeg niet alles.",
   "workflow.node.result.yes": "Ja",
   "workflow.node.result.no": "Nee",
   "workflow.node.result.list": "Resultaten",

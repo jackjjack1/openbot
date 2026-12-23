@@ -1,4 +1,5 @@
 import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
+import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "@openbot/contracts/dashboard-page-document";
 import {
   DASHBOARD_LIMITS,
   DASHBOARD_SIZES,
@@ -64,7 +65,6 @@ import {
   type DashboardPagePublishing,
 } from "./DashboardPageDocument";
 import { type DashboardPageTabs, DashboardTabs } from "./DashboardTabs";
-import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "./dashboard-pages";
 import { createClock, relativeTime } from "./dashboard-time";
 
 export type { DashboardModelPicker, DashboardPageTabs };

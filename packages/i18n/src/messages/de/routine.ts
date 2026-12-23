@@ -126,6 +126,7 @@ export const messages = {
     other: "Mehr als {count} übersprungen: nicht zur geplanten Zeit ausgeführt",
   },
   "routine.history.ranLate": "Verspätet ausgeführt um {time}",
+  "routine.history.nothingNew": "Nichts Neues",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Die Webhook-Anfragen konnten nicht geladen werden.",
   "routine.card.running": { one: "{count} Routine läuft", other: "{count} Routinen laufen" },

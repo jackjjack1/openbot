@@ -16,7 +16,7 @@ export async function smallerPhoto(uri: string, name: string): Promise<{ uri: st
     const file = new File(uri);
     const size = file.exists ? file.size : null;
     if (size !== null && size <= SMALL_PHOTO_BYTES) return original;
-    const decode = ImageManipulator.manipulate(uri);
+    const decode = ImageManipulator.manipulate(uri, { maxWidth: PHOTO_LONG_EDGE, maxHeight: PHOTO_LONG_EDGE });
     natives.add(decode);
     const source = await decode.renderAsync();
     natives.add(source);

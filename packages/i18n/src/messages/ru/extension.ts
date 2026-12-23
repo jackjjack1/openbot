@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "Делиться вкладками браузера",
   "extension.browser.shareTabsDescription":
     "Разрешает агентам видеть заголовки открытых вкладок и адреса страниц без параметров запроса и спрашивать перед использованием вкладки.",
+  "extension.browser.action.select": "Выбрать вариант в {detail}",
   "extension.signIn.withApp": "Отправить в мои приложения OpenBot",
   "extension.signIn.appDescription": "Мы отправим запрос на вход в OpenBot на вашем компьютере и телефоне.",
   "extension.signIn.email": "Эл. почта",

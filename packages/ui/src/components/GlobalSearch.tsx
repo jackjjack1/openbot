@@ -1,5 +1,6 @@
 import { agentMentionRank } from "@openbot/contracts/agent-mention-rank";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
+import { withChatPageTitles } from "@openbot/contracts/chat-page-links";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -154,7 +155,7 @@ function isSearchTab(value: string): value is SearchTab {
 
 function messagePreview(message: AgentMessage): string {
   return expandAttachmentReferences(
-    expandChatTagReferences(message.body, (reference) =>
+    expandChatTagReferences(withChatPageTitles(message.body), (reference) =>
       reference.kind === "quote" ? `“${reference.name}”` : undefined,
     ),
   )

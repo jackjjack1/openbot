@@ -11,6 +11,12 @@ import { agentProviderAccount as accountOf, providerForAgent } from "./thread-it
 
 export const USAGE_LIMIT_METHOD = "openbot/usageLimit";
 
+export const BACKUP_WAIT_RETURN_CAUSE = "backup-wait";
+
+export function returnsAfterProviderError(cause: string | undefined): boolean {
+  return cause === "provider-error" || cause === BACKUP_WAIT_RETURN_CAUSE;
+}
+
 const USAGE_LIMIT_RECHECK_MS = 15 * 60_000;
 
 const BLIND_RECHECK_MAX_MS = 60 * 60_000;
@@ -120,6 +126,7 @@ interface UsageLimit extends UsageLimitKey {
   readBlind: boolean;
   unannounced: boolean;
   backupWait: boolean;
+  providerTexts: Map<string, string>;
   creditsRefused: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -251,11 +258,11 @@ export class UsageLimitGate {
     return this.#limits.has(key) || this.#recovery.holds(key);
   }
 
-  reachedLimit(limit: UsageLimitKey): { endsAt: number | null } | null {
+  reachedLimit(limit: UsageLimitKey, agentId: string): { endsAt: number | null } | null {
     const held = this.#limits.get(limitKey(limit.provider, limit.accountId, limit.model));
     if (held?.backupWait) return null;
     if (held) return { endsAt: held.resetsAt === null ? null : held.resetsAt * 1_000 + RESET_GRACE_MS };
-    return this.isLimited(limit) || this.isUsageLimitFailure(limit) ? { endsAt: null } : null;
+    return this.isLimited(limit) || this.isUsageLimitFailure(limit, agentId) ? { endsAt: null } : null;
   }
 
   returnCheck(limit: UsageLimitKey): ReturnCheck {
@@ -317,6 +324,9 @@ export class UsageLimitGate {
   }
 
   failureReason(limit: UsageLimitKey, agentId: string): string | null {
+    const key = limitKey(limit.provider, limit.accountId, limit.model);
+    const held = this.#limits.get(key);
+    if (held) return held.providerTexts.get(agentId) ?? null;
     const reason = (this.#ownFailure(limit, agentId) ?? this.#failureFor(limit, agentId))?.reason;
     return reason?.agentId === agentId ? reason.text : null;
   }
@@ -603,6 +613,7 @@ export class UsageLimitGate {
     run?: RunAccount,
     backupWait = false,
     creditsRefused = false,
+    providerText: string | null = null,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -624,8 +635,11 @@ export class UsageLimitGate {
       unannounced: false,
       backupWait,
       creditsRefused: false,
+      providerTexts: new Map<string, string>(),
       timer: null,
     };
+    if (providerText) limit.providerTexts.set(agentId, providerText);
+    else limit.providerTexts.delete(agentId);
     if (creditsRefused) limit.creditsRefused = true;
     limit.backupWait = backupWait && (held?.backupWait ?? true);
     const future = (value: number | null) => (value !== null && value * 1_000 > Date.now() ? value : null);
@@ -760,6 +774,18 @@ export class UsageLimitGate {
     for (const [key, failure] of [...this.#failures])
       if ((failure.refused || failure.notOffered || failure.unlicensed) && key.startsWith(account))
         yield* this.#releaseFailure(key);
+  }).bind(this);
+
+  readonly signedIn = Effect.fn("UsageLimitGate.signedIn")(function* (
+    this: UsageLimitGate,
+    provider: AgentProvider,
+    accountId: string | null,
+  ) {
+    const account = limitKey(provider, accountId, "");
+    for (const [key, failure] of [...this.#failures])
+      if (failure.usageLimit && !failure.spent && key.startsWith(account)) yield* this.#releaseFailure(key);
+    yield* this.accountReset(provider, accountId);
+    yield* this.credentialChanged(provider, accountId);
   }).bind(this);
 
   readonly dispose = Effect.fn("UsageLimitGate.dispose")(function* (this: UsageLimitGate) {

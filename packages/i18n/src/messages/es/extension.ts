@@ -16,6 +16,7 @@ export const messages = {
   "extension.browser.shareTabs": "Compartir pestañas del navegador",
   "extension.browser.shareTabsDescription":
     "Permite a los agentes ver los títulos y direcciones de tus pestañas abiertas sin parámetros de consulta, y preguntar antes de usar una pestaña.",
+  "extension.browser.action.select": "Elegir una opción en {detail}",
   "extension.signIn.withApp": "Enviar a mis apps de OpenBot",
   "extension.signIn.appDescription": "Enviamos una solicitud de inicio de sesión a OpenBot en tu equipo y tu teléfono.",
   "extension.signIn.email": "Correo electrónico",

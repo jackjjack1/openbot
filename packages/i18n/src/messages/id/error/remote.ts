@@ -180,6 +180,8 @@ export const messages = {
   "error.remote.sessionNotActive": "Sesi jarak jauh tidak aktif.",
   "error.remote.accountSessionEnded": "Sesi akun telah berakhir.",
   "error.remote.hostOffline": "Host sedang offline.",
+  "error.remote.ownerSignedOutHere":
+    "Server ini ada di komputer ini. Server hanya berjalan selama akun pemiliknya masuk ke OpenBot di sini. Masuk dengan akun pemilik untuk membukanya.",
   "error.remote.sessionEnded": "Sesi jarak jauh berakhir.",
   "error.remote.ticketInvalidOrExpired": "Tiket jarak jauh tidak valid atau kedaluwarsa.",
   "error.remote.signalInvalidMessage": "Signal mengembalikan pesan yang tidak valid.",

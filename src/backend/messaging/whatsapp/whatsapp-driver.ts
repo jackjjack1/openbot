@@ -28,9 +28,11 @@ import {
   type MessagingPlace,
   type MessagingPlaces,
   type RecentMessages,
+  type SkippedUpload,
   type StatusReaction,
   WhatsAppAnswerPartlySent,
   WhatsAppFailureSend,
+  WhatsAppNoDeviceList,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "../messaging-types";
@@ -59,6 +61,7 @@ const WHATSAPP_POST_STOPS = new Set([
   "not_linked",
   "not_connected",
   "not_confirmed",
+  "no_device_list",
 ]);
 const EDIT_WINDOW_MS = 14 * 60_000;
 const PLACE_NAME_TIMEOUT_MS = 5_000;
@@ -253,6 +256,7 @@ class WhatsAppAdapter implements MessagingAdapter {
         this.#session().send(target.platformChannelId, { text: first, edit: this.#ownKey(target, replaceMessageId) }),
       );
       if (Result.isSuccess(edited)) firstId = replaceMessageId;
+      else if (edited.failure.cause instanceof WhatsAppNoDeviceList) return yield* Effect.fail(edited.failure);
     }
     let unconfirmed: MessagingAdapterError | null = null;
     const keepUnconfirmed = Effect.catch((failure: MessagingAdapterError) => {
@@ -269,7 +273,7 @@ class WhatsAppAdapter implements MessagingAdapter {
       yield* this.#send(target, { text: chunk, ...this.#mentions(chunk) }).pipe(
         keepUnconfirmed,
         Effect.mapError((failure) =>
-          replaceMessageId
+          replaceMessageId || failure.cause instanceof WhatsAppNoDeviceList
             ? new MessagingAdapterError({ cause: new WhatsAppAnswerPartlySent(failure.cause) })
             : failure,
         ),
@@ -281,6 +285,10 @@ class WhatsAppAdapter implements MessagingAdapter {
     return firstId;
   });
 
+  fileBytesLimit(): number {
+    return WHATSAPP_FILE_BYTES_LIMIT;
+  }
+
   readonly upload = Effect.fnUntraced(function* (
     this: WhatsAppAdapter,
     target: MessageTarget,
@@ -288,6 +296,7 @@ class WhatsAppAdapter implements MessagingAdapter {
   ) {
     yield* this.#checkPlace(target.platformChannelId);
     const skipped: string[] = [];
+    const skipReasons: SkippedUpload[] = [];
     let firstId: string | null = null;
     for (const file of files) {
       const sent = yield* Effect.result(
@@ -300,8 +309,10 @@ class WhatsAppAdapter implements MessagingAdapter {
         }),
       );
       if (Result.isFailure(sent) || !sent.success) skipped.push(file.name);
+      if (Result.isFailure(sent) && sent.failure.cause instanceof WhatsAppNoDeviceList)
+        skipReasons.push({ name: file.name, skip: { reason: "no_device_list" } });
     }
-    return { skipped, firstId };
+    return { skipped, firstId, skipReasons };
   });
 
   readonly postFileWithText = Effect.fnUntraced(function* (

@@ -620,6 +620,8 @@ function AuthenticatedStack() {
         <Stack.Screen name="server-usage/index" options={largeTitlePage} />
         <Stack.Screen name="server-library" options={largeTitlePage} />
         <Stack.Screen name="server-dashboard" options={largeTitlePage} />
+        <Stack.Screen name="dashboard-publish" options={formSheet([0.85])} />
+        <Stack.Screen name="dashboard-icon" options={formSheet([0.6])} />
         <Stack.Screen name="server-marketplace/index" options={largeTitlePage} />
         <Stack.Screen name="share" options={formSheet([0.85])} />
         <Stack.Screen name="plan-limits" options={formSheet([0.85])} />

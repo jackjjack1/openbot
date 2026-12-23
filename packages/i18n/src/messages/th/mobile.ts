@@ -1,5 +1,6 @@
 import type { PartialTranslation } from "../../message";
 import type { AppMobileMessages } from "../en/mobile";
+import { messages as dashboard } from "./dashboard";
 import { messages as mobileAgent } from "./mobile/agent";
 import { messages as mobileApp } from "./mobile/app";
 import { messages as mobileAppLock } from "./mobile/appLock";
@@ -30,6 +31,7 @@ import { source } from "./source";
 export const thMobile = {
   ...shared,
   ...source,
+  ...dashboard,
   ...mobileApp,
   ...mobileAppLock,
   ...mobileChat,

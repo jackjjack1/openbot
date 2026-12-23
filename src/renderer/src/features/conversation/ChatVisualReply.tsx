@@ -1,30 +1,17 @@
 import { fileQuoteId } from "@openbot/contracts/chat-tag-references";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
-import { type AttachmentSummary, LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
+import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
 import { createSignal, onCleanup, untrack } from "solid-js";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { isChatVisualAppShortcut } from "./chat-visual-shortcuts";
-import { chatVisualPageUrl } from "./chat-visual-url";
+import { type ChatVisualPage, chatVisualPageUrl, shownVisualReply } from "./chat-visual-url";
 import { conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
 import { useMessageBackdropAction } from "./message-backdrop";
 import { draftWithPageContext, draftWithPageText } from "./stores/message-actions";
-
-export interface ChatVisualPage {
-  attachment: AttachmentSummary;
-  height?: number;
-}
-
-export function shownVisualReply(
-  message: AgentMessage,
-  loadPage: ((attachment: AttachmentSummary) => Promise<string>) | undefined,
-): ChatVisualPage | null {
-  const visual = chatVisualReply(message);
-  return visual && (chatVisualPageUrl(visual.attachment.previewUrl) || loadPage) ? visual : null;
-}
 
 export function ChatVisualReply(props: {
   message: AgentMessage;

@@ -1,4 +1,4 @@
-import type { PinnedMessage, PinnedMessagesSnapshot } from "@openbot/contracts/ipc";
+import { MESSAGE_PIN_TEXT_LIMIT, type PinnedMessage, type PinnedMessagesSnapshot } from "@openbot/contracts/ipc";
 import { formatChatTimestamp } from "@openbot/ui/features/conversation/chat-timestamp";
 import type { PinnedMessageItem } from "@openbot/ui/features/conversation/PinnedMessages";
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
@@ -115,6 +115,8 @@ export function createMessagePinsStore(deps: MessagePinsStoreDeps) {
       body: entry.text,
       thread: threadName(entry, viewTaskId),
       pinnedBy: pinnerName(entry),
+      agentText: entry.author !== "user",
+      cut: entry.text.length >= MESSAGE_PIN_TEXT_LIMIT,
     }));
   };
 

@@ -7,6 +7,7 @@ export const messages = defineMessages("prompt", {
   "prompt.question.answersSent": "Answers sent",
   "prompt.question.skipped": "Skipped",
   "prompt.question.privateAnswer": "Private answer",
+  "prompt.question.copyUnsent": "Copy unsent answer",
   "prompt.question.next": "Next",
   "prompt.question.cancel": "Cancel questions",
   "prompt.question.privatePlaceholder": "Enter a private answer",
